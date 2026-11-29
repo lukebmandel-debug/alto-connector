@@ -108,6 +108,23 @@ html.dark .course-tile .unit-strip{ filter:brightness(.9); }
   html:not(.alto-retro):not(.alto-holo) .course-tile:has(.tile-download) .tile-reports{ left:46px; }
   html:not(.alto-retro):not(.alto-holo) .course-tile:not(:has(.tile-share)) .tile-reports{ left:12px; }
 }
+/* one card size on a phone or a small window (Luke 2026-11-29: "Try to standardize file boxes in mobile homepage, different ones are different sizes
+   currently"): each grid's rows were as tall as its tallest card, so a project with one long title had taller cards than the next project. Now every
+   card, the New card too, is one height for the look and the window (the tallest a card gets with its title held to three lines), a title runs to at
+   most three lines and ends in an ellipsis, and the card's buttons stay at its foot. */
+@media (max-width:900px){
+  html{ --home-tile-h:180px; }
+  html.alto-retro{ --home-tile-h:216px; }
+  html.alto-holo{ --home-tile-h:210px; }
+  .course-grid:not(#_){ grid-auto-rows:var(--home-tile-h) !important; }
+  .course-grid > .course-tile:not(#_):not(#__){ height:var(--home-tile-h) !important; min-height:0 !important; box-sizing:border-box; }
+  .course-grid > .course-tile .tile-title:not(#_):not(#__){ display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; overflow:hidden !important; }
+}
+@media (max-width:600px){
+  html{ --home-tile-h:156px; }
+  html.alto-retro{ --home-tile-h:260px; }
+  html.alto-holo{ --home-tile-h:254px; }
+}
 @media (max-width:360px){   /* a narrow phone (a card ~122-142px wide): the ⋯ keeps only the title's first line short (a float, not padding), so a word too long for
      that line starts under the ⋯ instead of running under it; the plate is 34px, still bottom right but clear of the second button */
   html:not(.alto-retro):not(.alto-holo) .course-tile.has-more .tile-title{ padding-right:0; }
