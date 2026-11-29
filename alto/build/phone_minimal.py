@@ -263,9 +263,9 @@ html.pmin:is(.mobile,.phone-whole).detail-open #notes-toggle@@{right:14px !impor
 html.pmin:is(.mobile,.phone-whole).detail-open #hl-mode-btn@@{right:66px !important;left:auto !important;}
 html.pmin:is(.mobile,.phone-whole).detail-open:is(.alto-retro,.alto-holo) :is(#search-toggle,#hl-mode-btn,#notes-toggle)@@{border-radius:0 !important;}
 html.pmin.mobile:not(.phone-whole).detail-open #node-nav-bar@@{right:118px !important;}
-/* the row is the page's chrome, not a thing that comes and goes: it does not fade to nothing while the page is read (the band behind it would be an empty bar) */
-html.pmin.pmin-idle:is(.mobile,.phone-whole).detail-open :is(#search-toggle,#hl-mode-btn,#notes-toggle)@@{opacity:1 !important;}
-html.pmin:is(.mobile,.phone-whole).detail-open::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(77px + env(safe-area-inset-bottom,0px));background:var(--panel-glass-bg,var(--nav-bg));border-top:1px solid var(--border);z-index:280;pointer-events:none;}
+/* the row fades while the page is read, as before (sim1111h), and its band goes with it, so no empty bar is left under the text */
+html.pmin.pmin-idle:is(.mobile,.phone-whole).detail-open::after{opacity:.01 !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(77px + env(safe-area-inset-bottom,0px));background:var(--panel-glass-bg,var(--nav-bg));border-top:1px solid var(--border);z-index:280;pointer-events:none;transition:opacity .6s ease;}
 /* a panel or sheet is open: the pill is gone, not faded (B4); it comes back when the panel closes */
 html.pmin.mobile:not(.phone-whole):has(#notes-panel.open,#minimap-wrap.expanded,#tutorial-wrap.expanded,#nav-drawer.open,#summary-wrap.open,#ef-panel.open,#msp.open) :is(#timeline-label-bar,#node-nav-bar)@@{visibility:hidden !important;}
 /* and FIND / MENU too: a panel has its own close, and the two tiles never sit on its text (Board 2026-11-27) */
