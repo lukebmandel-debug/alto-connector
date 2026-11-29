@@ -131,7 +131,7 @@ def test_mobile_detail_pages_search_from_a_side_panel_not_the_pill():
     assert "html:is(.mobile,.phone-whole).detail-open #search-toggle{display:flex;}" in html
     assert "bottom:calc(66px + env(safe-area-inset-bottom, 0px));z-index:295" in html
     assert "window._mSearchNavigate=navigate" in html            # reuses the pill's navigation
-    assert "transform:translateX(-100%)" in html.split("html.mobile #msp{", 1)[1].split("}", 1)[0]
+    assert "transform:translateX(-100%)" in html.split("html:is(.mobile,.phone-whole) #msp{", 1)[1].split("}", 1)[0]
 
 
 def test_mobile_filter_opens_as_a_full_page_like_info():
