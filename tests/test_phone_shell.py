@@ -366,3 +366,20 @@ def test_system_3d_scene_fades_into_the_sky_at_the_screen_edges():
     from alto.build import solar_3d
     css = solar_3d.SOLAR3D_CSS
     assert "html.sk-3d.phone-whole #sk3d{-webkit-mask-image" in css and "mask-composite:intersect" in css
+
+
+# mobile 1129 item 5b: the page's ground runs on through the runway under Safari's bars (the same seam measure as above)
+@pytest.mark.parametrize("page,query", [("city", ""), ("city", "style=retro"), ("city", "style=holo")], ids=[f"{p}-{q or 'classic'}" for p, q in [("city", ""), ("city", "style=retro"), ("city", "style=holo")]])
+def test_runway_continues_the_ground_city(site, page, query):
+    import io
+    from PIL import Image
+    until = SETTLED + " && document.documentElement.classList.contains('sh')" + (" && document.documentElement.classList.contains('alto-%s')" % query.split("style=")[1] if "style=" in query else "")
+    _m, png = _load(site, page, query, until=until, js="1", shot=True, full=True)
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    k = im.size[1] / 1094
+    xs = [int(402 * k * t) for t in (.08, .2, .35, .5, .65, .8, .92)]
+
+    def step(y1, y2):
+        return sorted(max(abs(a - b) for a, b in zip(im.getpixel((x, int(y1 * k))), im.getpixel((x, int(y2 * k))))) for x in xs)[3]
+    top, foot = step(78, 81), step(80 + 874 + 2, 80 + 874 - 2)
+    assert top <= 12 and foot <= 12, (page, query, top, foot)
