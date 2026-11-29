@@ -171,6 +171,8 @@ def _check(m, chrome, label, ref):
         (label, m["title"]["fs"], m["body"], ref["title"]["fs"], ref["body"])
     if m["sf"] and m["sf"]["f"] <= 1 / 1.7 + 1e-6:                                   # as narrow as the small card (a phone on its side):
         assert abs(m["w"] - m["sf"]["w"] * m["Z"]) <= 1, (label, m)                      # the width holds there, the height gives
+    elif m["sf"] and min(m["vw"], m["vh"]) <= 430:                                   # a phone (B-1129-ENLARGE-FIT): as wide as the screen allows, its words grown to fit
+        assert m["w"] >= min(m["w0"] * 1.7 * m["Z"], m["vw"] - 40) - 8, (label, m)       # (the height follows its words; tests/test_phone_outline_enlarge.py)
     elif m["sf"]:                                                                    # fitted: the small card's shape
         a0, a1 = m["sf"]["w"] / m["sf"]["h"], m["w"] / m["h"]
         assert abs(a1 / a0 - 1) <= 0.01, f"{label}: enlarged aspect {a1:.4f} vs small {a0:.4f}"

@@ -400,13 +400,26 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
     var K=FOCUS_K*Z, cr=canvas.getBoundingClientRect(), cx=(cr.left+cr.right)/2, cy=(cr.top+cr.bottom)/2;
     var W=w0*K, H=hK*K, S=_safeBox(cx-W/2, cx+W/2), sw=S.r-S.l, sh=S.b-S.t;
     if(!lock && cx-W/2>=S.l && cx+W/2<=S.r && cy-H/2>=S.t && cy+H/2<=S.b){ if(old) _sfClear(card); return; }
-    var f=1;
-    if(H>sh || W>sw){
+    var f=1, ph=de.classList.contains('phone-whole') && !lock, hn=0;
+    if(ph){
+      /* a phone (Luke 2026-11-29: "the enlarged card must never cut text mid-line"): the card takes the width the screen allows (20 pt clear of the edges and bars), grows
+         to the height its words need there, and only when that is more than the screen allows does its text scroll inside it. The words keep today's size. */
+      f=Math.min(1, sw/(w0*K));
+      if(f<1 || H>sh){
+        var hadF2=el.classList.contains('focused'), st2=card.getAttribute('style')||'';
+        el.classList.add('focused'); card.style.zoom=String(FOCUS_K);
+        card.style.setProperty('box-sizing','border-box','important'); card.style.setProperty('min-width','0','important'); card.style.setProperty('max-width','none','important');
+        card.style.setProperty('width',(w0*f).toFixed(2)+'px','important'); card.style.setProperty('height','auto','important');
+        hn=card.offsetHeight;
+        if(!hadF2) el.classList.remove('focused');
+        card.setAttribute('style',st2); card.style.zoom=z0;
+      }
+    } else if(H>sh || W>sw){
       f=Math.min(1, sh/(h0*K), sw/(w0*K), H>sh ? sh/H*(hK/h0) : 1);
       f=Math.max(f, 1/FOCUS_K);
     }
-    var nw=w0*f*K, nh=Math.min(f<1?h0*f*K:H, sh);
-    card._sf = (f<1 || lock) ? {w:w0, h:h0, f:f, hmax:sh/K} : null;
+    var nw=w0*f*K, nh=ph ? Math.min((hn||hK)*K, sh) : Math.min(f<1?h0*f*K:H, sh);
+    card._sf = ph ? ((f<1 || H>sh) ? {w:w0, h:(hn||hK)/f, f:f, hmax:sh/K} : null) : ((f<1 || lock) ? {w:w0, h:h0, f:f, hmax:sh/K} : null);
     if(!card._sf && old) _sfClear(card);
     var tx = nw>=sw ? (S.l+S.r)/2 : Math.max(S.l+nw/2, Math.min(S.r-nw/2, cx));
     var ty = nh>=sh ? (S.t+S.b)/2 : Math.max(S.t+nh/2, Math.min(S.b-nh/2, cy));
