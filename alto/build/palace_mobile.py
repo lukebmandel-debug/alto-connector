@@ -19,6 +19,14 @@ MOBILE_CSS = r"""
   #pal-mmap{position:fixed;inset:0;z-index:4000;display:none;overflow:hidden;background:var(--page-grad,var(--bg));background-attachment:fixed;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;--pm-sh:82px;}
   #pal-mmap.on{display:block;}
   html.alto-bg-map #pal-mmap{background:var(--alto-bg);background-attachment:scroll;}   /* the map ground chosen for this city (palace_backgrounds.py) */
+  /* On a phone the runway (80px above the screen, 140px below: what Safari shows under its bars) carries the map's ground on: the map's box grows into it through
+     transparent borders (the map's own content stays where it was: its children sit in the padding box), its ground is drawn over the whole of it, and the foot
+     is the sheet's own colour where the sheet stands at the foot (mobile 1129 item 5b) */
+  html.rw #pal-mmap{top:-80px;bottom:-140px;box-sizing:border-box;border:0 solid transparent;border-width:80px 0 140px;background-attachment:scroll;
+    background:linear-gradient(color-mix(in srgb,var(--surface) 84%,transparent),color-mix(in srgb,var(--surface) 84%,transparent)) 0 100%/100% 140px no-repeat,var(--page-grad,var(--bg));
+    background-clip:border-box;background-origin:border-box;}
+  html.rw.alto-bg-map #pal-mmap{background:linear-gradient(color-mix(in srgb,var(--surface) 84%,transparent),color-mix(in srgb,var(--surface) 84%,transparent)) 0 100%/100% 140px no-repeat,var(--alto-bg);
+    background-clip:border-box;background-origin:border-box;}
   #pal-mmap .pm-scroll{position:absolute;inset:0;overflow:hidden;touch-action:none;}
   #pal-mmap .pm-scroll > svg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;}
   #pal-mmap .pm-sheet{background:color-mix(in srgb,var(--surface) 84%,transparent) !important;}
