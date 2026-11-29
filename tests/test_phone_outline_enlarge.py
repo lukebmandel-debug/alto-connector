@@ -9,8 +9,12 @@ pytest.importorskip("playwright")
 
 @pytest.fixture(scope="module")
 def rig():
-    with Rig() as r:
+    with Rig(extra=_extra()) as r:
         yield r
+
+
+def _extra():
+    return {"med": _page(MED), "long": _page(LONG)}
 
 
 def _open(rig, look="classic", vp=(390, 844)):
@@ -53,3 +57,48 @@ def test_a_second_tap_on_the_enlarged_card_opens_its_page(rig):
     r = pg.evaluate("(() => { const b = document.getElementById('node-' + window._focusedNodeId).getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; })()")
     pg.touchscreen.tap(*r); pg.wait_for_timeout(1200)
     assert pg.evaluate(STATE)["detail"]
+
+
+# ── the enlarged card on a phone grows to its words and never cuts a line (Luke 2026-11-29, B-1129-ENLARGE-FIT) ──
+import json
+from alto.build.builder import build_timeline, load_brief
+import phone_matrix as pm
+from phone_detail_h import pw
+
+MED = "A contract forms on mutual assent to a bargain, supported by consideration, and the assent is judged by what a reasonable person would take the words to mean. " * 1
+LONG = ("The offeror is the master of the offer and may fix its terms, its duration and the manner of acceptance; an acceptance that adds or changes a term is a counter-offer, "
+        "which rejects the original. " * 9)
+
+
+def _page(desc):
+    d = json.loads((ROOT / "samples" / "outline_brief.json").read_text(encoding="utf-8"))
+    for n in d["nodes"]:
+        n["desc"] = desc
+    return build_timeline(*load_brief(d))[0]
+
+
+@pytest.fixture()
+def fit_rig(rig):
+    return rig.srv, rig.b, rig.dev
+
+
+CARD = """() => { const n = document.getElementById('node-' + window._focusedNodeId), c = n && n.querySelector('.node-card'); if(!c) return null; const r = c.getBoundingClientRect(), d = c.querySelector('.node-desc'), cs = getComputedStyle(c);
+  return {l: r.left, t: r.top, r: r.right, b: r.bottom, vw: innerWidth, vh: innerHeight, sh: c.scrollHeight, ch: c.clientHeight, oy: cs.overflowY, desc: d ? d.getBoundingClientRect().height : 0}; }"""
+
+
+@pytest.mark.parametrize("vp", [(390, 844), (844, 390)])
+@pytest.mark.parametrize("page", ["med", "long"])
+def test_the_enlarged_card_grows_to_its_words_keeps_20pt_clear_and_scrolls_only_when_it_must(fit_rig, page, vp):
+    srv, b, dev = fit_rig
+    d = dict(dev); d["viewport"] = {"width": vp[0], "height": vp[1]}; d["screen"] = {"width": vp[0], "height": vp[1]}
+    pg = b.new_context(**d).new_page()
+    pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/{page}.html?view=whole&ix=0", wait_until="load"); pg.wait_for_timeout(2500)
+    n = pg.evaluate(NODE); assert n
+    pg.touchscreen.tap(n["x"], n["y"]); pg.wait_for_timeout(2000)
+    c = pg.evaluate(CARD); assert c, "no card enlarged"
+    assert c["l"] >= 19.5 and c["r"] <= c["vw"] - 19.5 and c["t"] >= 19.5 and c["b"] <= c["vh"] - 19.5, c        # 20 pt clear of every edge
+    if page == "med" and vp[0] == 390:
+        assert c["sh"] <= c["ch"] + 1, c                          # all its words show: nothing cut mid-line, no scrolling needed
+    if page == "long":
+        assert c["oy"] in ("auto", "scroll") and c["sh"] > c["ch"], c      # more than fits: it scrolls inside the card
+        assert c["b"] - c["t"] >= (c["vh"] - 40) * 0.5, c         # and it uses the room, not a sliver
