@@ -430,7 +430,6 @@ html:not(.mobile) #bg-toggle{ width:34px; height:34px; box-sizing:border-box; pa
 html:not(.mobile) #bg-toggle span{ display:none; }
 html:not(.mobile) #bg-toggle:hover{ color:var(--text); border-color:var(--muted); }
 html:not(.mobile) #tab-rail > #bg-toggle{ position:static; }
-#bg-toggle.active{ color:var(--accent, #6d5bd0); border-color:var(--accent, #6d5bd0); }
 /* a phone timeline has no tile for it: the MENU carries a Scene item under Dark / Light (UI_JS), and the tab stays only as the sheet's state holder */
 html.mobile #bg-toggle{ display:none !important; }
 html.mobile.detail-open #bg-toggle, html.mobile.summary-open #bg-toggle,
@@ -549,7 +548,8 @@ UI_JS = r"""(function(){
     tiles.forEach(function(t){ var id=t.getAttribute('data-bg')||'', on=id===cur || (id==='c:' && custom) || (id==='r:off' && !B.isRetro(cur));
       t.classList.toggle('active',on); t.setAttribute('aria-pressed',on?'true':'false'); });
     if(customTile){ var h=custom ? '#'+cur.slice(2) : ''; customTile.classList.toggle('set', !!h); if(h) customTile.style.setProperty('--bg-custom', h); else customTile.style.removeProperty('--bg-custom'); if(customInput && h) customInput.value=h; }
-    if(tab) tab.classList.toggle('active', !!cur && cur!==B.def && !(B.only && B.only()));
+    // (the Scene button is never marked for a chosen background: it looks like its neighbours in every style, lit only while its sheet is open, as they are. Luke 2026-11-29: "Stop making scene toggle different color/highlight everywhere")
+    if(tab) tab.classList.remove('active');
     if(foot) credit();
   }
   // the tiles take the theme in use: a photograph's light or dark picture, a colour's or pattern's own
@@ -730,7 +730,6 @@ html:not(.mobile) body > #bg-toggle{ position:fixed; right:20px; bottom:24px; to
     width:44px; height:44px; z-index:300; border-radius:12px; border:1px solid var(--card-glass-border); box-shadow:none; color:var(--muted);
     background:var(--card-glass-bg); -webkit-backdrop-filter:blur(14px) saturate(160%); backdrop-filter:blur(14px) saturate(160%); }
   html:not(.mobile) #bg-toggle svg{ width:18px; height:18px; }
-  html:not(.mobile) #bg-toggle.active{ color:var(--accent, #6d5bd0); border-color:var(--accent, #6d5bd0); }
   /* the search pill grows rightward over this tile's place (it keeps its old reach, up to the info tile); the tile steps aside while it is open */
   html:not(.mobile) #search-btn.expanded ~ #bg-toggle{ opacity:0; pointer-events:none; }
   /* a phone gets the full-screen sheet the timeline's menu opens (see html.mobile above) */
