@@ -273,6 +273,8 @@ html.pmin:has(#notes-panel.open,#minimap-wrap.expanded,#tutorial-wrap.expanded,#
 /* it rests with the controls (the lanes step bar does) and comes back to a touch */
 BAR@@{transition:opacity .6s ease !important;}
 html.pmin.pmin-idle BAR@@{opacity:.01 !important;}
+/* a detail page's prev/next names stay: they are its chrome, and faded to nothing the strip was an empty band under the header (horizontal timeline) or a missing pill (Luke 2026-11-29) */
+html.pmin.pmin-idle.detail-open #node-nav-bar@@{opacity:1 !important;}
 @media (prefers-reduced-motion:reduce){BAR@@{transition:none !important;}}
 /* the unit colour, only as the progress hairline along the foot */
 BAR@@::after{content:'' !important;position:absolute !important;left:var(--nb-hl,18px) !important;right:var(--nb-hl,18px) !important;bottom:5px !important;height:2px !important;border-radius:1px !important;pointer-events:none !important;
