@@ -256,6 +256,16 @@ html.pmin.mobile:not(.phone-whole).detail-open #node-nav-bar@@{background:var(--
 DIV@@{align-self:center !important;flex:none !important;width:1px !important;height:22px !important;background:var(--nb-track) !important;}
 /* Classic: on a detail page the pill is the page's own ground, opaque, so the text being read never shows through it (phone audit B8) */
 CL.detail-open #node-nav-bar@@{background:var(--panel-glass-bg) !important;}
+/* a detail page's three tiles are ONE row at the foot (Luke 2026-11-29: the right-hand toggles "incorrectly free floating"): FIND at the left, MARK and NOTES at the right, one size, 14 pt in,
+   the prev/next pill between them, all on a band of the page's own ground, so the text never runs under a tile (MARK used to float 55 pt up the right edge, over the text) */
+html.pmin:is(.mobile,.phone-whole).detail-open :is(#search-toggle,#hl-mode-btn,#notes-toggle)@@{top:auto !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;width:44px !important;height:49px !important;box-sizing:border-box !important;border:1px solid var(--border) !important;border-radius:6px !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open #notes-toggle@@{right:14px !important;left:auto !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open #hl-mode-btn@@{right:66px !important;left:auto !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open:is(.alto-retro,.alto-holo) :is(#search-toggle,#hl-mode-btn,#notes-toggle)@@{border-radius:0 !important;}
+html.pmin.mobile:not(.phone-whole).detail-open #node-nav-bar@@{right:118px !important;}
+/* the row is the page's chrome, not a thing that comes and goes: it does not fade to nothing while the page is read (the band behind it would be an empty bar) */
+html.pmin.pmin-idle:is(.mobile,.phone-whole).detail-open :is(#search-toggle,#hl-mode-btn,#notes-toggle)@@{opacity:1 !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open::after{content:"";position:fixed;left:0;right:0;bottom:0;height:calc(77px + env(safe-area-inset-bottom,0px));background:var(--panel-glass-bg,var(--nav-bg));border-top:1px solid var(--border);z-index:280;pointer-events:none;}
 /* a panel or sheet is open: the pill is gone, not faded (B4); it comes back when the panel closes */
 html.pmin.mobile:not(.phone-whole):has(#notes-panel.open,#minimap-wrap.expanded,#tutorial-wrap.expanded,#nav-drawer.open,#summary-wrap.open,#ef-panel.open,#msp.open) :is(#timeline-label-bar,#node-nav-bar)@@{visibility:hidden !important;}
 /* and FIND / MENU too: a panel has its own close, and the two tiles never sit on its text (Board 2026-11-27) */
@@ -392,11 +402,11 @@ function cut(l){var s=l&&l.querySelector('.nb-t,.wrap-pill');return !!s&&(s.scro
 function prog(b,k){var o=typeof NODE_ORDER!=='undefined'?NODE_ORDER:window.NODE_ORDER;if(!o||!o.length)return;var L=o.length,i=o.indexOf(k?window._currentDetailId:window._featuredNodeId);
 if(i<0&&k){var x=$('nav-next'),p=$('nav-prev'),a=x?o.indexOf(x.dataset.navTarget):-1,c=p?o.indexOf(p.dataset.navTarget):-1;i=a>=0?(a-1+L)%L:c>=0?(c+1)%L:-1;}
 var v=i<0?'':((i+1)/L).toFixed(4);if(b.style.getPropertyValue('--nb-p')!==v){if(v)b.style.setProperty('--nb-p',v);else b.style.removeProperty('--nb-p');}}
-/* one height for the timeline: every card's name is measured once at this width in the names' own type; if any is wider than a name's line the pill is 52 pt on every card
+/* one height for the timeline: every card's name is measured once at this width (25 pt less on each half when upright: a detail page's pill is 50 pt narrower, MARK being docked beside NOTES) in the names' own type; if any is wider than a name's line the pill is 52 pt on every card
    (a name from elsewhere that wraps, a character's or a theme's, makes it 52 from then on) */
 var tk='',tv=0,stick=0;
 function tall(){var b=bar(0),d=b&&b.offsetWidth?b:bar(1);if(!d||!d.offsetWidth)return;var ls=names(d),l=ls[0],N=typeof NODES!=='undefined'?NODES:window.NODES;if(!l||!l.clientWidth)return;var c=getComputedStyle(l);
-var av=l.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-8-(parseFloat(c.columnGap)||5),key=[Math.round(av*2),N?N.length:0,c.fontFamily,c.fontSize,c.letterSpacing,c.textTransform].join('|');
+var av=l.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-8-(parseFloat(c.columnGap)||5)-(innerHeight>480?25:0),key=[Math.round(av*2),N?N.length:0,c.fontFamily,c.fontSize,c.letterSpacing,c.textTransform].join('|');
 if(key!==tk){tk=key;tv=0;stick=0;if(N&&N.length&&document.body){var m=document.createElement('div');m.setAttribute('aria-hidden','true');
 m.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;font-style:'+c.fontStyle+';font-weight:'+c.fontWeight+';font-size:'+c.fontSize+';font-family:'+c.fontFamily+';letter-spacing:'+c.letterSpacing+';text-transform:'+c.textTransform;
 N.forEach(function(n){var s=document.createElement('span');s.style.cssText='display:block;float:left;clear:left';s.textContent=(n&&n.title)||'';m.appendChild(s);});document.body.appendChild(m);
