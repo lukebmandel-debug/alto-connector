@@ -123,7 +123,26 @@ NAV_CSS = """
   html:not(.phone-whole) #lanes-nav .lnv-ov{ display:none; }
   /* its on / off switch (Luke 2026-11-26, "should be able to toggle minimap on/off like usual, so bring back that button"): the map button in the
      bar, as System's and the Atlas's bars have it, remembered per page; while the minimap is off the whole-timeline button is back */
-  #lanes-nav.lnv-nomm .lnv-map, html.phone-whole #lanes-nav .lnv-map{ display:none; }   /* (a window too narrow for the minimap to clear the bar keeps the button: lnv-nomm) */
+  #lanes-nav.lnv-nomm .lnv-map, html.phone-whole #lanes-nav .lnv-map{ display:none; }
+  /* a phone (Luke 2026-11-29: "In mobile, the horizontal timeline minimap toggle breaks the whole thing and causes the site to fail, we don't need the
+     toggle, just always have an even more simplified minimap of timeline near the bottom of the page"): no whole-timeline button (its zoom-out drew the
+     whole board as one layer at the phone's pixel density, which a long timeline cannot afford: ovEnter never runs on a phone now), and the bar carries a
+     strip along its top, always on: the main line end to end, a tick for each event, the units' colours under it, the event the steps are on, and the box
+     the screen shows. A tap or a drag on it goes to the nearest event. It sits inside the bar, so the board keeps clear of it as it keeps clear of the bar. */
+  html.phone-whole #lanes-nav .lnv-ov{ display:none !important; }
+  .lnv-pmm{ display:none; }
+  html.phone-whole #lanes-nav:not(#_):not(#__){ height:66px; padding-top:24px; }
+  html.phone-whole #lanes-nav .lnv-pmm{ display:block; position:absolute; left:12px; right:12px; top:5px; height:18px; touch-action:none; cursor:pointer; }
+  html.phone-whole #lanes-nav .lnv-pmm::after{ content:''; position:absolute; left:-6px; right:-6px; top:-14px; bottom:-12px; }   /* (a 44 pt touch area) */
+  .lnv-pmm svg{ display:block; width:100%; height:100%; overflow:visible; }
+  .lnv-pmm .pm-l{ stroke:color-mix(in srgb, var(--muted) 70%, transparent); stroke-width:2px; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  .lnv-pmm .pm-t{ stroke:var(--muted); stroke-width:1.5px; vector-effect:non-scaling-stroke; }
+  .lnv-pmm .pm-u{ stroke:var(--uc); stroke-width:3px; stroke-opacity:.8; vector-effect:non-scaling-stroke; }
+  .lnv-pmm .pm-v{ fill:var(--accent); fill-opacity:.14; stroke:var(--accent); stroke-width:1.5px; vector-effect:non-scaling-stroke; }
+  .lnv-pmm .pm-h{ stroke:var(--accent); stroke-width:4px; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+  html.alto-retro .lnv-pmm .pm-l, html.alto-retro .lnv-pmm .pm-t{ stroke:#efe6cf; } html.alto-retro .lnv-pmm .pm-v{ stroke:#d9ae55; fill:#d9ae55; } html.alto-retro .lnv-pmm .pm-h{ stroke:#d9ae55; }
+  html.alto-holo .lnv-pmm .pm-l, html.alto-holo .lnv-pmm .pm-t{ stroke:#9fb3c8; } html.alto-holo .lnv-pmm .pm-v{ stroke:#4ff0e0; fill:#4ff0e0; } html.alto-holo .lnv-pmm .pm-h{ stroke:#4ff0e0; }
+  html.alto-retro .lnv-pmm .pm-v, html.alto-holo .lnv-pmm .pm-v{ fill-opacity:.14; }   /* (a window too narrow for the minimap to clear the bar keeps the button: lnv-nomm) */
   #ln-mm{ position:fixed; z-index:305; box-sizing:border-box; padding:5px 7px; border-radius:12px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none;
     background:var(--surface, #fff); border:1px solid var(--card-glass-border, var(--border)); box-shadow:0 10px 26px var(--node-rest-shadow);   /* (opaque: no card's text reads through it) */
     opacity:0; visibility:hidden; pointer-events:none; transition:opacity .25s ease, visibility 0s .25s; }
@@ -835,6 +854,7 @@ function buildRail(){
     +'<div class="lnv-rail" title="Drag to look along the timeline"><i class="lnv-thumb" role="slider" tabindex="0" aria-label="Where you are in the story"></i></div></div>'
     +'<button type="button" class="lnv-next" title="Next event (→)" aria-label="Next event">'+svgI('<path d="M8 5l5 5-5 5"/>')+'</button>'
     +'<button type="button" class="lnv-map">'+svgI('<rect x="3" y="4.5" width="14" height="11" rx="2"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="12.5" cy="11.5" r="1.2"/><path d="M8.5 9.6 11.5 11"/>')+'</button>'
+    +'<div class="lnv-pmm" role="slider" aria-label="The whole timeline: tap to go to an event"></div>'
     +'<span class="lnv-sr" aria-live="polite"></span>';
   document.body.appendChild(n);
   R={el:n, n:n.querySelector('.lnv-n'), N:n.querySelector('.lnv-N'), tag:n.querySelector('.lnv-tag'), rail:n.querySelector('.lnv-rail'),
@@ -842,6 +862,7 @@ function buildRail(){
   R.prev.addEventListener('click', function(){ step(-1,'rail'); });
   R.next.addEventListener('click', function(){ step(1,'rail'); });
   R.ov.addEventListener('click', function(){ if(!_ov) ovEnter(); });      /* (opens the whole view only: Esc, a tap on the board or ‹ › come back) */
+  R.pmm=n.querySelector('.lnv-pmm'); pmmWire(R.pmm);
   R.map=n.querySelector('.lnv-map'); mmSwitch(); R.map.addEventListener('click', function(){ MMON=!MMON; try{ localStorage.setItem(MMK, MMON ? '1' : '0'); }catch(e){} mmSwitch(); mmDraw(); });
   R.thumb.addEventListener('keydown', function(e){
     var d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;
@@ -1009,7 +1030,7 @@ function ovAnim(from, to, done){
   _ovA=requestAnimationFrame(fr);
 }
 function ovEnter(){ if(MM) MM.classList.remove('on');      /* (the whole timeline shows it all: the minimap steps aside) */
-  if(!on() || _ov) return;
+  if(!on() || _ov || phone()) return;      /* (never on a phone: the whole board as one layer at its pixel density ran Safari out of memory, Luke 2026-11-29; its bar's strip shows the whole instead) */
   if(window._focusedNodeId && window.exitFocus) window.exitFocus();
   cancelAll();
   var here=current(); if(here) setCur(here);                 // Esc / the toggle come back to this one
@@ -1292,6 +1313,7 @@ function mmAt(cx){ if(!_mmG || !MM) return null; var sv=MM.querySelector('svg'),
   _mmG.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var d=Math.abs(q[0]+q[2]/2-x); if(d<bd){ bd=d; best=q[5]; } }); return best; }
 function mmEsc(v){ return String(v).replace(/[&<>"']/g, function(c){ return '&#'+c.charCodeAt(0)+';'; }); }
 function mmDraw(){
+  if(phone()){ pmmDraw(); if(MM) MM.classList.remove('on'); return; }
   var m=mmMake(), G=mmGeo(), row=mmRow(); _mmG=G;
   if(!MMON){ m.classList.remove('on'); return; }
   if(!G || !row || !on() || _ov || phone()){ m.classList.remove('on'); if(R && !_ov) R.el.classList.toggle('lnv-nomm', !row && !phone()); return; }
@@ -1312,7 +1334,7 @@ function mmDraw(){
   if(R) R.el.classList.toggle('lnv-nomm', hit);
   if(hit){ m.classList.remove('on'); return; }
   m.classList.add('on'); mmBox(); }
-function mmBox(){ _mmR=0; if(!MM) return; if(_ov){ MM.classList.remove('on'); return; } if(!MM.classList.contains('on') || !_mmG){ mmLater(60); return; } var r=MM.querySelector('.mm-v'), v=mmView(); if(!r || !v) return;
+function mmBox(){ _mmR=0; if(phone()){ pmmBox(); return; } if(!MM) return; if(_ov){ MM.classList.remove('on'); return; } if(!MM.classList.contains('on') || !_mmG){ mmLater(60); return; } var r=MM.querySelector('.mm-v'), v=mmView(); if(!r || !v) return;
   var b=_mmG.b, x0=Math.max(v[0], b[0]), y0=Math.max(v[1], b[1]), x1=Math.min(v[0]+v[2], b[2]), y1=Math.min(v[1]+v[3], b[3]);
   r.setAttribute('x', x0.toFixed(0)); r.setAttribute('y', y0.toFixed(0)); r.setAttribute('width', Math.max(0, x1-x0).toFixed(0)); r.setAttribute('height', Math.max(0, y1-y0).toFixed(0));
   var cur=current();      /* the lit card follows the steps */
@@ -1323,6 +1345,31 @@ var _mmT=0; function mmLater(ms){ clearTimeout(_mmT); _mmT=setTimeout(mmDraw, ms
 window.addEventListener('resize', function(){ mmLater(120); });
 if(window.MutationObserver) new MutationObserver(function(){ mmLater(80); }).observe(de, {attributes:true, attributeFilter:['class']});
 window._altoLanesMm=function(){ mmDraw(); return MM; };
+/* the phone's strip (see NAV_CSS): the board's width end to end across the strip; drawn again when the board is, its box moved as the view moves */
+var _pmG=null;
+function pmmDraw(){
+  var el=R && R.pmm; if(!el) return; var G=mmGeo(); _pmG=G; if(!G){ el.innerHTML=''; return; }
+  var x0=G.b[0], W=Math.max(1, G.b[2]-x0), S=stops().ids, cur=current(), f=function(x){ return (1000*(x-x0)/W).toFixed(1); }, s='', hx=null;
+  s+='<svg viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">';
+  (G.us||[]).forEach(function(u){ var a=Math.max(u[0], x0), z=Math.min(u[1], x0+W); if(z>a) s+='<line class="pm-u" style="--uc:'+mmEsc(u[2])+'" x1="'+f(a)+'" x2="'+f(z)+'" y1="16" y2="16"/>'; });
+  s+='<line class="pm-l" x1="0" x2="1000" y1="9" y2="9"/>';
+  G.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var x=f(q[0]+q[2]/2); s+='<line class="pm-t" x1="'+x+'" x2="'+x+'" y1="5" y2="13"/>'; if(q[5]===cur) hx=x; });
+  s+='<rect class="pm-v" x="0" y="1" width="0" height="16" rx="2"/>'+'<line class="pm-h" x1="'+(hx!=null ? hx : -99)+'" x2="'+(hx!=null ? hx : -99)+'" y1="2" y2="16"/>'+'</svg>';
+  el.innerHTML=s; pmmBox(); }
+function pmmBox(){
+  var el=R && R.pmm, G=_pmG; if(!el || !G) return; var v=mmView(), r=el.querySelector('.pm-v'), h=el.querySelector('.pm-h'); if(!v || !r) return;
+  var x0=G.b[0], W=Math.max(1, G.b[2]-x0), a=Math.max(0, (v[0]-x0)/W), z=Math.min(1, (v[0]+v[2]-x0)/W);
+  r.setAttribute('x', (1000*a).toFixed(1)); r.setAttribute('width', (1000*Math.max(.008, z-a)).toFixed(1));
+  var cur=current(); if(h){ var q=G.cards.filter(function(c){ return c[5]===cur; })[0]; var hx=q ? (1000*(q[0]+q[2]/2-x0)/W).toFixed(1) : '-99'; h.setAttribute('x1', hx); h.setAttribute('x2', hx); } }
+function pmmAt(cx){ var el=R && R.pmm, G=_pmG; if(!el || !G) return null; var b=el.getBoundingClientRect(); if(!b.width) return null;
+  var x=G.b[0]+(cx-b.left)/b.width*(G.b[2]-G.b[0]), S=stops().ids, best=null, bd=Infinity;
+  G.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var d=Math.abs(q[0]+q[2]/2-x); if(d<bd){ bd=d; best=q[5]; } }); return best; }
+function pmmWire(el){ if(!el) return; var dn=null, last=null;
+  var go=function(cx){ var id=pmmAt(cx); if(!id || id===last || !on()) return; last=id; if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){} step(id,'rail'); };
+  el.addEventListener('pointerdown', function(e){ if(e.button) return; e.preventDefault(); e.stopPropagation(); dn=e.pointerId; last=null; try{ el.setPointerCapture(e.pointerId); }catch(er){} go(e.clientX); });
+  el.addEventListener('pointermove', function(e){ if(dn===e.pointerId) go(e.clientX); });
+  el.addEventListener('pointerup', function(e){ if(dn===e.pointerId) dn=null; });
+  el.addEventListener('pointercancel', function(){ dn=null; }); }
 
 /* a click is never read as part of a pinch or a drag: none for a moment after one (a second finger's pointerdown, a gesture, a zoom wheel) */
 document.addEventListener('click', function(e){

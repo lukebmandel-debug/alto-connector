@@ -2,10 +2,10 @@
 make a minimap simplified where we usually have them that shows where the user is in the whole thing"). On a computer the bar loses its
 whole-timeline button and a minimap sits where every desktop minimap does (minimap_home.py): just above the bottom-right buttons, as wide
 as they are. It draws the board (cards, main line), lights the event the steps are on, boxes what the window shows, and a click goes to the
-nearest event. A phone keeps its bar as it was (the button, no minimap). WebKit."""
+nearest event. A phone (Luke 2026-11-29) has no toggle and always a simpler minimap: a strip along the top of its bar. WebKit."""
 import pytest
 
-from tests.test_lanes_extend_1125 import _open, site  # noqa: F401  (the fixture)
+from tests.test_lanes_extend_1125 import UA, _open, site  # noqa: F401  (the fixture)
 
 MM = """() => { const m = document.getElementById('ln-mm'), cs = m && getComputedStyle(m), r = m && m.getBoundingClientRect(), ov = document.querySelector('#lanes-nav .lnv-ov');
   const row = window._altoMmRow && window._altoMmRow(), v = m && m.querySelector('.mm-v'), vr = v && v.getBoundingClientRect(), h = m && m.querySelector('.mm-c.h');
@@ -55,12 +55,72 @@ def test_the_whole_timeline_hides_it_and_it_comes_back(site):
     ctx.close()
 
 
-@pytest.mark.parametrize("w,h", [(390, 844), (844, 390)])
-def test_a_phone_keeps_its_bar_and_has_no_minimap(site, w, h):
+PM = """() => { const n = document.getElementById('lanes-nav'), s = n && n.querySelector('.lnv-pmm'), ov = n && n.querySelector('.lnv-ov');
+  const nr = n.getBoundingClientRect(), sr = s.getBoundingClientRect(), v = s.querySelector('.pm-v'), vr = v && v.getBoundingClientRect(), h = s.querySelector('.pm-h'), hr = h && h.getBoundingClientRect();
+  const cards = [...document.querySelectorAll('#world .node .node-card')].map(c => c.getBoundingClientRect()).filter(r => r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth);
+  return {shown: getComputedStyle(s).display !== 'none' && sr.height >= 14, ovShown: !!(ov && getComputedStyle(ov).display !== 'none'), mm: !!(document.getElementById('ln-mm') || {}).classList?.contains('on'),
+    bar: [nr.left, nr.top, nr.right, nr.bottom], strip: [sr.left, sr.top, sr.right, sr.bottom], ticks: s.querySelectorAll('.pm-t').length, units: s.querySelectorAll('.pm-u').length,
+    box: vr && [vr.left, vr.width], lit: hr && hr.left > sr.left - 2, under: cards.filter(r => r.bottom > nr.top - 1 && r.right > nr.left && r.left < nr.right).length,
+    cur: window._altoLanesCurrent && window._altoLanesCurrent(), ov: document.getElementById('canvas').classList.contains('ln-ov'), W: innerWidth, H: innerHeight}; }"""
+
+
+@pytest.mark.parametrize("w,h", [(390, 844), (844, 390), (375, 667)])
+def test_a_phone_has_no_toggle_and_always_a_simple_minimap_in_its_bar(site, w, h):
+    """Luke 2026-11-29: "In mobile, the horizontal timeline minimap toggle breaks the whole thing and causes the site to fail, we don't need the
+    toggle, just always have an even more simplified minimap of timeline near the bottom of the page"."""
     ctx, pg = _open(site, "on", w=w, h=h, phone=True, q="?view=whole")
-    s = pg.evaluate(MM)
-    assert not s["on"] and s["ovShown"], s
-    assert not pg.evaluate("() => { const b = document.querySelector('#lanes-nav .lnv-map'); return !!b && getComputedStyle(b).display !== 'none'; }")   # (no map switch on a phone)
+    s = pg.evaluate(PM)
+    assert s["shown"] and not s["ovShown"] and not s["mm"], s                                      # the strip, no whole-timeline button, no desktop minimap
+    assert s["bar"][0] <= s["strip"][0] and s["strip"][2] <= s["bar"][2] and s["bar"][1] <= s["strip"][1] and s["strip"][3] <= s["bar"][3], s   # inside the bar
+    assert s["strip"][0] >= 20 and s["strip"][2] <= s["W"] - 20 and s["bar"][3] <= s["H"], s       # 20 px from the edges
+    assert s["ticks"] >= 5 and s["units"] >= 2 and s["lit"] and s["box"][1] > 1, s                  # a tick an event, the units, the event the steps are on, the screen's box
+    assert s["under"] == 0, s                                                                       # no card under the bar
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_a_tap_on_the_phone_strip_goes_to_that_event_and_the_box_follows(site):
+    ctx, pg = _open(site, "on", w=390, h=844, phone=True, q="?view=whole")
+    a = pg.evaluate(PM)
+    pg.touchscreen.tap(a["strip"][2] - 6, (a["strip"][1] + a["strip"][3]) / 2)                     # the end of the strip: the last events
+    pg.wait_for_timeout(2200)
+    b = pg.evaluate(PM)
+    assert b["cur"] != a["cur"] and b["box"][0] > a["box"][0] + 20, (a, b)
+    pg.touchscreen.tap(a["strip"][0] + 4, (a["strip"][1] + a["strip"][3]) / 2)                     # and back to the start
+    pg.wait_for_timeout(2200)
+    c = pg.evaluate(PM)
+    assert c["cur"] == a["cur"] and c["box"][0] < b["box"][0] - 20, (a, b, c)
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_nothing_reaches_the_whole_board_zoom_on_a_phone(site):
+    """The crash: the zoom-out drew the whole board as one layer at the phone's pixel density. No path starts it on a phone (the bar had the
+    only button; the page's own call is refused too), and the bar's steps still work."""
+    ctx, pg = _open(site, "on", w=844, h=390, phone=True, q="?view=whole")
+    a = pg.evaluate(PM)
+    pg.evaluate("() => window._altoLanesZoom.whole()")
+    pg.wait_for_timeout(1200)
+    s = pg.evaluate(PM)
+    assert not s["ov"] and pg.evaluate("window._altoLanesZoom.s()") == 1, s
+    pg.tap("#lanes-nav .lnv-next")
+    pg.wait_for_timeout(1800)
+    assert pg.evaluate(PM)["cur"] != a["cur"]
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+@pytest.mark.parametrize("style", ["retro", "holo"])
+def test_the_phone_strip_in_retro_and_holo(site, style):
+    b, base = site
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, user_agent=UA, device_scale_factor=2)
+    ctx.add_init_script("localStorage.setItem('alto-hl-lanes-children-style', '%s')" % style)
+    pg = ctx.new_page()
+    pg.goto(f"{base}/on.html?view=whole", wait_until="load")
+    pg.wait_for_timeout(3500)
+    s = pg.evaluate(PM)
+    assert pg.evaluate("document.documentElement.classList.contains('alto-%s')" % style)
+    assert s["shown"] and not s["ovShown"] and s["ticks"] >= 5 and s["under"] == 0, s
     ctx.close()
 
 
@@ -97,24 +157,5 @@ def test_each_unit_has_its_band_divider_and_numeral_on_the_map(site):
     assert u["units"] >= 2 and u["bands"] == u["units"] and u["divs"] == u["units"] - 1 and len(u["n"]) == u["units"], u
     xs = [q["x"] for q in u["n"]]
     assert xs == sorted(xs) and all(q["in"] and q["t"] for q in u["n"]) and len({q["c"] for q in u["n"]}) > 1, u   # in order, inside the map, each its unit's colour
-    assert not pg._errs, pg._errs
-    ctx.close()
-
-
-def test_a_phone_bar_button_opens_the_whole_view_only_and_prev_next_come_back(site):
-    """Luke 2026-11-27: "the back to events button on the left of the middle toggle isn't useful": a phone's button opens the whole
-    timeline and keeps its name (no "Back to the events"); ‹ › (or Esc, a tap) come back."""
-    ctx, pg = _open(site, "on", w=390, h=844, phone=True, q="?view=whole")
-    b = "#lanes-nav .lnv-ov"
-    lab = pg.get_attribute(b, "aria-label")
-    pg.click(b)
-    pg.wait_for_timeout(1200)
-    assert pg.evaluate("window._altoLanesZoom.s()") < 1 and pg.get_attribute(b, "aria-label") == lab and "Back" not in lab
-    pg.click(b)                                                                                    # pressed again: still the whole view
-    pg.wait_for_timeout(900)
-    assert pg.evaluate("window._altoLanesZoom.s()") < 1
-    pg.click("#lanes-nav .lnv-next")                                                               # › : back to the events
-    pg.wait_for_timeout(1400)
-    assert pg.evaluate("window._altoLanesZoom.s()") == 1
     assert not pg._errs, pg._errs
     ctx.close()
