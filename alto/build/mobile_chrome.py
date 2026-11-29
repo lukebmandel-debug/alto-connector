@@ -11,7 +11,7 @@ MSEARCH_PANEL_GLUE = """
 (function(){
   if(window._altoMspBound) return; window._altoMspBound=1;
   var root=document.documentElement;
-  if(!root.classList.contains('mobile')) return;
+  function phone(){ return root.classList.contains('mobile') || root.classList.contains('phone-whole'); }   // (a horizontal timeline, System and the like are seen whole on a phone: phone-whole, not mobile)
   function build(){
     if(document.getElementById('search-toggle')) return;
     var tab=document.createElement('button');
@@ -118,15 +118,20 @@ MSEARCH_PANEL_GLUE = """
         isOpen:function(){ return p.classList.contains('open'); }, closeFn:function(){ open(false); }});
     })();
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', build); else build();
+  function start(){
+    if(phone()){ build(); return; }
+    var mo = new MutationObserver(function(){ if(phone()){ mo.disconnect(); build(); } });
+    mo.observe(root, {attributes:true, attributeFilter:['class']});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();"""
 
 MSEARCH_PANEL_CSS = (
     # The pill gives way to the tile on a detail page.
-    "\n  html.mobile.detail-open #m-search, html.mobile.detail-open #m-search-results{display:none !important;}"
-    "\n  html:not(.mobile) #search-toggle, html:not(.mobile) #msp{display:none !important;}"
+    "\n  html:is(.mobile,.phone-whole).detail-open #m-search, html:is(.mobile,.phone-whole).detail-open #m-search-results{display:none !important;}"
+    "\n  html:not(.mobile):not(.phone-whole) #search-toggle, html:not(.mobile):not(.phone-whole) #msp{display:none !important;}"
     # The tile: the INFO tile's twin, at INFO's height (above the back tile).
-    "\n  html.mobile #search-toggle{display:none;position:fixed;left:0;"
+    "\n  html:is(.mobile,.phone-whole) #search-toggle{display:none;position:fixed;left:0;"
     "bottom:calc(66px + env(safe-area-inset-bottom, 0px));z-index:295;"
     "width:38px;height:49px;box-sizing:border-box;padding:10px 0;"
     "flex-direction:column;align-items:center;justify-content:center;gap:4px;"
@@ -137,39 +142,39 @@ MSEARCH_PANEL_CSS = (
     "color:var(--text);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;"
     "font-family:-apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;"
     "-webkit-tap-highlight-color:transparent;transition:opacity .15s;}"
-    "\n  html.mobile.detail-open #search-toggle{display:flex;}"
-    "\n  html.mobile #search-toggle:active{opacity:.6;}"
+    "\n  html:is(.mobile,.phone-whole).detail-open #search-toggle{display:flex;}"
+    "\n  html:is(.mobile,.phone-whole) #search-toggle:active{opacity:.6;}"
     # The panel: full page, in from the left, like INFO.
-    "\n  html.mobile #msp{position:fixed;inset:0;z-index:401;display:flex;flex-direction:column;"
+    "\n  html:is(.mobile,.phone-whole) #msp{position:fixed;inset:0;z-index:401;display:flex;flex-direction:column;"
     "overflow:hidden;background:linear-gradient(var(--panel-glass-bg),var(--panel-glass-bg)), var(--nav-bg);"
     "-webkit-backdrop-filter:blur(24px) saturate(185%);backdrop-filter:blur(24px) saturate(185%);"
     "transform:translateX(-100%);pointer-events:none;"
     "transition:transform .22s cubic-bezier(.4,0,.2,1);}"
-    "\n  html.mobile #msp.open{transform:none;pointer-events:auto;}"
-    "\n  html.mobile #msp-head{display:flex;align-items:center;justify-content:space-between;"
+    "\n  html:is(.mobile,.phone-whole) #msp.open{transform:none;pointer-events:auto;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-head{display:flex;align-items:center;justify-content:space-between;"
     "padding:16px 16px 12px;border-bottom:1px solid var(--header-hairline, var(--border));flex-shrink:0;}"
-    "\n  html.mobile #msp-label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;"
+    "\n  html:is(.mobile,.phone-whole) #msp-label{font-size:12px;letter-spacing:.14em;text-transform:uppercase;"
     "color:var(--muted);font-family:-apple-system,BlinkMacSystemFont,sans-serif;}"
-    "\n  html.mobile #msp-close{width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:14px;"
+    "\n  html:is(.mobile,.phone-whole) #msp-close{width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:14px;"
     "display:flex;align-items:center;justify-content:center;color:var(--text);"
     "background:var(--card-glass-bg);border:1px solid var(--card-glass-border);}"
-    "\n  html.mobile #msp-field{padding:14px 16px 6px;flex-shrink:0;}"
-    "\n  html.mobile #msp-input{width:100%;box-sizing:border-box;height:44px;padding:0 16px;"
+    "\n  html:is(.mobile,.phone-whole) #msp-field{padding:14px 16px 6px;flex-shrink:0;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-input{width:100%;box-sizing:border-box;height:44px;padding:0 16px;"
     "border-radius:22px;outline:none;font-size:16px;color:var(--text);"
     "font-family:Georgia,'Times New Roman',serif;"
     "background:var(--card-glass-bg);border:1px solid var(--card-glass-border);}"
-    "\n  html.mobile #msp-input::placeholder{color:var(--muted);}"
-    "\n  html.mobile #msp-results{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;"
+    "\n  html:is(.mobile,.phone-whole) #msp-input::placeholder{color:var(--muted);}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;"
     "overscroll-behavior:contain;padding:4px 0 40px;}"
-    "\n  html.mobile #msp-results .msp-h{font-size:10px;letter-spacing:.16em;text-transform:uppercase;"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .msp-h{font-size:10px;letter-spacing:.16em;text-transform:uppercase;"
     "color:var(--muted);padding:14px 18px 4px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;}"
-    "\n  html.mobile #msp-results mark{background:color-mix(in srgb, var(--accent) 28%, transparent);color:inherit;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results mark{background:color-mix(in srgb, var(--accent) 28%, transparent);color:inherit;}"
     "\n  html.msp-open, html.msp-open body{overflow:hidden !important;overscroll-behavior:none;}"
-    "\n  html.mobile #msp-results .search-result{display:block;width:100%;text-align:left;"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .search-result{display:block;width:100%;text-align:left;"
     "background:transparent;border:none;padding:12px 18px;cursor:pointer;"
     "font-family:Georgia,'Times New Roman',serif;color:var(--text);-webkit-tap-highlight-color:transparent;}"
-    "\n  html.mobile #msp-results .sr-kind{display:block;}"
-    "\n  html.mobile #msp-results .sr-title{font-size:15px;display:block;}"
-    "\n  html.mobile #msp-results .sr-snip{font-size:12.5px;display:block;white-space:normal;overflow-wrap:anywhere;}"
-    "\n  html.mobile #msp-results .search-empty{padding:16px 18px;color:var(--muted);}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .sr-kind{display:block;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .sr-title{font-size:15px;display:block;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .sr-snip{font-size:12.5px;display:block;white-space:normal;overflow-wrap:anywhere;}"
+    "\n  html:is(.mobile,.phone-whole) #msp-results .search-empty{padding:16px 18px;color:var(--muted);}"
     "\n  html.printing #search-toggle, html.printing #msp{display:none !important;}")
