@@ -66,8 +66,8 @@ P.detail-open #hl-mode-btn X{bottom:calc(70px + env(safe-area-inset-bottom,0px))
 P.detail-open #pmin-find X{display:none !important;}
 /* a detail page's own FIND (the engine's tab on the left edge, a third of the way up: it sat on the first letters of the text, always; sim1111h) joins the other two:
    the bottom-left corner, 14 pt in, NOTES' mirror, and it fades with them while the page is read */
-html.pmin.mobile.detail-open #search-toggle X{left:14px !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;border-left:1px solid var(--border) !important;border-radius:6px !important;}
-html.pmin.mobile.detail-open:is(.alto-retro,.alto-holo) #search-toggle X{border-radius:0 !important;}
+P.detail-open #search-toggle X{left:14px !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;border-left:1px solid var(--border) !important;border-radius:6px !important;}
+P.detail-open:is(.alto-retro,.alto-holo) #search-toggle X{border-radius:0 !important;}
 html.pmin.mobile.detail-open #alto-back-prev X{max-width:calc(100vw - 140px) !important;}   /* (the pill between them: clear of FIND and of NOTES) */
 /* the horizontal timeline's step bar: low between the corners */
 /* (centred between the corner tiles, 70 px each side, and the island's insets; at most 360 px, so on its side it is a bar, not a 734 px rail) */
