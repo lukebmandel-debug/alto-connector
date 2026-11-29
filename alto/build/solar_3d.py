@@ -58,6 +58,10 @@ SOLAR3D_CSS = r"""
   #sk3d,#sk3d-l{display:none;}
   html.sk-3d:not(.mobile) #sk3d{display:block;position:fixed;z-index:1;cursor:grab;touch-action:none;}
   html.sk-3d:not(.mobile) #sk3d.drag{cursor:grabbing;}
+  /* On a phone the sun's glow runs to the screen's edge, but the runway above and below it (what Safari shows under its bars) is plain space: the scene fades
+     out at the top and the foot, and beside the island in landscape, into the sky behind it, so the bands read as one with the screen (mobile 1129 item 5) */
+  html.sk-3d.phone-whole #sk3d{-webkit-mask-image:linear-gradient(#0000 18px,#000 70px calc(100% - 70px),#0000 calc(100% - 18px)),linear-gradient(90deg,#0000 calc(var(--sh-left,0px) + min(var(--sh-left,0px),24px)),#000 calc(var(--sh-left,0px) + min(var(--sh-left,0px),70px)) calc(100% - var(--sh-right,0px) - min(var(--sh-right,0px),70px)),#0000 calc(100% - var(--sh-right,0px) - min(var(--sh-right,0px),24px)));
+    -webkit-mask-composite:source-in;mask-image:linear-gradient(#0000 18px,#000 70px calc(100% - 70px),#0000 calc(100% - 18px)),linear-gradient(90deg,#0000 calc(var(--sh-left,0px) + min(var(--sh-left,0px),24px)),#000 calc(var(--sh-left,0px) + min(var(--sh-left,0px),70px)) calc(100% - var(--sh-right,0px) - min(var(--sh-right,0px),70px)),#0000 calc(100% - var(--sh-right,0px) - min(var(--sh-right,0px),24px)));mask-composite:intersect;}
   html.sk-3d:not(.mobile) #sk3d-l{display:block;position:fixed;z-index:2;pointer-events:none;overflow:hidden;}
   html.sk-3d:not(.mobile) #world{pointer-events:none;position:relative;z-index:3;}   /* (the enlarged disc, the one body left showing, over the scene) */
   html.sk-3d:not(.mobile) #world>*:not(.node),html.sk-3d:not(.mobile) #world>.node:not(.focused):not(.sol-closing){visibility:hidden !important;}
