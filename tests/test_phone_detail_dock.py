@@ -41,7 +41,8 @@ def test_on_its_side_nothing_changes(rig, fmt):
 
 
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])
-def test_the_row_does_not_fade_away_while_the_page_is_read(rig, fmt):
+def test_the_band_fades_with_the_tiles_so_no_empty_bar_is_left(rig, fmt):
     pg = rig.detail(fmt, "p390")
     pg.evaluate("document.documentElement.classList.add('pmin-idle')"); pg.wait_for_timeout(900)
-    assert pg.evaluate("['hl-mode-btn','notes-toggle'].map(i => +getComputedStyle(document.getElementById(i)).opacity)") == [1, 1]
+    r = pg.evaluate("[+getComputedStyle(document.documentElement, '::after').opacity].concat(['hl-mode-btn','notes-toggle'].map(i => +getComputedStyle(document.getElementById(i)).opacity))")
+    assert all(0 < v <= .02 for v in r), r                       # the tiles rest unseen but not hidden (sim1111h), and so does the band
