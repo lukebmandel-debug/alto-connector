@@ -369,8 +369,8 @@ def test_system_3d_scene_fades_into_the_sky_at_the_screen_edges():
 
 
 # mobile 1129 item 5b: the page's ground runs on through the runway under Safari's bars (the same seam measure as above)
-@pytest.mark.parametrize("page,query", [("city", ""), ("city", "style=retro"), ("city", "style=holo")], ids=[f"{p}-{q or 'classic'}" for p, q in [("city", ""), ("city", "style=retro"), ("city", "style=holo")]])
-def test_runway_continues_the_ground_city(site, page, query):
+@pytest.mark.parametrize("page,query", [(pg, q) for pg in ("city", "blueprint") for q in ("", "style=retro", "style=holo")], ids=[f"{pg}-{q or 'classic'}" for pg in ("city", "blueprint") for q in ("", "style=retro", "style=holo")])
+def test_runway_continues_the_ground_city_and_blueprint(site, page, query):
     import io
     from PIL import Image
     until = SETTLED + " && document.documentElement.classList.contains('sh')" + (" && document.documentElement.classList.contains('alto-%s')" % query.split("style=")[1] if "style=" in query else "")

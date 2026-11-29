@@ -183,6 +183,10 @@ html.mobile #bldg-root .bl-tabs{gap:2px;}html.mobile #bldg-root .bl-tab{height:4
 #bldg-root .bl-info ul{margin:6px 0 8px;padding:0;}
 #bldg-root .bl-go{font:inherit;font-size:13px;height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--bl-accent);background:var(--bl-accent);color:#fff;cursor:pointer;}
 #bldg-root .bl-note{font-size:12px;color:var(--bl-muted);margin-top:6px;}
+/* On a phone the runway under the screen (what Safari shows under its toolbar) carries the plan's foot on: the root casts its own paper 140px down (a shadow takes no
+   room, so nothing moves), in the credit row's colour where there is one (mobile 1129 item 5b) */
+html.rw #bldg-root{box-shadow:0 140px 0 0 var(--bl-paper);}
+html.rw #bldg-root:has(.bl-foot){box-shadow:0 140px 0 0 var(--bl-panel);}
 #bldg-root .bl-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:14px;color:var(--bl-muted);pointer-events:none;}
 #bldg-root .bl-foot{left:0;right:0;bottom:0;z-index:3;text-align:center;font-size:10px;line-height:12px;color:var(--bl-muted);padding:3px 10px 4px;background:var(--bl-panel);overflow:hidden;max-height:28px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;cursor:pointer;}
 #bldg-root .bl-foot:hover{color:var(--bl-text);}
