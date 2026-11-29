@@ -152,7 +152,7 @@ function gev(type, scale, x, y){
 
 /* ── the vertical timeline / outline: the board fitted to the phone, scaled by two fingers ── */
 /* the board's own zoom (CSS zoom, not a transform: WebKit keeps a transformed board's full-size scroll extent) */
-var OV={s:1, w:0}, ovA=0;
+var OV={s:1, w:0, back:0}, ovA=0;
 function world(){ return document.getElementById('world'); }
 /* the fitted board keeps EDGE pt clear on each side as well (the world is centred in the canvas): the unit frames and their title chips sit at 20-29 world px, ~5-7 pt at this scale, which is a card hugging the screen edge (Sim 1111g S4; Luke: cards never near the page edge) */
 var EDGE=8;
@@ -173,15 +173,21 @@ function ovAnim(s1, x, y, done){
     ovSet(Math.exp(Math.log(s0)+(Math.log(s1)-Math.log(s0))*e), x, y);
     if(k<1) ovA=requestAnimationFrame(fr); else if(done) done(); })(t0);
 }
-/* a tap on a card while the board is small: back to full size round it, then the desktop's own click */
+/* a tap on a card enlarges it (Luke 2026-11-29: "in outline whole view mobile there doesn't seem to be a way to enlarge nodes"): the board comes back to full size round the card
+   if it is small, then the desktop's own enlargement (enterFocus: the card grows and shows its words); a tap on the enlarged card opens its page (the desktop's click), a tap
+   on the empty board puts it back, and the board returns to the size it had */
+function backFit(){ var b=OV.back; OV.back=0; if(b && b<.999 && on() && !detail()) ovAnim(b); }
 document.addEventListener('click', function(e){
-  if(!on() || fmt()!=='tl' || OV.s>=.999 || e._alto) return;
-  var n=e.target.closest && e.target.closest('#world .node'); if(!n) return;
+  if(!on() || fmt()!=='tl' || e._alto || typeof window.enterFocus!=='function') return;
+  var n=e.target.closest && e.target.closest('#world .node'); if(!n || (e.target.closest('button,a,.ph-hover'))) return;
+  var id=n.id.slice(5); if(window._focusedNodeId===id) return;              /* the enlarged card: its own click opens the page */
   e.preventDefault(); e.stopImmediatePropagation();
-  var r=n.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2, card=n.querySelector('.node-card')||n;
+  if(!window._altoPhoneXf && cv()){ window._altoPhoneXf=1; new MutationObserver(function(){ if(!cv().classList.contains('focus-mode')) backFit(); }).observe(cv(), {attributes:true, attributeFilter:['class']}); }   /* (the engine leaves focus by its own function: its canvas class is what tells)*/
+  var r=n.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
+  if(OV.s>=.999){ window.enterFocus(id); return; }
+  if(!OV.back) OV.back=OV.s;
   ovAnim(1, x, y, function(){ var c=cv(), rr=n.getBoundingClientRect(), cr=c.getBoundingClientRect();
-    c.scrollLeft+=rr.left+rr.width/2-(cr.left+cr.width/2); c.scrollTop+=rr.top+rr.height/2-(cr.top+cr.height/2);
-    var ev=new MouseEvent('click', {bubbles:true, cancelable:true, clientX:x, clientY:y}); ev._alto=1; card.dispatchEvent(ev); });
+    c.scrollLeft+=rr.left+rr.width/2-(cr.left+cr.width/2); c.scrollTop+=rr.top+rr.height/2-(cr.top+cr.height/2); window.enterFocus(id); });
 }, true);
 
 /* ── touches on the board ── */
