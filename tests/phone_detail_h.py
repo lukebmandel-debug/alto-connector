@@ -19,10 +19,13 @@ def boards():
 
 
 class Rig:
+    def __init__(self, extra=None):
+        self.extra = extra or {}
+
     def __enter__(self):
         if pw is None:
             import pytest; pytest.skip("no Playwright")
-        self.srv = pm.serve(boards(), {}, {})
+        self.srv = pm.serve({**boards(), **self.extra}, {}, {})
         self.p = pw.sync_playwright().start()
         try:
             self.b = self.p.webkit.launch()
