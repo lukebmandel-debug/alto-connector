@@ -181,13 +181,12 @@ def test_lanes_on_its_side_the_board_and_its_lines_run_under_the_island(site):
         z = await pg.evaluate(LANES)
         await pg.evaluate("document.getElementById('canvas').scrollLeft=0")
         await pg.wait_for_timeout(300)
-        await pg.evaluate("[...document.querySelectorAll('#lanes-nav button')].find(e=>/whole timeline/i.test(e.title||'')).click()")
-        await pg.wait_for_timeout(1300)
-        o = await pg.evaluate(LANES)
+        o = await pg.evaluate("() => { const b = [...document.querySelectorAll('#lanes-nav button')].find(e => /whole timeline/i.test(e.title || '')), s = document.querySelector('#lanes-nav .lnv-pmm').getBoundingClientRect();"
+                              " return {btn: !!(b && getComputedStyle(b).display !== 'none'), strip: [s.left, s.right, s.height]}; }")
         return a, z, o
     a, z, o = _run(site, fn, "/lanes.html", wait=3000)
     assert "alto-lanes" in a["cls"] and "sh-landscape" in a["cls"] and "phone-whole" in a["cls"], a["cls"]
-    print("R4 open", {k: a[k] for k in ("canvas", "world", "slab", "bl", "br", "nav")}, "end", {k: z[k] for k in ("world", "slab", "sl", "max")}, "whole", o["world"])
+    print("R4 open", {k: a[k] for k in ("canvas", "world", "slab", "bl", "br", "nav")}, "end", {k: z[k] for k in ("world", "slab", "sl", "max")}, "bar", o)
     for d in (a, z):
         assert d["canvas"][0] <= .5 and d["canvas"][2] >= W - .5, f"the canvas is cut off at the island's insets: {d['canvas']}"
         assert d["slab"][0] <= .5 and d["slab"][2] >= W - .5, f"the board's own ground (the slab) runs from edge to edge: {d['slab']}"
@@ -207,8 +206,8 @@ def test_lanes_on_its_side_the_board_and_its_lines_run_under_the_island(site):
     for yy in (60, H // 2, H - 20):                # and the ground beside it is one ground
         for xa, xb in ((56, 68), (806, 818)):
             assert _d(im.getpixel((xa, yy)), im.getpixel((xb, yy))) <= 6, f"y={yy}: a step in the ground at x={xa}/{xb}"
-    # zoomed out to the whole timeline: fitted between the insets, 30 px clear of them
-    assert o["sky"] and o["world"][0] >= ISL + 29 and o["world"][2] <= W - ISL - 29, f"the whole timeline is fitted between the insets: {o['world']}"
+    # no whole-timeline button on a phone (Luke 2026-11-29: its zoom-out took the site down); the bar's minimap strip shows the whole, clear of the island
+    assert not o["btn"] and o["strip"][2] >= 14 and o["strip"][0] >= ISL and o["strip"][1] <= W - ISL, o
 
 
 # ── R1: Holo dark on one of its own backgrounds, a swipe on its side ──
