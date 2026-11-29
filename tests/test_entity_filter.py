@@ -127,7 +127,7 @@ def test_mobile_search_sits_in_the_top_row_and_stays_put():
 
 def test_mobile_detail_pages_search_from_a_side_panel_not_the_pill():
     html, _ = _build()
-    assert "html.mobile.detail-open #m-search" in html          # pill hidden there
+    assert "html:is(.mobile,.phone-whole).detail-open #m-search" in html          # pill hidden there
     assert "html.mobile.detail-open #search-toggle{display:flex;}" in html
     assert "bottom:calc(66px + env(safe-area-inset-bottom, 0px));z-index:295" in html
     assert "window._mSearchNavigate=navigate" in html            # reuses the pill's navigation
