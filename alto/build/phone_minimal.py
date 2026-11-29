@@ -280,8 +280,9 @@ BAR@@::after{content:'' !important;position:absolute !important;left:var(--nb-hl
 html.pmin.alto-retro,html.pmin.alto-holo{--nb-hl:12px;}
 /* a detail page starts under the 52 pt header; "Back to" sits above the pill (its height, 44 or 52, is --nb-h) and never over it */
 html.pmin.mobile:not(.phone-whole).detail-open #detail-page@@{top:calc(52px + env(safe-area-inset-top,0px)) !important;}
-/* MARK and NOTES float at the right edge over the page (x 331-376 of 390): the text keeps clear of them instead of running under (2026-11-13, Classic detail page) */
-html.pmin.mobile:not(.phone-whole).detail-open #detail-content@@{padding-right:calc(var(--pm-tools,52px) + 6px) !important;box-sizing:border-box !important;}
+/* (the tiles now stand in the foot row, so the column no longer leaves room for them at the right: 20 pt each side, Luke 2026-11-29 "a bit more wide") */
+html.pmin.mobile:not(.phone-whole).detail-open #detail-content@@{padding-right:0 !important;box-sizing:border-box !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open #detail-page@@{padding-left:20px !important;padding-right:20px !important;}
 /* with "Back to Overview" showing (it is in #app, not a sibling of the page, so :has), the page's text starts 48 pt under that pill as it does under the header without it */
 html.pmin.mobile:not(.phone-whole).detail-open:has(#back-to-overview-bar.visible) #detail-page@@{padding-top:90px !important;}
 html.pmin.mobile:not(.phone-whole) #summary-wrap@@{top:calc(52px + env(safe-area-inset-top,0px)) !important;}
