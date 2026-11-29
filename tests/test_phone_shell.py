@@ -358,3 +358,11 @@ def test_landscape_island_bands_and_runway_continue_the_ground(site, page, query
         if max(abs(a[i] - b[i]) for i in range(3)) > 14:
             bad.append((name, a, b))
     assert not bad, (page, query, bad)
+
+
+def test_system_3d_scene_fades_into_the_sky_at_the_screen_edges():
+    """1.9.342 let the System's 3D canvas show on phones; its sun glow ran to the screen edge while the runway under the bars is plain space (a step of ~74
+    at the top, ~136 at the foot). The canvas now fades out at top, foot and beside the island (mobile 1129 item 5; the seam tests above measure it)."""
+    from alto.build import solar_3d
+    css = solar_3d.SOLAR3D_CSS
+    assert "html.sk-3d.phone-whole #sk3d{-webkit-mask-image" in css and "mask-composite:intersect" in css
