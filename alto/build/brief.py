@@ -543,6 +543,11 @@ class Brief:
     # Lanes mode: box tags, [{id, label, glyph?, on?, at?, node?, side?}] — plain labelled boxes
     # on the board (on a line, or on the time axis) that are not nodes: no page, no step, no click.
     box_tags: list[dict] = field(default_factory=list)
+    # Lanes mode: how the camera moves (Luke 2026-11-30, "Remember the current way of doing things in case i want to revert back").
+    # "locked" (the default, "" too): no zoom of the board, a zoom gesture enlarges the card nearest the pointer as the outline
+    # does; up and down stays on the spine unless a nested branch is open, and then only within it. "free": the way it was
+    # before 2026-11-30 (pinch / ctrl + scroll zoom the board, the whole-timeline view, up and down as far as the lanes go).
+    lanes_nav: str = ""
     # Memory Palace mode (palace.py): the city — {place, area?, bbox, districts:
     # [{unit, name, bounds}], majors, landmarks, scale, data_z (the fetched map
     # and its lots, packed; set_up_palace writes it)}.

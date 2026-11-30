@@ -684,6 +684,8 @@ def lanes_payload(b, nodes) -> dict:
          "flashbacks": [{"id": fb["id"], "label": fb.get("label") or ""} for fb in b.flashbacks or []],
          "tf": [norm_flag(f) for f in b.time_flags or []],
          "bt": [norm_box(t) for t in b.box_tags or []]}
+    if str(getattr(b, "lanes_nav", "") or "").strip().lower() == "free":
+        L["nav"] = "free"                   # (the camera as it was before 2026-11-30: lanes_nav.py LOCK)
     outl = _nest_outlines(nodes, by) if any("p" in e for e in ev.values()) else {}
     if outl:
         L["out"] = outl                     # (only a timeline with nested events carries it)

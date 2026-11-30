@@ -1,0 +1,295 @@
+"""The horizontal timeline, locked (Luke 2026-11-30: "please eliminate zooming in and out in horizontal timeline, making it function like an
+outline where zooming in enlarges the closest node to the cursor. At the same time, lock the perspective of the timeline to the timeline
+centered, getting rid of the ability to scroll up and down unless nested branches/outlines are open. When they are open, I want scrolling to be
+locked into that branch/outline. Remember the current way of doing things in case i want to revert back afterwards").
+
+Locked (the default): a pinch / ctrl + scroll / Safari's and a phone's gesture never scales the board; in, it enlarges the card nearest the
+pointer (the engine's enterFocus, as the outline does); out lets it go. Up and down stays put with nothing open; with a nested branch open it
+moves, but only within that branch. The brief's lanes_nav "free" (set_lines nav='free') is the old way: the pinch zooms the board. WebKit."""
+import copy
+import json
+
+import pytest
+
+from tests.test_lanes_extend_1125 import UA, _nested, _page, _tall, pm, pw  # noqa: F401
+
+ST = """() => { const c = document.getElementById('canvas'), w = document.getElementById('world');
+  return {nav: window._altoLanesCam, s: window._altoLanesZoom ? window._altoLanesZoom.s() : null, ov: c.classList.contains('ln-ov'),
+    k: w.getBoundingClientRect().width / w.offsetWidth, top: c.scrollTop, left: c.scrollLeft, mt: c.scrollHeight - c.clientHeight,
+    focused: window._focusedNodeId || null, cur: window._altoLanesCurrent && window._altoLanesCurrent()}; }"""
+
+# a card, and a point just beyond its right edge (empty board: nearest to it, under nothing)
+NEAR = """() => { const c = document.getElementById('canvas').getBoundingClientRect();
+  const ns = [...document.querySelectorAll('#world .node')].filter(n => getComputedStyle(n).display !== 'none' && !n.classList.contains('ln-kid-shut'))
+    .map(n => [n.id.slice(5), n.querySelector('.node-card').getBoundingClientRect()]).filter(([i, r]) => r.width && r.left > c.left + 40 && r.right < c.right - 80 && r.top > c.top + 40 && r.bottom < c.bottom - 120);
+  const all = [...document.querySelectorAll('#world .node')].filter(n => getComputedStyle(n).display !== 'none' && !n.classList.contains('ln-kid-shut'))
+    .map(n => [n.id.slice(5), n.querySelector('.node-card').getBoundingClientRect()]).filter(([i, r]) => r.width);
+  const dist = (r, x, y) => Math.hypot(x < r.left ? r.left - x : x > r.right ? x - r.right : 0, y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0);
+  for (const [id, r] of ns) for (const [x, y] of [[r.right + 10, r.top + r.height / 2], [r.left - 10, r.top + r.height / 2], [r.left + r.width / 2, r.bottom + 10], [r.left + r.width / 2, r.top - 10]]) {
+    const e = document.elementFromPoint(x, y); if (!e || e.closest('.node')) continue;
+    if (all.every(([j, q]) => j === id || dist(q, x, y) > 40)) return {id, x, y}; }       // clearly nearest to this card, on no card
+  return null; }"""
+
+WHEEL = """([x, y, dy, ctrl]) => { const t = document.elementFromPoint(x, y) || document.body;
+  t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, deltaY: dy, deltaMode: 0, ctrlKey: ctrl})); }"""
+
+GEST = """([x, y, s]) => { const g = (type, sc) => { const t = document.elementFromPoint(x, y) || document.body, e = new Event(type, {bubbles: true, cancelable: true});
+    [['scale', sc], ['rotation', 0], ['clientX', x], ['clientY', y], ['pageX', x], ['pageY', y]].forEach(p => Object.defineProperty(e, p[0], {value: p[1]})); t.dispatchEvent(e); };
+  g('gesturestart', 1); g('gesturechange', (1 + s) / 2); g('gesturechange', s); g('gestureend', s); }"""
+
+
+def _free(d):
+    d = copy.deepcopy(d)
+    d["brief"]["lanes_nav"] = "free"
+    return d
+
+
+@pytest.fixture(scope="module")
+def site():
+    if pw is None:
+        pytest.skip("no Playwright")
+    s = pm.serve({"on": _page(_nested(True)), "plain": _page(_nested(False)), "tall": _page(_tall()),
+                  "free": _page(_free(_nested(False))), "tallfree": _page(_free(_tall()))}, {}, {})
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no WebKit: {e}")
+        yield b, f"http://127.0.0.1:{s.server_address[1]}"
+        b.close()
+    s.shutdown()
+
+
+def _open(site, name, w=1440, h=900, phone=False, q=""):
+    b, base = site
+    kw = dict(viewport={"width": w, "height": h})
+    if phone:
+        kw.update(is_mobile=True, has_touch=True, user_agent=UA, device_scale_factor=2)
+    ctx = b.new_context(**kw)
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(f"{base}/{name}.html{q}", wait_until="load")
+    pg.wait_for_timeout(3000)
+    pg._errs = errs
+    return ctx, pg
+
+
+def test_the_page_says_locked_by_default_and_free_when_the_brief_asks():
+    from alto.build.lanes import lanes_payload
+    from alto.build.builder import load_brief
+    b, nodes, _ = load_brief(copy.deepcopy(_nested(False)))
+    assert "nav" not in lanes_payload(b, nodes)
+    b, nodes, _ = load_brief(_free(_nested(False)))
+    assert lanes_payload(b, nodes)["nav"] == "free"
+
+
+@pytest.mark.parametrize("name", ["plain", "on"])
+def test_a_ctrl_scroll_pinch_enlarges_the_card_nearest_the_pointer_and_never_scales_the_board(site, name):
+    ctx, pg = _open(site, name)
+    a = pg.evaluate(ST)
+    assert a["nav"] == "locked" and a["s"] == 1 and not a["focused"], a
+    t = pg.evaluate(NEAR)
+    assert t, "a card with empty board beside it"
+    for _ in range(4):
+        pg.evaluate(WHEEL, [t["x"], t["y"], -12, True])
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(1200)
+    b = pg.evaluate(ST)
+    assert b["focused"] == t["id"], (t, b)                                     # the nearest card, though the pointer is on no card
+    assert b["s"] == 1 and not b["ov"] and abs(b["k"] - a["k"]) < 1e-3, (a, b)   # the board itself never scaled
+    pg.wait_for_timeout(700)
+    for _ in range(4):
+        pg.evaluate(WHEEL, [t["x"], t["y"], 12, True])
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(1200)
+    c = pg.evaluate(ST)
+    assert not c["focused"] and c["s"] == 1 and not c["ov"], c                 # the same gesture out lets it go
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+@pytest.mark.parametrize("phone", [False, True])
+def test_a_pinch_gesture_enlarges_then_lets_go(site, phone):
+    """Safari's trackpad pinch and a phone's two fingers (phone.py turns them into the same gesture events)."""
+    ctx, pg = _open(site, "plain", *((844, 390) if phone else (1440, 900)), phone=phone, q="?view=whole" if phone else "")
+    t = pg.evaluate(NEAR) or pg.evaluate("""() => { const n = [...document.querySelectorAll('#world .node')].find(n => { const r = n.querySelector('.node-card').getBoundingClientRect();
+        return r.width && r.left > 0 && r.right < innerWidth && r.top > 0 && r.bottom < innerHeight; }); const r = n.querySelector('.node-card').getBoundingClientRect();
+        return {id: n.id.slice(5), x: r.left + r.width / 2, y: r.top + r.height / 2}; }""")
+    pg.evaluate(GEST, [t["x"], t["y"], 1.6])
+    pg.wait_for_timeout(1300)
+    b = pg.evaluate(ST)
+    assert b["focused"] == t["id"] and b["s"] == 1 and not b["ov"], (t, b)
+    pg.wait_for_timeout(700)
+    pg.evaluate(GEST, [t["x"], t["y"], 0.5])
+    pg.wait_for_timeout(1300)
+    c = pg.evaluate(ST)
+    assert not c["focused"] and c["s"] == 1 and not c["ov"], c
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_cmd_plus_enlarges_the_event_you_are_on_and_cmd_minus_lets_go(site):
+    ctx, pg = _open(site, "plain")
+    a = pg.evaluate(ST)
+    pg.keyboard.press("Meta+Equal")
+    pg.wait_for_timeout(1200)
+    b = pg.evaluate(ST)
+    assert b["focused"] == a["cur"] and b["s"] == 1, (a, b)
+    pg.keyboard.press("Meta+Minus")
+    pg.wait_for_timeout(1200)
+    assert not pg.evaluate(ST)["focused"]
+    ctx.close()
+
+
+@pytest.mark.parametrize("name", ["tall", "tallfree"])
+def test_up_and_down_with_nothing_open_stays_on_the_spine(site, name):
+    """Nothing open: the board all but fits, so only a short window leaves any room; free moves into it, locked never does."""
+    ctx, pg = _open(site, name, 1440, 300)
+    a = pg.evaluate(ST)
+    assert a["mt"] > 3, a
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    pg.evaluate("() => document.querySelector('#lanes-nav .lnv-next').click()")         # onto the spine's own height (the opening rests at the board's top edge)
+    pg.wait_for_timeout(1500)
+    start = pg.evaluate(ST)["top"]
+    for dy in (9, -9):
+        for _ in range(12):
+            pg.evaluate(WHEEL, [c[0], c[1], dy, False])                         # a trackpad's two fingers going down, then up
+            pg.wait_for_timeout(16)
+        pg.wait_for_timeout(900)
+        b = pg.evaluate(ST)
+        if name == "tall":
+            assert abs(b["top"] - start) < 1, (a, b)                            # the height never moved
+        elif b["top"] != start:
+            break
+    if name == "tallfree":
+        assert b["top"] != start, (a, b)                                        # (the old way: the same input moves it)
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when_it_shuts(site):
+    ctx, pg = _open(site, "tall")
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    assert root
+    z = pg.evaluate(ST)                                                        # the spine's height, nothing open
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.wait_for_timeout(1800)
+    a = pg.evaluate(ST)
+    ext = pg.evaluate("""(r) => { const c = document.getElementById('canvas'), cr = c.getBoundingClientRect(), K = window._altoLanesKids;
+      const fam = id => { let x = id, n = 0; while (K.nest(x) && n++ < 20) x = K.nest(x); return x; };
+      let t = 1e9, b = -1e9; document.querySelectorAll('#world .node').forEach(n => { const id = n.id.slice(5);
+        if (n.classList.contains('ln-kid-shut') || getComputedStyle(n).display === 'none') return; if (id !== r && !(n.classList.contains('ln-kid') && fam(id) === r)) return;
+        const q = n.querySelector('.node-card').getBoundingClientRect(); t = Math.min(t, c.scrollTop + q.top - cr.top); b = Math.max(b, c.scrollTop + q.bottom - cr.top); });
+      return [t, b, c.clientHeight]; }""", root)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    for _ in range(120):                                                       # far down: it stops at the branch's foot
+        pg.evaluate(WHEEL, [c[0], c[1], 40, False])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1200)
+    b = pg.evaluate(ST)
+    assert b["top"] > a["top"] + 20, (a, b, ext)                                # it moved down into the branch
+    assert b["top"] <= max(a["top"], ext[1] - 16) + 2, (a, b, ext)               # but not past its last card into empty board
+    assert b["top"] < b["mt"] - 2 or ext[1] >= b["mt"] + ext[2] - 40, (b, ext)
+    for _ in range(160):                                                       # far up: it stops at the branch's (or the spine's) top
+        pg.evaluate(WHEEL, [c[0], c[1], -40, False])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1200)
+    u = pg.evaluate(ST)
+    assert u["top"] >= min(a["top"], ext[0] - 40) - 2, (a, u, ext)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, false)", root)            # shut: the view eases home to the spine
+    pg.wait_for_timeout(2000)
+    h = pg.evaluate(ST)
+    assert abs(h["top"] - z["top"]) < 3, (z, h)                                 # home on the spine
+    for _ in range(12):
+        pg.evaluate(WHEEL, [c[0], c[1], 9, False])
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(1000)
+    assert abs(pg.evaluate(ST)["top"] - h["top"]) < 1.5
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_free_brings_back_the_old_zoom(site):
+    ctx, pg = _open(site, "free")
+    a = pg.evaluate(ST)
+    assert a["nav"] == "free", a
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    for _ in range(10):
+        pg.evaluate(WHEEL, [c[0], c[1], 12, True])                              # a pinch out: the board scales down
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(300)
+    b = pg.evaluate(ST)
+    assert b["s"] < 0.95 and b["ov"] and not b["focused"], (a, b)
+    ctx.close()
+
+
+def test_the_free_switch_also_works_from_the_address(site):
+    ctx, pg = _open(site, "plain", q="?lanesnav=free")
+    assert pg.evaluate(ST)["nav"] == "free"
+    ctx.close()
+
+
+def test_set_lines_sets_and_clears_free(monkeypatch):
+    from alto import mcp_server as ms
+    d = _nested(False)
+    saved = {}
+
+    class St:
+        def list_nodes(self, u, t):
+            return copy.deepcopy(d["nodes"])
+
+        def put_timeline(self, u, t, doc):
+            saved["doc"] = doc
+    monkeypatch.setattr(ms, "_timeline_or_error", lambda t: ({"brief": copy.deepcopy(d["brief"]), "timeline_id": "lighthouse", "consent": {"ok": True}}, None))
+    monkeypatch.setattr(ms, "_consent_ok", lambda doc: True)
+    monkeypatch.setattr(ms, "get_store", lambda: St())
+    monkeypatch.setattr(ms, "uid", lambda: "u1")
+    f = ms.set_lines
+    while hasattr(f, "__wrapped__"):
+        f = f.__wrapped__
+    lines = d["brief"].get("lines") or []
+    r = f("lighthouse", lines, nav="free")
+    assert r.get("nav") == "free" and saved["doc"]["brief"]["lanes_nav"] == "free", r
+    d["brief"] = saved["doc"]["brief"]
+    r = f("lighthouse", lines, nav="locked")
+    assert r.get("nav") == "locked" and "lanes_nav" not in saved["doc"]["brief"], r
+    assert f("lighthouse", lines, nav="zoomy").get("error") == "invalid_lines"
+
+
+SPINE = """() => { const c = document.getElementById('canvas').getBoundingClientRect(), m = document.querySelector('#lanes-svg path.ln-main');
+      const r = m.getBoundingClientRect(); return [(r.top + r.bottom) / 2 - c.top, c.height, m.getTotalLength ? 1 : 0]; }"""
+
+
+def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
+    """The unit labels (slide buttons, 1.9.406) and the lock never fight: from deep in an open branch, a unit's label slides there and the
+    view eases out of the branch's height to the spine's."""
+    ctx, pg = _open(site, "tall")
+    z = pg.evaluate(ST)
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.wait_for_timeout(1800)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    for _ in range(60):
+        pg.evaluate(WHEEL, [c[0], c[1], 40, False])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1000)
+    deep = pg.evaluate(ST)
+    assert deep["top"] > z["top"] + 20, (z, deep)                               # down in the branch
+    d0 = pg.evaluate(SPINE)
+    assert not (0.2 * d0[1] < d0[0] < 0.8 * d0[1]), d0                          # (the main line is out of the middle there)
+    n = pg.evaluate("() => document.querySelectorAll('#lanes-ulabels .lu-chip').length")
+    assert n >= 2
+    pg.evaluate("() => { const cs = [...document.querySelectorAll('#lanes-ulabels .lu-chip')].sort((a, b) => +a.dataset.unit - +b.dataset.unit); cs[cs.length - 1].click(); }")
+    tops = []
+    for _ in range(12):
+        pg.wait_for_timeout(150)
+        tops.append(pg.evaluate(ST)["top"])
+    pg.wait_for_timeout(1500)
+    e = pg.evaluate(ST)
+    assert e["left"] > deep["left"] + 50, (deep, e)                             # it slid to the last unit
+    sp = pg.evaluate(SPINE)
+    assert 0.2 * sp[1] < sp[0] < 0.8 * sp[1], (sp, deep, e)                      # and came home to the spine: the main line across the middle
+    assert all((b - a) * (tops[-1] - deep["top"]) >= -1 for a, b in zip([deep["top"]] + tops, tops)), tops   # one steady ease, no jump back
+    assert not pg._errs, pg._errs
+    ctx.close()

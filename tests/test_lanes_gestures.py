@@ -31,6 +31,14 @@ PHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/
 pw = pytest.importorskip("playwright.sync_api")
 
 
+FREE = "?lanesnav=free"       # the camera as it was before 2026-11-30 (brief lanes_nav "free", lanes_nav.py LOCK): these tests keep its zoom and free up and down covered
+
+
+
+def _free(f):
+    return (f if isinstance(f, str) else f.as_uri()) + FREE
+
+
 @pytest.fixture(scope="module", params=["chromium", "webkit"])
 def browser(request):
     with pw.sync_playwright() as p:
@@ -230,7 +238,7 @@ def test_the_first_input_after_load_visibly_moves(browser, page_file, how):
 
 # ── zoom: a pinch, ctrl / cmd + wheel, the keys ──
 def test_a_pinch_zooms_around_the_pointer_in_and_out(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _pinch(pg, 1.8)
         v = _v(pg)
@@ -248,7 +256,7 @@ def test_a_pinch_zooms_around_the_pointer_in_and_out(browser, page_file):
 
 
 def test_ctrl_wheel_zooms_around_the_pointer_and_never_the_browser(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         taken = pg.evaluate(WHEEL, [0, -5, True, False, CX, CY])
         if browser.engine == "chromium":
@@ -267,7 +275,7 @@ def test_ctrl_wheel_zooms_around_the_pointer_and_never_the_browser(browser, page
 
 def test_only_the_arrow_keys_act(browser, page_file):
     """Luke: "I only want the arrow keys to do something on the keyboard, no other keys should come into play." (Typing in a field is untouched.)"""
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _mid(pg)
         a = _v(pg)
@@ -310,7 +318,7 @@ def test_typing_in_a_text_field_still_works(browser, page_file):
 
 
 def test_modifiers_do_not_change_what_a_wheel_does(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _mid(pg)
         for kw in ({"shift": True}, {"ctrl": True}):
@@ -335,7 +343,7 @@ def test_modifiers_do_not_change_what_a_wheel_does(browser, page_file):
 
 @pytest.mark.parametrize("fits", [True, False], ids=["lanes-fit", "lanes-taller"])
 def test_a_trackpads_up_and_down_goes_up_and_down_unless_the_lanes_fit(browser, page_file, fits):
-    pg = _desk(browser, page_file, 1440, 900 if fits else 300)
+    pg = _desk(browser, _free(page_file), 1440, 900 if fits else 300)
     try:
         _mid(pg)
         room = pg.evaluate("() => { const c=document.getElementById('canvas'); return c.scrollHeight-c.clientHeight; }")
@@ -363,7 +371,7 @@ def test_a_trackpads_up_and_down_goes_up_and_down_unless_the_lanes_fit(browser, 
 
 
 def test_a_drag_pans_freely_when_the_lanes_are_taller_than_the_window(browser, page_file):
-    pg = _desk(browser, page_file, 1440, 300)
+    pg = _desk(browser, _free(page_file), 1440, 300)
     try:
         _mid(pg)
         if pg.evaluate("() => { const c=document.getElementById('canvas'); return c.scrollHeight-c.clientHeight; }") <= 5:
@@ -397,7 +405,7 @@ def _card_w(pg, nid):
 @pytest.mark.parametrize("closer", ["notch", "trackpad", "pinch-gesture", "pinch-ctrl-wheel"])
 def test_the_first_scroll_or_pinch_on_an_enlarged_card_closes_it_and_nothing_else(browser, page_file, closer):
     """no zoom, no hop to a neighbour, and the line is exactly where it was"""
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _mid(pg)
         a = _v(pg)
@@ -423,8 +431,8 @@ def test_the_first_scroll_or_pinch_on_an_enlarged_card_closes_it_and_nothing_els
 
 
 def test_enlarging_while_zoomed_gives_the_same_size_card(browser, page_file):
-    pg = _desk(browser, page_file)
-    pg2 = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
+    pg2 = _desk(browser, _free(page_file))
     try:
         _zoomed(pg, 1.8)
         pt = pg.evaluate("""() => { let best = null, bd = 1e9; for (const n of document.querySelectorAll('#world .node')) { const r = n.querySelector('.node-card').getBoundingClientRect();
@@ -495,7 +503,7 @@ def test_a_click_is_never_read_as_part_of_a_pinch(browser, page_file):
 
 # ── zoomed in: the same moves pan ──
 def test_zoomed_a_vertical_notch_pans_along_the_line(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _zoomed(pg)
         a = _v(pg)
@@ -509,7 +517,7 @@ def test_zoomed_a_vertical_notch_pans_along_the_line(browser, page_file):
 
 
 def test_zoomed_two_fingers_go_where_the_fingers_go(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _zoomed(pg)
         a = _v(pg)
@@ -523,7 +531,7 @@ def test_zoomed_two_fingers_go_where_the_fingers_go(browser, page_file):
 
 
 def test_zoomed_a_notch_is_chased_smoothly(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _zoomed(pg)
         a = _v(pg)["tx"]
@@ -538,7 +546,7 @@ def test_zoomed_a_notch_is_chased_smoothly(browser, page_file):
 
 
 def test_zoomed_a_drag_pans_and_a_fling_coasts_on(browser, page_file):
-    pg = _desk(browser, page_file)
+    pg = _desk(browser, _free(page_file))
     try:
         _zoomed(pg)
         a = _v(pg)
