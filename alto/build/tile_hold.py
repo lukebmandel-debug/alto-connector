@@ -33,10 +33,13 @@ function title(t){ var e=t.querySelector('.tile-title'); return ((e&&e.textConte
 function show(){ T=null; var s=title(tile); if(!s) return; held=true;
   if(!pop){ pop=document.createElement('div'); pop.id='th-pop'; pop.setAttribute('role','tooltip'); document.body.appendChild(pop); }
   pop.textContent=s; pop.classList.remove('on'); pop.style.left='0px'; pop.style.top='0px';
-  var r=tile.getBoundingClientRect(), p=pop.getBoundingClientRect(), W=innerWidth, H=innerHeight, m=20;
+  var r=tile.getBoundingClientRect(), p={width:pop.offsetWidth,height:pop.offsetHeight}, W=innerWidth, H=innerHeight, m=20;   // (offset sizes: the box before its opening scale)
+  // the top it may use: under the title bar, and under the phone's Search / Menu row when that is at the top (home_bar.py)
+  var tb=document.getElementById('title-bar'), hm=document.getElementById('hb-menu'), mt=Math.max(m,(tb?tb.getBoundingClientRect().bottom:0)+8);
+  if(hm&&hm.offsetWidth){ var hr=hm.getBoundingClientRect(); if(hr.top<H/2) mt=Math.max(mt,hr.bottom+8); }
   var x=Math.max(m,Math.min(W-m-p.width,r.left+r.width/2-p.width/2)), y=r.top-p.height-10;
-  if(y<m+60) y=Math.min(H-m-p.height,r.bottom+10);          // (no room above, under the title bar: below the tile)
-  pop.style.left=x+'px'; pop.style.top=Math.max(m,y)+'px';
+  if(y<mt) y=Math.min(H-m-p.height,r.bottom+10);            // (no room above: below the tile)
+  pop.style.left=x+'px'; pop.style.top=Math.max(mt,y)+'px';
   requestAnimationFrame(function(){ if(pop) pop.classList.add('on'); });
   tile.setAttribute('aria-describedby','th-pop'); }
 function hide(){ if(T){ clearTimeout(T); T=null; } if(pop) pop.classList.remove('on'); if(tile) tile.removeAttribute('aria-describedby'); }

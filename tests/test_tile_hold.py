@@ -83,7 +83,8 @@ def _open(env, size, look="classic", desktop=False):
 
 
 def _centre(pg, i=0):
-    return pg.evaluate("i => { const t = document.querySelectorAll('.course-grid > .course-tile.live')[i]; t.scrollIntoView({block: 'center'}); const r = t.querySelector('.tile-title').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }", i)
+    # a point on the title's first word (in Retro and Holo the middle of the title's box lies under the tile's buttons)
+    return pg.evaluate("i => { const t = document.querySelectorAll('.course-grid > .course-tile.live')[i]; t.scrollIntoView({block: 'center'}); const r = t.querySelector('.tile-title').getBoundingClientRect(); return [r.left + 12, r.top + 10]; }", i)
 
 
 @pytest.mark.parametrize("look", ["classic", "retro", "holo"])
@@ -93,7 +94,7 @@ def test_a_hold_shows_the_whole_title_and_its_lift_opens_nothing(env, look, size
     try:
         url = pg.url
         x, y = _centre(pg)
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(1200)                                        # (the runway's own scroll settles: a scroll cancels a hold)
         assert pg.evaluate("(() => { const e = document.querySelector('.course-grid > .course-tile.live .tile-title'); return e.scrollHeight > e.clientHeight + 1; })()")   # it is clamped
         pg.evaluate(TOUCH, ["touchstart", x, y])
         pg.wait_for_timeout(250)
@@ -110,12 +111,13 @@ def test_a_hold_shows_the_whole_title_and_its_lift_opens_nothing(env, look, size
         ctx.close()
 
 
+@pytest.mark.parametrize("look", ["classic", "retro", "holo"])
 @pytest.mark.parametrize("size", [(390, 844), (844, 390)])
-def test_a_plain_tap_still_opens_the_tile(env, size):
-    ctx, pg = _open(env, size)
+def test_a_plain_tap_still_opens_the_tile(env, size, look):
+    ctx, pg = _open(env, size, look)
     try:
         x, y = _centre(pg)
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(1200)                                        # (the runway's own scroll settles: a scroll cancels a hold)
         pg.touchscreen.tap(x, y)
         pg.wait_for_url("**/t0.html", timeout=5000)
     finally:
@@ -126,7 +128,7 @@ def test_a_moving_finger_never_starts_it_and_a_scroll_closes_it(env):
     ctx, pg = _open(env, (390, 844))
     try:
         x, y = _centre(pg)
-        pg.wait_for_timeout(300)
+        pg.wait_for_timeout(1200)                                        # (the runway's own scroll settles: a scroll cancels a hold)
         pg.evaluate(TOUCH, ["touchstart", x, y])
         pg.evaluate(TOUCH, ["touchmove", x, y + 30])
         pg.wait_for_timeout(700)
@@ -143,7 +145,10 @@ def test_a_moving_finger_never_starts_it_and_a_scroll_closes_it(env):
 
 
 def test_a_tile_has_no_callout_or_selection_on_a_phone_and_a_computer_is_unchanged(env):
-    q = "(() => { const s = getComputedStyle(document.querySelector('.course-tile.live')); return [s.webkitTouchCallout || '', s.webkitUserSelect || s.userSelect]; })()"
+    # (the callout is an iOS-only property: WebKit on a Mac drops it while parsing, so the phone rule's own text is read, under its media query)
+    q = """(() => { const s = getComputedStyle(document.querySelector('.course-tile.live')), src = document.getElementById('th-css').textContent;
+      const co = matchMedia('(hover:none) and (pointer:coarse)').matches && /\\.course-tile:not\\(#_\\)\\{-webkit-touch-callout:none;/.test(src);
+      return [co ? 'none' : '', s.webkitUserSelect || s.userSelect]; })()"""
     ctx, pg = _open(env, (390, 844))
     try:
         assert pg.evaluate(q) == ["none", "none"]

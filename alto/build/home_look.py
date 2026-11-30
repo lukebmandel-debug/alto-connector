@@ -67,6 +67,9 @@ html.dark .course-tile .unit-strip{ filter:brightness(.9); }
   .course-tile .tile-more{ top:10px; right:8px; }
   /* 28px chips with a 44px hit area (the padding is the pseudo-element) */
   .course-tile :is(.tile-reports, .tile-share, .tile-download)::after{ content:''; position:absolute; inset:-8px -3px; }
+  /* (Retro and Holo move these into the card's .t-actions bar as static, full-width cells, retro.py: there the pad had no box of its own and covered the
+     whole card, so a tap or a hold on the title landed on Reports. B-1129-TILE-HOLD) */
+  .course-tile .t-actions :is(.tile-reports, .tile-share, .tile-download)::after{ content:none; }
   .course-tile .tile-more::after{ content:''; position:absolute; inset:-11px -8px; }
 }
 /* a phone held sideways: the account and download buttons (bottom left) and the Scene button (right edge) stand in side gutters, not over the first tile, the panel's border or the last tile */
