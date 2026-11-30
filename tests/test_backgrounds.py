@@ -514,7 +514,7 @@ def test_a_phone_gets_a_menu_item_and_a_sheet(browser, site):
 
 
 @needs_browser
-def test_on_a_phone_homepage_the_tab_joins_the_top_row_of_toggles(browser, site):
+def test_on_a_phone_homepage_the_scene_row_in_the_menu_opens_the_picker(browser, site):
     base, _ = site
     if browser.browser_type.name != "webkit":
         pytest.skip("phone emulation is checked in WebKit")
@@ -524,13 +524,10 @@ def test_on_a_phone_homepage_the_tab_joins_the_top_row_of_toggles(browser, site)
                    "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
     pg = ctx.new_page()
     pg.goto(base + "/home.html"); pg.wait_for_timeout(3000)
-    r = pg.evaluate("""(()=>{const q=i=>{const r=document.getElementById(i).getBoundingClientRect();return [r.left,r.top,r.width,r.height]};
-      return {bg:q('bg-toggle'), info:q('info-btn'), mode:q('mode-toggle')}})()""")
-    assert r["bg"][1] == r["info"][1] == r["mode"][1]                        # one row
-    assert r["bg"][2] == r["bg"][3] == r["info"][2] == 44                     # the same 44 pt box (was 34, v1.9.232)
-    assert r["bg"][0] + r["bg"][2] + 8 == r["info"][0]                        # 8px beside info, which sits left of light/dark
-    assert pg.evaluate("parseFloat(getComputedStyle(document.getElementById('bg-toggle')).borderTopLeftRadius)") == 12
-    pg.tap("#bg-toggle"); pg.wait_for_timeout(600)
+    # B-1129-HOMEBAR (home_bar.py): upright, the Scene tile lives in the Menu sheet; its row there opens the picker as the tile did
+    assert pg.evaluate("document.getElementById('bg-toggle').getBoundingClientRect().width") == 0
+    pg.tap("#hb-menu"); pg.wait_for_timeout(400)
+    pg.tap("#hb-sheet [data-hb=scene]"); pg.wait_for_timeout(600)
     assert pg.evaluate("document.getElementById('bg-panel').classList.contains('open')")
     ctx.close()
 

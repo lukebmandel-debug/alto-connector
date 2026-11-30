@@ -45,7 +45,7 @@ def site(tmp_path_factory):
 
 
 CORNERS = """()=>{if(!document.getElementById('bin-btn')){const b=document.createElement('button');b.id='bin-btn';document.body.appendChild(b)}
-  const o={};for(const id of ['account-btn','search-btn','info-btn','mode-toggle','bin-btn','bg-toggle']){const e=document.getElementById(id);if(!e)continue;const r=e.getBoundingClientRect();o[id]=[r.x,r.y,r.width,r.height]}return o}"""
+  const o={};for(const id of ['account-btn','search-btn','info-btn','mode-toggle','bin-btn','bg-toggle','hb-menu']){const e=document.getElementById(id);if(!e)continue;const r=e.getBoundingClientRect();o[id]=[r.x,r.y,r.width,r.height]}return o}"""
 
 
 @pytest.mark.parametrize("size", [(390, 844), (844, 390)])
@@ -56,17 +56,19 @@ def test_corner_buttons_are_44_pt_and_never_overlap(webkit, site, size):
     pg.wait_for_timeout(3000)
     r = pg.evaluate(CORNERS)
     ctx.close()
-    assert ("bg-toggle" in r) or size[0] > 640
-    for k in ("account-btn", "search-btn", "info-btn", "bin-btn") + (("bg-toggle",) if size[0] <= 640 else ()):
+    # B-1129-HOMEBAR (home_bar.py): on a phone the corner controls sit behind one Menu tile (upright, beside a wide Search) or one round button (on its side);
+    # what is shown is 44 pt+, on screen, and never overlaps
+    r = {k: v for k, v in r.items() if v[2] > 0}
+    assert set(r) == ({"search-btn", "hb-menu"} if size[0] <= 640 else {"hb-menu"}), r
+    for k in r:
         assert r[k][2] >= 43.9 and r[k][3] >= 43.9, (k, r[k])                 # 44 pt on the screen
-    ids = [k for k in r if k != 'bg-toggle' or size[0] <= 640]
+    ids = list(r)
     for i, a in enumerate(ids):
         x, y, w, h = r[a]
         assert x >= 0 and y >= 0 and x + w <= size[0] and y + h <= size[1], (a, r[a])
         for b in ids[i + 1:]:
             x2, y2, w2, h2 = r[b]
             assert x + w <= x2 + .01 or x2 + w2 <= x + .01 or y + h <= y2 + .01 or y2 + h2 <= y + .01, ("overlap", a, b, r[a], r[b])
-
 
 def test_terms_permission_denied_shows_invite_only_and_a_sign_out(webkit, site):
     js = (ROOT / "alto/cloud/alto-cloud.js").read_text("utf-8")

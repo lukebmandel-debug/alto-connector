@@ -24,7 +24,7 @@ def test_static_edge_values_are_20():
 
 
 JS = """() => { const W = innerWidth, out = {};
-  for (const q of ['#account-btn', '#search-btn', '#bg-toggle', '#info-btn', '#mode-toggle']) {
+  for (const q of ['#account-btn', '#search-btn', '#bg-toggle', '#info-btn', '#mode-toggle', '#hb-menu']) {
     const e = document.querySelector(q); if (!e) { out[q] = null; continue; }
     const c = getComputedStyle(e), r = e.getBoundingClientRect();
     out[q] = c.display === 'none' || c.visibility === 'hidden' || r.width === 0 ? null : {l: r.left, r: W - r.right, w: r.width, h: r.height, a: r.left, b: r.right}; }
@@ -68,8 +68,10 @@ def test_top_row_edge_gap_20_in_every_style_and_scheme(vw, vh, page):
         s.shutdown()
     for key, m in res.items():
         live = {q: v for q, v in m.items() if v}
-        assert set(live) >= ({"#account-btn", "#search-btn", "#bg-toggle", "#info-btn"} if page == "home" else {"#account-btn", "#search-btn", "#info-btn"}), (key, "a phone control is gone", m)
-        assert round(live["#account-btn"]["l"]) == 20, (key, "account edge gap", live["#account-btn"])
+        # (the homepage upright: a wide Search and the Menu tile, which holds the rest: home_bar.py, B-1129-HOMEBAR)
+        assert set(live) >= ({"#search-btn", "#hb-menu"} if page == "home" else {"#account-btn", "#search-btn", "#info-btn"}), (key, "a phone control is gone", m)
+        first = live["#search-btn" if page == "home" else "#account-btn"]
+        assert round(first["l"]) == 20, (key, "left edge gap", first)
         right = min(v["r"] for v in live.values())
         assert round(right) == 20, (key, "right edge gap", right)
         for q, v in live.items():
@@ -130,7 +132,7 @@ INFO_JS = """(B) => { const W = innerWidth, H = innerHeight, i = document.getEle
       const inside = q.left >= r.left && q.right <= r.right && q.top >= r.top && q.bottom <= r.bottom, chip = !!e.closest('#home-row');
       if (!(chip && inside && W <= 640)) hits.push((e.id || e.className) + ':' + [q.left, q.top, q.right, q.bottom].map(Math.round)); });   // a chip may sit wholly under the phone's solid plate; nothing may be half-cut
     return res({exp: i.classList.contains('expanded'), l: r.left, t: r.top, r: W - r.right, b: H - r.bottom, w: r.width, h: r.height, rad: parseFloat(c.borderTopLeftRadius) || 0, alpha: (/rgba?\(([^)]*)\)/.exec(getComputedStyle(el).backgroundColor) || [0, ''])[1].split(',').length > 3 ? parseFloat(getComputedStyle(el).backgroundColor.split(',')[3]) : 1, hits}); })(x => x); }"""
-CORNERS = "#info-icon,#home-row .hr-chip,#home-row .home-sort,#search-btn,#bin-btn,#mode-toggle,#account-btn,#bg-toggle,#download-all,#drawer-scene-btn,#key-toggle,#sx-toggle"
+CORNERS = "#hb-menu,#info-icon,#home-row .hr-chip,#home-row .home-sort,#search-btn,#bin-btn,#mode-toggle,#account-btn,#bg-toggle,#download-all,#drawer-scene-btn,#key-toggle,#sx-toggle"
 
 
 @pytest.mark.parametrize("vw,vh,mob", [(1440, 900, False), (1024, 768, False), (390, 844, True), (320, 568, True)])
@@ -157,7 +159,10 @@ def test_open_info_guide_is_a_rounded_rectangle_20px_in_and_clear_of_the_buttons
                     await pg.wait_for_timeout(3000)
                     await pg.evaluate("p => { drawPrivate(p) }", [{"key": "k%d" % i, "project": "Project %d" % (i // 4), "title": "Tile %d" % i, "heading": "Tile %d" % i, "tid": "t%d" % i, "added": 1.7e12 - i, "viewedAt": 1.7e12 - i, "fmt": "timeline", "units": [{"label": "U", "color": "#7c5cff"}]} for i in range(8)])
                     await pg.wait_for_timeout(800)
-                    await pg.click("#info-btn")
+                    if await pg.evaluate("(document.getElementById('hb-menu')||{}).offsetWidth > 0"):   # a phone: Info is a row in the Menu (home_bar.py, B-1129-HOMEBAR)
+                        await pg.click("#hb-menu"); await pg.wait_for_timeout(300); await pg.click("#hb-sheet [data-hb=info]")
+                    else:
+                        await pg.click("#info-btn")
                     await pg.wait_for_timeout(900)
                     res[(st, sc)] = await pg.evaluate(INFO_JS, CORNERS)
                     await ctx.close()
