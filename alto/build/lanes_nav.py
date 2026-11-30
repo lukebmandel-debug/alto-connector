@@ -221,7 +221,7 @@ var L=window._ALTO_LANES; if(!L) return;
    enterFocus (the outline's enlarge), out (or a click off it) lets it go; up and down is the spine's resting height unless a nested branch is
    open, and then only within that branch (lockRange). The brief's lanes_nav "free" (L.nav, lanes.py), or ?lanesnav=free, is the old way. */
 var LOCK=L.nav!=='free' && !/[?&]lanesnav=free\b/.test(location.search||'');
-window._altoLanesNav=LOCK ? 'locked' : 'free';
+window._altoLanesCam=LOCK ? 'locked' : 'free';
 var de=document.documentElement;
 if(de.classList.contains('mobile')) return;          // phones: the engine's card-by-card view and swipe-peek
 /* travel (see the docstring): the settle waits SETTLE ms of stillness; the wheel is chased
@@ -369,6 +369,10 @@ function buildPath(){
     U.push(i ? U[i-1]+(same ? 1 : Math.max(MINSEG, Math.abs(t.l-P[i-1][0]))) : 0);
   }
   if(!ids.length){ ml=c.scrollWidth-c.clientWidth; mt=c.scrollHeight-c.clientHeight; }
+  /* LOCKED: one height for the whole path, the spine's (the median of the main line's stops, flashbacks aside), so travel never drifts
+     up or down; a picked character line keeps its own heights (it is the line being followed) */
+  if(LOCK && P.length && !S.ch){ var hs=P.filter(function(q, i){ var e=(L.ev||{})[ids[i]]; return !(e && e.flash); }).map(function(q){ return q[1]; }).sort(function(a, b){ return a-b; });
+    if(hs.length){ var T0=hs[hs.length>>1]; P.forEach(function(q){ q[1]=T0; }); } }
   return M.pth={ids:ids, P:P, U:U, end:U.length ? U[U.length-1] : 0, ml:ml, mt:mt};
 }
 function seg(u){ var U=M.pth.U, lo=0, hi=U.length-2; if(hi<0) return 0; while(lo<hi){ var m=(lo+hi+1)>>1; if(U[m]<=u) lo=m; else hi=m-1; } return lo; }

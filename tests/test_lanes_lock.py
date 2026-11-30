@@ -14,7 +14,7 @@ import pytest
 from tests.test_lanes_extend_1125 import UA, _nested, _page, _tall, pm, pw  # noqa: F401
 
 ST = """() => { const c = document.getElementById('canvas'), w = document.getElementById('world');
-  return {nav: window._altoLanesNav, s: window._altoLanesZoom ? window._altoLanesZoom.s() : null, ov: c.classList.contains('ln-ov'),
+  return {nav: window._altoLanesCam, s: window._altoLanesZoom ? window._altoLanesZoom.s() : null, ov: c.classList.contains('ln-ov'),
     k: w.getBoundingClientRect().width / w.offsetWidth, top: c.scrollTop, left: c.scrollLeft, mt: c.scrollHeight - c.clientHeight,
     focused: window._focusedNodeId || null, cur: window._altoLanesCurrent && window._altoLanesCurrent()}; }"""
 
@@ -22,8 +22,12 @@ ST = """() => { const c = document.getElementById('canvas'), w = document.getEle
 NEAR = """() => { const c = document.getElementById('canvas').getBoundingClientRect();
   const ns = [...document.querySelectorAll('#world .node')].filter(n => getComputedStyle(n).display !== 'none' && !n.classList.contains('ln-kid-shut'))
     .map(n => [n.id.slice(5), n.querySelector('.node-card').getBoundingClientRect()]).filter(([i, r]) => r.width && r.left > c.left + 40 && r.right < c.right - 80 && r.top > c.top + 40 && r.bottom < c.bottom - 120);
-  for (const [id, r] of ns) { const x = r.right + 14, y = r.top + r.height / 2, e = document.elementFromPoint(x, y);
-    if (e && !e.closest('.node')) return {id, x, y}; }
+  const all = [...document.querySelectorAll('#world .node')].filter(n => getComputedStyle(n).display !== 'none' && !n.classList.contains('ln-kid-shut'))
+    .map(n => [n.id.slice(5), n.querySelector('.node-card').getBoundingClientRect()]).filter(([i, r]) => r.width);
+  const dist = (r, x, y) => Math.hypot(x < r.left ? r.left - x : x > r.right ? x - r.right : 0, y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0);
+  for (const [id, r] of ns) for (const [x, y] of [[r.right + 10, r.top + r.height / 2], [r.left - 10, r.top + r.height / 2], [r.left + r.width / 2, r.bottom + 10], [r.left + r.width / 2, r.top - 10]]) {
+    const e = document.elementFromPoint(x, y); if (!e || e.closest('.node')) continue;
+    if (all.every(([j, q]) => j === id || dist(q, x, y) > 40)) return {id, x, y}; }       // clearly nearest to this card, on no card
   return null; }"""
 
 WHEEL = """([x, y, dy, ctrl]) => { const t = document.elementFromPoint(x, y) || document.body;
@@ -45,7 +49,7 @@ def site():
     if pw is None:
         pytest.skip("no Playwright")
     s = pm.serve({"on": _page(_nested(True)), "plain": _page(_nested(False)), "tall": _page(_tall()),
-                  "free": _page(_free(_nested(False)))}, {}, {})
+                  "free": _page(_free(_nested(False))), "tallfree": _page(_free(_tall()))}, {}, {})
     with pw.sync_playwright() as p:
         try:
             b = p.webkit.launch()
@@ -138,16 +142,28 @@ def test_cmd_plus_enlarges_the_event_you_are_on_and_cmd_minus_lets_go(site):
     ctx.close()
 
 
-def test_up_and_down_with_nothing_open_stays_on_the_spine(site):
-    ctx, pg = _open(site, "tall")
+@pytest.mark.parametrize("name", ["tall", "tallfree"])
+def test_up_and_down_with_nothing_open_stays_on_the_spine(site, name):
+    """Nothing open: the board all but fits, so only a short window leaves any room; free moves into it, locked never does."""
+    ctx, pg = _open(site, name, 1440, 300)
     a = pg.evaluate(ST)
+    assert a["mt"] > 3, a
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
-    for _ in range(12):
-        pg.evaluate(WHEEL, [c[0], c[1], 9, False])                              # a trackpad's two fingers going down
-        pg.wait_for_timeout(16)
-    pg.wait_for_timeout(1200)
-    b = pg.evaluate(ST)
-    assert abs(b["top"] - a["top"]) < 1.5, (a, b)                               # the height never moved
+    pg.evaluate("() => document.querySelector('#lanes-nav .lnv-next').click()")         # onto the spine's own height (the opening rests at the board's top edge)
+    pg.wait_for_timeout(1500)
+    start = pg.evaluate(ST)["top"]
+    for dy in (9, -9):
+        for _ in range(12):
+            pg.evaluate(WHEEL, [c[0], c[1], dy, False])                         # a trackpad's two fingers going down, then up
+            pg.wait_for_timeout(16)
+        pg.wait_for_timeout(900)
+        b = pg.evaluate(ST)
+        if name == "tall":
+            assert abs(b["top"] - start) < 1, (a, b)                            # the height never moved
+        elif b["top"] != start:
+            break
+    if name == "tallfree":
+        assert b["top"] != start, (a, b)                                        # (the old way: the same input moves it)
     assert not pg._errs, pg._errs
     ctx.close()
 
