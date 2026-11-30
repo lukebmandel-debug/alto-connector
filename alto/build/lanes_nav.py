@@ -1528,8 +1528,26 @@ function unitGo(ch){
   if(LOCK) lockHome(true);      /* (locked, a branch open: the view eases out of the branch's height, back to the spine, as it slides) */
   step(id, 'api');
 }
+/* a dot on the line is a button (Luke, 2026-11-30): the same glide, to that event, locked or free, a character's or a flashback's too */
+function dotGo(d){
+  var id=d && d.getAttribute('data-id'); if(!on() || !id || !geo() || geo().x[id]==null) return;
+  if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){}
+  if(_ov) ovLeave(null);
+  if(LOCK) lockHome(true);
+  step(id, 'api');
+}
 var _ud=null;
-document.addEventListener('pointerdown', function(e){ _ud=(e.target.closest && e.target.closest('#lanes-ulabels .lu-chip')) ? [e.clientX, e.clientY] : null; }, true);
+document.addEventListener('pointerdown', function(e){ _ud=(e.target.closest && e.target.closest('#lanes-ulabels .lu-chip, #lanes-svg .ln-dothit')) ? [e.clientX, e.clientY] : null; }, true);
+document.addEventListener('click', function(e){
+  var d=e.target.closest && e.target.closest('#lanes-svg .ln-dothit'); if(!d || !on() || e.button) return;
+  if(_ud && Math.abs(e.clientX-_ud[0])+Math.abs(e.clientY-_ud[1])>6){ _ud=null; return; }      // a drag that began on a dot: the pan's
+  if(performance.now()<_gzUntil) return;
+  e.preventDefault(); e.stopImmediatePropagation(); dotGo(d);
+}, true);
+document.addEventListener('keydown', function(e){
+  var d=e.target.closest && e.target.closest('#lanes-svg .ln-dothit'); if(!d || !on() || (e.key!=='Enter' && e.key!==' ')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); dotGo(d);
+}, true);
 document.addEventListener('click', function(e){
   var ch=e.target.closest && e.target.closest('#lanes-ulabels .lu-chip'); if(!ch || !on() || e.button) return;
   if(_ud && Math.abs(e.clientX-_ud[0])+Math.abs(e.clientY-_ud[1])>6){ _ud=null; return; }      // a drag, not a click

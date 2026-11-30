@@ -10,6 +10,9 @@ import copy
 import json
 
 import pytest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 from tests.test_lanes_extend_1125 import UA, _nested, _page, _tall, pm, pw  # noqa: F401
 
@@ -49,7 +52,8 @@ def site():
     if pw is None:
         pytest.skip("no Playwright")
     s = pm.serve({"on": _page(_nested(True)), "plain": _page(_nested(False)), "tall": _page(_tall()),
-                  "free": _page(_free(_nested(False))), "tallfree": _page(_free(_tall()))}, {}, {})
+                  "free": _page(_free(_nested(False))), "tallfree": _page(_free(_tall())),
+                  "lighthouse": _page(json.loads((ROOT / "samples" / "lanes_v2_brief.json").read_text(encoding="utf-8")))}, {}, {})
     with pw.sync_playwright() as p:
         try:
             b = p.webkit.launch()
@@ -292,4 +296,44 @@ def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     assert 0.2 * sp[1] < sp[0] < 0.8 * sp[1], (sp, deep, e)                      # and came home to the spine: the main line across the middle
     assert all((b - a) * (tops[-1] - deep["top"]) >= -1 for a, b in zip([deep["top"]] + tops, tops)), tops   # one steady ease, no jump back
     assert not pg._errs, pg._errs
+    ctx.close()
+
+
+# ── a flashback under the lock (B-1130-FLASH-SMOOTH): the line dips, the camera does not ──
+FLASH = """() => { const L = _ALTO_LANES, c = document.getElementById('canvas'), cr = c.getBoundingClientRect();
+  const vis = e => e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height ? e.getBoundingClientRect() : null;
+  const k = vis(document.getElementById('key-toggle')), n = vis(document.getElementById('lanes-nav'));
+  const top = Math.max(cr.top, (k && k.top < cr.top + cr.height / 2) ? k.bottom : cr.top), bot = Math.min(cr.bottom, n ? n.top : cr.bottom, innerHeight);
+  const out = Object.keys(L.ev).filter(id => L.ev[id].flash).map(id => [id, document.querySelector('#node-' + id + ' .node-card').getBoundingClientRect()])
+    .filter(([id, r]) => r.width && r.right > cr.left && r.left < cr.right && (r.top < top - 0.5 || r.bottom > bot + 0.5)).map(([id]) => id);
+  return {cur: _altoLanesCurrent(), out, st: c.scrollTop}; }"""
+
+
+@pytest.mark.parametrize("size", [(1440, 900), (1440, 480), (1024, 400)])
+def test_travelling_across_a_flashback_keeps_the_camera_level_and_its_cards_in_the_band(site, size):
+    """Luke 2026-11-30: no bumpiness. Under the lock the Lighthouse's flashback dips the line, never the view:
+    scrollTop is the same on every frame of a wheel ride across it, and its cards sit between the bars and the rail at every stop."""
+    ctx, pg = _open(site, "lighthouse", *size)
+    assert pg.evaluate("window._altoLanesCam") == "locked"
+    fl = pg.evaluate("() => Object.keys(_ALTO_LANES.ev).filter(id => _ALTO_LANES.ev[id].flash)")
+    assert len(fl) >= 2
+    pg.evaluate("() => { window._r = []; const c = document.getElementById('canvas'); (function fr(){ window._r.push(c.scrollTop); window._raf = requestAnimationFrame(fr); })(); }")
+    seen = set()
+    for _ in range(140):                                           # a steady scroll from the start, across the flashback and out the other side
+        pg.evaluate("() => document.getElementById('world').dispatchEvent(new WheelEvent('wheel', {deltaY: 12, bubbles: true, cancelable: true}))")
+        pg.wait_for_timeout(16)
+        seen.add(pg.evaluate("_altoLanesCurrent()"))
+    pg.wait_for_timeout(1500)
+    tops = pg.evaluate("() => { cancelAnimationFrame(window._raf); return window._r; }")
+    assert set(fl) <= seen, (fl, seen)                             # it really went through the flashback
+    assert max(tops) - min(tops) < 0.5, (min(tops), max(tops))     # and the view never moved up or down
+    pg.evaluate("(id) => window._altoLanesStep(id)", fl[0])        # back to the start of it, then stop at each of its events
+    pg.wait_for_timeout(1400)
+    for id_ in fl:
+        pg.evaluate("(id) => window._altoLanesStep(id)", id_)
+        pg.wait_for_timeout(1400)
+        m = pg.evaluate(FLASH)
+        assert m["cur"] == id_ and not m["out"], (size, m)
+        assert abs(m["st"] - tops[0]) < 0.5, (size, m["st"], tops[0])
+    assert not pg._errs
     ctx.close()
