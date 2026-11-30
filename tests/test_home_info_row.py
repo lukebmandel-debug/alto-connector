@@ -70,7 +70,7 @@ def browser(request):
         b.close()
 
 
-IDS = ["search-btn", "bin-btn", "info-btn", "mode-toggle"]
+IDS = ["search-btn", "bin-btn", "info-btn", "mode-toggle", "hb-menu"]   # (hb-menu: a phone's Menu tile, home_bar.py)
 RECTS = """()=>{const o={};for(const id of %s){const e=document.getElementById(id);if(!e){continue;}
   const s=getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')continue;
   const r=e.getBoundingClientRect();o[id]={l:r.left,t:r.top,r:r.right,b:r.bottom};}
@@ -110,7 +110,8 @@ def test_the_corner_row_moves_as_one(browser, site, style, dark, size):
     pg = _open(browser, site, style, dark, size)
     try:
         shut = pg.evaluate(RECTS)
-        assert {"search-btn", "bin-btn", "info-btn"} <= set(shut)
+        side = ("search-btn", "bin-btn") if size[0] > 640 else ("search-btn",)   # (upright on a phone, Recently deleted is a row in the Menu too)
+        assert set(side) | {"info-btn" if size[0] > 640 else "hb-menu"} <= set(shut)   # (upright on a phone, Info is a row in the Menu: B-1129-HOMEBAR)
         row = [k for k in shut if k != "guide"]
         for i, a in enumerate(row):
             for b in row[i + 1:]:
@@ -120,16 +121,16 @@ def test_the_corner_row_moves_as_one(browser, site, style, dark, size):
         op = pg.evaluate(RECTS)
         assert pg.evaluate("document.documentElement.classList.contains('info-open')")
         panel = op["guide"] if size[0] <= 640 else op["info-btn"]      # a computer's guide IS the info box; a phone's drops from the tile
-        moved = [k for k in ("search-btn", "bin-btn") if abs(op[k]["l"] - shut[k]["l"]) > 1]
+        moved = [k for k in side if abs(op[k]["l"] - shut[k]["l"]) > 1]
         if size[0] > 640:
             assert moved == [], moved                       # v1.9.234: the guide stands ABOVE the row, so nothing slides aside
-            for k in ("search-btn", "bin-btn"):
+            for k in side:
                 assert not _hit(op[k], panel), ("covered by the guide", k, op)
                 assert panel["b"] <= op[k]["t"] - 8 + 0.5, ("the guide ends 8px+ above the row", k, op)
             assert not _hit(op["search-btn"], op["bin-btn"])
         else:
             assert moved == [], moved                                       # a phone's guide drops down: nothing slides
-            for k in ("search-btn", "bin-btn"):
+            for k in side:
                 assert not _hit(op[k], panel), ("covered by the guide", k, op)
         # close: back where it was
         _toggle_info(pg, False)
@@ -144,7 +145,7 @@ def test_the_corner_row_moves_as_one(browser, site, style, dark, size):
         assert not pg.evaluate("document.getElementById('search-btn').classList.contains('expanded')")      # one panel at a time
         both = pg.evaluate(RECTS)
         panel = both["guide"] if size[0] <= 640 else both["info-btn"]
-        for k in ("search-btn", "bin-btn"):
+        for k in side:
             assert not _hit(both[k], panel), ("search open then info", k, both)
         if size[0] > 640:
             assert round(both["bin-btn"]["l"] - shut["bin-btn"]["l"]) == round(both["search-btn"]["l"] - shut["search-btn"]["l"])

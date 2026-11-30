@@ -57,7 +57,7 @@ def env():
     srv.server_close()
 
 
-_J = """() => ['account-btn', 'download-all', 'search-btn', 'info-btn', 'mode-toggle'].map(i => { const e = document.getElementById(i); if(!e) return null;
+_J = """() => ['account-btn', 'download-all', 'search-btn', 'info-btn', 'mode-toggle', 'hb-menu'].map(i => { const e = document.getElementById(i); if(!e) return null;
   const r = e.getBoundingClientRect(); if(!r.width) return null; const m = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g);
   return {id: i, l: r.left, r: r.right, t: r.top, w: r.width, h: r.height, a: m.length > 3 ? +m[3] : 1}; }).filter(Boolean)"""
 
@@ -75,14 +75,11 @@ def test_corner_controls_are_one_size_on_one_baseline(env, look, size):
             pg.evaluate(f"window._altoStyle.set('{look}')")
             pg.wait_for_timeout(1500)
         rows = pg.evaluate(_J)
-        assert {r["id"] for r in rows} >= {"account-btn", "download-all", "search-btn", "info-btn"}
-        for r in rows:
-            assert abs(r["w"] - 44) <= .6 and abs(r["h"] - 44) <= .6, r
-            assert abs(r["t"] - rows[0]["t"]) <= .6, r
-        rows.sort(key=lambda r: r["l"])
-        for a, c in zip(rows, rows[1:]):
-            assert c["l"] - a["r"] >= 7.5, (a, c)
+        # B-1129-HOMEBAR (home_bar.py): on its side the six corner controls are gathered behind one round Menu button, 44 pt+, opaque in Classic
+        assert [r["id"] for r in rows] == ["hb-menu"], rows
+        r = rows[0]
+        assert r["w"] >= 44 and abs(r["w"] - r["h"]) <= .6, r
         if look == "classic":
-            assert all(r["a"] >= .94 for r in rows), [(r["id"], r["a"]) for r in rows]
+            assert r["a"] >= .94, r
     finally:
         ctx.close()
