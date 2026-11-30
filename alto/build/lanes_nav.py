@@ -1424,6 +1424,35 @@ document.addEventListener('click', function(e){
   var c=cv(); if(on() && c && c.contains(e.target) && performance.now()<_gzUntil){ e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 
+/* ── a unit's label is a button that slides to where that unit begins (Luke 2026-11-29: "make unit labels on timeline in horizontal timeline functional buttons that slide you to there").
+   The same glide as ← / → and the rail (glideTo, step:true), to the unit's first event; no zoom change. A drag that starts on a label is the canvas's pan, never a click. ── */
+function unitFirst(ch){
+  var G=mmGeo(); if(!G) return null;
+  var us=(G.us||[]).slice().sort(function(p, q){ return p[0]-q[0]; }),
+      cs=[].slice.call(document.querySelectorAll('#lanes-ulabels .lu-chip')).sort(function(p, q){ return (+p.getAttribute('data-unit'))-(+q.getAttribute('data-unit')); }),
+      u=us[cs.indexOf(ch)], S=stops().ids, best=null, bx=Infinity; if(!u) return null;
+  G.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var cx=q[0]+q[2]/2; if(cx>=u[0]-.5 && cx<u[1] && cx<bx){ bx=cx; best=q[5]; } });
+  return best;
+}
+function unitGo(ch){
+  if(!on()) return; var id=unitFirst(ch); if(!id) return;
+  if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){}
+  if(_ov) ovLeave(null);
+  step(id, 'api');
+}
+var _ud=null;
+document.addEventListener('pointerdown', function(e){ _ud=(e.target.closest && e.target.closest('#lanes-ulabels .lu-chip')) ? [e.clientX, e.clientY] : null; }, true);
+document.addEventListener('click', function(e){
+  var ch=e.target.closest && e.target.closest('#lanes-ulabels .lu-chip'); if(!ch || !on() || e.button) return;
+  if(_ud && Math.abs(e.clientX-_ud[0])+Math.abs(e.clientY-_ud[1])>6){ _ud=null; return; }      // a drag, not a click
+  if(performance.now()<_gzUntil) return;
+  e.preventDefault(); e.stopImmediatePropagation(); unitGo(ch);
+}, true);
+document.addEventListener('keydown', function(e){
+  var ch=e.target.closest && e.target.closest('#lanes-ulabels .lu-chip'); if(!ch || !on() || (e.key!=='Enter' && e.key!==' ')) return;
+  e.preventDefault(); e.stopImmediatePropagation(); unitGo(ch);
+}, true);
+
 /* ── a click on a card enlarges it, as a pinch on a card does in the vertical timeline (Luke, 2026-11-13). On the
    enlarged card a click is the engine's (its page, as ⛶). Phones keep their own pattern (the card's page). ── */
 var _ckd=null;
