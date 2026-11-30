@@ -255,3 +255,41 @@ def test_set_lines_sets_and_clears_free(monkeypatch):
     r = f("lighthouse", lines, nav="locked")
     assert r.get("nav") == "locked" and "lanes_nav" not in saved["doc"]["brief"], r
     assert f("lighthouse", lines, nav="zoomy").get("error") == "invalid_lines"
+
+
+SPINE = """() => { const c = document.getElementById('canvas').getBoundingClientRect(), m = document.querySelector('#lanes-svg path.ln-main');
+      const r = m.getBoundingClientRect(); return [(r.top + r.bottom) / 2 - c.top, c.height, m.getTotalLength ? 1 : 0]; }"""
+
+
+def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
+    """The unit labels (slide buttons, 1.9.406) and the lock never fight: from deep in an open branch, a unit's label slides there and the
+    view eases out of the branch's height to the spine's."""
+    ctx, pg = _open(site, "tall")
+    z = pg.evaluate(ST)
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.wait_for_timeout(1800)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    for _ in range(60):
+        pg.evaluate(WHEEL, [c[0], c[1], 40, False])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1000)
+    deep = pg.evaluate(ST)
+    assert deep["top"] > z["top"] + 20, (z, deep)                               # down in the branch
+    d0 = pg.evaluate(SPINE)
+    assert not (0.2 * d0[1] < d0[0] < 0.8 * d0[1]), d0                          # (the main line is out of the middle there)
+    n = pg.evaluate("() => document.querySelectorAll('#lanes-ulabels .lu-chip').length")
+    assert n >= 2
+    pg.evaluate("() => { const cs = [...document.querySelectorAll('#lanes-ulabels .lu-chip')].sort((a, b) => +a.dataset.unit - +b.dataset.unit); cs[cs.length - 1].click(); }")
+    tops = []
+    for _ in range(12):
+        pg.wait_for_timeout(150)
+        tops.append(pg.evaluate(ST)["top"])
+    pg.wait_for_timeout(1500)
+    e = pg.evaluate(ST)
+    assert e["left"] > deep["left"] + 50, (deep, e)                             # it slid to the last unit
+    sp = pg.evaluate(SPINE)
+    assert 0.2 * sp[1] < sp[0] < 0.8 * sp[1], (sp, deep, e)                      # and came home to the spine: the main line across the middle
+    assert all((b - a) * (tops[-1] - deep["top"]) >= -1 for a, b in zip([deep["top"]] + tops, tops)), tops   # one steady ease, no jump back
+    assert not pg._errs, pg._errs
+    ctx.close()

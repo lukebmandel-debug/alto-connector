@@ -481,8 +481,8 @@ function lockEdges(){      /* the branch's top and bottom in scrollTop px (they 
   return isFinite(top) ? [top, bot] : null; }
 function lockT(T, home){ var r=lockRange(); if(!r){ lockHome(); return T; } return Math.max(r[0], Math.min(r[1], T)); }
 var _lhA=0;
-function lockHome(){ if(_lhA || M.vy==null) return;
-  (function fr(){ _lhA=0; if(M.vy==null || lockRange()) return; var c=cv(), h=pathAt(M.u)[1]+M.oy, dv=h-M.vy;
+function lockHome(force){ if(_lhA || M.vy==null) return;
+  (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), h=pathAt(M.u)[1]+M.oy, dv=h-M.vy;
     if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
     M.vy+=dv*.18; _drawn=null; draw(); _lhA=requestAnimationFrame(fr); })(); }
 if(LOCK){
@@ -1525,6 +1525,7 @@ function unitGo(ch){
   if(!on()) return; var id=unitFirst(ch); if(!id) return;
   if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){}
   if(_ov) ovLeave(null);
+  if(LOCK) lockHome(true);      /* (locked, a branch open: the view eases out of the branch's height, back to the spine, as it slides) */
   step(id, 'api');
 }
 var _ud=null;
