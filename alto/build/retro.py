@@ -478,6 +478,9 @@ HOME_CSS = r"""
   X.alto-home #home-row .hr-chip:hover:not(.hr-plain){color:#f0c15e;}
   /* cards: square, a gold rim, a black plate; the title in capitals; the symbol in gold, very faint; the strip thin with square ends */
   X.alto-home .course-tile:not(.new-tile):not(#_){background:#070a0f !important;border:1px solid rgba(217,174,85,.6) !important;border-radius:0 !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
+  /* a Retro ground chosen on the homepage shows through the plates (Luke 2026-11-30: "i want to see some background through them"): the section frames more, the tiles a little less; Plain and no ground keep the solid black */
+  X.alto-home.alto-bg-h .project-slab:not(.new-project-slab):not(#_):not(#__){background:rgba(0,0,0,.42) !important;}
+  X.alto-home.alto-bg-h .course-tile:not(.new-tile):not(#_):not(#__){background:rgba(7,10,15,.66) !important;}
   X.alto-home .course-tile.live:hover{transform:none;border-color:#d9ae55 !important;}
   X.alto-home .course-tile .tile-title:not(#_){color:#efe6cf;font-family:var(--rt-f);font-size:15px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;}
   X.alto-home .course-tile .tile-sub:not(#_){color:#b9b2a0;font-family:var(--rt-f);}

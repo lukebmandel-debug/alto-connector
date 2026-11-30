@@ -287,6 +287,11 @@ def test_the_ground_fills_the_window_exactly_so_the_frame_keeps_20px(browser, si
     ctx.close()
 
 
+ALPHA = """(sel) => { const e = document.querySelector(sel); if (!e) return null; const m = /rgba?\\(([^)]*)\\)/.exec(getComputedStyle(e).backgroundColor); if (!m) return 0;
+  const v = m[1].split(',').map(Number); return v.length > 3 ? v[3] : 1; }"""
+PLATES = (".project-slab:not(.new-project-slab)", ".course-tile:not(.new-tile)")
+
+
 def _open_bg(pg):
     """The Background panel: the toggle in the corner row, or (the phone homepage) the menu's Scene item."""
     if pg.is_visible("#bg-toggle"):
@@ -325,14 +330,21 @@ def test_the_homepage_and_reports_offer_retros_grounds_and_draw_the_chosen_one(b
     assert pg.evaluate(cls + ".contains('alto-bg-h')")
     assert "data:image/svg+xml" in pg.evaluate("getComputedStyle(document.getElementById('page-bg'), '::before').backgroundImage")
     assert pg.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent")   # the ground shows: body is not a black sheet over it
+    if pg.evaluate(ALPHA, PLATES[0]) is not None:                        # the homepage: the ground shows through the frames and, a little less, the tiles
+        a_slab, a_tile = pg.evaluate(ALPHA, PLATES[0]), pg.evaluate(ALPHA, PLATES[1])
+        assert 0.3 <= a_slab <= 0.7 and a_slab < a_tile < 0.95, (a_slab, a_tile)
     pg.click('.bg-tile[data-bg="r:off"]')                                 # Plain: Retro's own black again
     pg.wait_for_timeout(400)
     assert not pg.evaluate(cls + ".contains('alto-bg-h')")
+    if pg.evaluate(ALPHA, PLATES[0]) is not None:                        # Plain: Retro's solid black
+        assert pg.evaluate(ALPHA, PLATES[0]) == 1 and pg.evaluate(ALPHA, PLATES[1]) == 1
     for look in ("classic", "holo"):                                      # the other looks never carry Retro's grounds
         pg.evaluate(HOME_STYLE % look)
         pg.reload()
         pg.wait_for_timeout(1500)
         assert not pg.evaluate(cls + ".contains('alto-bg-h')")
+        if pg.evaluate(ALPHA, PLATES[0]) is not None:                    # not Retro's plates
+            assert pg.evaluate(ALPHA, PLATES[0]) != 0.42 and pg.evaluate(ALPHA, PLATES[1]) != 0.66
         _open_bg(pg)
         assert "Retro" not in pg.evaluate("[...document.querySelectorAll('#bg-panel .bg-h')].map(h => h.textContent)")
     assert not errors, errors
