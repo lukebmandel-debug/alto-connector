@@ -47,9 +47,9 @@ def site():
     pages = {}
     for name in ("timeline", "short"):
         brief = json.loads((ROOT / "samples" / "contracts_brief.json").read_text(encoding="utf-8"))
-        if name == "short":            # the same timeline with six-letter names: none wraps (even in a detail page's narrower pill)
+        if name == "short":            # the same timeline with one-word names: none wraps
             for n in brief["nodes"]:
-                n["title"] = n["title"].split()[0][:6]
+                n["title"] = n["title"].split()[0]
         html = build_timeline(*load_brief(brief))[0]
         i = html.rfind("</body>")
         html = html[:i] + pm.LOADER % json.dumps(man) + html[i:]
@@ -170,8 +170,7 @@ def test_the_pill_stays_still_across_a_swipe(site):
     a, out = _run(site, fn)
     names = [a["names"]] + [z["names"] for _s, z in out]
     assert len(set(names)) == 3, f"each swipe turned the page: {names}"
-    # (the sample's names once mixed one and two lines in the 254 pt pill; with MARK docked beside NOTES the pill is 204 pt and they all wrap, which is the same still pill)
-    assert {len(z["lines"]) and max(l[0] for l in z["lines"]) > 20 for z in [a] + [z for _s, z in out]} <= {True, False}
+    assert {len(z["lines"]) and max(l[0] for l in z["lines"]) > 20 for z in [a] + [z for _s, z in out]} == {True, False}, "the swipes pass one-line and two-line names"
     for s, z in out:
         assert len(s) >= 12
         for r in s + [z["box"]]:
@@ -200,9 +199,7 @@ def test_one_pill_height_for_a_whole_timeline_and_the_hairline_fills_by_position
     assert nbh == f"{want}px", f"--nb-h tells Back to: {nbh}"
     two = False
     for i, z in card + det:
-        # (the detail page's pill stops 118 pt short of the right edge for MARK and NOTES, so its width is its own: left, top and height are the same everywhere, the width on every page)
-        assert all(abs(z["box"][k] - first[k]) < 0.05 for k in (0, 1, 3)), f"one box on every card and page: {z['box']} vs {first}"
-        assert abs(z["box"][2] - (first[2] if (i, z) in card else det[0][1]["box"][2])) < 0.05, f"one width on every card, one on every page: {z['box']}"
+        assert all(abs(z["box"][k] - first[k]) < 0.05 for k in range(4)), f"one box on every card and page: {z['box']} vs {first}"
         assert abs(float(z["p"]) - (i + 1) / n) < 0.001, f"the hairline fills by position: card {i} of {n}: {z['p']!r}"
         if style == "classic":
             assert z["unit"].startswith("rgb(") and z["u"] == z["unit"], f"in the unit's colour, read on the bar itself: {z['u']!r} {z['unit']!r}"
