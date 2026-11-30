@@ -85,3 +85,30 @@ def test_the_homepage_print_dialog_sketches_follow_the_format(wk, fmt, pk, study
         assert r["bg"].startswith('url("data:image/svg') and abs(r["w"] - 48) < 0.1 and abs(r["h"] - 36) < 0.1 and r["bh"] >= 44, r
     assert rows["ink"]["pk"] == pk and rows["outline"]["pk"] == study == rows["full"]["pk"]
     pg.close()
+
+
+def test_a_tiny_pages_ink_print_still_stages(wk, tmp_path):
+    """The auto ink fit rejects too-few-sheet counts with one layout (print_views.py bestFor); a page with fewer cards than sheets (two cards here) must still stage in compact columns."""
+    d = json.loads((ROOT / "samples" / "outline_brief.json").read_text(encoding="utf-8"))
+    d["brief"]["acts"] = d["brief"]["acts"][:2]
+    a0 = [n for n in d["nodes"] if n["act"] == 0][:1]
+    d["nodes"] = a0 + [n for n in d["nodes"] if n["act"] == 1][:1]
+    ids = {n["id"] for n in d["nodes"]}
+    for n in d["nodes"]:
+        if n.get("parent") not in ids:
+            n.pop("parent", None)
+    d["nodes"][0].pop("parent", None)
+    d["connections"] = []
+    for n in d["nodes"]:
+        n["desc"] = ("A long description that keeps the card from fitting a sheet at the smallest readable size. " * 400)[:20000]   # no sheet count reaches the floor
+    html, _ = build_timeline(*load_brief(d))
+    f = tmp_path / "small.html"
+    f.write_text(html, encoding="utf-8")
+    pg = wk.new_page(viewport={"width": 1440, "height": 900})
+    pg.add_init_script("window.print = function(){ window.__printed = 1; };")
+    pg.goto(f.as_uri())
+    pg.wait_for_timeout(1200)
+    pg.evaluate("window.altoPrint('ink')")
+    pg.wait_for_function("window.__printed", timeout=15000)
+    st = pg.evaluate("window._altoInkLast")
+    assert st and st.get("flow") and st["sheets"] >= 1, st      # the compact columns, not the picture the page falls back to
