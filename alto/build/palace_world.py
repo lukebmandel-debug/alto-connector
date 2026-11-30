@@ -757,9 +757,22 @@ function ffArm(want,n){ S.ffT=setTimeout(function(){ S.ffT=0; if(ffWant()!==want
   if(S.anim||S.plane){ if(n<120) ffArm(want,n+1); return; } ffShow(want); },n?250:160); }
 // a flag is fetched and its edge strips read as soon as a card of its country is chosen, and for the next Tour stops: the fill never waits on the network
 // (a first visit, a cleared cache), and the banner's flag is the same file
-function flagPre(cid){ var u=cid&&(GEO.flag||{})[cid]; if(!u) return; var P=S.fpre||(S.fpre={}); if(P[u]) return; var i=P[u]=new Image(); i.src=u; ffEdge(u,function(){}); }
-function flagPreFor(id){ try{ var p=placeOf(id), n=p&&N(p); flagPre(n&&n.c); }catch(x){} }
-function flagPreNext(){ try{ var q=seq(), i=q.indexOf(S.sel); if(i<0) return; for(var j=1;j<=3;j++) flagPreFor(q[(i+j)%q.length]); }catch(x){} }
+// Luke 2026-11-30 "flags in memory atlas are still too slow to load": the flag of the card just chosen is fetched alone and first (it used to share the line with the next
+// three, and a heavy neighbour such as Serbia's 180 KB slowed the one on screen); then the next three stops, then the rest of the route, two at a time at low priority, each
+// decoded as it lands, so by the time the Tour steps there the flag is already in the cache. S.fh = chosen flags in flight, S.fn = background ones, S.fq = the queue
+function flagGo(it){ var u=it.u, P=S.fpre||(S.fpre={}); if(P[u]) return; var i=P[u]=new Image(), hot=it.h, fin=function(){ if(i.d) return; i.d=1; if(hot) S.fh=Math.max(0,(S.fh||0)-1); else S.fn=Math.max(0,(S.fn||0)-1);
+    if(it.e) ffEdge(u,function(){}); flagPump(); };
+  if(hot) S.fh=(S.fh||0)+1; else S.fn=(S.fn||0)+1; i.onload=function(){ if(i.decode){ i.decode().then(fin,fin); } else fin(); }; i.onerror=fin;
+  try{ if(!hot) i.fetchPriority='low'; }catch(x){} i.src=u; if(hot) ffEdge(u,function(){}); }
+function flagPump(){ var q=S.fq||[]; while(!S.fh&&(S.fn||0)<2&&q.length) flagGo(q.shift()); }
+function flagPre(cid,kind){ var u=cid&&(GEO.flag||{})[cid]; if(!u) return; var P=S.fpre||(S.fpre={}), q=S.fq||(S.fq=[]), k=-1, j; if(P[u]) return;
+  for(j=0;j<q.length;j++) if(q[j].u===u){ k=j; break; }
+  if(kind==='hot'){ if(k>=0) q.splice(k,1); flagGo({u:u,h:1,e:1}); return; }
+  if(k>=0){ if(kind==='next'&&k>0){ var it=q.splice(k,1)[0]; it.e=1; q.unshift(it); } return; }
+  var n={u:u,e:kind==='next'}; if(kind==='next') q.unshift(n); else q.push(n); flagPump(); }
+function flagPreFor(id,kind){ try{ var p=placeOf(id), n=p&&N(p); flagPre(n&&n.c,kind||'hot'); }catch(x){} }
+function flagPreNext(){ try{ var q=seq(), i=q.indexOf(S.sel); if(i<0) return; for(var j=3;j>=1;j--) flagPreFor(q[(i+j)%q.length],'next'); flagAll(i); }catch(x){} }
+function flagAll(i){ try{ var q=seq(), n=q.length, j; for(j=4;j<n;j++) flagPreFor(q[(i+j)%n],'bg'); }catch(x){} }
 // the ghost drifts with the card flag's turn: its animation is given the card flag's own start time (the card's flag is made after the fill may be)
 function ffPhase(){ if(!S.ffC||!S.ffG||!S.ffG.getAnimations) return; var sp=S.root.querySelector('.wp-enl .fl-spin'), g=S.ffG.querySelector('.ff-g'); if(!sp||!g) return;
   var f=function(e,n){ return e.getAnimations().filter(function(a){ return a.animationName===n; })[0]; }, a=f(sp,'wp-flag-spin'), b=f(g,'wp-ff-drift');
@@ -1651,6 +1664,7 @@ A.mount=function(data){
   S.ovRel.addEventListener('click',function(e){ var t=e.target.getAttribute&&e.target.getAttribute('data-to'); if(t){ e.stopPropagation(); A.select(t); } }); S.ovLinks=el('g',null,S.ov); S.ovChev=el('g',null,S.ov); S.ovPlane=el('g',null,S.ov);
   S.lTag=h('div',{'class':'wp-layer'},root); S.lLbl=h('div',{'class':'wp-layer'},root); S.lPins=h('div',{'class':'wp-layer'},root); S.lCards=h('div',{'class':'wp-layer'},root);
   var msg=h('div',{'class':'wp-msg'},root,'Loading the world…');
+  try{ var q0=seq(); if(q0.length){ flagPreFor(q0[0],'hot'); for(var j0=3;j0>=1;j0--) flagPreFor(q0[j0%q0.length],'next'); flagAll(0); } }catch(x){}      // (the first stop's flag is on its way while the map itself loads)
   chrome(); A.show(); bindInput(); watchDetail(); watchPage();
   document.addEventListener('visibilitychange',function(){ if(S.root) S.root.classList.toggle('wp-hid',document.hidden); });
   fetchJSON(GEO.base).catch(function(){ return new Promise(function(ok){ setTimeout(ok,1200); }).then(function(){ return fetchJSON(GEO.base); }); }).then(function(G){
