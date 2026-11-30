@@ -14,7 +14,7 @@ from alto import mcp_server as M  # noqa: E402
 def tid():
     pid = M.create_project("Civ Pro", "1L", "studying")["project_id"]
     t = M.create_timeline(pid, {"title": "Civ Pro", "timeline_id": "cp", "mode": "outline", "columns": 5, "node_noun": "Concept",
-                                "acts": [{"label": "UNIT ONE"}], "relations": [{"key": "spine", "label": "Contains"}]})
+                                "acts": [{"label": "UNIT ONE"}, {"label": "UNIT TWO"}], "relations": [{"key": "spine", "label": "Contains"}]})
     assert not t.get("error"), t
     M.record_materials_consent(t["timeline_id"], ["my own outline"], True)
     r = M.set_axis_values(t["timeline_id"], 1, "Cases", "Case", [{"id": "cohen", "name": "Cohen"},
