@@ -311,8 +311,8 @@ def test_the_bin_sits_right_of_search_on_one_line_in_classic_and_retro(tmp_path,
             ys = [m[k]["cy"] for k in m if k in ("account-btn", "search-btn", "bin-btn", "info-btn")]
             assert max(ys) - min(ys) < 0.6, (style, width, ys)                   # one centre line across every home toggle
             assert m["panel"]["right"] != ""                                      # its list opens above the bin, on the right
-        ph = out[(style, 390)]                                                    # a phone keeps its top-row layout
-        assert ph["bin-btn"]["right"] == "" and ph["bin-btn"]["t"] < 120 and ph["search-btn"]["l"] < ph["bin-btn"]["l"]
+        ph = out[(style, 390)]                                                    # a phone (1.9.396, home_bar.py): the bin is a row in the Menu, shown only while its list is open
+        assert "bin-btn" not in ph and ph["search-btn"]["t"] < 120, (style, ph)
 
 
 # ── Retro homepage HOME label (Luke: "looks a little funny", then "Yes" to the phone too): the engine title's weight 300 left it a hairline ──
