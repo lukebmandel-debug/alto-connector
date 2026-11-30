@@ -524,7 +524,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(want){ result = bestFor(want); }
       else for(var sh = 1; sh <= 8; sh++){
         var rr = bestFor(sh);
-        if(rr){ result = rr; if(rr.s >= AUTO_SCALE) break; }
+        if(rr){ result = rr; if(rr.s * (COMP ? SLACK : 1) >= AUTO_SCALE) break; }      /* (a compact print's text is never below the floor once the slack is taken: 4.3pt, not smaller than the print it replaces) */
       }
       if(result){                                                      // a little under the limit, so the breaks can fall where they should
         var fin = null, sl = SLACK;
