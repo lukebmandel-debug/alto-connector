@@ -71,6 +71,10 @@ def site(outline, tmp_path_factory):
         pytest.skip("Playwright is not installed")
     d = tmp_path_factory.mktemp("rbsite")
     (d / "t.html").write_text(outline, encoding="utf-8")
+    from alto.build import pages
+    (d / "h.html").write_text(pages.build_home([{"name": "Law", "pid": "p", "courses": [
+        {"title": "Contracts", "href": "t.html", "sub": "4 units", "courseId": "c", "units": ["#4a9eff", "#f43f5e"], "fmt": "timeline"}]}]), encoding="utf-8")
+    (d / "r.html").write_text(pages.build_reports([{"title": "Contracts", "href": "t.html", "courseId": "c"}], "c"), encoding="utf-8")
     (d / "retro").mkdir()
     name, text = retro.retro_asset()
     (d / "retro" / name).write_text(text, encoding="utf-8")
@@ -280,4 +284,56 @@ def test_the_ground_fills_the_window_exactly_so_the_frame_keeps_20px(browser, si
       z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;      // (a desk page is drawn zoomed: html carries the scale)
       return [s.position, s.left, s.top, Math.round(parseFloat(s.width) * z), Math.round(parseFloat(s.height) * z)]; })()""")
     assert s == ["fixed", "0px", "0px", size[0], size[1]], s
+    ctx.close()
+
+
+def _open_bg(pg):
+    """The Background panel: the toggle in the corner row, or (the phone homepage) the menu's Scene item."""
+    if pg.is_visible("#bg-toggle"):
+        pg.click("#bg-toggle")
+    else:
+        pg.click("#hb-menu")
+        pg.wait_for_timeout(300)
+        pg.click('#hb-sheet [data-hb="scene"]')
+    pg.wait_for_timeout(500)
+
+
+HOME_STYLE = "localStorage.setItem('alto-bg-home-v1-style', '%s')"
+
+
+@pytest.mark.parametrize("page", ["h", "r"])
+@pytest.mark.parametrize("size", [(1440, 900), (390, 844)], ids=["d1440", "p390"])
+def test_the_homepage_and_reports_offer_retros_grounds_and_draw_the_chosen_one(browser, site, page, size):
+    """Luke 2026-11-29 ("where are the retro backgrounds?" / "Yes, add them"): in Retro the homepage's and the Reports page's Background panel lists Setback,
+    Portal and Plain, a chosen ground is drawn behind the page, and Classic and Holographic are as they were."""
+    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]})
+    pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(f"{site}/{page}.html")
+    pg.evaluate(HOME_STYLE % "retro")
+    pg.reload()
+    pg.wait_for_timeout(1500)
+    cls = "document.documentElement.classList"
+    assert pg.evaluate(cls + ".contains('alto-retro')")
+    _open_bg(pg)
+    shown = "[...document.querySelectorAll('#bg-panel .bg-tile')].filter(t => t.offsetParent).map(t => t.dataset.bg)"
+    assert pg.evaluate(shown) == IDS + ["r:off"]                          # Setback, Portal, Plain: not "plain black, nothing to choose"
+    assert "plain black" not in pg.evaluate("document.getElementById('bg-panel').innerText")
+    pg.click(f'.bg-tile[data-bg="{FIRST}"]')
+    pg.wait_for_timeout(500)
+    assert pg.evaluate(cls + ".contains('alto-bg-h')")
+    assert "data:image/svg+xml" in pg.evaluate("getComputedStyle(document.getElementById('page-bg'), '::before').backgroundImage")
+    assert pg.evaluate("getComputedStyle(document.body).backgroundColor") in ("rgba(0, 0, 0, 0)", "transparent")   # the ground shows: body is not a black sheet over it
+    pg.click('.bg-tile[data-bg="r:off"]')                                 # Plain: Retro's own black again
+    pg.wait_for_timeout(400)
+    assert not pg.evaluate(cls + ".contains('alto-bg-h')")
+    for look in ("classic", "holo"):                                      # the other looks never carry Retro's grounds
+        pg.evaluate(HOME_STYLE % look)
+        pg.reload()
+        pg.wait_for_timeout(1500)
+        assert not pg.evaluate(cls + ".contains('alto-bg-h')")
+        _open_bg(pg)
+        assert "Retro" not in pg.evaluate("[...document.querySelectorAll('#bg-panel .bg-h')].map(h => h.textContent)")
+    assert not errors, errors
     ctx.close()
