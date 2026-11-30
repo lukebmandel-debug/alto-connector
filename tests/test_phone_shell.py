@@ -181,7 +181,7 @@ EDGES = """() => { const R=e=>{const q=e.getBoundingClientRect(); return [Math.r
  const one=s=>{const e=document.querySelector(s); return e?R(e):null;}, cv=document.getElementById('canvas');
  return {chip:one('#world .phase-label-float'), num:one('#world .phase-numeral'), sw:cv&&cv.scrollWidth, cw:cv&&cv.clientWidth,
    clef:one('#title-bar .brand-mark'), word:one('#title-bar .brand-word'), slab:one('.project-slab'),
-   bg:one('#bg-toggle'), acct:one('#account-btn'), search:one('#search-btn'), info:one('#info-btn'), doc:document.documentElement.scrollWidth, w:innerWidth}; }"""
+   bg:one('#bg-toggle'), acct:one('#account-btn'), search:one('#search-btn'), info:one('#info-btn'), menu:one('#hb-menu'), doc:document.documentElement.scrollWidth, w:innerWidth}; }"""
 
 
 def test_landscape_whole_view_unit_chips_clear_the_island(site):
@@ -202,11 +202,10 @@ def test_landscape_whole_view_unit_chips_clear_the_island(site):
 def test_landscape_home_clears_the_island(site):
     """S9: the homepage in landscape — the clef was 20 px from the left, the picture tile on the right edge, the list's slabs 16 px in."""
     m = _load(site, "home", "style=holo", 874, 402, init=INSET, js=EDGES, until=SETTLED + " && document.documentElement.classList.contains('sh-landscape')")
-    for k in ("clef", "acct", "slab"):
+    for k in ("clef", "slab"):
         assert m[k][0] >= 60, (k, m)
-    for k in ("word", "bg", "info", "search", "slab"):
+    for k in ("word", "menu", "slab"):                         # (on its side the corner controls are one round Menu button, home_bar.py: B-1129-HOMEBAR)
         assert m[k][1] >= 60, (k, m)
-    assert m["search"][1] >= m["info"][1] + 30, m              # the bottom-right pair keep their spacing (both moved)
     assert m["doc"] <= m["w"], m
 
 

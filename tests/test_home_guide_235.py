@@ -31,7 +31,7 @@ SCRIPT = textwrap.dedent('''
     MEASURE = """() => {
       const vis = id => { const e = document.getElementById(id); if(!e) return null; const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return (e.offsetParent !== null || cs.position === 'fixed') && r.width > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
       toggleInfo();
-      return {text: document.getElementById('info-mode').textContent, mode: vis('mode-toggle'), search: vis('search-btn'), account: vis('account-btn'), info: vis('info-btn'), vw: innerWidth, vh: innerHeight,
+      return {text: document.getElementById('info-mode').textContent, mode: vis('mode-toggle'), search: vis('search-btn'), account: vis('account-btn') || ((document.getElementById('hb-menu') || {}).offsetWidth > 0 ? [1, 1] : null), info: vis('info-btn'), vw: innerWidth, vh: innerHeight,
               retro: document.documentElement.classList.contains('alto-retro')};
     }"""
     out = []
@@ -81,4 +81,4 @@ def test_holo_and_retro_have_no_toggle_and_say_so_and_classic_points_at_the_real
 
 def test_every_other_control_the_guide_names_is_on_the_home_at_both_sizes(guide):
     for m in guide:
-        assert m["search"] and m["account"] and m["info"], (m["case"], m["search"], m["account"], m["info"])
+        assert m["search"] and m["account"] and m["info"], (m["case"], m["search"], m["account"], m["info"])   # (a phone's Account: the Menu, home_bar.py)

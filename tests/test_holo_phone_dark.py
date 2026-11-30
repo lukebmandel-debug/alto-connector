@@ -17,10 +17,11 @@ from test_nt_dialog_scroll import browser, site   # noqa: E402,F401  (the same h
 
 UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 "
       "Safari/604.1")
-PROBE = """()=>{const m=document.getElementById('mode-toggle'), on=e=>!!e && e.getBoundingClientRect().width>0 && getComputedStyle(e).display!='none';
-  const box=id=>{const e=document.getElementById(id); return on(e) ? e.getBoundingClientRect().toJSON() : null};
-  return {dark:document.documentElement.classList.contains('dark'), toggle:on(m), saved:localStorage.getItem('alto-theme-v1'),
-          info:box('info-btn'), search:box('search-btn'), vw:innerWidth}}"""
+# B-1129-HOMEBAR (home_bar.py): on a phone the light/dark control is a row in the Menu sheet, and the Menu tile / round button holds the corner
+PROBE = """()=>{window._hbOpen(); const rows=[...document.querySelectorAll('#hb-sheet button')].map(b=>b.dataset.hb); window._hbClose();
+  const e=document.getElementById('hb-menu'), m=e && e.getBoundingClientRect().width>0 ? e.getBoundingClientRect().toJSON() : null;
+  return {dark:document.documentElement.classList.contains('dark'), toggle:rows.includes('mode'), saved:localStorage.getItem('alto-theme-v1'),
+          info:m, rows:rows, vw:innerWidth}}"""
 
 
 def _home(browser, site, style, size):
@@ -40,11 +41,10 @@ def test_a_dark_only_style_on_a_phone_has_no_light_dark_button_and_no_hole(brows
         assert not r["toggle"], r
         assert r["dark"], r
         assert r["saved"] == "light", r                                   # never overwritten: Classic keeps it
-        # the row closes up: the rightmost corner control sits where the light/dark button would (14px in upright, 24px * zoom on its side)
+        # no hole: the Menu tile (upright) / round button (on its side) holds the corner, and the sheet has no light/dark row
         gap = r["vw"] - r["info"]["right"]
-        assert gap < 30, f"a hole where the light/dark button was: info ends {gap:.0f}px from the edge {r}"
-        if size[0] > 640:
-            assert r["info"]["left"] - r["search"]["right"] < 15, r      # search closes up beside info
+        assert gap < 30, f"a hole in the corner: the menu ends {gap:.0f}px from the edge {r}"
+        assert "info" in r["rows"] and "scene" in r["rows"], r
     finally:
         ctx.close()
 

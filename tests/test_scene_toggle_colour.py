@@ -58,7 +58,7 @@ LOOK = """() => { const s = document.getElementById('bg-toggle'); const vis = e 
 
 
 @pytest.mark.parametrize("page,style,size", [(pg, st, sz) for pg in ("t", "h") for st in ("classic", "retro", "holo") for sz in ("d1440", "p390")
-                                             if not (pg == "t" and sz == "p390")])     # (a phone timeline has no Scene button: Scene is a MENU row)
+                                             if sz != "p390" or pg not in ("t", "h")])   # (a phone timeline and, since B-1129-HOMEBAR, a phone homepage have no Scene button: Scene is a MENU row)
 def test_a_chosen_background_leaves_the_scene_button_like_its_neighbours(site, page, style, size):
     b, base = site
     kw = dict(viewport={"width": 1440, "height": 900}) if size == "d1440" else dict(viewport={"width": 390, "height": 844}, device_scale_factor=2,

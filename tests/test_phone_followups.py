@@ -110,10 +110,10 @@ def test_the_phone_homepage_search_has_no_expand_control_even_when_it_was_saved_
       return {expanded:b.classList.contains('expanded'),left:r.left,right:r.right,inline:b.getAttribute('style'),
         big:document.documentElement.classList.contains('sx-big'),tg:getComputedStyle(document.getElementById('sx-toggle')).display,
         rich:document.querySelectorAll('.sr-rich').length,rows:document.querySelectorAll('.search-result').length,
-        info:document.getElementById('info-btn').getBoundingClientRect().left}})()""")
+        info:document.getElementById('hb-menu').getBoundingClientRect().left}})()""")   # (the Menu tile ends the row upright: home_bar.py)
     assert s["expanded"] and s["left"] == before and not s["inline"]       # it grew in place, nothing re-centred it
     assert not s["big"] and s["tg"] == "none" and s["rich"] == 0           # no expanded panel, no expand button, plain rows
-    assert s["right"] <= s["info"] - 8 + 0.5                                 # and it stops short of the info box
+    assert s["right"] <= s["info"] - 8 + 0.5                                 # and it stops short of the Menu tile (B-1129-HOMEBAR)
     assert not errs
     ctx.close()
 
