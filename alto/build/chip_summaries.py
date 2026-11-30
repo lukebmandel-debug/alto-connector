@@ -16,7 +16,12 @@ HOOK = ("var SUMS = window._ALTO_CHIPSUM || {}, sl = {};\n"
         "      cl.querySelectorAll('.csym-btn, .esym-btn, .tsym-btn').forEach(function(b){\n"
         "        var nm = b.getAttribute('data-tn') || b.getAttribute('title') || '';\n"
         "        if(SUMS[nm] && !sl[nm] && b.querySelector('.alto-lbl.star')){ sl[nm] = 1; var sx = document.createElement('div'); sx.className = 'ink-sum';\n"
-        "          sx.textContent = '\\u2605 ' + nm + ' \\u2014 ' + SUMS[nm]; cl.appendChild(sx); } });")
+        "          /* a horizontal timeline's sheets: the note opens with the short name (what the chip shows), and a case starred on several cards prints its note once; later cards say where */\n"
+        "          var sh = COMP ? (function(){ var c = b.cloneNode(true); c.querySelectorAll('.alto-lbl, svg').forEach(function(e){ e.remove(); }); return c.textContent.replace(/\\s+/g, ' ').trim(); })() : '';\n"
+        "          sh = sh && sh.length < nm.length ? sh : nm;\n"
+        "          if(COMP && sumSeen[nm]) sx.textContent = '\\u2605 ' + sh + ' \\u2014 see ' + sumSeen[nm];\n"
+        "          else { if(COMP) sumSeen[nm] = NUMOF(items[i].id) || '1'; sx.textContent = '\\u2605 ' + (COMP ? sh : nm) + ' \\u2014 ' + SUMS[nm]; }\n"
+        "          cl.appendChild(sx); } });")
 
 
 def table(brief) -> dict:

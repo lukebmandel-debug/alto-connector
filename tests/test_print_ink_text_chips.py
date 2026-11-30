@@ -79,9 +79,9 @@ def _stage(pg):
     pg.evaluate("document.documentElement.classList.add('printing','print-ink')")
     pg.emulate_media(media="print")
     return pg.evaluate("""() => { const first = [...document.querySelectorAll('#alto-ink-host .ink-card')].find(c => c.querySelector('.node-footer'));
-      return {chips: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep)')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+      return {chips: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep), #alto-ink-host .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
               empty: [...document.querySelectorAll('#alto-ink-host .node-footer')].filter(f => !f.children.length).length,
-              blank: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep)')].filter(e => !e.textContent.trim()).length,
+              blank: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep), #alto-ink-host .ink-run .ink-nm')].filter(e => !e.textContent.trim()).length,
               badges: [...document.querySelectorAll('#alto-ink-host .alto-lbl')].length}; }""")
 
 

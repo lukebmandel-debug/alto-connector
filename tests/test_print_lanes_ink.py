@@ -82,7 +82,7 @@ def test_units_head_their_events_in_page_order_and_nested_cards_sit_under_their_
     _stage(pg, 0)
     seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => ({unit: c.classList.contains('ink-unit'),
         x: c.getBoundingClientRect().left - c.closest('.ink-tile').getBoundingClientRect().left - c.closest('.ink-in').getBoundingClientRect().left + c.closest('.ink-tile').getBoundingClientRect().left,
-        t: (c.querySelector('.node-title') || {}).textContent.trim()}))""")
+        t: (() => { const e = c.querySelector('.node-title'); if(!e) return ''; const q = e.cloneNode(true); q.querySelectorAll('.node-order, .ink-kind').forEach(x => x.remove()); return q.textContent.trim(); })()}))""")
     units = [c["t"] for c in seq if c["unit"]]
     assert units == [a["short"] for a in d["brief"]["acts"]], units                               # every unit's label, in order
     title = {n["id"]: n["title"] for n in d["nodes"]}
