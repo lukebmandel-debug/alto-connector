@@ -271,17 +271,17 @@ html.alto-holo #wpal-root .wp-flag.none svg:not(#_){stroke:var(--fg);}
 
 /* the Tour's flag fill (Luke 2026-11-05, item 9: "the background of the country be its flag when zoomed in on the tour within that country"; Art's sheets tour-flag-fill
    B + C and holo-flag-anim C): while the Tour stands in a country, its own flag is laid over the country's unit colour at about a third, clipped to the country and
-   sized to its main landmass (the card's own hosted flag file, so nothing more is fetched). Plain while the camera flies; it fades in ~300 ms after the camera settles
+   sized to its main landmass (the card's own hosted flag file, so nothing more is fetched). Laid in as the flight starts (Luke 2026-11-30), fading in over ~180 ms; before then it waited for the camera to settle
    and out when the Tour leaves the country (no fade under reduced motion). Holographic: the fill holds still under a 7 s scan line, and a magenta ghost layer drifts in step
    with the card flag's turn (script: ffPhase); transform and opacity only, computers only, still on a phone or under reduced motion. The globe lays the same flag on its own canvas. */
 #wpal-root .wp-ff{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;}
-#wpal-root .wp-ff.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s;}
+#wpal-root .wp-ff.on{opacity:1;visibility:visible;transition:opacity .18s ease-out,visibility 0s;}
 #wpal-root .wp-ff .ff-m{opacity:.34;}
 #wpal-root .wp-ff .ff-m image:not(.ff-a){image-rendering:pixelated;image-rendering:crisp-edges;}
 #wpal-root .wp-ff .ff-g,#wpal-root .wp-ff .ff-s{display:none;}
 #wpal-root #wpff-s stop{stop-color:var(--ho-ac,#2ee6ff);}
 #wpal-root canvas.wp-gflag{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s .25s;}
-#wpal-root canvas.wp-gflag.on{opacity:1;visibility:visible;transition:opacity .6s ease,visibility 0s;}
+#wpal-root canvas.wp-gflag.on{opacity:1;visibility:visible;transition:opacity .18s ease-out,visibility 0s;}
 html.alto-holo #wpal-root .wp-ff .ff-m:not(#_){opacity:.3;}
 @media (min-width:701px) and (prefers-reduced-motion:no-preference){
   html.alto-holo:not(.mobile) #wpal-root .wp-ff .ff-g:not(#_){display:inline;opacity:.2;transform-box:fill-box;animation:wp-ff-drift 10s linear infinite;}
@@ -500,7 +500,7 @@ function fly(cx,cy,k,done,early){
   })(t0);
 }
 var settleT=0; function settleSoon(){ clearTimeout(settleT); settleT=setTimeout(settle,140); }
-function settle(){ detail(); labels(); ffSync(); }
+function settle(){ S.ffTk=null; detail(); labels(); ffSync(); }
 
 // ── page data ──
 function D(){ return A.data||{}; }
@@ -734,7 +734,7 @@ function ffLay(cid,r){ if(S.ffC!==cid||!S.ffM) return; var f=ffFit(cid), B=3000,
   im(r.u[0],x0,y0-B,f.w,B+u); im(r.u[1],x0,y1-u,f.w,B+u); im(r.u[2],x0-B,y0,B+u,f.h); im(r.u[3],x1-u,y0,B+u,f.h);
   rc(r.cn[0],x0-B,y0-B,B+u,B+u); rc(r.cn[1],x1-u,y0-B,B+u,B+u); rc(r.cn[2],x0-B,y1-u,B+u,B+u); rc(r.cn[3],x1-u,y1-u,B+u,B+u); }
 function ffWant(){ if(D().scope||!S.tour||!S.sel||!S.cur||S.ua!=null||!S.ready) return null; var n=N(S.sel), cid=n&&n.c;
-  if(!cid||!(GEO.flag||{})[cid]||!S.paths[cid]||!S.bb[cid]||!S.paths[cid].classList.contains('wp-u')||S.k<S.kW*1.6) return null; return cid; }
+  if(!cid||!(GEO.flag||{})[cid]||!S.paths[cid]||!S.bb[cid]||!S.paths[cid].classList.contains('wp-u')||(S.ffTk!=null?S.ffTk:S.k)<S.kW*1.6) return null; return cid; }
 // the scan line is ~14 px of screen at any zoom (Art 2026-11-05: a fixed share of the box was a 45 px slab on France), refitted when the camera settles
 function ffBand(){ if(!S.ffC||!S.ffStops) return; var bb=S.bb[S.ffC], f=Math.min(.25,14/Math.max((bb[3]-bb[1])*S.k,1)), o=[0,1-f,1-f*.15,1];
   S.ffStops.forEach(function(t,i){ t.setAttribute('offset',o[i].toFixed(4)); }); }
@@ -742,19 +742,17 @@ function ffClip(){ if(S.ffC&&S.ffPath) S.ffPath.setAttribute('d',S.paths[S.ffC].
 function ffShow(cid){ var url=GEO.flag[cid], bb=S.bb[cid]; ffInit(); S.ffC=cid; ffClip(); ffBand();
   [].forEach.call(S.ffG.querySelectorAll('.ff-g,.ff-s'),function(c){ c.setAttribute('x',bb[0].toFixed(2)); c.setAttribute('y',bb[1].toFixed(2)); c.setAttribute('width',(bb[2]-bb[0]).toFixed(2)); c.setAttribute('height',(bb[3]-bb[1]).toFixed(2)); });
   S.ffG.querySelector('.ff-g').setAttribute('href',url); S.ffM.querySelector('.ff-a').setAttribute('href',url); ffLay(cid,null); ffEdge(url,function(r){ ffLay(cid,r); });
-  S.ffG.classList.add('on'); requestAnimationFrame(ffPhase);
+  void getComputedStyle(S.ffG).opacity; S.ffG.classList.add('on'); requestAnimationFrame(ffPhase);      // (the style is read first: a fill made in this very task would otherwise appear without its fade)
   if(!S.gf.fi||S.gf.fi.getAttribute('data-c')!==cid){ var i=S.gf.fi=new Image(); i.setAttribute('data-c',cid); i.onload=function(){ if(S.gf.fi===i) gAgain(); }; i.src=url; }
   clearTimeout(S.gfT); S.gf.classList.add('on'); gAgain(); }
 function ffHide(){ if(!S.ffC) return; S.ffC=null; if(S.ffG) S.ffG.classList.remove('on'); S.gf.classList.remove('on');
   clearTimeout(S.gfT); S.gfT=setTimeout(function(){ if(!S.ffC){ var x=S.gf.getContext('2d'); x.setTransform(1,0,0,1,0,0); x.clearRect(0,0,S.gf.width,S.gf.height); } },400); }
 function ffSync(){ if(!S.root||!S.gf) return; ffBand(); var want=ffWant();
   if(S.ffC&&S.ffC!==want) ffHide();
-  if(!want||S.ffC===want||S.anim||S.plane){ if(S.ffT&&(!want||S.ffC===want)){ clearTimeout(S.ffT); S.ffT=0; } return; }
-  if(!S.ffT) ffArm(want,0); }
-// the fill waits for the camera to rest ~160 ms; if it is moving again when the wait ends (a card fitting itself, a hop) it waits again, never gives up (Luke 2026-11-26:
-// "flag didn't load in france, recurring"): it used to drop the step and wait for a settle that might not come
-function ffArm(want,n){ S.ffT=setTimeout(function(){ S.ffT=0; if(ffWant()!==want||S.ffC===want) return;
-  if(S.anim||S.plane){ if(n<120) ffArm(want,n+1); return; } ffShow(want); },n?250:160); }
+  if(!want||S.ffC===want||(S.globe&&(S.anim||S.plane))) return; ffShow(want); }
+// Luke 2026-11-30 ("The map fill"): it no longer waits for the camera to rest. The country's fill is laid in the moment a card of it is chosen, on a flight too, faded in over
+// ~180 ms from the flight's start as the country comes into view (S.ffTk = the flight's destination zoom); it rides the map's own transform, so nothing is repainted while
+// the camera moves. The globe, which redraws the decal every frame, still waits for the camera to land.
 // a flag is fetched and its edge strips read as soon as a card of its country is chosen, and for the next Tour stops: the fill never waits on the network
 // (a first visit, a cleared cache), and the banner's flag is the same file
 // Luke 2026-11-30 "flags in memory atlas are still too slow to load": the flag of the card just chosen is fetched alone and first (it used to share the line with the next
@@ -818,8 +816,9 @@ A.select=function(id,opts){
   if(S.cl&&S.cl.id===pl&&!S.anim){ swapEnl(id); tourBar(); place(); emit('select',id); return; }      // a card of the cluster that is open
   var from=S.sel&&placed(S.sel)?S.sel:null; planeStop();
   S.sel=pl; var n=N(pl); closeCluster(true);
+  var v=placeView(pl); S.ffTk=v.k;
   focus(n.a,n.c,pl); tourBar();
-  var v=placeView(pl); setTimeout(flagPreNext,0);
+  setTimeout(flagPreNext,0);
   var land=function(){ if(S.sel===pl&&S.cur===id&&!(S.cl&&S.cl.id===pl)) openCluster(pl,null,id); };
   if(opts.leg&&S.tour&&from&&from!==pl&&!opts.instant&&!reduced()&&planeHop(from,pl,v,land)){ emit('select',id); return; }
   if(opts.instant){ S.cx=v.cx; S.cy=v.cy; S.k=v.k; apply(); settle(); land(); } else fly(v.cx,v.cy,v.k,land,land);
