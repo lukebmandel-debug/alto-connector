@@ -334,6 +334,18 @@ TIMELINE_SEARCH_JS = r"""
     out.forEach(function(o){ o.tier=o.s.named?-1:(o.s.score>=0.6*top?0:2)+o.r.group; });
     out.sort(function(a,b){ return a.tier-b.tier || b.s.score-a.s.score || (a.r.ord||0)-(b.r.ord||0) || (a.r.title||'').length-(b.r.title||'').length; });
     out=out.slice(0,60);
+    /* one result per card: a card and its detail page are two halves of one result (Luke 2026-11-29: "not duplicate detail page and node entries"). The first of
+       the two to rank is the row's main half, the other its side half (o.alt; the side half is listed too, o.hid, so every half keeps an index of its own) */
+    var cardOf={}, pageOf={}, seen={};
+    idx.forEach(function(r){ if(r.target==='node') cardOf[r.id]=r; else if(r.target==='page' && r.type==='node') pageOf[r.id]=r; });
+    var have=new Map(); out.forEach(function(o){ have.set(o.r,o); });
+    out.slice().forEach(function(o){
+      var r=o.r; if(o.hid || !(r.target==='node' || (r.target==='page' && r.type==='node')) || seen[r.id]) return;
+      var r2=r.target==='node'?pageOf[r.id]:cardOf[r.id]; if(!r2) return;
+      seen[r.id]=1; var o2=have.get(r2);
+      if(!o2){ o2={r:r2, s:{field:0,score:0}, rank:0, q:q}; out.push(o2); have.set(r2,o2); }
+      o2.hid=true; o.alt=o2;
+    });
     out.forEach(function(o){ o.snip=snip(o,Q); o.r.text=o.snipText; o.q=q; o.r._q=q; });
     return out;
   }
@@ -363,13 +375,25 @@ TIMELINE_SEARCH_JS = r"""
   }
   /* rows for any of the three search surfaces, with a heading per group */
   function rowsHtml(res,attr){
-    if(big()) return res.map(function(o,i){ return richRow(o,attr,i); }).join('');
-    var html='', g=-1;
-    res.forEach(function(o,i){
-      html+='<button type="button" class="search-result" '+attr+'="'+i+'"><span class="sr-kind">'+M.esc(o.r.kind)+'</span>'
+    var big_=big();
+    return res.map(function(o,i){
+      if(o.hid) return '';
+      var main=big_?richRow(o,attr,i):plainRow(o,attr,i);
+      return o.alt ? split(o,main,attr,res.indexOf(o.alt)) : main;
+    }).join('');
+  }
+  function plainRow(o,attr,i){
+    return '<button type="button" class="search-result" '+attr+'="'+i+'"><span class="sr-kind">'+M.esc(o.r.kind)+'</span>'
           +'<span class="sr-title">'+M.esc(o.r.title)+'</span><span class="sr-snip">'+o.snip+'</span></button>';
-    });
-    return html;
+  }
+  /* a card that has a detail page too: its main half goes where the row leads, its side half to the other place; both named and drawn */
+  var PIN='<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 14.5s4.5-4.2 4.5-8A4.5 4.5 0 0 0 3.5 6.5c0 3.8 4.5 8 4.5 8z"/><circle cx="8" cy="6.5" r="1.6"/></svg>';
+  var DOC='<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 1.8h5.5L12.5 5v9.2H4z"/><path d="M9.5 1.8V5h3M6 8h4.5M6 10.5h4.5"/></svg>';
+  function dest(o){ return o.r.target==='node' ? {ic:PIN, lb:'On the map', t:'Show this card on the map'} : {ic:DOC, lb:'Detail page', t:'Open this card\u2019s detail page'}; }
+  function split(o,main,attr,j){
+    var a=dest(o), b=dest(o.alt);
+    main=main.replace(/<\/button>$/, '<span class="sr-go" title="'+a.t+'">'+a.ic+'<span>'+a.lb+'</span></span></button>');
+    return '<div class="sr-split">'+main+'<button type="button" class="search-result sr-alt" '+attr+'="'+j+'" title="'+b.t+'" aria-label="'+b.t+'">'+b.ic+'<span>'+b.lb+'</span></button></div>';
   }
   /* the expanded desktop search: more of each hit (class set by the expand control) */
   function big(){ var h=document.documentElement; return h.classList.contains('sx-big') && !h.classList.contains('mobile'); }
@@ -520,6 +544,16 @@ TIMELINE_SEARCH_JS = r"""
 """
 
 SEARCH_CSS = """<style id="alto-search-css">
+  /* a card with a detail page too: one row, two halves (search(): o.alt) */
+  .sr-split{display:flex;align-items:stretch;}
+  .sr-split > .search-result:not(.sr-alt){flex:1 1 auto;min-width:0;width:auto !important;}
+  .sr-split > .sr-alt{flex:0 0 72px;width:72px !important;min-height:44px;display:flex !important;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:6px 4px !important;margin:0;border:0 !important;border-left:1px solid var(--border) !important;border-radius:0 !important;box-shadow:none !important;background:transparent;color:inherit;
+    font:600 11px/1.15 inherit;font-family:inherit;text-align:center;cursor:pointer;}
+  .sr-split > .sr-alt svg{width:18px;height:18px;flex:none;opacity:.85;}
+  .sr-split > .sr-alt:hover,.sr-split > .sr-alt.sx-active,.sr-split > .sr-alt:focus-visible{background:var(--btn-hover-bg);}
+  .sr-go{display:flex;align-items:center;gap:4px;margin-top:5px;font-size:11px;font-weight:600;opacity:.7;}
+  .sr-go svg{width:12px;height:12px;flex:none;}
   .sr-group{padding:8px 12px 4px;font-size:10px;letter-spacing:.09em;text-transform:uppercase;
     color:var(--muted);font-weight:600;opacity:.85;}
   .sr-group:not(:first-child){border-top:1px solid var(--border);margin-top:4px;padding-top:10px;}
@@ -651,17 +685,22 @@ SX_JS = r"""
     fit(); place(); root.classList.toggle('sx-open',open); })
     .observe(btn,{attributes:true,attributeFilter:['class','style']});
   new MutationObserver(function(){ act=-1; }).observe(res,{childList:true});
-  function rows(){ return res.querySelectorAll('.search-result'); }
+  function rows(){ return res.querySelectorAll('.search-result:not(.sr-alt)'); }   /* (a split row's side half is reached with ← →; Enter takes the half that is lit) */
   function mark(i){
     var rs=rows(); if(!rs.length) return;
-    if(act>=0 && rs[act]) rs[act].classList.remove('sx-active');
+    if(act>=0 && rs[act]){ rs[act].classList.remove('sx-active'); var a0=rs[act].closest('.sr-split'); if(a0) a0.querySelector('.sr-alt').classList.remove('sx-active'); }
     act=(i+rs.length)%rs.length; rs[act].classList.add('sx-active');
     try{ rs[act].scrollIntoView({block:'nearest'}); }catch(e){}
   }
   btn.addEventListener('keydown',function(e){
     if(!btn.classList.contains('expanded')) return;
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); mark(act<0?(e.key==='ArrowDown'?0:-1):act+(e.key==='ArrowDown'?1:-1)); }
-    else if(e.key==='Enter' && act>=0){ var rs=rows(); if(rs[act]){ e.preventDefault(); e.stopPropagation(); rs[act].click(); } }
+    else if((e.key==='ArrowRight'||e.key==='ArrowLeft') && act>=0){
+      var cur=rows()[act], sp=cur && cur.closest('.sr-split'), al=sp && sp.querySelector('.sr-alt'), main=sp && sp.querySelector('.search-result:not(.sr-alt)');
+      if(sp && e.key==='ArrowRight' && !al.classList.contains('sx-active')){ e.preventDefault(); e.stopPropagation(); al.classList.add('sx-active'); main.classList.remove('sx-active'); }
+      else if(sp && e.key==='ArrowLeft' && al.classList.contains('sx-active')){ e.preventDefault(); e.stopPropagation(); al.classList.remove('sx-active'); main.classList.add('sx-active'); }
+    }
+    else if(e.key==='Enter' && act>=0){ var rs=rows(), al2=rs[act] && rs[act].closest('.sr-split') && rs[act].closest('.sr-split').querySelector('.sr-alt.sx-active'); if(rs[act]){ e.preventDefault(); e.stopPropagation(); (al2||rs[act]).click(); } }
     else if(e.key==='Escape' && big()){ e.preventDefault(); e.stopPropagation(); set(false,true); }
   },true);
   function collapse(){ if(big() && btn.classList.contains('expanded')){ set(false,true); return true; } return false; }
