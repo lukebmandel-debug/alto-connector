@@ -1,5 +1,5 @@
 """The edit toggle is Claude star | Bass | pencil (Board B-1117-TOGGLE, approved B-1117-TOGOK): bytes (the Bass segment exists only in the luke-alto hook shell; every other build keeps
-two segments and zero bass bytes) and geometry in real WebKit and Chromium at d1440 and p390 (all three segments on a phone, 44pt), in Holo, Classic and Retro.
+two segments and zero bass bytes) and geometry in real WebKit and Chromium at d1440 and p390 (a phone: the pencil alone without the star, 44pt), in Holo, Classic and Retro.
 Shots: EDIT_PILL_SHOTS=<dir>."""
 import functools
 import http.server
@@ -137,30 +137,40 @@ def pills(request, server):
 
 
 def test_every_build_has_the_star_and_the_pencil_and_only_the_hook_build_has_bass(pills):
+    """Desktop: star | (Bass) | pencil. A phone (Luke 29 Nov, B-1129-PHONE-EDIT): no star, pencil (and Bass in the hook build) only."""
     for m in pills:
         assert not m.get("nopill"), m["case"]
         names = [h["label"] for h in m["halves"]]
+        phone = m["case"][3] < 700
         if m["case"][1] == "on":
-            assert names == ["Edit with Claude", "Edit with Bass", "Edit manually"], (m["case"], names)
-            assert m["divs"] == 2
+            assert names == (["Edit with Bass", "Edit manually"] if phone else ["Edit with Claude", "Edit with Bass", "Edit manually"]), (m["case"], names)
+            assert m["divs"] == (1 if phone else 2)
         else:
-            assert names == ["Edit with Claude", "Edit manually"], (m["case"], names)
-            assert m["divs"] == 1
+            assert names == (["Edit manually"] if phone else ["Edit with Claude", "Edit manually"]), (m["case"], names)
+            assert m["divs"] == (0 if phone else 1)
 
 
-def test_all_three_segments_are_on_a_phone_at_44pt_and_the_star_opens_claude(pills):
+def test_a_phone_has_the_pencil_without_the_star_at_44pt_and_20px_from_the_edges(pills):
     seen = 0
     for m in pills:
         if m["case"][3] > 700:
             continue
         seen += 1
         assert m["inpage"], m["case"]
+        assert "Edit with Claude" not in [h["label"] for h in m["halves"]], m["case"]
+        assert any(h["label"] == "Edit manually" for h in m["halves"]), m["case"]
         for h in m["halves"]:
             assert h["w"] >= 43.5 and h["h"] >= 43.5, (m["case"], h)
-        assert m["claudeFn"] == "function", m["case"]
         l, t, r, b = m["pill"]
         assert l >= 20 and m["vw"] - r >= 20, (m["case"], m["pill"])
     assert seen >= 2
+
+
+def test_the_phone_info_sheet_says_edit_with_claude_is_on_the_computer():
+    from alto.build import info_help
+    t = info_help.phone("timeline", "sections")
+    assert "Edit with Claude is on your computer." in t and "pencil at the foot of a page" in t
+    assert "Edit with Claude</em>" not in t   # not a control name on the phone sheet
 
 
 def test_the_desktop_toggle_keeps_20px_from_the_window_edge_and_has_tips_and_names(pills):
