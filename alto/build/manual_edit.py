@@ -221,6 +221,7 @@ MANUAL_CSS = r"""<style id="alto-manual-css">
   .alto-edit-pill.in-page .aep-half{border-radius:0;min-width:44px;height:44px;padding:0 18px;font-size:14px;}
   .alto-edit-pill.in-page .aep-half:first-child{border-radius:22px 0 0 22px;}
   .alto-edit-pill.in-page .aep-half:last-child{border-radius:0 22px 22px 0;}
+  .alto-edit-pill.in-page .aep-half:only-child{border-radius:22px;}
   .alto-edit-pill.in-page .aep-div{margin:10px 0;}
   html.mobile .alto-edit-pill.in-page{display:flex;}
   html.alto-editing .alto-edit-pill.in-page,html.printing .alto-edit-pill.in-page{display:none !important;}
@@ -1849,7 +1850,7 @@ MANUAL_JS = r"""<script id="alto-manual">
       + (window._ALTO_LANES ? '<button type="button" class="ee-h ee-box" aria-label="Add a box tag" title="Add a box tag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="11" rx="2"/></svg></button>' : '')
       + (window._ALTO_LANES ? '<button type="button" class="ee-h ee-flag" aria-label="Add a time flag" title="Add a time flag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg></button>' : '')
       + (window.AltoWorld && window.AltoWorld.pickCountry ? '<button type="button" class="ee-h ee-country" aria-label="Add a country" title="Add a country: a new card that stands on it">+ Country</button>' : '')
-      + (window._altoEditTimeline ? pillHTML().split('<span')[0].replace('aep-half', 'ee-h ee-claude') : '')
+      + (window._altoEditTimeline && !PHONE ? pillHTML().split('<span')[0].replace('aep-half', 'ee-h ee-claude') : '')
       + '<button type="button" class="ee-done">Done</button>';
     b.addEventListener('click', function(e){ var t = e.target.closest('button'); if(!t) return; e.stopPropagation();
       if(t.hasAttribute('data-mv')) setMove(t.getAttribute('data-mv')); else if(t.classList.contains('ee-ext')) setExtend(!EXT); else if(t.classList.contains('ee-country')) window.AltoWorld.pickCountry(t); else if(t.classList.contains('ee-flag')) addFlag(t); else if(t.classList.contains('ee-box')) addBox(t); else if(t.classList.contains('ee-claude')) claude(); else if(t.classList.contains('ee-done')) exit(); else if(t.classList.contains('ee-undo')) undo(); else if(t.classList.contains('ee-redo')) redo(); });
@@ -1862,10 +1863,10 @@ MANUAL_JS = r"""<script id="alto-manual">
      A split pill in the corner of the row of controls at the foot of the screen
      (search, info and light/dark sit to its left): the building builds with Claude (detail_extras.EDIT_TILE's
      openClaude), the pencil edits by hand. A phone gets the pencil alone, at
-     the foot of each page. While editing, the editing bar takes its place. */
+     the foot of each page (Luke 29 Nov: no Edit with Claude star on a phone). While editing, the editing bar takes its place. */
   var STAR_SVG = '<svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M12 1.5L13.4 7.6L18.2 3.5L15.7 9.3L22 8.8L16.6 12L22 15.2L15.7 14.7L18.2 20.5L13.4 16.4L12 22.5L10.6 16.4L5.8 20.5L8.3 14.7L2 15.2L7.4 12L2 8.8L8.3 9.3L5.8 3.5L10.6 7.6Z"/></svg>';
   /*__BASS_FN__*/function pillHTML(phone){
-    return '<button type="button" class="aep-half aep-claude" data-tip="Edit with Claude: best for bigger changes" aria-label="Edit with Claude">' + STAR_SVG + '</button><span class="aep-div" aria-hidden="true"></span>'
+    return (phone ? '' : '<button type="button" class="aep-half aep-claude" data-tip="Edit with Claude: best for bigger changes" aria-label="Edit with Claude">' + STAR_SVG + '</button><span class="aep-div" aria-hidden="true"></span>')
       + /*__BASS_USE__*/'<button type="button" class="aep-half aep-manual" data-tip="Edit manually: best for small fixes" aria-label="Edit manually"><span class="aep-pen" aria-hidden="true">✎</span></button>';
   }
   function wire(el){

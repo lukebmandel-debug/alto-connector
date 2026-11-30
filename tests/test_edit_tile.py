@@ -67,7 +67,7 @@ def test_never_on_a_phone_or_in_print():
     from alto.build.manual_edit import MANUAL_CSS, MANUAL_JS
     assert "html.mobile #alto-edit-pill,html.alto-editing #alto-edit-pill,html.printing #alto-edit-pill{display:none !important;}" in MANUAL_CSS
     assert "html.mobile .alto-edit-pill.in-page{display:flex;}" in MANUAL_CSS
-    assert "return '<button type=\"button\" class=\"aep-half aep-claude\"" in MANUAL_JS and "phone ? '' :" not in MANUAL_JS   # all three segments on a phone too (Board B-1117-TOGOK)
+    assert "return (phone ? '' : '<button type=\"button\" class=\"aep-half aep-claude\"" in MANUAL_JS   # a phone: no star (Luke 29 Nov, B-1129-PHONE-EDIT)
     assert ".alto-edit-pill.in-page .aep-half{border-radius:0;min-width:44px;height:44px;" in MANUAL_CSS
     assert "#alto-edit-exit{position:fixed;left:50%;transform:translateX(-50%);bottom:var(--alto-row-b,24px);" in MANUAL_CSS
     js = dx.EDIT_TILE
@@ -177,3 +177,12 @@ def test_the_page_ends_where_the_background_ends():
     assert "var mh = Math.max(0, end - pads) + 'px';" in js
     assert "window._altoEditRoom = (window._altoEditRoom || ROOM) + short;" in js
     assert "!place._relaying" in js
+
+
+def test_a_phone_has_no_claude_button_in_the_editing_bar_and_no_hint_over_the_pill():
+    """B-1129-PHONE-EDIT: the bar's Claude button is desktop only; "Swipe to navigate" never sits over a detail page's pill."""
+    from alto.build.manual_edit import MANUAL_JS
+    assert "(window._altoEditTimeline && !PHONE ? pillHTML()" in MANUAL_JS
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "alto" / "engine" / "timeline_template.html").read_text(encoding="utf-8")
+    assert "html.mobile.detail-open #scroll-hint { display: none !important; }" in html

@@ -3096,6 +3096,7 @@ html.mobile #scroll-hint {
   white-space: nowrap;
 }
 html.mobile #scroll-hint.show { opacity: 1; }
+html.mobile.detail-open #scroll-hint { display: none !important; }   /* a detail page's pill at the foot is never under the hint (retro l844) */
 
 /* ── MINIMAP TOGGLE (left-side tab) ── */
 html.mobile #minimap-toggle {
