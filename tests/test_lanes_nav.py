@@ -31,6 +31,13 @@ PHONE_UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/
             "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1")
 
 
+FREE = "?lanesnav=free"       # the camera as it was before 2026-11-30 (brief lanes_nav "free", lanes_nav.py LOCK): these tests keep its zoom and free up and down covered
+
+
+def _free(f):
+    return (f if isinstance(f, str) else f.as_uri()) + FREE
+
+
 def _build(path=LANES):
     html, _ = build_timeline(*load_brief(json.loads(Path(path).read_text(encoding="utf-8"))))
     return html
@@ -149,7 +156,7 @@ def _desk(browser, f, **kw):
     pg = ctx.new_page()
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(f.as_uri())
+    pg.goto(f if isinstance(f, str) else f.as_uri())
     pg.wait_for_timeout(1500)
     return pg, errs
 
@@ -539,7 +546,7 @@ def test_travel_and_settle_are_as_smooth_as_a_step(browser, v2_file):
 
 
 def test_the_whole_timeline_and_back_down(browser, page_file):
-    pg, errs = _desk(browser, page_file)
+    pg, errs = _desk(browser, _free(page_file))
     S = pg.evaluate(STOPS)
     pg.evaluate("() => window._altoLanesZoom.whole()")
     pg.wait_for_timeout(900)
@@ -584,7 +591,7 @@ def test_the_whole_timeline_shows_the_whole_line_and_reads_as_an_overview(browse
     narrower one becomes a block; every unit keeps its label at reading size, none on another (stepping off the line when crowded)."""
     ctx = browser.new_context(viewport={"width": width, "height": 900})
     pg = ctx.new_page(); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(page_file.as_uri()); pg.wait_for_timeout(1500)
+    pg.goto(_free(page_file)); pg.wait_for_timeout(1500)
     pg.evaluate("() => window._altoLanesZoom.whole()")
     pg.wait_for_timeout(1100)
     o = pg.evaluate(OVW)
@@ -616,7 +623,7 @@ SKY = """() => { const k=document.getElementById('lanes-ov-sky'), e=document.get
 
 
 def test_zoomed_out_a_backdrop_fills_the_window_and_leaves_with_the_zoom(browser, page_file):
-    pg, errs = _desk(browser, page_file)
+    pg, errs = _desk(browser, _free(page_file))
     before = pg.evaluate(SKY)
     assert not before["sky"]
     pg.evaluate("() => window._altoLanesZoom.whole()")
@@ -751,7 +758,7 @@ def test_a_long_board_is_not_held_as_one_layer_in_the_whole_view(browser, tmp_pa
     short_f.write_text(_build(), encoding="utf-8")
     WC = "() => [document.getElementById('canvas').classList.contains('ln-wc'), getComputedStyle(document.getElementById('world')).willChange]"
     for f, layered in ((long_f, False), (short_f, True)):
-        pg, errs = _desk(browser, f)
+        pg, errs = _desk(browser, _free(f))
         pg.evaluate("() => window._altoLanesZoom.whole()")
         pg.wait_for_timeout(300)
         cls, wc = pg.evaluate(WC)                                              # mid-flight

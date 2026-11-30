@@ -47,7 +47,7 @@ def test_the_box_follows_the_steps_and_a_click_goes_there(site):
 
 
 def test_the_whole_timeline_hides_it_and_it_comes_back(site):
-    ctx, pg = _open(site, "on")
+    ctx, pg = _open(site, "on", q="?lanesnav=free")
     pg.evaluate("() => window._altoLanesZoom.whole()")
     pg.wait_for_timeout(1200)
     assert not pg.evaluate(MM)["on"]

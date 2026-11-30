@@ -362,10 +362,12 @@ ROOM = """() => { const t = 104 + 8, b = innerHeight - 62 - 8; let n = 0;
   const c = document.getElementById('canvas'); return {n, mt: c.scrollHeight - c.clientHeight, top: c.scrollTop}; }"""
 
 
-def test_a_tall_board_opens_expanded_on_its_main_line_not_its_top_edge(site):
+@pytest.mark.parametrize("q", ["", "?lanesnav=free"], ids=["locked", "free"])
+def test_a_tall_board_opens_expanded_on_its_main_line_not_its_top_edge(site, q):
     """Luke's civ-pro events board (2026-11-26): an event holding a whole unit made the Expanded board taller than the window,
-    and it opened on its empty top edge. It now opens (and turns Expanded) resting on the main line."""
-    ctx, pg = _open(site, "tall", expanded=True)
+    and it opened on its empty top edge. It now opens (and turns Expanded) resting on the main line. Locked (2026-11-30), the hand's
+    height stops at the board's first card; free, it goes to the very top edge."""
+    ctx, pg = _open(site, "tall", q=q, expanded=True)
     r = pg.evaluate(ROOM)
     assert r["mt"] > 1800, r                                              # (a board well taller than the window)
     assert r["n"] >= 2, r                                                 # turned Expanded: the main line's cards in the room, not the top edge
@@ -376,7 +378,13 @@ def test_a_tall_board_opens_expanded_on_its_main_line_not_its_top_edge(site):
     assert r["n"] >= 2, r                                                 # opened Expanded: the same
     pg.evaluate("(d) => window._altoLanesVy(d)", -5000)                  # a height the hand chose stays the hand's
     pg.wait_for_timeout(1500)
-    assert pg.evaluate(ROOM)["top"] < 5, r
+    u = pg.evaluate(ROOM)
+    if q:
+        assert u["top"] < 5, (r, u)
+    else:
+        top = pg.evaluate("() => { const c = document.getElementById('canvas'), cr = c.getBoundingClientRect(); return Math.min(...[...document.querySelectorAll('#world .node')]"
+                          ".filter(n => getComputedStyle(n).display !== 'none' && !n.classList.contains('ln-kid-shut')).map(n => c.scrollTop + n.querySelector('.node-card').getBoundingClientRect().top - cr.top)); }")
+        assert u["top"] < r["top"] - 200 and u["top"] >= top - 200, (r, u, top)      # up, as far as the first card (with the bars' room), not the empty edge
     assert not pg._errs, pg._errs
     ctx.close()
 

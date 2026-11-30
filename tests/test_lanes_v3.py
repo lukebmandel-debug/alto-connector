@@ -26,6 +26,10 @@ except ImportError:          # pragma: no cover
     pw = None
 
 
+FREE = "?lanesnav=free"       # the camera as it was before 2026-11-30 (brief lanes_nav "free", lanes_nav.py LOCK): these tests keep its zoom and free up and down covered
+
+
+
 @pytest.fixture(params=["chromium", "webkit"])
 def browser(request):
     if pw is None:
@@ -234,7 +238,7 @@ UNDER = r"""p => { var c=document.getElementById('canvas'), r=c.getBoundingClien
 
 
 def test_zoom_with_the_wheel_the_keys_and_a_pinch(browser, site):
-    ctx, pg, errs = _open(browser, site)
+    ctx, pg, errs = _open(browser, site + FREE)
     assert pg.evaluate(Z)["s"] == 1
     for _ in range(12):                                   # into the middle of the story, clear of the board's ends
         pg.keyboard.press("ArrowRight")
@@ -315,7 +319,7 @@ def test_zoom_with_the_wheel_the_keys_and_a_pinch(browser, site):
 
 def test_a_phone_pinches_the_board(browser, site):
     """A phone held sideways (the whole view): two fingers become the trackpad's gesture events (phone.py) and the board scales."""
-    ctx, pg, errs = _open(browser, site + "?view=whole", viewport={"width": 844, "height": 390}, user_agent=IPHONE, has_touch=True)
+    ctx, pg, errs = _open(browser, site + "?view=whole&lanesnav=free", viewport={"width": 844, "height": 390}, user_agent=IPHONE, has_touch=True)
     assert pg.evaluate("document.documentElement.classList.contains('phone-whole')")
     can = pg.evaluate("typeof Touch==='function' && (function(){ try{ new Touch({identifier:1, target:document.body, clientX:0, clientY:0}); return true; }catch(e){ return false; } })()")
     if not can:
