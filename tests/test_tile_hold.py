@@ -102,6 +102,8 @@ def test_a_hold_shows_the_whole_title_and_its_lift_opens_nothing(env, look, size
         pg.wait_for_timeout(400)
         p = pg.evaluate(POP)
         assert p and p["text"] == LONG, p
+        bg = pg.evaluate("getComputedStyle(document.getElementById('th-pop')).backgroundColor")
+        assert bg.startswith("rgb(") or bg.endswith(", 1)"), bg          # fully opaque: the titles under it never read through
         assert p["l"] >= 19.5 and p["r"] <= size[0] - 19.5 and p["t"] >= 19.5 and p["b"] <= size[1] - 19.5, p
         assert pg.evaluate(TOUCH, ["touchend", x, y])                    # the lift is eaten ...
         pg.evaluate("document.querySelector('.course-grid > .course-tile.live').click()")   # ... and so is the click WebKit may still send

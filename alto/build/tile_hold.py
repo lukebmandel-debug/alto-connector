@@ -16,15 +16,15 @@ CSS = r"""
 #th-pop{position:fixed;z-index:430;box-sizing:border-box;max-width:min(340px,calc(100vw - 40px));padding:12px 16px;border-radius:14px;pointer-events:none;
   font:600 17px/1.3 Georgia,'Times New Roman',serif;color:var(--text);overflow-wrap:anywhere;text-wrap:balance;
   background:var(--panel-glass-bg,rgba(250,251,255,.94));border:1px solid var(--card-glass-border,rgba(0,0,0,.12));
-  -webkit-backdrop-filter:blur(30px) saturate(185%);backdrop-filter:blur(30px) saturate(185%);box-shadow:0 14px 40px rgba(20,20,40,.24);
+  box-shadow:0 14px 40px rgba(20,20,40,.24);
   opacity:0;transform:scale(.97);transition:opacity .14s,transform .14s;}
 #th-pop.on{opacity:1;transform:none;}
 @media (prefers-reduced-motion:reduce){#th-pop{transition:none;}}
-html:not(.alto-retro):not(.alto-holo) #th-pop{background:rgba(250,251,255,.97);}
-html.dark:not(.alto-retro):not(.alto-holo) #th-pop{background:rgba(22,24,36,.97);}
+html:not(.alto-retro):not(.alto-holo) #th-pop{background:rgb(250,251,255);}   /* fully opaque in every look: no text under text */
+html.dark:not(.alto-retro):not(.alto-holo) #th-pop{background:rgb(22,24,36);}
 html.alto-retro #th-pop{background:#000;border:1.5px solid #d9ae55;border-radius:0;color:#d9ae55;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
   font-family:inherit;text-transform:uppercase;letter-spacing:.08em;font-size:15px;}
-html.alto-holo #th-pop{background:var(--ho-bg);border:0;border-radius:0;color:var(--ho-tx);box-shadow:0 0 0 1px var(--ho-ac),var(--ho-glow);}
+html.alto-holo #th-pop{background:rgb(var(--ho-bgrgb));border:0;border-radius:0;color:var(--ho-tx);box-shadow:0 0 0 1px var(--ho-ac),var(--ho-glow);}
 """.replace("__MQ__", MQ)
 
 JS = r"""(function(){
