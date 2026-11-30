@@ -49,7 +49,9 @@ def test_every_page_carries_the_print_views_and_the_dialog_button():
     html, _ = _build()
     assert 'id="alto-print-views-js"' in html
     assert "window._altoInkStage = function" in html
-    assert 'data-print="ink">Picture, ink-saver</button>' in html
+    assert 'data-print="ink">Ink-saver timeline</button>' in html
+    assert 'data-print="full">Card list + detail pages</button>' in html and 'data-print="all">Detail pages only</button>' in html
+    assert 'share-dlg-label">PRINT</div>' in html
     assert "if(mode === 'full'){" in html
 
 
@@ -68,9 +70,8 @@ def test_the_hash_is_read_without_the_word_the_bundler_counts():
 def test_the_homepage_offers_print_with_three_named_choices():
     h = HOME.read_text(encoding="utf-8")
     assert "function altoPrintMenu(pg)" in h
-    assert "['outline', 'Outline'," in h
-    assert "['full', 'Outline + all detail pages'," in h
-    assert "['ink', 'Picture, ink-saver'," in h
+    assert "['outline', list," in h and "['full', list + ' + detail pages'," in h
+    assert "['all', 'Detail pages only'," in h and "['ink', printInkLabel(f)," in h
     assert "privateHref(pg) + '#altoprint=' + mode" in h
     assert """<button data-a="print">Print…</button>""" in h          # in the share dialog
     assert "btn('Print…', ''" in h                                    # and in the ⋯ menu
@@ -259,7 +260,7 @@ def test_the_notes_panel_dialog_offers_the_picture(browser, built):
     pg = _open(browser, f)
     pg.evaluate("window.AltoShare.open()")
     btn = pg.locator('#share-dialog .print-opt[data-print="ink"]')
-    assert btn.inner_text() == "Outline picture, ink-saver"
+    assert btn.inner_text() == "Ink-saver columns"
     btn.click()
     pg.wait_for_function("window.__printed > 0")
     assert "print-ink" in pg.evaluate("window.__at")
@@ -484,16 +485,17 @@ def homepage(browser):
     ctx.close()
 
 
-@pytest.mark.parametrize("label,cls", [("Outline", "print-timeline"),
-                                       ("Outline + all detail pages", "print-full"),
-                                       ("Picture, ink-saver", "print-ink")])
+@pytest.mark.parametrize("label,cls", [("Card list", "print-timeline"),
+                                       ("Card list + detail pages", "print-full"),
+                                       ("Detail pages only", "print-all"),
+                                       ("Ink-saver", "print-ink")])
 def test_the_homepage_prints_a_private_timeline_through_the_shell(homepage, label, cls):
     ctx, pg, errors = homepage
     pg.locator("a.course-tile.live .tile-share").click()
     pg.locator('.share-menu button[data-a="print"]').click()
     assert pg.locator(".share-menu .sm-title").inner_text() == "Contracts"
     labels = [b.inner_text().split("\n")[0] for b in pg.locator(".share-menu .sm-pick").all()]
-    assert labels == ["Outline", "Outline + all detail pages", "Picture, ink-saver"]
+    assert labels[:3] == ["Card list", "Card list + detail pages", "Detail pages only"] and labels[3].startswith("Ink-saver")
     with ctx.expect_page() as popup:
         pg.locator(".share-menu .sm-pick", has_text=label).first.click()
     tab = popup.value
@@ -520,7 +522,7 @@ def test_the_homepage_dialog_passes_the_sheet_choice_to_the_page(homepage):
     pg.locator('.share-menu button[data-a="print"]').click()
     pg.locator(".share-menu .sm-sheets select").select_option("2")
     with ctx.expect_page() as popup:
-        pg.locator(".share-menu .sm-pick", has_text="Picture, ink-saver").first.click()
+        pg.locator(".share-menu .sm-pick", has_text="Ink-saver").first.click()
     tab = popup.value
     tab.wait_for_function("window.__printed > 0", timeout=30000)
     assert tab.evaluate("window._altoInkLast.sheets") == 2

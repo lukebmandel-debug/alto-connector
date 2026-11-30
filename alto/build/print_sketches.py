@@ -61,6 +61,7 @@ SK = {
     "outline": _page(12, 2, 24, 32, _rows()),
     "full": _page(10, 4, 24, 30) + _page(18, 2, 24, 30, _detail(20, 2)),
     "current": _page(12, 2, 24, 32, _detail(12, 2)),
+    "details": _page(10, 4, 24, 30, _lines(14, 9, 3, 14)) + _page(18, 2, 24, 30, _detail(20, 2)),
     "cols": _page(11, 3, 35, 25) + _page(4, 9, 38, 25, _cols()),
     "pic": _page(4, 6, 40, 26, _pic()),
     "study": _study(),
@@ -81,8 +82,9 @@ _BOX = ("{content:'';flex:none;width:48px;height:36px;margin:0 2px 0 0;backgroun
 PAGE_CSS = (
     "#share-dialog .print-opt{display:flex;align-items:center;gap:12px;min-height:48px;}"
     "#share-dialog .print-opt::before" + _BOX +
-    _css("#share-dialog .print-opt", {"timeline": "outline", "current": "current", "all": "full", "ink": "pic"}) +
+    _css("#share-dialog .print-opt", {"timeline": "outline", "current": "current", "full": "full", "all": "details", "ink": "pic"}) +
     "#share-dialog .print-opt[data-print=\"ink\"][data-pk=\"cols\"]::before{--ps:" + _svg(SK["cols"]) + ";}"
+    "#share-dialog .print-opt[data-pk=\"study\"]::before{--ps:" + _svg(SK["study"]) + ";}"
 )
 
 # the homepage's Print... dialog
@@ -91,7 +93,7 @@ HOME_CSS = (
     ".share-menu .sm-pick[data-print]{display:grid;grid-template-columns:48px 1fr;column-gap:12px;align-items:center;}"
     ".share-menu .sm-pick[data-print]::before" + _BOX.replace("margin:0 2px 0 0;", "grid-row:1/3;") +
     ".share-menu .sm-pick[data-print]>small{grid-column:2;}"
-    + _css(".share-menu .sm-pick", {"outline": "outline", "full": "full", "ink": "pic"}) +
+    + _css(".share-menu .sm-pick", {"outline": "outline", "full": "full", "all": "details", "ink": "pic"}) +
     ".share-menu .sm-pick[data-print=\"ink\"][data-pk=\"cols\"]::before{--ps:" + _svg(SK["cols"]) + ";}"
     + "".join(f".share-menu .sm-pick[data-print=\"{m}\"][data-pk=\"study\"]::before{{--ps:{_svg(SK['study'])};}}" for m in ("outline", "full")) +
     "@media (max-width:640px){.share-menu .sm-pick[data-print]{min-height:56px;}}"

@@ -297,21 +297,33 @@ PRINT_JS = r"""<script id="alto-print-views-js">
 
   // the select in the notes panel's PRINT list, put under the ink-saver button whenever the dialog is opened (the homepage's
   // own dialog has its own copy of this)
-  // the page's own format, named as its tile names it (the dialog says "Outline picture, ink-saver", not always "Timeline")
+  // the page's own format, named as its tile names it (the dialog says "Ink-saver columns", "Ink-saver chart", ... by the view)
   function fmtName(){
     var de = document.documentElement, c = de.classList;
-    if(document.getElementById('bldg-root')) return 'Memory blueprint';
-    if(c.contains('alto-palace')) return 'Memory map';
-    if(c.contains('alto-solar')) return 'System';
+    if(document.getElementById('bldg-root')) return 'blueprint';
+    if(c.contains('alto-palace')) return 'map';
+    if(c.contains('alto-solar')) return 'system';
     if(c.contains('alto-lanes')) return 'Horizontal';
     if(window._ALTO_OUTLINE && window._ALTO_OUTLINE.kids) return 'Outline';
     return 'Timeline';
   }
+  // what each option puts on the paper (the homepage's dialog has its own copy of these words: home_template.html printChoices)
+  var INKNAME = {Outline:'columns', Horizontal:'columns', Timeline:'timeline', system:'chart', map:'timeline', blueprint:'timeline'};   // a palace's ink-saver prints its cards on the timeline, not the map (checked 2026-11-30), so it is named for what it prints
+  function listLabel(){
+    var k = window._altoStudySheetKind || '';                       // study_sheet.py: what page 1 is, when the format has one
+    return k === 'system' ? 'Unit map + card list' : k ? 'Route + card list' : 'Card list';
+  }
   function sheetsSelect(){
     var ink = document.querySelector('#share-dialog .print-opt[data-print="ink"]'); if(!ink) return;
-    var want = fmtName() + ' picture, ink-saver';
-    ink.setAttribute('data-pk', /^(Outline|Horizontal)$/.test(fmtName()) ? 'cols' : 'pic');   // which sketch its picture is (print_sketches.py)
+    var want = 'Ink-saver ' + (INKNAME[fmtName()] || 'timeline');
+    ink.setAttribute('data-pk', INKNAME[fmtName()] === 'columns' ? 'cols' : 'pic');   // which sketch its picture is (print_sketches.py)
     if(ink.textContent !== want) ink.textContent = want;
+    var ll = listLabel(), wl = {timeline: ll, full: ll + ' + detail pages'};
+    Object.keys(wl).forEach(function(m){
+      var bt = document.querySelector('#share-dialog .print-opt[data-print="' + m + '"]');
+      if(bt && bt.textContent !== wl[m]) bt.textContent = wl[m];
+      if(bt) bt.setAttribute('data-pk', window._altoStudySheetKind ? 'study' : '');
+    });
     var sel = document.getElementById('ink-sheets'), v = wantSheets();
     if(!sel){
       var o = [[0, 'as few sheets as still read'], [1, '1 sheet'], [2, '2 sheets'], [3, '3 sheets'], [4, '4 sheets'], [6, '6 sheets']];
@@ -797,11 +809,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   function hashNow(){
     try{ return (window.__altoQuery && window.__altoQuery.hash) || location['hash'] || ''; }catch(e){ return ''; }
   }
-  var m = /[#&]altoprint=(outline|full|ink)\b/.exec(hashNow());
+  var m = /[#&]altoprint=(outline|full|all|ink)\b/.exec(hashNow());
   if(!m) return;
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
-  var MODE = {outline:'timeline', full:'full', ink:'ink'}[m[1]];
+  var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink'}[m[1]];
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}   // a reload must not print again
   window.addEventListener('afterprint', function(){
     if(window.opener){ setTimeout(function(){ try{ window.close(); }catch(e){} }, 250); }     // the tab the homepage opened for this

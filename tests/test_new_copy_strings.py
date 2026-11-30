@@ -44,9 +44,9 @@ PAGES = (ROOT / "alto" / "build" / "pages.py").read_text(encoding="utf-8")
 
 
 def test_ink_saver_print_option_names_the_format():
-    assert "function printInkLabel(f)" in HOME and "printInkLabel(pg.fmt)" in HOME
+    assert "function printInkLabel(f)" in HOME and "printInkLabel(f)" in HOME
     assert "Timeline picture" not in HOME
-    assert "var want = fmtName() + ' picture, ink-saver'" in PRINT_VIEWS and "return 'Outline'" in PRINT_VIEWS
+    assert "var want = 'Ink-saver ' + (INKNAME[fmtName()] || 'timeline')" in PRINT_VIEWS and "return 'Outline'" in PRINT_VIEWS
 
 
 def test_unknown_search_kind_shows_no_word():
