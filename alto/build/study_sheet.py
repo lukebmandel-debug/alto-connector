@@ -18,7 +18,7 @@ this module adds nothing to their pages at all.
 The sheet is built in the page at print time (window._altoStudySheet), from the
 data the page already holds, and placed in front of whatever
 _buildPrintTimelineHTML returns (engine patch `study-sheet-first`), so the
-outline print and "Outline + all detail pages" both start with it, from the
+outline print and "Card list + detail pages" both start with it, from the
 homepage's Print... dialog, the notes panel's PRINT list, or the browser's own
 print command. The ink-saver picture is not touched.
 

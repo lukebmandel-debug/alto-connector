@@ -1898,20 +1898,29 @@ function altoShareMenu(pg, btn){
 // timeline with #altoprint=<mode>: the page (alto/build/print_views.py) stages
 // that print itself, calls print(), and closes the tab it was opened in. The
 // shell hands the hash to the page (private_shell.withHandoff) and drops it
-// from the address bar, so a reload never prints again. The three modes are
+// from the address bar, so a reload never prints again. The modes are
 // the same ones the notes panel's share dialog offers.
 // Where a private timeline opens: the shell, which writes the page into its own tab.
 function privateHref(pg){ return '/pv/' + encodeURIComponent(pg.key) + '/'; }
-// "Outline picture, ink-saver": the tile's own format (just "Picture, ink-saver" when it is not one we know)
-function printInkLabel(f){
-  const n = FMT_SYMBOLS[f] ? FMT_SYMBOLS[f][0].replace(/^Timeline \u00b7 /, '') : '';
-  return (n ? n + ' picture' : 'Picture') + ', ink-saver';
+// What each print option puts on the paper (Luke 2026-11-30, "the printing labels aren't accurate to what we have functionally anymore"):
+// the card list (numbered cards with short descriptions), that and every detail page, the detail pages alone, and the ink-saver picture,
+// named for the view it draws. A format whose print opens with a study sheet (alto/build/study_sheet.py) names it in the first two.
+function printListLabel(f){
+  return f === 'system' ? 'Unit map + card list' : (f === 'palace' || f === 'world' || f === 'building') ? 'Route + card list' : 'Card list';
 }
-const PRINT_CHOICES = [
-  ['outline', 'Outline', 'The numbered outline: every card with its title and short description.'],
-  ['full', 'Outline + all detail pages', 'The outline, then every detail page in outline order, one to a sheet.'],
-  ['ink', 'Picture, ink-saver', 'On white with no color or shading, as large as the sheets allow. An outline is set in compact columns, a whole branch to a column, that fill the number of sheets you choose below.']
-];
+const PRINT_INK_NAME = {outline: 'columns', lanes: 'columns', timeline: 'timeline', system: 'chart', palace: 'timeline', world: 'timeline', building: 'timeline'};   // their ink-saver prints the cards on the timeline, not the map
+function printInkLabel(f){ return 'Ink-saver ' + (PRINT_INK_NAME[f] || 'timeline'); }
+function printChoices(f){
+  const cols = f === 'outline' || f === 'lanes', list = printListLabel(f);
+  return [
+    ['outline', list, 'Numbered cards, each with its title and short description.'],
+    ['full', list + ' + detail pages', 'The card list, then every detail page in order, one to a sheet.'],
+    ['all', 'Detail pages only', 'Every detail page in order, one to a sheet, without the card list.'],
+    ['ink', printInkLabel(f), cols
+      ? 'On white with no color or shading. Set in compact columns, a whole branch to a column, that fill the number of sheets you choose below.'
+      : 'On white with no color or shading, as large as the sheets allow, cut into as few sheets as still read.']
+  ];
+}
 // how many sheets the ink-saver print may use: 0 = as few as still read. Remembered, and passed in the link.
 function altoInkSheets(){ try{ return Math.max(0, Math.min(8, +localStorage.getItem('alto-ink-sheets') || 0)); }catch(e){ return 0; } }
 function altoPrintUrl(pg, mode){
@@ -1943,10 +1952,10 @@ function altoPrintMenu(pg){
     const fl = document.createElement('p'); fl.className = 'sm-fmt'; fl.textContent = PRINT_FMT_LABEL[pg.fmt];
     sc.querySelector('.sm-note').after(fl);
   }
-  PRINT_CHOICES.forEach(ch => {
+  printChoices(pg.fmt).forEach(ch => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sm-pick'; b.dataset.print = ch[0];
-    b.appendChild(document.createTextNode(ch[0] === 'ink' ? printInkLabel(pg.fmt) : ch[1]));
+    b.appendChild(document.createTextNode(ch[1]));
     const sm = document.createElement('small'); sm.textContent = ch[2]; b.appendChild(sm);
     b.addEventListener('click', e => {
       e.stopPropagation();

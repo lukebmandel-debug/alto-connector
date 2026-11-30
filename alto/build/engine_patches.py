@@ -3114,13 +3114,24 @@ _PV_UNSTAGE_NEW = ("function _unstagePrint(){\n"
                    "  document.documentElement.classList.remove('printing','print-timeline','print-current','print-all','print-full','print-ink');\n"
                    "  if(window._altoInkUnstage) window._altoInkUnstage();\n")
 _PV_BTN_OLD = "      '<button class=\"print-opt\" data-print=\"all\">All detail pages</button>' +\n"
-_PV_BTN_NEW = (_PV_BTN_OLD +
-               "      '<button class=\"print-opt\" data-print=\"ink\">Picture, ink-saver</button>' +\n")
+_PV_BTN_NEW = ("      '<button class=\"print-opt\" data-print=\"all\">Detail pages only</button>' +\n"
+               "      '<button class=\"print-opt\" data-print=\"ink\">Ink-saver timeline</button>' +\n")
+# the labels say what is on the paper (print_views.py renames them per format when the dialog opens; these are the ones a page starts with)
+_PV_HEAD_OLD = "    '<div class=\"share-dlg-label\">PRINT &nbsp;·&nbsp; INK-SAVER</div>' +\n"
+_PV_HEAD_NEW = "    '<div class=\"share-dlg-label\">PRINT</div>' +\n"
+_PV_MAIN_OLD = "      '<button class=\"print-opt\" data-print=\"timeline\">Main page</button>' +\n"
+_PV_MAIN_NEW = ("      '<button class=\"print-opt\" data-print=\"timeline\">Card list</button>' +\n"
+                "      '<button class=\"print-opt\" data-print=\"full\">Card list + detail pages</button>' +\n")
+_PV_CUR_OLD = "data-print=\"current\">This page</button>"
+_PV_CUR_NEW = "data-print=\"current\">This detail page</button>"
 
 PATCHES += [
     {"name": "print-views-stage", "old": _PV_STAGE_OLD, "new": _PV_STAGE_NEW, "count": 1},
     {"name": "print-views-unstage", "old": _PV_UNSTAGE_OLD, "new": _PV_UNSTAGE_NEW, "count": 1},
     {"name": "print-views-dialog-button", "old": _PV_BTN_OLD, "new": _PV_BTN_NEW, "count": 1},
+    {"name": "print-views-dialog-heading", "old": _PV_HEAD_OLD, "new": _PV_HEAD_NEW, "count": 1},
+    {"name": "print-views-dialog-main", "old": _PV_MAIN_OLD, "new": _PV_MAIN_NEW, "count": 1},
+    {"name": "print-views-dialog-current", "old": _PV_CUR_OLD, "new": _PV_CUR_NEW, "count": 1},
 ]
 
 
