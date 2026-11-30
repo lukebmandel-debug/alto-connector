@@ -1934,6 +1934,58 @@ const PRINT_FMT_LABEL = {
   world: 'Prints your route in order (with a small picture if one is saved), then the outline.',
   building: 'Prints your route in order (with a small picture if one is saved), then the outline.'
 };
+// ── Print preload (Luke 2026-11-30, "Yes, try it"): while the print box is open, the page the print will show is already on its way.
+// In THIS tab's memory only (never written to disk, never sent anywhere), for the signed-in account and that one timeline, through the same
+// AltoCloud.getPage the private shell uses (alto-cloud.js is unchanged). The tab Print opens reads it through window.opener.__altoPrintPre.take()
+// (private_shell.py, only for #altoprint) instead of fetching again. One page at a time; dropped when the box is closed without a pick, a minute
+// after a pick, and whenever the signed-in account changes or signs out. A copy this browser already holds current (the shell's device cache) is not fetched.
+const altoPrintPre = (function(){
+  let slot = null, timer = 0;
+  const uidNow = () => { try{ return (window.AltoCloud && window.AltoCloud.user && window.AltoCloud.user.uid) || ''; }catch(e){ return ''; } };
+  function drop(){ if(slot) slot.dead = true; slot = null; if(timer){ clearTimeout(timer); timer = 0; } }
+  function cached(uid, key, meta){                                   // is the device cache (alto-pv-cache) current for this page already?
+    return new Promise(res => {
+      try{
+        const r = indexedDB.open('alto-pv-cache', 1);
+        r.onupgradeneeded = () => { try{ r.transaction.abort(); }catch(e){} res(false); };
+        r.onerror = () => res(false);
+        r.onsuccess = () => {
+          try{
+            const q = r.result.transaction('pages').objectStore('pages').get(key);
+            q.onsuccess = () => { const v = q.result; res(!!(v && v.uid === uid && v.html && meta && meta.updatedAt && meta.updatedAt === v.updatedAt)); r.result.close(); };
+            q.onerror = () => res(false);
+          }catch(e){ res(false); }
+        };
+      }catch(e){ res(false); }
+    });
+  }
+  function start(key){
+    const c = window.AltoCloud, uid = uidNow();
+    if(!key || !c || !c.enabled || !uid || typeof c.getPage !== 'function') return;
+    if(slot && slot.uid === uid && slot.key === key) return;        // already on its way
+    drop();
+    const mine = slot = {uid, key, p: null};
+    mine.p = Promise.resolve(c.getPageMeta ? c.getPageMeta(key).catch(() => null) : null)
+      .then(m => cached(uid, key, m))
+      .then(have => have ? null : Promise.all([c.getPage(key), c.getPageMeta ? c.getPageMeta(key).catch(() => null) : null]))
+      .then(r => (r && !mine.dead && uidNow() === uid && typeof r[0] === 'string' && r[0] && r[1] && r[1].updatedAt) ? {html: r[0], updatedAt: r[1].updatedAt} : null)
+      .catch(() => null);
+  }
+  return {
+    start,
+    drop,
+    check(){ if(slot && slot.uid !== uidNow()) drop(); },           // signed out, or another account
+    keep(){ if(timer) clearTimeout(timer); timer = setTimeout(drop, 60000); },     // a pick: the new tab has a minute to take it
+    take(key, uid){                                                 // a Promise of {html, updatedAt}, or null; the one taker consumes it
+      const s = slot;
+      if(!s || s.key !== key || s.uid !== uid || uidNow() !== uid) return null;
+      slot = null; if(timer){ clearTimeout(timer); timer = 0; }       // handed over: it stays alive for its taker, and is no longer here
+      return s.p;
+    }
+  };
+})();
+window.__altoPrintPre = Object.freeze({take: altoPrintPre.take});          // all the opened tab can reach: take(), never the slot or the other methods
+window.addEventListener('alto-auth', () => altoPrintPre.check());
 function altoPrintMenu(pg){
   const sc = document.createElement('div');
   sc.className = 'share-scrim';
@@ -1944,7 +1996,9 @@ function altoPrintMenu(pg){
   document.body.appendChild(sc);
   const body = sc.querySelector('.sm-body'), status = sc.querySelector('.sm-status');
   sc.querySelector('.sm-title').textContent = pg.heading || pg.title || 'Untitled';
-  const close = () => { sc.remove(); document.removeEventListener('keydown', onKey, true); };
+  let picked = false;
+  const close = () => { sc.remove(); document.removeEventListener('keydown', onKey, true); if(!picked) altoPrintPre.drop(); };
+  try{ altoPrintPre.start(pg.key); }catch(e){}
   function onKey(e){ if(e.key === 'Escape'){ e.preventDefault(); close(); } }
   document.addEventListener('keydown', onKey, true);
   sc.addEventListener('click', e => { if(e.target === sc) close(); });
@@ -1962,6 +2016,7 @@ function altoPrintMenu(pg){
       // opened straight from the tap, so the browser lets the new tab through
       const w = window.open(altoPrintUrl(pg, ch[0]), '_blank');
       if(!w){ status.textContent = 'Your browser blocked the new tab. Allow pop-ups for this site, then choose again.'; return; }
+      picked = true; altoPrintPre.keep();
       close(); showToast('Opening the print view…');
     });
     body.appendChild(b);
