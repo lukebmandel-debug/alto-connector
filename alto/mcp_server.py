@@ -2307,9 +2307,17 @@ def _with_destinations(portals, tid: str, place: str):
 @accounted
 def set_lines(timeline_id: str, lines: list[dict], flashbacks: list[dict] | None = None,
               main_line: str | None = None, time_flags: list[dict] | None = None,
-              box_tags: list[dict] | None = None) -> dict:
+              box_tags: list[dict] | None = None, nav: str | None = None) -> dict:
     """A horizontal timeline's (mode 'lanes') lines and flashbacks, replacing
     the stored ones (§D-Lanes).
+
+    nav: how the camera moves; omit to keep it. 'locked' (the default): no zoom
+    of the board — a pinch, ctrl + scroll or ⌘ + / − enlarges the card nearest
+    the pointer, as an outline does — and up and down stays on the main line
+    unless a nested branch is open, then only within that branch. 'free': the
+    way it was before 2026-11-30 (pinch and ctrl + scroll zoom the board, the
+    whole-timeline view, up and down as far as the lanes go). To change only
+    this, pass the stored `lines` back unchanged (get_timeline).
 
     lines: [{id, label, color?, side?: 'above'|'below'}] — each character,
     place or thread that has a line of its own (a lowercase slug id; never
@@ -2356,6 +2364,14 @@ def set_lines(timeline_id: str, lines: list[dict], flashbacks: list[dict] | None
             brief.pop("box_tags")
     if main_line is not None:
         brief["main_line"] = str(main_line)
+    if nav is not None:
+        nv = str(nav).strip().lower()
+        if nv not in ("locked", "free", ""):
+            return {"error": "invalid_lines", "message": "nav is 'locked' or 'free'"}
+        if nv in ("locked", ""):
+            brief.pop("lanes_nav", None)
+        else:
+            brief["lanes_nav"] = nv
     st = get_store()
     existing = st.list_nodes(uid(), timeline_id)
     try:
@@ -2371,7 +2387,8 @@ def set_lines(timeline_id: str, lines: list[dict], flashbacks: list[dict] | None
     return {"ok": True, "lines": [x["id"] for x in b.lines],
             "flashbacks": [x["id"] for x in b.flashbacks or []],
             "time_flags": [x["id"] for x in b.time_flags or []],
-            "box_tags": [x["id"] for x in b.box_tags or []], "warnings": warnings}
+            "box_tags": [x["id"] for x in b.box_tags or []],
+            "nav": "free" if str(b.lanes_nav or "").lower() == "free" else "locked", "warnings": warnings}
 
 
 @mcp.tool(title="Set up a Memory Map", annotations=RW)

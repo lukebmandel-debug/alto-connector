@@ -213,6 +213,15 @@ NAV_CSS = """
 NAV_JS = r"""
 (function(){
 var L=window._ALTO_LANES; if(!L) return;
+/* LOCKED (Luke 2026-11-30: "please eliminate zooming in and out in horizontal timeline, making it function like an outline where zooming in
+   enlarges the closest node to the cursor. At the same time, lock the perspective of the timeline to the timeline centered, getting rid of the
+   ability to scroll up and down unless nested branches/outlines are open. When they are open, I want scrolling to be locked into that
+   branch/outline. Remember the current way of doing things in case i want to revert back afterwards"): the default. The board is never scaled
+   (no pinch / ctrl + scroll zoom, no whole-timeline view); a zoom gesture in enlarges the card nearest the pointer with the engine's own
+   enterFocus (the outline's enlarge), out (or a click off it) lets it go; up and down is the spine's resting height unless a nested branch is
+   open, and then only within that branch (lockRange). The brief's lanes_nav "free" (L.nav, lanes.py), or ?lanesnav=free, is the old way. */
+var LOCK=L.nav!=='free' && !/[?&]lanesnav=free\b/.test(location.search||'');
+window._altoLanesNav=LOCK ? 'locked' : 'free';
 var de=document.documentElement;
 if(de.classList.contains('mobile')) return;          // phones: the engine's card-by-card view and swipe-peek
 /* travel (see the docstring): the settle waits SETTLE ms of stillness; the wheel is chased
@@ -433,9 +442,51 @@ var _drawn=null;
 function draw(){
   var c=cv(), q=pathAt(M.u), L=Math.max(0,Math.min(M.pth.ml,q[0]+M.ox)), T=Math.max(0,Math.min(M.pth.mt,q[1]+M.oy));
   if(M.vy!=null) T=Math.max(0,Math.min(M.pth.mt,M.vy));      // a height the hand chose (two fingers or a drag, up and down) stays
+  if(LOCK && M.vy!=null) T=lockT(T, q[1]+M.oy);
   if(_drawn && Math.abs(_drawn[0]-L)<.01 && Math.abs(_drawn[1]-T)<.01 && !extMoved()) return;
   _drawn=[L,T]; axis('scrollLeft').go(L); axis('scrollTop').go(T); M.wr=[c.scrollLeft, c.scrollTop];
   if(M.vy!=null && _land) _land[1]=c.scrollTop;               // (a height the hand chose is not the view having been moved off its event)
+}
+/* ── LOCKED up and down (see LOCK): the open nested branch's extent, in the canvas's scrollTop, or null (none open: the spine's height).
+   The branch is the one the cursor / the event you are on / the enlarged card is in, else the first open one; the Expanded view (every
+   branch out) is the whole board. The range always holds the spine's own resting height, so the view can come home; when the last
+   branch closes, a height the hand chose eases back to it. ── */
+var _lr, _lrN=-1;
+function lockFamOf(id){ var K=window._altoLanesKids, r=id, n=0; while(K && K.nest && r && K.nest(r) && n++<20) r=K.nest(r); return r; }
+function lockRange(){
+  if(!LOCK || phone() || !M.pth) return null;
+  if(_lr===undefined) _lr=lockEdges();
+  if(!_lr) return null;
+  var B=band(cv()), home=pathAt(M.u)[1]+M.oy, mt=M.pth.mt;
+  var lo=Math.max(0, Math.min(home, _lr[0]-B.t-12)), hi=Math.min(mt, Math.max(home, _lr[1]-B.b+12));
+  return [lo, Math.max(lo, hi)]; }
+function lockEdges(){      /* the branch's top and bottom in scrollTop px (they do not move as the view scrolls) */
+  var c=cv(), w=document.getElementById('world'); if(!c || !w) return null;
+  var K=window._altoLanesKids, ex=K && K.view && K.view()==='expanded', roots=[].slice.call(w.querySelectorAll('.node.ln-has-kids.ln-open'));
+  if(!roots.length && !ex) return null;
+  var cr=c.getBoundingClientRect(), k=zk(c), want=null;
+  if(!ex){ var pick=[K && K.cursor && K.cursor(), window._focusedNodeId, current()].filter(Boolean).map(lockFamOf), ids=roots.map(function(n){ return n.id.slice(5); });
+    want=pick.filter(function(r){ return ids.indexOf(r)>=0; })[0] || ids[0]; }
+  var top=Infinity, bot=-Infinity;
+  w.querySelectorAll('.node').forEach(function(n){ var id=n.id.slice(5);
+    if(n.classList.contains('ln-kid-shut') || getComputedStyle(n).display==='none') return;
+    if(want && id!==want && !(n.classList.contains('ln-kid') && lockFamOf(id)===want)) return;
+    if(!want && !ex) return;
+    var q=(n.querySelector('.node-card')||n).getBoundingClientRect(); if(!q.height) return;
+    top=Math.min(top, c.scrollTop+(q.top-cr.top)/k); bot=Math.max(bot, c.scrollTop+(q.bottom-cr.top)/k); });
+  return isFinite(top) ? [top, bot] : null; }
+function lockT(T, home){ var r=lockRange(); if(!r){ lockHome(); return T; } return Math.max(r[0], Math.min(r[1], T)); }
+var _lhA=0;
+function lockHome(){ if(_lhA || M.vy==null) return;
+  (function fr(){ _lhA=0; if(M.vy==null || lockRange()) return; var c=cv(), h=pathAt(M.u)[1]+M.oy, dv=h-M.vy;
+    if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
+    M.vy+=dv*.18; _drawn=null; draw(); _lhA=requestAnimationFrame(fr); })(); }
+if(LOCK){
+  var _lrW=function(){ _lr=undefined; var w=document.getElementById('world'), n=w ? w.querySelectorAll('.node.ln-open').length : 0;
+    if(n!==_lrN){ _lrN=n; if(M.pth){ _drawn=null; if(!lockRange()) lockHome(); else draw(); } } };
+  var _lrO=function(){ var w=document.getElementById('world'); if(!w || w._lnLock || !window.MutationObserver) return; w._lnLock=1;
+    new MutationObserver(_lrW).observe(w, {attributes:true, attributeFilter:['class'], subtree:true, childList:true}); };
+  _lrO(); setTimeout(_lrO, 600); window.addEventListener('resize', function(){ _lr=undefined; });
 }
 /* the rail and the ring follow the nearest event while travelling */
 function follow(){
@@ -513,6 +564,7 @@ function land(g){
   var c=cv(), qx=axis('scrollLeft'), qy=axis('scrollTop'), q=pathAt(g.u1);
   var L=Math.max(0,Math.min(M.pth.ml,q[0]+g.ox1)), T=Math.max(0,Math.min(M.pth.mt,q[1]+g.oy1));
   if(M.vy!=null) T=Math.max(0,Math.min(M.pth.mt,M.vy));
+  if(LOCK && M.vy!=null) T=lockT(T, q[1]+g.oy1);
   qx.go(qx.stop(dev(L,M.pth.ml))); qy.go(qy.stop(dev(T,M.pth.mt)));
   M.u=M.uT=g.u1; M.ox=g.ox1; M.oy=g.oy1; M.vel=0; M.raf=0; M.gl=null;
   M.wr=[c.scrollLeft, c.scrollTop]; _drawn=null;
@@ -615,7 +667,10 @@ window.addEventListener('keydown', function(e){
   var arrow=(k==='ArrowRight' || k==='ArrowLeft' || k==='ArrowUp' || k==='ArrowDown'), mod=e.metaKey || e.ctrlKey || e.altKey || e.shiftKey;
   if(panelsOpen()) return;
   if(arrow && mod){ e.preventDefault(); e.stopImmediatePropagation(); return; }
-  if((e.metaKey || e.ctrlKey) && (k==='+' || k==='=' || k==='-' || k==='_' || k==='0')){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+  if((e.metaKey || e.ctrlKey) && (k==='+' || k==='=' || k==='-' || k==='_' || k==='0')){ e.preventDefault(); e.stopImmediatePropagation();
+    if(LOCK){ if(k==='+' || k==='='){ if(!window._focusedNodeId){ var cid=current(), cn=cid && document.getElementById('node-'+cid), cr=cn && cn.querySelector('.node-card');
+        if(cr){ var q=cr.getBoundingClientRect(); lzIn(q.left+q.width/2, q.top+q.height/2); } else lzIn(); } } else lzOut(); }   // locked: ⌘ + enlarges the event you are on, ⌘ − / 0 lets it go
+    return; }
   return;
 }, true);
 document.addEventListener('keydown', function(e){
@@ -728,8 +783,9 @@ function onWheel(e, forced){
   /* a trackpad's up and down moves the view up and down when the lanes do not all fit; a mouse's notch, or lanes that all fit, go along the line */
   var big=Math.max(Math.abs(dx),Math.abs(dy)), mouse=!!e.deltaMode || sfNotch(big) || (gap>=LONE && big>=40 && big===Math.round(big) && !(dx && dy));
   var mt0=cv().scrollHeight-cv().clientHeight;
-  if(!phone() && !mouse && dy && mt0>1){
-    var k0=zk(cv()); M.vy=Math.max(0,Math.min(mt0,(M.vy!=null ? M.vy : cv().scrollTop)+dy/k0)); dy=0;
+  var LR=LOCK ? lockRange() : null;
+  if(!phone() && !mouse && dy && mt0>1 && (!LOCK || LR)){
+    var k0=zk(cv()); M.vy=Math.max(0,Math.min(mt0,(M.vy!=null ? M.vy : cv().scrollTop)+dy/k0)); if(LR) M.vy=Math.max(LR[0], Math.min(LR[1], M.vy)); dy=0;
     if(!M.pth) resync();
     M.input=now; wake(); if(!dx) return;                      // (the camera along the line is not touched by an up and down)
   }
@@ -789,8 +845,8 @@ window.addEventListener('pointermove', function(e){
   if(!DR || e.pointerId!==DR.id || pnCount()>1 || _zg) return;
   var k=zk(cv()), tx=(e.clientX-DR.x)/k, ty=(e.clientY-DR.y)/k, now=performance.now();
   if(!DR.moved){ if(Math.abs(tx)+Math.abs(ty)<5) return; DR.moved=true; DR.ax=Math.abs(tx)>=.7*Math.abs(ty) ? 'x' : 'y'; cv().classList.add('ln-drag'); }
-  var d, free=!phone() && M.pth && M.pth.mt>0;
-  if(free){ d=-(e.clientX-DR.lx)/k; var dv=-(e.clientY-DR.ly)/k; if(dv) M.vy=Math.max(0,Math.min(M.pth.mt,(M.vy!=null ? M.vy : cv().scrollTop)+dv)); }   // free: across along the line, up and down as far as the lanes go
+  var LR=LOCK ? lockRange() : null, d, free=!phone() && M.pth && M.pth.mt>0 && (!LOCK || LR);
+  if(free){ d=-(e.clientX-DR.lx)/k; var dv=-(e.clientY-DR.ly)/k; if(dv){ M.vy=Math.max(0,Math.min(M.pth.mt,(M.vy!=null ? M.vy : cv().scrollTop)+dv)); if(LR) M.vy=Math.max(LR[0], Math.min(LR[1], M.vy)); } }   // free: across along the line, up and down as far as the lanes go
   else d=DR.ax==='x' ? -(e.clientX-DR.lx)/k : -(e.clientY-DR.ly)/k;
   DR.lx=e.clientX; DR.ly=e.clientY;
   if(d){ M.dir=d>0?1:-1; setU(M.u+d); }
@@ -1057,7 +1113,7 @@ function ovAnim(from, to, done){
 }
 /* will-change:transform (a layer of the whole board) only when that layer is small: width x height x density squared within 12 million pixels (about 48 MB) */
 function ovWc(){ var G=geo(), d=window.devicePixelRatio||1; cv().classList.toggle('ln-wc', G.W*(G.H+PAD())*d*d<=12e6); }
-function ovEnter(){ if(MM) MM.classList.remove('on');      /* (the whole timeline shows it all: the minimap steps aside) */
+function ovEnter(){ if(LOCK) return; if(MM) MM.classList.remove('on');      /* (the whole timeline shows it all: the minimap steps aside) */
   if(!on() || _ov || phone()) return;      /* (never on a phone: the whole board as one layer at its pixel density ran Safari out of memory, Luke 2026-11-29; its bar's strip shows the whole instead) */
   if(window._focusedNodeId && window.exitFocus) window.exitFocus();
   cancelAll();
@@ -1210,6 +1266,7 @@ function zLocal(e){ var c=cv(), r=c.getBoundingClientRect(), k=zk(c);
   var B=band(c); return {x:c.clientWidth/2, y:(B.t+B.b)/2}; }
 /* into the scaled view at the size it is now, the board exactly where it was */
 function zEnter(){
+  if(LOCK) return false;                 /* (locked: a zoom gesture enlarges a card instead, lockZoom) */
   if(_ov) return true;
   if(!on() || window._focusedNodeId || busyElsewhere()) return false;
   cancelAll(); M.vy=null; var here=current(); if(here) setCur(here);
@@ -1240,6 +1297,22 @@ function zStep(f, e){
   zSet(t, q, w); var to={s:_ov.s, tx:_ov.tx, ty:_ov.ty, hand:1}; ovSet(from); _ov=from; _ov.hand=1;
   ovAnim(from, to, function(){ _ov=to; ovSet(to); cv().classList.toggle('ln-zin', to.s>1.001); if(Math.abs(to.s-1)<1e-3) zSettle(); });
 }
+/* ── LOCKED: a zoom gesture enlarges (see LOCK). The card nearest the pointer (under it, else the nearest edge of a shown card), the
+   engine's enterFocus / exitFocus, the outline's thresholds: ctrl + wheel (Chrome's pinch, a ctrl + notch) once 16 px of travel are in,
+   Safari's / a phone's pinch on its gesture end (scale past 1.06 / under 0.94), ⌘ + / − / 0; then 520 ms before the next. ── */
+var _lzAcc=0, _lzCd=0;
+function lzNearest(x, y){
+  var best=null, bd=Infinity;
+  document.querySelectorAll('#world .node').forEach(function(n){
+    if(n.classList.contains('ln-kid-shut') || n.style.visibility==='hidden') return;
+    var cd=n.querySelector('.node-card'), r=cd && cd.getBoundingClientRect(); if(!r || !r.width || getComputedStyle(n).display==='none') return;
+    var dx=x<r.left ? r.left-x : x>r.right ? x-r.right : 0, dy=y<r.top ? r.top-y : y>r.bottom ? y-r.bottom : 0, d=dx*dx+dy*dy;
+    if(d<bd){ bd=d; best=n.id.slice(5); } });
+  return best; }
+function lzCool(){ var t=Date.now(); if(t<_lzCd) return false; _lzCd=t+520; return true; }
+function lzIn(x, y){ var c=cv(), r=c && c.getBoundingClientRect(); if(x==null || (!x && !y)){ x=r ? r.left+r.width/2 : innerWidth/2; y=r ? r.top+r.height/2 : innerHeight/2; }
+  var id=lzNearest(x, y); if(!id || !window.enterFocus || id===window._focusedNodeId) return; cancelAll(); window.enterFocus(id); }
+function lzOut(){ if(window._focusedNodeId && window.exitFocus) window.exitFocus(); }
 var _gzUntil=0, _eg=null, _gs=false, EGAP=260;
 /* ENLARGED CARD vs ZOOM / SCROLL (Luke: "enlarging nodes vs. zooming in"). While a card is enlarged, a scroll or a pinch never zooms or moves the line
    under it: the first of a gesture closes the card (the engine's own flight back, so the line is exactly where it was) and nothing else; the rest
@@ -1254,6 +1327,12 @@ function enlargedGate(e){
 window.addEventListener('wheel', function(e){
   var c=cv(); if(!on() || !c || !e.target) return;
   var inC=c.contains(e.target);
+  if(LOCK && e.ctrlKey && (inC || window._focusedNodeId) && !(window._altoWheelOwn && window._altoWheelOwn(e)) && !panelsOpen()){   // locked: a pinch / ctrl + scroll enlarges
+    e.preventDefault(); e.stopImmediatePropagation(); _gzUntil=performance.now()+450;
+    var m0=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1; _lzAcc+=e.deltaY*m0; if(Math.abs(_lzAcc)<16) return;
+    var a0=_lzAcc; _lzAcc=0; if(!lzCool()) return;
+    if(a0<0) lzIn(e.clientX, e.clientY); else lzOut();
+    return; }
   if((inC || window._focusedNodeId || _eg) && enlargedGate(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(!inC) return;
   if(!e.ctrlKey && !e.metaKey) return;
@@ -1280,6 +1359,7 @@ window.addEventListener('wheel', function(e){
 }, {passive:!!window.GestureEvent, capture:true});   /* Safari pinches with gesture events: there the wheel stays passive, so it keeps scrolling panels off the main thread (engine_patches) */
 document.addEventListener('gesturestart', function(e){
   var c=cv(); _zg=null; _gs=false;
+  if(LOCK){ if(on() && c && e.target && (c.contains(e.target) || window._focusedNodeId) && !panelsOpen()){ e.preventDefault(); e.stopImmediatePropagation(); _gs='lock'; dragStop(); } return; }
   if(on() && c && e.target && (c.contains(e.target) || window._focusedNodeId) && enlargedGate(e)){ e.preventDefault(); e.stopImmediatePropagation(); _gs=true; return; }
   if(!on() || !c || !e.target || !c.contains(e.target) || window._focusedNodeId || busyElsewhere()) return;   // the engine's
   e.preventDefault(); e.stopImmediatePropagation();
@@ -1289,12 +1369,15 @@ document.addEventListener('gesturestart', function(e){
   _zg={s0:_ov.s, w:{x:(q.x-_ov.tx)/_ov.s, y:(q.y-_ov.ty)/_ov.s}};
 }, {passive:false});
 document.addEventListener('gesturechange', function(e){
+  if(_gs==='lock'){ e.preventDefault(); e.stopImmediatePropagation(); _gzUntil=performance.now()+450; return; }
   if(_gs){ e.preventDefault(); e.stopImmediatePropagation(); _gzUntil=performance.now()+450; return; }
   if(!_zg) return; _gzUntil=performance.now()+450; e.preventDefault(); e.stopImmediatePropagation();
   if(!_ov) return;
   zSet(_zg.s0*(e.scale||1), zLocal(e), _zg.w);                    // the point first pinched stays under the fingers (they pan it too)
 }, {passive:false});
 document.addEventListener('gestureend', function(e){
+  if(_gs==='lock'){ e.preventDefault(); e.stopImmediatePropagation(); _gs=false; _gzUntil=performance.now()+450;
+    var sc=e.scale||1; if(!lzCool()) return; if(sc>1.06) lzIn(e.clientX, e.clientY); else if(sc<.94) lzOut(); return; }
   if(_gs){ e.preventDefault(); e.stopImmediatePropagation(); _gs=false; _gzUntil=performance.now()+450; return; }
   if(!_zg) return; _gzUntil=performance.now()+450; e.preventDefault(); e.stopImmediatePropagation();
   _zg=null; zSettle();
