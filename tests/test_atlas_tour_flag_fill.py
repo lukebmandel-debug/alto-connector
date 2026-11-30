@@ -120,20 +120,21 @@ def _stop(page, id_="pj", instant=False):
 
 
 @pytest.mark.parametrize("style", ["classic", "retro", "holo"])
-def test_plain_while_flying_then_fades_in_after_it_settles_then_out_on_leaving(browser, origin, style):
+def test_laid_in_as_the_flight_starts_then_out_on_leaving(browser, origin, style):
     base, log = origin
     log.clear()
     page, errors = _open(browser, base, style)
     _stop(page)
     page.wait_for_timeout(150)
     f = page.evaluate(FILL)
-    assert f is None or not f["on"]                                              # (flying: nothing)
+    assert f and f["on"] and f["href"].startswith("/world/flag-FRA-")           # (Luke 2026-11-30: laid in as the flight starts, not after it settles)
     page.wait_for_function("(() => { var g = document.querySelector('#wpal-root .wp-ff'); return g && g.classList.contains('on'); })()", timeout=8000)
     page.wait_for_timeout(900)
     r = page.evaluate(FILL)
     assert not errors, errors
     assert r["on"] and r["op"] > .95 and r["vis"] == "visible" and r["href"].startswith("/world/flag-FRA-") and r["clip"] > 100 and .3 <= r["aop"] <= .36 and r["w"] > 5
-    assert any(f.startswith("/world/flag-FRA-") for f in log) and not any(f.startswith("/world/flag-USA-") for f in log)       # (the card's own file; no other country's)
+    assert any(f.startswith("/world/flag-FRA-") for f in log)       # (the card's own file; the route's other flags are fetched ahead by the scheduler, 1.9.412)
+    assert sum(f.startswith("/world/flag-FRA-") for f in log) <= 1       # (and the fill adds no second request for it)
     if style == "holo":
         offs = page.evaluate("[].map.call(document.querySelectorAll('#wpff-s stop'), s => +s.getAttribute('offset'))")        # (the scan line is ~14 px, whatever the country's size)
         k = page.evaluate("+/scale\\(([\\d.]+)\\)/.exec(document.querySelector('#wpal-root svg.wp-svg > g').getAttribute('transform'))[1]")
@@ -157,7 +158,8 @@ def test_a_hop_inside_one_country_keeps_it_and_a_hop_to_another_drops_and_refill
     assert page.evaluate(FILL)["on"]
     page.evaluate("AltoWorld.select('pj1')")                                     # the US
     page.wait_for_timeout(120)
-    assert not page.evaluate(FILL)["on"]                                         # (plain while it flies)
+    f = page.evaluate(FILL)
+    assert f["on"] and f["href"].startswith("/world/flag-USA-")                 # (the US fill is already on while the camera flies there)
     page.wait_for_function("document.querySelector('#wpal-root .wp-ff.on')", timeout=8000)
     page.wait_for_timeout(700)
     r = page.evaluate(FILL)
