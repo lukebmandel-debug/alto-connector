@@ -779,13 +779,13 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var wrapped = function(mode){
       var self = this, args = arguments, ink = mode === 'ink';
       prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : 'Laying out the pages…', ink ? INK_HINT : '');
-      var go = function(){
-        setTimeout(function(){
-          try{ orig.apply(self, args); }
-          catch(e){ prep.fail(e); return; }
-          prep.creep('Opening the print window…');
-        }, 60);
+      var run = function(){
+        try{ orig.apply(self, args); }
+        catch(e){ prep.fail(e); return; }
+        prep.creep('Opening the print window…');
       };
+      // the card must be painted before the (blocking) staging starts: two frames say so, where a fixed 60 ms only guessed
+      var go = function(){ if(window.requestAnimationFrame) window.requestAnimationFrame(run); else setTimeout(run, 60); };
       if(window.requestAnimationFrame) window.requestAnimationFrame(go); else go();
     };
     wrapped._altoPrep = 1;
@@ -813,14 +813,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var ready = document.readyState === 'complete' && typeof window.altoPrint === 'function' && w &&
                 w.querySelectorAll('.node').length > 0;
     var sig = ready ? (w.offsetHeight + ':' + w.querySelectorAll('.node').length) : '';
-    if((ready && sig === lastSig) || ++tries > 80){
+    if((ready && sig === lastSig) || ++tries > 300){
       prep.show(0.55, 'Loading fonts…');
       var go = function(){ prep.show(0.65, 'Almost ready…'); try{ window.altoPrint(MODE); }catch(e){ prep.hide(); } };
-      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function(){ setTimeout(go, 300); });
+      (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function(){ if(window.requestAnimationFrame) window.requestAnimationFrame(function(){ window.requestAnimationFrame(go); }); else setTimeout(go, 50); });   // fonts are in; two frames, not a fixed 300 ms
       return;
     }
     lastSig = sig; prep.show(Math.min(0.5, 0.35 + tries * 0.01), 'Opening…');
-    setTimeout(wait, 150);
+    setTimeout(wait, 40);                                         // the page is ready when two looks 40 ms apart agree (was 150)
   })();
 })();
 </script>"""
