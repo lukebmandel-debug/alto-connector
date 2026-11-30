@@ -133,19 +133,40 @@ NAV_CSS = """
      strip along its top, always on: the main line end to end, a tick for each event, the units' colours under it, the event the steps are on, and the box
      the screen shows. A tap or a drag on it goes to the nearest event. It sits inside the bar, so the board keeps clear of it as it keeps clear of the bar. */
   html.phone-whole #lanes-nav .lnv-ov{ display:none !important; }
+  /* the rail (Luke 2026-11-29, of three drafts: "I like c, but i want it to have a little unit label pop up when you go over the dot for that unit"):
+     on a phone the timeline itself is the bar's slider, under the count: a dot per event, the part travelled in the accent, the rest muted, the knob
+     where you are. A tap or a drag goes event by event; ← / → step it from the keyboard. Where a unit begins, its dot wears the unit's colour, and
+     when the knob or a dragging finger reaches it the unit's name pops up above the bar (never over the count), 20 px clear of the screen's edges,
+     and fades a second after you move on or let go. No board raster (ovEnter never runs on a phone). */
   .lnv-pmm{ display:none; }
-  html.phone-whole #lanes-nav:not(#_):not(#__){ height:66px; padding-top:24px; }
-  html.phone-whole #lanes-nav .lnv-pmm{ display:block; position:absolute; left:12px; right:12px; top:5px; height:18px; touch-action:none; cursor:pointer; }
-  html.phone-whole #lanes-nav .lnv-pmm::after{ content:''; position:absolute; left:-6px; right:-6px; top:-14px; bottom:-12px; }   /* (a 44 pt touch area) */
+  html.phone-whole #lanes-nav:not(#_):not(#__){ height:54px; padding-top:0; }
+  html.phone-whole #lanes-nav .lnv-rail{ display:none; }
+  html.phone-whole #lanes-nav .lnv-mid{ gap:3px; }
+  html.phone-whole #lanes-nav .lnv-mid .lnv-pmm{ display:block; position:relative; height:22px; width:100%; touch-action:none; cursor:pointer; }
+  html.phone-whole #lanes-nav .lnv-pmm::after{ content:''; position:absolute; left:-4px; right:-4px; top:-12px; bottom:-12px; }   /* (a 44 pt touch area) */
+  html.phone-whole #lanes-nav .lnv-pmm:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; border-radius:6px; }
   .lnv-pmm svg{ display:block; width:100%; height:100%; overflow:visible; }
-  .lnv-pmm .pm-l{ stroke:color-mix(in srgb, var(--muted) 70%, transparent); stroke-width:2px; stroke-linecap:round; vector-effect:non-scaling-stroke; }
-  .lnv-pmm .pm-t{ stroke:var(--muted); stroke-width:1.5px; vector-effect:non-scaling-stroke; }
-  .lnv-pmm .pm-u{ stroke:var(--uc); stroke-width:3px; stroke-opacity:.8; vector-effect:non-scaling-stroke; }
-  .lnv-pmm .pm-v{ fill:var(--accent); fill-opacity:.14; stroke:var(--accent); stroke-width:1.5px; vector-effect:non-scaling-stroke; }
-  .lnv-pmm .pm-h{ stroke:var(--accent); stroke-width:4px; stroke-linecap:round; vector-effect:non-scaling-stroke; }
-  html.alto-retro .lnv-pmm .pm-l, html.alto-retro .lnv-pmm .pm-t{ stroke:#efe6cf; } html.alto-retro .lnv-pmm .pm-v{ stroke:#d9ae55; fill:#d9ae55; } html.alto-retro .lnv-pmm .pm-h{ stroke:#d9ae55; }
-  html.alto-holo .lnv-pmm .pm-l, html.alto-holo .lnv-pmm .pm-t{ stroke:#9fb3c8; } html.alto-holo .lnv-pmm .pm-v{ stroke:#4ff0e0; fill:#4ff0e0; } html.alto-holo .lnv-pmm .pm-h{ stroke:#4ff0e0; }
-  html.alto-retro .lnv-pmm .pm-v, html.alto-holo .lnv-pmm .pm-v{ fill-opacity:.14; }   /* (a window too narrow for the minimap to clear the bar keeps the button: lnv-nomm) */
+  #lanes-nav{ --pmx-ln:color-mix(in srgb, var(--muted) 75%, transparent); --pmx-in:var(--surface); --pmx-ac:var(--accent); }
+  html.alto-retro #lanes-nav{ --pmx-ln:#efe6cf; --pmx-ac:#d9ae55; }
+  html.alto-holo #lanes-nav{ --pmx-ln:#9fb3c8; --pmx-ac:#4ff0e0; }
+  .lnv-pmm .pmx-todo{ stroke:color-mix(in srgb, var(--pmx-ln) 55%, transparent); stroke-width:2px; stroke-linecap:round; }
+  .lnv-pmm .pmx-done{ stroke:var(--pmx-ac); stroke-width:3px; stroke-linecap:round; }
+  .lnv-pmm .pmx-sp{ fill:var(--pmx-in); stroke:var(--pmx-ac); stroke-width:1.5px; }
+  .lnv-pmm .pmx-sf{ fill:var(--pmx-in); stroke:color-mix(in srgb, var(--pmx-ln) 80%, transparent); stroke-width:1.5px; }
+  .lnv-pmm .pmx-su{ fill:var(--pmx-in); stroke:var(--uc); stroke-width:2.2px; }
+  .lnv-pmm .pmx-halo{ fill:var(--pmx-ac); fill-opacity:.2; }
+  .lnv-pmm .pmx-knob{ fill:var(--pmx-ac); stroke:var(--pmx-in); stroke-width:2px; }
+  #lnv-ulab{ position:fixed; z-index:306; left:0; top:0; max-width:calc(100vw - 40px); box-sizing:border-box; padding:5px 10px; border-radius:9px; pointer-events:none;
+    font:800 12px/1.2 system-ui, -apple-system, sans-serif; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    color:var(--uc, var(--accent)); background:var(--card-glass-bg, var(--surface)); border:1.5px solid color-mix(in srgb, var(--uc, var(--accent)) 70%, transparent);
+    -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%); box-shadow:0 6px 16px var(--node-rest-shadow, rgba(0,0,0,.18));
+    opacity:0; transform:translateY(4px); transition:opacity .2s ease, transform .2s ease; }
+  #lnv-ulab b{ margin-right:6px; }
+  #lnv-ulab.on{ opacity:1; transform:none; }
+  html.alto-retro #lnv-ulab{ background:#000; border-radius:0; font-family:var(--rt-f, inherit); text-transform:uppercase; letter-spacing:.12em; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  html.alto-holo #lnv-ulab{ background:rgba(6,14,20,.82); box-shadow:0 0 14px color-mix(in srgb, var(--uc, #4ff0e0) 35%, transparent); }
+  html:not(.phone-whole) #lnv-ulab, html.detail-open #lnv-ulab{ display:none; }
+  @media (prefers-reduced-motion:reduce){ #lnv-ulab{ transition:none; transform:none; } }
   #ln-mm{ position:fixed; z-index:305; box-sizing:border-box; padding:5px 7px; border-radius:12px; cursor:pointer; touch-action:none; user-select:none; -webkit-user-select:none;
     background:var(--surface, #fff); border:1px solid var(--card-glass-border, var(--border)); box-shadow:0 10px 26px var(--node-rest-shadow);   /* (opaque: no card's text reads through it) */
     opacity:0; visibility:hidden; pointer-events:none; transition:opacity .25s ease, visibility 0s .25s; }
@@ -854,10 +875,10 @@ function buildRail(){
     +svgI('<rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M5.5 10h9M7 7.5h2M11 12.5h2"/>')+'</button>'
     +'<button type="button" class="lnv-prev" title="Previous event (←)" aria-label="Previous event">'+svgI('<path d="M12 5l-5 5 5 5"/>')+'</button>'
     +'<div class="lnv-mid"><div class="lnv-txt"><span><b class="lnv-n">1</b> / <span class="lnv-N">1</span></span><span class="lnv-tag"></span></div>'
-    +'<div class="lnv-rail" title="Drag to look along the timeline"><i class="lnv-thumb" role="slider" tabindex="0" aria-label="Where you are in the story"></i></div></div>'
+    +'<div class="lnv-rail" title="Drag to look along the timeline"><i class="lnv-thumb" role="slider" tabindex="0" aria-label="Where you are in the story"></i></div>'
+    +'<div class="lnv-pmm" role="slider" tabindex="0" aria-label="The whole timeline: tap or drag to go to an event"></div></div>'
     +'<button type="button" class="lnv-next" title="Next event (→)" aria-label="Next event">'+svgI('<path d="M8 5l5 5-5 5"/>')+'</button>'
     +'<button type="button" class="lnv-map">'+svgI('<rect x="3" y="4.5" width="14" height="11" rx="2"/><circle cx="7.5" cy="9" r="1.2"/><circle cx="12.5" cy="11.5" r="1.2"/><path d="M8.5 9.6 11.5 11"/>')+'</button>'
-    +'<div class="lnv-pmm" role="slider" aria-label="The whole timeline: tap to go to an event"></div>'
     +'<span class="lnv-sr" aria-live="polite"></span>';
   document.body.appendChild(n);
   R={el:n, n:n.querySelector('.lnv-n'), N:n.querySelector('.lnv-N'), tag:n.querySelector('.lnv-tag'), rail:n.querySelector('.lnv-rail'),
@@ -866,6 +887,8 @@ function buildRail(){
   R.next.addEventListener('click', function(){ step(1,'rail'); });
   R.ov.addEventListener('click', function(){ if(!_ov) ovEnter(); });      /* (opens the whole view only: Esc, a tap on the board or ‹ › come back) */
   R.pmm=n.querySelector('.lnv-pmm'); pmmWire(R.pmm);
+  R.pmm.addEventListener('keydown', function(e){ var d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;
+    if(d){ e.preventDefault(); e.stopPropagation(); step(d,'rail',e.repeat); } });
   R.map=n.querySelector('.lnv-map'); mmSwitch(); R.map.addEventListener('click', function(){ MMON=!MMON; try{ localStorage.setItem(MMK, MMON ? '1' : '0'); }catch(e){} mmSwitch(); mmDraw(); });
   R.thumb.addEventListener('keydown', function(e){
     var d=e.key==='ArrowRight'||e.key==='ArrowUp'?1:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1:0;
@@ -1350,31 +1373,51 @@ var _mmT=0; function mmLater(ms){ clearTimeout(_mmT); _mmT=setTimeout(mmDraw, ms
 window.addEventListener('resize', function(){ mmLater(120); });
 if(window.MutationObserver) new MutationObserver(function(){ mmLater(80); }).observe(de, {attributes:true, attributeFilter:['class']});
 window._altoLanesMm=function(){ mmDraw(); return MM; };
-/* the phone's strip (see NAV_CSS): the board's width end to end across the strip; drawn again when the board is, its box moved as the view moves */
-var _pmG=null;
+/* the phone's rail (see NAV_CSS): drawn in its own px so dots stay round; drawn again when the event you are on changes or the board is laid out again */
+var _pmG=null, _pmC=null, _pmS=[], _pmU={}, _ulT=0, _ulAt=null, _pmDn=false, _pmUp=0;
+function pmmUnits(){ var ch=[].slice.call(document.querySelectorAll('#lanes-ulabels .lu-chip')).sort(function(p, q){ return (+p.getAttribute('data-unit'))-(+q.getAttribute('data-unit')); });
+  return ch.map(function(c){ var b=c.querySelector('b'), t=c.querySelector('span'); return {n:b ? b.textContent : '', t:t ? t.textContent : c.textContent}; }); }
 function pmmDraw(){
   var el=R && R.pmm; if(!el) return; var G=mmGeo(); _pmG=G; if(!G){ el.innerHTML=''; return; }
-  var x0=G.b[0], W=Math.max(1, G.b[2]-x0), S=stops().ids, cur=current(), f=function(x){ return (1000*(x-x0)/W).toFixed(1); }, s='', hx=null;
-  s+='<svg viewBox="0 0 1000 18" preserveAspectRatio="none" aria-hidden="true">';
-  (G.us||[]).forEach(function(u){ var a=Math.max(u[0], x0), z=Math.min(u[1], x0+W); if(z>a) s+='<line class="pm-u" style="--uc:'+mmEsc(u[2])+'" x1="'+f(a)+'" x2="'+f(z)+'" y1="16" y2="16"/>'; });
-  s+='<line class="pm-l" x1="0" x2="1000" y1="9" y2="9"/>';
-  G.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var x=f(q[0]+q[2]/2); s+='<line class="pm-t" x1="'+x+'" x2="'+x+'" y1="5" y2="13"/>'; if(q[5]===cur) hx=x; });
-  s+='<rect class="pm-v" x="0" y="1" width="0" height="16" rx="2"/>'+'<line class="pm-h" x1="'+(hx!=null ? hx : -99)+'" x2="'+(hx!=null ? hx : -99)+'" y1="2" y2="16"/>'+'</svg>';
-  el.innerHTML=s; pmmBox(); }
-function pmmBox(){
-  var el=R && R.pmm, G=_pmG; if(!el || !G) return; var v=mmView(), r=el.querySelector('.pm-v'), h=el.querySelector('.pm-h'); if(!v || !r) return;
-  var x0=G.b[0], W=Math.max(1, G.b[2]-x0), a=Math.max(0, (v[0]-x0)/W), z=Math.min(1, (v[0]+v[2]-x0)/W);
-  r.setAttribute('x', (1000*a).toFixed(1)); r.setAttribute('width', (1000*Math.max(.008, z-a)).toFixed(1));
-  var cur=current(); if(h){ var q=G.cards.filter(function(c){ return c[5]===cur; })[0]; var hx=q ? (1000*(q[0]+q[2]/2-x0)/W).toFixed(1) : '-99'; h.setAttribute('x1', hx); h.setAttribute('x2', hx); } }
-function pmmAt(cx){ var el=R && R.pmm, G=_pmG; if(!el || !G) return null; var b=el.getBoundingClientRect(); if(!b.width) return null;
-  var x=G.b[0]+(cx-b.left)/b.width*(G.b[2]-G.b[0]), S=stops().ids, best=null, bd=Infinity;
-  G.cards.forEach(function(q){ if(S.indexOf(q[5])<0) return; var d=Math.abs(q[0]+q[2]/2-x); if(d<bd){ bd=d; best=q[5]; } }); return best; }
+  var b=el.getBoundingClientRect(), Wp=Math.max(40, b.width), Hp=Math.max(12, b.height), S=stops().ids, cur=current(), prev=_pmC; _pmC=cur;
+  var x0=G.b[0], W=Math.max(1, G.b[2]-x0), pad=8, X=function(x){ return pad+(Wp-2*pad)*Math.max(0, Math.min(1, (x-x0)/W)); }, F=function(v){ return v.toFixed(1); };
+  var st=[]; G.cards.forEach(function(q){ if(S.indexOf(q[5])>=0) st.push([X(q[0]+q[2]/2), q[5], q[0]+q[2]/2]); }); st.sort(function(p, q){ return p[0]-q[0]; });
+  /* the first event of each unit carries the unit's colour and name */
+  var us=(G.us||[]), nm=pmmUnits(); _pmU={};
+  us.forEach(function(u, i){ var f=st.filter(function(p){ return p[2]>=u[0]-.5 && p[2]<u[1]; })[0]; if(f) _pmU[f[1]]={c:u[2], n:(nm[i]||{}).n||'', t:(nm[i]||{}).t||''}; });
+  var gap=Infinity; for(var i=1; i<st.length; i++) gap=Math.min(gap, st[i][0]-st[i-1][0]);
+  var r=Math.max(1.6, Math.min(3, (isFinite(gap) ? gap : 20)*.32)), ci=-1; st.forEach(function(p, i){ if(p[1]===cur) ci=i; });
+  var y=Hp/2, hx=ci>=0 ? st[ci][0] : pad, s='<svg viewBox="0 0 '+F(Wp)+' '+F(Hp)+'" aria-hidden="true">';
+  s+='<line class="pmx-todo" x1="'+F(hx)+'" x2="'+F(Wp-pad)+'" y1="'+F(y)+'" y2="'+F(y)+'"/>';
+  if(hx>pad) s+='<line class="pmx-done" x1="'+pad+'" x2="'+F(hx)+'" y1="'+F(y)+'" y2="'+F(y)+'"/>';
+  st.forEach(function(p, i){ if(i===ci) return; var u=_pmU[p[1]];
+    s+=u ? '<circle class="pmx-su" style="--uc:'+mmEsc(u.c)+'" cx="'+F(p[0])+'" cy="'+F(y)+'" r="'+F(Math.max(r, 2.6))+'"/>'
+         : '<circle class="'+(ci>=0 && i<ci ? 'pmx-sp' : 'pmx-sf')+'" cx="'+F(p[0])+'" cy="'+F(y)+'" r="'+F(r)+'"/>'; });
+  if(ci>=0) s+='<circle class="pmx-halo" cx="'+F(hx)+'" cy="'+F(y)+'" r="10"/><circle class="pmx-knob" cx="'+F(hx)+'" cy="'+F(y)+'" r="6"/>';
+  el.innerHTML=s+'</svg>'; _pmS=st;
+  var N=S.length, at=S.indexOf(cur); el.setAttribute('aria-valuemin', '1'); el.setAttribute('aria-valuemax', String(N)); el.setAttribute('aria-valuenow', String(at+1));
+  if(prev!=null && cur!==prev && cur!==_ulAt && !_pmDn && Date.now()-_pmUp>1500) pmmLabel(cur, true); }      /* (only when the knob is stepped onto it: not on arrival, not on a redraw, not while a drag has it) */
+function pmmBox(){ var el=R && R.pmm; if(!el || !_pmG) return; if(current()!==_pmC) pmmDraw(); }
+/* the unit's label: shown while the knob or the finger is on a unit's first dot, faded ~1 s after it moves on or lets go */
+function pmmLabel(id, brief){
+  var u=id && _pmU[id], L=document.getElementById('lnv-ulab'); clearTimeout(_ulT);
+  if(!u || !phone()){ _ulAt=null; if(L) _ulT=setTimeout(function(){ L.classList.remove('on'); }, 1000); return; }
+  if(!L){ L=document.createElement('div'); L.id='lnv-ulab'; L.setAttribute('aria-hidden', 'true'); document.body.appendChild(L); }
+  _ulAt=id; L.innerHTML=(u.n ? '<b></b>' : '')+'<span></span>'; if(u.n) L.querySelector('b').textContent=u.n; L.querySelector('span').textContent=u.t;
+  L.style.setProperty('--uc', u.c);
+  var p=_pmS.filter(function(q){ return q[1]===id; })[0], rb=R.pmm.getBoundingClientRect(), nb=R.el.getBoundingClientRect();
+  var cx=rb.left+(p ? p[0] : 0), w=L.offsetWidth, h=L.offsetHeight, vw=document.documentElement.clientWidth;
+  L.style.left=Math.max(20, Math.min(vw-20-w, cx-w/2))+'px'; L.style.top=(nb.top-8-h)+'px';      /* (above the bar, so never over the count; 20 px off the edges) */
+  L.classList.add('on'); if(brief) _ulT=setTimeout(function(){ L.classList.remove('on'); _ulAt=null; }, 1400); }
+function pmmAt(cx){ var el=R && R.pmm, G=_pmG; if(!el || !G || !_pmS.length) return null; var b=el.getBoundingClientRect(); if(!b.width) return null;
+  var x=cx-b.left, best=null, bd=Infinity; _pmS.forEach(function(p){ var d=Math.abs(p[0]-x); if(d<bd){ bd=d; best=p[1]; } }); return best; }
 function pmmWire(el){ if(!el) return; var dn=null, last=null;
-  var go=function(cx){ var id=pmmAt(cx); if(!id || id===last || !on()) return; last=id; if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){} step(id,'rail'); };
-  el.addEventListener('pointerdown', function(e){ if(e.button) return; e.preventDefault(); e.stopPropagation(); dn=e.pointerId; last=null; try{ el.setPointerCapture(e.pointerId); }catch(er){} go(e.clientX); });
+  var go=function(cx){ var id=pmmAt(cx); if(!id || !on()) return; if(id!==_ulAt) pmmLabel(id, false); if(id===last) return; last=id; if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){} step(id,'rail'); };
+  var up=function(){ dn=null; _pmDn=false; _pmUp=Date.now(); var L=document.getElementById('lnv-ulab'); clearTimeout(_ulT); if(L) _ulT=setTimeout(function(){ L.classList.remove('on'); _ulAt=null; }, 1000); };
+  el.addEventListener('pointerdown', function(e){ if(e.button) return; e.preventDefault(); e.stopPropagation(); dn=e.pointerId; _pmDn=true; last=null; try{ el.setPointerCapture(e.pointerId); }catch(er){} go(e.clientX); });
   el.addEventListener('pointermove', function(e){ if(dn===e.pointerId) go(e.clientX); });
-  el.addEventListener('pointerup', function(e){ if(dn===e.pointerId) dn=null; });
-  el.addEventListener('pointercancel', function(){ dn=null; }); }
+  el.addEventListener('pointerup', function(e){ if(dn===e.pointerId) up(); });
+  el.addEventListener('pointercancel', up); }
 
 /* a click is never read as part of a pinch or a drag: none for a moment after one (a second finger's pointerdown, a gesture, a zoom wheel) */
 document.addEventListener('click', function(e){
