@@ -446,7 +446,7 @@ FORMAT_CSS = r"""
 
 # ── the homepage (home_look.py; Art's spec, Luke 2026-10-28 "8A": the homepage follows Classic | Retro): square plates, gold caps, solid dialogs ──
 HOME_CSS = r"""
-  X.alto-home,X.alto-home body{background:#000 !important;}
+  X.alto-home:not(.alto-bg-h),X.alto-home:not(.alto-bg-h) body{background:#000 !important;}   /* (a Retro ground chosen on the homepage, alto-bg-h, shows through: the plates and rows above stay black) */
   X.alto-home #page-glass{display:none !important;}
   /* the top rows on solid ground (Sim 1110b: tiles showed through behind HOME and the wordmark, and under the chip row): a phone's portrait page, header + chip row; a phone held sideways, the header row alone */
   @media (max-width:640px){ X.alto-home::before{content:'';position:fixed;left:0;right:0;top:0;height:calc(108px + env(safe-area-inset-top,0px));background:linear-gradient(#000 calc(100% - 12px),transparent);z-index:101;pointer-events:none;} }
@@ -690,7 +690,7 @@ function redraw(){ try{ if(typeof window.drawLines==='function') window.drawLine
 function sys(){ return r.classList.contains('alto-stars') || !!document.getElementById('solar-svg'); }
 function sec(){ var U=(window._altoBg||{}).ui; if(!U||!U.body) return null; return [].filter.call(U.body.querySelectorAll('.bg-sec'), function(s){ var h=s.querySelector('.bg-h'); return h && h.textContent==='Retro'; })[0]||null; }
 function bgs(on){
-  var B=window._altoBg; if(!B||!B.C) return; on=on && !sys() && !B.auto && !r.classList.contains('alto-home'); var cur=B.read();
+  var B=window._altoBg; if(!B||!B.C) return; on=on && !sys() && !B.auto;   /* (the homepage and the Reports page too, Luke 2026-11-29: "Yes, add them"; a System and the formats that draw their own ground stay out) */ var cur=B.read();
   Object.keys(BGS).forEach(function(id){ if(on) B.C[id]=BGS[id]; else delete B.C[id]; });
   if(on && OLD.indexOf(cur)>=0 && B.choose){ cur=Object.keys(BGS)[0]; B.choose(cur); }   // (a retired ground, Green Light: its page gets the first of the new ones)
   if(cur in BGS) B.apply(cur);
