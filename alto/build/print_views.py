@@ -310,6 +310,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   function sheetsSelect(){
     var ink = document.querySelector('#share-dialog .print-opt[data-print="ink"]'); if(!ink) return;
     var want = fmtName() + ' picture, ink-saver';
+    ink.setAttribute('data-pk', /^(Outline|Horizontal)$/.test(fmtName()) ? 'cols' : 'pic');   // which sketch its picture is (print_sketches.py)
     if(ink.textContent !== want) ink.textContent = want;
     var sel = document.getElementById('ink-sheets'), v = wantSheets();
     if(!sel){
@@ -823,6 +824,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   })();
 })();
 </script>"""
+
+
+from .print_sketches import PAGE_CSS as _SKETCH_CSS
+PRINT_CSS = PRINT_CSS.replace("  #alto-ink-host,#alto-print-msg{display:none;}\n", "  #alto-ink-host,#alto-print-msg{display:none;}\n  " + _SKETCH_CSS + "\n", 1)   # a sketch of each print option (print_sketches.py)
 
 
 def print_views(brief=None) -> str:
