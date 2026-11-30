@@ -731,3 +731,33 @@ def test_the_bar_overlaps_no_bottom_control_at_any_width(browser, page_file, w, 
       return bad; }""")
     ctx.close()
     assert bad == []
+
+
+def test_a_long_board_is_not_held_as_one_layer_in_the_whole_view(browser, tmp_path):
+    """Desktop zoom-out (Board 2026-11-29): will-change:transform on the board rasters all of it as one image, which a long timeline cannot afford. A long board
+    is drawn without it, a short one keeps it, and both leave the class and the layer behind when the view closes."""
+    brief = json.loads(LANES.read_text(encoding="utf-8"))
+    ids = {n["id"] for n in brief["nodes"]}
+    nodes = []
+    for k in range(25):
+        for n in brief["nodes"]:
+            m = {kk: (f"{v}-{k}" if k and isinstance(v, str) and v in ids else v) for kk, v in n.items()}
+            if m.get("when"):
+                m["when"] = str(int(str(m["when"])[:4]) + k * 10) + str(m["when"])[4:]
+            nodes.append(m)
+    long_f = tmp_path / "long.html"
+    long_f.write_text(build_timeline(*load_brief({**brief, "nodes": nodes}))[0], encoding="utf-8")
+    short_f = tmp_path / "short.html"
+    short_f.write_text(_build(), encoding="utf-8")
+    WC = "() => [document.getElementById('canvas').classList.contains('ln-wc'), getComputedStyle(document.getElementById('world')).willChange]"
+    for f, layered in ((long_f, False), (short_f, True)):
+        pg, errs = _desk(browser, f)
+        pg.evaluate("() => window._altoLanesZoom.whole()")
+        pg.wait_for_timeout(300)
+        cls, wc = pg.evaluate(WC)                                              # mid-flight
+        assert cls == layered and (wc == "transform") == layered, (f.name, cls, wc)
+        pg.wait_for_timeout(900)
+        assert pg.evaluate(WC)[0] == layered and "scale(" in pg.evaluate("document.getElementById('world').style.transform")   # same whole view
+        pg.evaluate("() => window._altoLanesZoom.whole()")
+        pg.wait_for_timeout(1200)
+        assert pg.evaluate(WC) == [False, "auto"] and not errs

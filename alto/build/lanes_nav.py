@@ -101,7 +101,10 @@ NAV_CSS = """
   html.alto-lanes #canvas.ln-ov{ cursor:zoom-in; }
   html.alto-lanes #canvas.ln-ov.ln-zin{ cursor:grab; }
   html.alto-lanes #canvas.ln-ov.ln-drag{ cursor:grabbing; }
-  html.alto-lanes #canvas.ln-ov #world, html.alto-lanes #canvas.ln-ovanim #world{ pointer-events:none; transform-origin:0 0; will-change:transform; }
+  html.alto-lanes #canvas.ln-ov #world, html.alto-lanes #canvas.ln-ovanim #world{ pointer-events:none; transform-origin:0 0; }
+  /* its own layer only while the whole board is small enough to hold as one raster at the screen's pixel density (ovWc): a long board held as one image strained Safari
+     (Luke 2026-11-29, phones first; 1.9.387 refuses the whole view there), so a long one is drawn as the engine tiles it, with the same look and motion */
+  html.alto-lanes #canvas.ln-wc #world{ will-change:transform; }
   /* the overview (ovMarks): titles only at a reading size, or cards as blocks; lines at their drawn width; unit labels at reading size */
   html.alto-lanes #canvas.ln-ovmk #world .node-card > *{ opacity:0; transition:opacity .2s ease; }
   html.alto-lanes #canvas.ln-ovtt #world .node-card > .node-title{ opacity:1; position:absolute; left:7%; right:7%; top:10%; bottom:10%; margin:0 !important; font-size:var(--ovtf,16px) !important;
@@ -1029,6 +1032,8 @@ function ovAnim(from, to, done){
   }
   _ovA=requestAnimationFrame(fr);
 }
+/* will-change:transform (a layer of the whole board) only when that layer is small: width x height x density squared within 12 million pixels (about 48 MB) */
+function ovWc(){ var G=geo(), d=window.devicePixelRatio||1; cv().classList.toggle('ln-wc', G.W*(G.H+PAD())*d*d<=12e6); }
 function ovEnter(){ if(MM) MM.classList.remove('on');      /* (the whole timeline shows it all: the minimap steps aside) */
   if(!on() || _ov || phone()) return;      /* (never on a phone: the whole board as one layer at its pixel density ran Safari out of memory, Luke 2026-11-29; its bar's strip shows the whole instead) */
   if(window._focusedNodeId && window.exitFocus) window.exitFocus();
@@ -1036,7 +1041,7 @@ function ovEnter(){ if(MM) MM.classList.remove('on');      /* (the whole timelin
   var here=current(); if(here) setCur(here);                 // Esc / the toggle come back to this one
   var c=cv(), off=worldOff(c), from={s:1, tx:off.x-c.scrollLeft, ty:off.y-c.scrollTop}, to=ovFit();
   _ov=to;
-  ovHold(true); ovSet(from); c.scrollLeft=0; c.scrollTop=0; c.classList.add('ln-ov');
+  ovWc(); ovHold(true); ovSet(from); c.scrollLeft=0; c.scrollTop=0; c.classList.add('ln-ov');
   if(R){ R.ov.setAttribute('aria-pressed','true'); }
   ovAnim(from, to, function(){});
 }
@@ -1052,7 +1057,7 @@ function ovLeave(id, instant, then){ mmLater(400);
   w.style.transform='none';
   var B=band(c), t=camFor(id,B), qx=axis('scrollLeft'), qy=axis('scrollTop'), tl=qx.stop(dev(t.l,t.ml)), tt=qy.stop(dev(t.t,t.mt));
   ovSet(from); ovSkyFade();
-  var fin=function(){ w.style.transform=''; ovSlab(null); ovMarks(null); ovHold(false); qx.go(tl); qy.go(tt); setCur(id); _land=[c.scrollLeft,c.scrollTop]; _trust=false; ui(id,0); announce(id); if(then) then(); };
+  var fin=function(){ c.classList.remove('ln-wc'); w.style.transform=''; ovSlab(null); ovMarks(null); ovHold(false); qx.go(tl); qy.go(tt); setCur(id); _land=[c.scrollLeft,c.scrollTop]; _trust=false; ui(id,0); announce(id); if(then) then(); };
   if(instant){ fin(); return; }
   de.classList.add('ln-stepped');
   ovAnim(from, {s:1, tx:off.x-tl, ty:off.y-tt}, fin);
@@ -1187,7 +1192,7 @@ function zEnter(){
   cancelAll(); M.vy=null; var here=current(); if(here) setCur(here);
   var c=cv(), off=worldOff(c);
   _ov={s:1, tx:off.x-c.scrollLeft, ty:off.y-c.scrollTop, hand:1};
-  ovHold(true); ovSet(_ov); c.scrollLeft=0; c.scrollTop=0; c.classList.add('ln-ov'); if(MM) MM.classList.remove('on');
+  ovWc(); ovHold(true); ovSet(_ov); c.scrollLeft=0; c.scrollTop=0; c.classList.add('ln-ov'); if(MM) MM.classList.remove('on');
   if(R){ R.ov.setAttribute('aria-pressed','true'); }
   return true;
 }
