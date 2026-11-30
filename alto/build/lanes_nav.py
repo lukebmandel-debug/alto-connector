@@ -1374,12 +1374,12 @@ window.addEventListener('resize', function(){ mmLater(120); });
 if(window.MutationObserver) new MutationObserver(function(){ mmLater(80); }).observe(de, {attributes:true, attributeFilter:['class']});
 window._altoLanesMm=function(){ mmDraw(); return MM; };
 /* the phone's rail (see NAV_CSS): drawn in its own px so dots stay round; drawn again when the event you are on changes or the board is laid out again */
-var _pmG=null, _pmC=null, _pmS=[], _pmU={}, _ulT=0, _ulAt=null, _pmDn=false;
+var _pmG=null, _pmC=null, _pmS=[], _pmU={}, _ulT=0, _ulAt=null, _pmDn=false, _pmUp=0;
 function pmmUnits(){ var ch=[].slice.call(document.querySelectorAll('#lanes-ulabels .lu-chip')).sort(function(p, q){ return (+p.getAttribute('data-unit'))-(+q.getAttribute('data-unit')); });
   return ch.map(function(c){ var b=c.querySelector('b'), t=c.querySelector('span'); return {n:b ? b.textContent : '', t:t ? t.textContent : c.textContent}; }); }
 function pmmDraw(){
   var el=R && R.pmm; if(!el) return; var G=mmGeo(); _pmG=G; if(!G){ el.innerHTML=''; return; }
-  var b=el.getBoundingClientRect(), Wp=Math.max(40, b.width), Hp=Math.max(12, b.height), S=stops().ids, cur=current(); _pmC=cur;
+  var b=el.getBoundingClientRect(), Wp=Math.max(40, b.width), Hp=Math.max(12, b.height), S=stops().ids, cur=current(), prev=_pmC; _pmC=cur;
   var x0=G.b[0], W=Math.max(1, G.b[2]-x0), pad=8, X=function(x){ return pad+(Wp-2*pad)*Math.max(0, Math.min(1, (x-x0)/W)); }, F=function(v){ return v.toFixed(1); };
   var st=[]; G.cards.forEach(function(q){ if(S.indexOf(q[5])>=0) st.push([X(q[0]+q[2]/2), q[5], q[0]+q[2]/2]); }); st.sort(function(p, q){ return p[0]-q[0]; });
   /* the first event of each unit carries the unit's colour and name */
@@ -1396,7 +1396,7 @@ function pmmDraw(){
   if(ci>=0) s+='<circle class="pmx-halo" cx="'+F(hx)+'" cy="'+F(y)+'" r="10"/><circle class="pmx-knob" cx="'+F(hx)+'" cy="'+F(y)+'" r="6"/>';
   el.innerHTML=s+'</svg>'; _pmS=st;
   var N=S.length, at=S.indexOf(cur); el.setAttribute('aria-valuemin', '1'); el.setAttribute('aria-valuemax', String(N)); el.setAttribute('aria-valuenow', String(at+1));
-  if(cur!==_ulAt) pmmLabel(cur, !_pmDn); }
+  if(prev!=null && cur!==prev && cur!==_ulAt && !_pmDn && Date.now()-_pmUp>1500) pmmLabel(cur, true); }      /* (only when the knob is stepped onto it: not on arrival, not on a redraw, not while a drag has it) */
 function pmmBox(){ var el=R && R.pmm; if(!el || !_pmG) return; if(current()!==_pmC) pmmDraw(); }
 /* the unit's label: shown while the knob or the finger is on a unit's first dot, faded ~1 s after it moves on or lets go */
 function pmmLabel(id, brief){
@@ -1413,7 +1413,7 @@ function pmmAt(cx){ var el=R && R.pmm, G=_pmG; if(!el || !G || !_pmS.length) ret
   var x=cx-b.left, best=null, bd=Infinity; _pmS.forEach(function(p){ var d=Math.abs(p[0]-x); if(d<bd){ bd=d; best=p[1]; } }); return best; }
 function pmmWire(el){ if(!el) return; var dn=null, last=null;
   var go=function(cx){ var id=pmmAt(cx); if(!id || !on()) return; if(id!==_ulAt) pmmLabel(id, false); if(id===last) return; last=id; if(window._focusedNodeId && window.exitFocus) try{ window.exitFocus(); }catch(er){} step(id,'rail'); };
-  var up=function(){ dn=null; _pmDn=false; var L=document.getElementById('lnv-ulab'); clearTimeout(_ulT); if(L) _ulT=setTimeout(function(){ L.classList.remove('on'); _ulAt=null; }, 1000); };
+  var up=function(){ dn=null; _pmDn=false; _pmUp=Date.now(); var L=document.getElementById('lnv-ulab'); clearTimeout(_ulT); if(L) _ulT=setTimeout(function(){ L.classList.remove('on'); _ulAt=null; }, 1000); };
   el.addEventListener('pointerdown', function(e){ if(e.button) return; e.preventDefault(); e.stopPropagation(); dn=e.pointerId; _pmDn=true; last=null; try{ el.setPointerCapture(e.pointerId); }catch(er){} go(e.clientX); });
   el.addEventListener('pointermove', function(e){ if(dn===e.pointerId) go(e.clientX); });
   el.addEventListener('pointerup', function(e){ if(dn===e.pointerId) up(); });
