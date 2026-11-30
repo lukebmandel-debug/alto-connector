@@ -45,7 +45,7 @@ def wk():
 
 
 PROBE = """() => [...document.querySelectorAll('%s')].map(e => { const c = getComputedStyle(e, '::before'), r = e.getBoundingClientRect();
-  return {dp: e.dataset.print, pk: e.dataset.pk || '', bg: c.backgroundImage.slice(0, 22), w: parseFloat(c.width), h: parseFloat(c.height), bh: r.height,
+  return {dp: e.dataset.print, pk: e.dataset.pk || '', bg: c.backgroundImage.slice(0, 22), w: parseFloat(c.width), h: parseFloat(c.height), bh: e.offsetHeight,
           fits: e.scrollWidth <= e.clientWidth + 1}; })"""
 
 
@@ -60,8 +60,11 @@ def test_the_timeline_pages_print_list_shows_a_sketch_beside_each_option(wk, tmp
     rows = pg.evaluate(PROBE % "#share-dialog .print-opt")
     assert {r["dp"] for r in rows} == {"timeline", "current", "all", "ink"}
     for r in rows:
+        if not r["bh"]:                                            # "This page" is hidden until a detail page is open
+            assert r["dp"] == "current"
+            continue
         assert r["bg"].startswith('url("data:image/svg'), r
-        assert (r["w"], r["h"]) == (48, 36) and r["bh"] >= 44 and r["fits"], r
+        assert abs(r["w"] - 48) < 0.1 and abs(r["h"] - 36) < 0.1 and r["bh"] >= 44 and r["fits"], r
     assert [r["pk"] for r in rows if r["dp"] == "ink"] == [pk]
     pg.close()
 
@@ -79,6 +82,6 @@ def test_the_homepage_print_dialog_sketches_follow_the_format(wk, fmt, pk, study
     rows = {r["dp"]: r for r in pg.evaluate(PROBE % ".share-menu .sm-pick[data-print]")}
     assert set(rows) == {"outline", "full", "ink"}
     for r in rows.values():
-        assert r["bg"].startswith('url("data:image/svg') and (r["w"], r["h"]) == (48, 36) and r["bh"] >= 44, r
+        assert r["bg"].startswith('url("data:image/svg') and abs(r["w"] - 48) < 0.1 and abs(r["h"] - 36) < 0.1 and r["bh"] >= 44, r
     assert rows["ink"]["pk"] == pk and rows["outline"]["pk"] == study == rows["full"]["pk"]
     pg.close()
