@@ -525,7 +525,16 @@ _JS = """
         : Promise.resolve(false);
       return fresh.then(function(ok){
         if(ok){ checked = true; if(writing) writing.then(function(){ checkFresh(mine.html); }); return; }
-        return cloud.getPage(KEY).then(function(page){
+        // Opened by the homepage's Print…: the page may already be on its way in that tab's memory (home_template.html, altoPrintPre).
+        var pre = null;
+        if(PRINTING){ try{ var op = window.opener; pre = (op && op.__altoPrintPre && op.__altoPrintPre.take(KEY, uid)) || null; }catch(e){ pre = null; } }
+        // The uid given is THIS tab's own (cloud.user), never anything the opener says. What comes back is used only if its record's updatedAt is still the
+        // page's current one (a small read), so an edit made anywhere since the preload sends it back to getPage.
+        var fromPre = Promise.resolve(pre).then(function(p){
+          if(!p || typeof p.html !== 'string' || !p.html || !p.updatedAt || !cloud.getPageMeta) return null;
+          return cloud.getPageMeta(KEY).then(function(m){ return m && m.updatedAt === p.updatedAt ? p.html : null; });
+        }).catch(function(){ return null; });
+        return fromPre.then(function(h){ return h || cloud.getPage(KEY); }).then(function(page){
           if(!page){ needsUpload(); return; }
           checked = true;
           if(shownTop){ if(page !== shown) replaceWith(page); else checkFresh(page); }
