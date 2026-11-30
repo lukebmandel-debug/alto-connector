@@ -328,7 +328,7 @@ def build_home(projects: list[dict]) -> str:
     template = _rep(template, "function renderAccount(){",
                     SIGN_IN_FAILED_FN + "function renderAccount(){", 1,
                     "home sign-in error helper")
-    from . import bass_ui, home_bar                           # home_bar.py: the phone's controls behind one Menu (B-1129-HOMEBAR)
+    from . import bass_ui, home_bar, tile_hold                # home_bar.py: the phone's controls behind one Menu (B-1129-HOMEBAR); tile_hold.py: a long press shows a tile's whole title (B-1129-TILE-HOLD)
     if bass_ui.enabled():                                      # Bass (bass_ui.py): the Bass | Claude switch in the new-project window, its Info line; off, the home page is untouched
         template = _rep(template, bass_ui.HOME_ANCHOR_CSS, bass_ui.HOME_CSS + bass_ui.HOME_ANCHOR_CSS, 1, "bass switch css")
         template = _rep(template, bass_ui.HOME_SWITCH_ANCHOR, bass_ui.HOME_SWITCH + bass_ui.HOME_SWITCH_ANCHOR, 1, "bass switch")
@@ -348,7 +348,7 @@ def build_home(projects: list[dict]) -> str:
     template = _rep(template, _HOME_PROJ_OLD, _HOME_PROJ_NEW, 1, "home search card project")
     template = _rep(template, '<div id="projects-wrap"></div>', '<div id="projects-wrap"></div>' + _HOME_LEGAL, 1, "home legal footer")
     template = _rep(template, _HOME_RW_HEAD_OLD, _HOME_RW_HEAD_NEW, 1, "home runway (head)")
-    template = _rep(template, _HOME_RW_TAIL_OLD, sx_block(HOME_ROW_JS) + _BG_UI + home_bar.block() + _HOME_RW_TAIL_NEW, 1,
+    template = _rep(template, _HOME_RW_TAIL_OLD, sx_block(HOME_ROW_JS) + _BG_UI + home_bar.block() + tile_hold.block() + _HOME_RW_TAIL_NEW, 1,
                     "home runway (script)")
     # the cards (home_look.py): the strip is the timeline's own unit colours
     template = home_look.swap_bin(template)
