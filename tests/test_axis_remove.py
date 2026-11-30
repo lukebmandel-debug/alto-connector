@@ -45,3 +45,15 @@ def test_an_unknown_value_is_refused(tid):
     r = M.set_axis_values(tid, 1, remove=["nope"])
     assert r.get("error") == "unknown_value" and "nope" in r["message"], r
     assert _ids(tid) == ["cohen", "cohen-beneficial"]
+
+
+def test_unreadable_cards_refuse_and_change_nothing(tid, monkeypatch):
+    doc = M.get_store().get_timeline(M.uid(), tid)
+    monkeypatch.setattr(M, "_timeline_or_error", lambda t: ({k: v for k, v in doc.items() if k != "nodes"}, None))
+    def boom(*a, **k):
+        raise OSError("disk gone")
+    monkeypatch.setattr(type(M.get_store()), "list_nodes", boom)
+    r = M.set_axis_values(tid, 1, remove=["cohen-beneficial"])
+    assert r.get("error") == "nodes_unreadable" and "nothing was removed" in r["message"], r
+    monkeypatch.undo()
+    assert _ids(tid) == ["cohen", "cohen-beneficial"]

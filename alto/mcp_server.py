@@ -1721,8 +1721,8 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
         if nodes is None:
             try:
                 nodes = get_store().list_nodes(uid(), timeline_id)
-            except Exception:
-                nodes = []
+            except Exception as e:   # (fail closed: unreadable cards never read as "no cards", so nothing in use is removed)
+                return {"error": "nodes_unreadable", "message": f"could not read the cards to check what uses {', '.join(gone)}: {e}; nothing was removed"}
         used = {}
         for n in nodes or []:
             for r in gone:
