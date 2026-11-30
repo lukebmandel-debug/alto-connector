@@ -838,6 +838,11 @@ LANES_CSS = KEY_CSS + """
     letter-spacing:.12em;text-transform:uppercase;color:var(--unit-color);padding:5px 12px;border-radius:14px;box-sizing:border-box;overflow:hidden;
     background:var(--surface,#fff);border:1.5px solid color-mix(in srgb,var(--unit-color) 55%,transparent);}
   #lanes-ulabels .lu-chip b{font-weight:800;margin-right:7px;}
+  /* a unit's label is a button (lanes_nav: unitGo): it takes the pointer, shows a hand, lights on hover and on keyboard focus, and is 44 pt tall on a phone */
+  #lanes-ulabels .lu-chip{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  html #lanes-ulabels .lu-chip:hover{background:color-mix(in srgb,var(--unit-color) 16%,var(--surface,#fff));border-color:var(--unit-color);}
+  html #lanes-ulabels .lu-chip:focus-visible{outline:2px solid var(--unit-color);outline-offset:2px;border-color:var(--unit-color);}
+  html.phone-whole #lanes-ulabels .lu-chip{min-height:44px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;}
   /* each label glides in its own strip along the line, from where it rests to just short of the next unit's label (Luke 2026-11-26,
      "try to keep them as static elements as they move, and maybe make the movement more smooth going with the scroll instead of
      jumping"): sticky, so the browser moves it with the scroll frame by frame; its size is set once and never changes */
@@ -2174,6 +2179,8 @@ function units(world, order, X, w, H, W, main){
     ch.style.setProperty('--unit-color', pm.colorRaw);
     ch.innerHTML='<b class="un-n"></b><span></span>';
     ch.querySelector('b').textContent=window._altoU(a+1, 'roman'); ch.querySelector('span').textContent=(pm.label.split(' — ')[1]||pm.label);
+    ch.setAttribute('role','button'); ch.setAttribute('tabindex','0');      // a button that slides to the unit (lanes_nav: unitGo)
+    ch.setAttribute('aria-label','Go to Unit '+ch.querySelector('b').textContent+': '+ch.querySelector('span').textContent);
     box.appendChild(ch);
     var g=gapAt(cuts[a]), nat=ch.offsetWidth, cw=Math.min(nat, g[1]-g[0]);
     var x=Math.max(g[0], Math.min(g[1]-cw, cuts[a]-cw/2));
