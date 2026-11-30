@@ -1626,12 +1626,19 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
                     cite_link: dict | None = None, nav_label: str | None = None,
                     index_blurb: list[str] | None = None,
                     index_sections: list[dict] | None = None,
-                    index_label: str | None = None) -> dict:
+                    index_label: str | None = None,
+                    remove: list[str] | None = None) -> dict:
     """Define or extend an extra axis (slot 1 or 2) after the consent gate.
 
     Calling again for an axis that exists keeps what you leave out: `label`,
     `singular` and `hide_nav` stay as they are (only a new axis needs label and
     singular). An id that is already used says which slot holds it.
+
+    `remove`: [value ids] to delete from this axis (its page and index row go
+    with it), e.g. after merging two values into one. Refused, with nothing
+    changed, for an id the axis does not hold or one any card still carries in
+    axis1_values / axis2_values (the refusal names those cards: move them to
+    the kept value with add_nodes first). Applied after `values` are upserted.
 
     values: [{id, name, role?, color?, symbol_svg?, labels?, label?, sections?: [{h,t,prov?}],
     aliases?: [str], cite?: {ch?, p?, note?}, sources?: [source id],
@@ -1705,6 +1712,28 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
     merged = {v["id"]: v for v in (ax.get("values") or []) if v.get("id")}
     for v in values:
         merged[v.get("id", "")] = _tagged(v)
+    gone = [str(r) for r in (remove or [])]
+    if gone:
+        unknown = [r for r in gone if r not in merged]
+        if unknown:
+            return {"error": "unknown_value", "message": f"slot {slot} holds no value {', '.join(unknown)}"}
+        nodes = doc.get("nodes")
+        if nodes is None:
+            try:
+                nodes = get_store().list_nodes(uid(), timeline_id)
+            except Exception:
+                nodes = []
+        used = {}
+        for n in nodes or []:
+            for r in gone:
+                if r in (n.get("axis1_values") or []) or r in (n.get("axis2_values") or []):
+                    used.setdefault(r, []).append(str(n.get("id")))
+        if used:
+            return {"error": "value_in_use", "in_use": used,
+                    "message": "still on cards: " + "; ".join(f"{r} on {', '.join(c)}" for r, c in used.items())
+                               + " (move them to another value with add_nodes first)"}
+        for r in gone:
+            merged.pop(r, None)
     ax["values"] = list(merged.values())
     brief = {**doc["brief"], "axes": axes}
     if index_label is not None:
@@ -1717,8 +1746,11 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
         return {"error": "invalid_axis", "message": str(e)}
     doc["brief"] = brief
     get_store().put_timeline(uid(), timeline_id, doc)
-    return {"slot": slot, "values": len(ax["values"]),
-            "hide_nav": bool(ax["hide_nav"]), "warnings": warnings}
+    out = {"slot": slot, "values": len(ax["values"]),
+           "hide_nav": bool(ax["hide_nav"]), "warnings": warnings}
+    if gone:
+        out["removed"] = gone
+    return out
 
 
 @mcp.tool(title="Add or update nodes", annotations=RW)
