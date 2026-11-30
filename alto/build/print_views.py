@@ -510,7 +510,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         items.forEach(function(it){ it.el.style.width = (Wl - FL.IND * it.d) + 'px'; });
         return items.map(function(it){ return it.el.getBoundingClientRect().height; });
       };
-      var bestFor = function(sheets){
+      // floor: when the caller only needs to know whether this many sheets reach that scale (the auto search goes up sheet by sheet), a column
+      // count is tried at the floor first: one layout says "no" where the search below spends a dozen. A count that reaches it is searched as ever.
+      var bestFor = function(sheets, floor){
         var best = null;
         for(var C = 1; C <= 5; C++){
           var K = C * sheets; if(K > n) continue;
@@ -519,6 +521,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
             var Wl = Wp / s, h = heightsAt(Wl), cols = packColumns(h, d, first, K, (SHEET_H - HEADPX) / s, FL);
             return cols ? {s:s, C:C, Wl:Wl, h:h, cols:cols, sheets:sheets} : null;
           };
+          if(floor && !tryS(floor)) continue;
           var r = tryS(1);
           if(!r){
             var lo = 0.2, hi = 1, got = tryS(lo);
@@ -536,7 +539,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       var want = wantSheets();
       if(want){ result = bestFor(want); }
       else for(var sh = 1; sh <= 8; sh++){
-        var rr = bestFor(sh);
+        var rr = bestFor(sh, sh < Math.min(8, n) ? AUTO_SCALE / (COMP ? SLACK : 1) : 0);
         if(rr){ result = rr; if(rr.s * (COMP ? SLACK : 1) >= AUTO_SCALE) break; }      /* (a compact print's text is never below the floor once the slack is taken: 4.3pt, not smaller than the print it replaces) */
       }
       if(result){                                                      // a little under the limit, so the breaks can fall where they should
