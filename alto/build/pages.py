@@ -311,7 +311,8 @@ _REPORTS_RW_HEAD_NEW = ('<meta name="viewport" content="width=device-width, init
                         + '<style id="alto-title-tab">' + title_tab.home_css() + "</style>"
                         + _rw_head("#reports-wrap", _REPORTS_RW_FIXED, "#account-scrim, #bg-panel"))
 _HOME_RW_TAIL_OLD = "</body>"
-_HOME_RW_TAIL_NEW = home_look.CSS + runway_script() + "</body>"
+from .print_sketches import HOME_CSS as _PS_CSS, HOME_TAG as _PS_TAG
+_HOME_RW_TAIL_NEW = home_look.CSS + _PS_CSS + runway_script() + "</body>"
 _BG_UI = backgrounds.ui_block("Homepage and reports", rail=False)
 
 
@@ -346,6 +347,8 @@ def build_home(projects: list[dict]) -> str:
     template = _rep(template, _HOME_ROW_OLD, _HOME_ROW_NEW, 1, "home search expanded rows")
     template = _rep(template, _HOME_CLOSE_OLD, _HOME_CLOSE_NEW, 1, "home search render hook")
     template = _rep(template, _HOME_PROJ_OLD, _HOME_PROJ_NEW, 1, "home search card project")
+    template = _rep(template, "b.type = 'button'; b.className = 'sm-pick'; b.dataset.print = ch[0];",
+                    "b.type = 'button'; b.className = 'sm-pick'; b.dataset.print = ch[0]; " + _PS_TAG, 1, "print sketches tag")
     template = _rep(template, '<div id="projects-wrap"></div>', '<div id="projects-wrap"></div>' + _HOME_LEGAL, 1, "home legal footer")
     template = _rep(template, _HOME_RW_HEAD_OLD, _HOME_RW_HEAD_NEW, 1, "home runway (head)")
     template = _rep(template, _HOME_RW_TAIL_OLD, sx_block(HOME_ROW_JS) + _BG_UI + home_bar.block() + tile_hold.block() + _HOME_RW_TAIL_NEW, 1,
