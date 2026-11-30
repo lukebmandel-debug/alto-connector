@@ -107,8 +107,11 @@ def runs(server):
                 m = pg.evaluate(MEASURE)
                 if SHOTS:
                     pg.screenshot(path=f"{SHOTS}/{style}-{tag}-edit.png")
+                m["phone"] = tag != "d1440"
+                m["has_btn"] = pg.evaluate("!!document.querySelector('#alto-edit-exit .ee-claude')")
                 m["clicks"] = pg.evaluate("() => { window.__n = 0; window._altoEditTimeline = function(){ window.__n++; }; return 0; }")
-                pg.click("#alto-edit-exit .ee-claude", timeout=5000); pg.wait_for_timeout(300)
+                if not m["phone"]:
+                    pg.click("#alto-edit-exit .ee-claude", timeout=5000); pg.wait_for_timeout(300)
                 m["opened"] = pg.evaluate("window.__n")
                 pg.evaluate("document.querySelector('#alto-edit-exit .ee-done').click();0"); pg.wait_for_timeout(700)
                 m["after"] = pg.evaluate(MEASURE)
@@ -126,6 +129,9 @@ def runs(server):
 
 def test_visible_clickable_44pt_on_phones_and_overlapping_nothing(runs):
     for (style, tag), m in runs.items():
+        if m["phone"]:      # B-1129-PHONE-EDIT: a phone's editing bar has no Claude button (Luke: just the manual edit)
+            assert not m["has_btn"] and m.get("none"), (style, tag, m)
+            continue
         assert not m.get("none"), (style, tag, m)
         assert m["topIsBtn"], (style, tag)                       # nothing sits over the button's centre
         assert m["over"] == [] and m["hit"] == [], (style, tag, m["over"], m["hit"])
@@ -140,13 +146,13 @@ def test_visible_clickable_44pt_on_phones_and_overlapping_nothing(runs):
 
 
 def test_it_opens_the_same_claude_flow_as_the_pill(runs):
-    assert all(m["opened"] == 1 for m in runs.values()), {k: m["opened"] for k, m in runs.items()}
+    assert all(m["opened"] == (0 if m["phone"] else 1) for m in runs.values()), {k: m["opened"] for k, m in runs.items()}
 
 
 def test_after_done_the_pill_is_back_and_the_bar_button_is_gone(runs):
     for (style, tag), m in runs.items():
         assert (m["after"].get("none") or m["after"]["w"] == 0) and not m["after"].get("barShown"), (style, tag, m["after"])
-        assert m["pill_after"]["html"], (style, tag)
+        assert m["pill_after"]["html"] == (not m["phone"]), (style, tag)      # a phone's pill is the pencil alone
         if tag == "d1440":
             assert m["pill_after"]["desk"], (style, tag)
 

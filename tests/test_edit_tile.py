@@ -177,3 +177,12 @@ def test_the_page_ends_where_the_background_ends():
     assert "var mh = Math.max(0, end - pads) + 'px';" in js
     assert "window._altoEditRoom = (window._altoEditRoom || ROOM) + short;" in js
     assert "!place._relaying" in js
+
+
+def test_a_phone_has_no_claude_button_in_the_editing_bar_and_no_hint_over_the_pill():
+    """B-1129-PHONE-EDIT: the bar's Claude button is desktop only; "Swipe to navigate" never sits over a detail page's pill."""
+    from alto.build.manual_edit import MANUAL_JS
+    assert "(window._altoEditTimeline && !PHONE ? pillHTML()" in MANUAL_JS
+    from pathlib import Path
+    html = (Path(__file__).resolve().parent.parent / "alto" / "engine" / "timeline_template.html").read_text(encoding="utf-8")
+    assert "html.mobile.detail-open #scroll-hint { display: none !important; }" in html
