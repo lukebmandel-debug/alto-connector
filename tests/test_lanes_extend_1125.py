@@ -27,7 +27,7 @@ try:
     import phone_matrix as pm
     pm._playwright()
 except Exception:                                   # CI has no Playwright
-    pw = None
+    pw = pm = None                                  # (test_lanes_lock / test_lanes_dot_nav import both: each must exist for them to skip)
 
 
 def _nested(extend):

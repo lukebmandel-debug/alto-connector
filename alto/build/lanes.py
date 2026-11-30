@@ -759,6 +759,8 @@ LANES_CSS = KEY_CSS + """
   .lanes-past span:empty{display:none;}
   #lanes-svg .ln-rule{stroke:var(--muted);stroke-width:1.2;opacity:.55;}
   #lanes-svg .ln-hit{stroke:transparent;stroke-width:22;fill:none;pointer-events:stroke;cursor:pointer;}
+  #lanes-svg .ln-dothit{fill:transparent;stroke:none;pointer-events:all;cursor:pointer;outline:none;}
+  #lanes-svg .ln-dothit:focus-visible{stroke:var(--accent);stroke-width:2;}
   #lanes-svg g{transition:opacity .3s ease;}
   .node[data-ln] .node-card{transition:opacity .3s ease;}
   /* the key is a floating toggle's panel (key_toggle.py) */
@@ -2074,6 +2076,12 @@ function draw(world, G){
     var g=el('g',{'data-ln':m.l.id, 'class':'ln-meet'},svg);
     el('circle',{'class':'ln-ring', cx:m.x, cy:m.y, r:5.5*(G.z||1), stroke:m.c},g);
   });
+  /* every event's dot is a button (Luke, 2026-11-30: "make the horizontal timeline node dots on the line functional nav buttons"):
+     an invisible 44px target over it, on top of the lines and under the cards (lanes_nav.py dotGo glides there) */
+  var cz=document.getElementById('canvas'), kz=(cz && cz.offsetWidth) ? (cz.getBoundingClientRect().width/cz.offsetWidth || 1) : 1, hg=el('g',{'class':'ln-dothits'},svg);
+  order.forEach(function(id){ if(X[id]==null || !at[id]) return;
+    var tn=document.querySelector('#node-'+id+' .node-title'), tt=((tn && tn.textContent) || id).replace(/\s+/g,' ').trim();
+    el('circle',{'class':'ln-dothit', cx:X[id], cy:at[id].y+P, r:Math.max(22/kz, 6.5*(G.z||1)+4), 'data-id':id, role:'button', tabindex:'0', 'aria-label':'Go to '+tt},hg); });
   /* connections the material draws between events (not the lines themselves) */
   (typeof CONNECTIONS!=='undefined'?CONNECTIONS:[]).forEach(function(cn){
     if(!cn || cn[2]==='spine' || X[cn[0]]==null || X[cn[1]]==null) return;
