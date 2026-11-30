@@ -16,11 +16,11 @@ pw = pytest.importorskip("playwright.sync_api")
 
 def test_every_print_option_in_both_boxes_has_a_sketch_and_the_bytes_are_small():
     src = (ROOT / "alto/engine/timeline_template.html").read_text()
-    page_opts = set(re.findall(r'class="print-opt"[^>]*?data-print="(\w+)"', src)) | {"ink"}      # the engine patch adds the picture button
-    assert page_opts == {"timeline", "current", "all", "ink"}
+    page_opts = set(re.findall(r'class="print-opt"[^>]*?data-print="(\w+)"', src)) | {"full", "ink"}      # the engine patch adds the card list + detail pages and picture buttons
+    assert page_opts == {"timeline", "full", "current", "all", "ink"}
     for o in page_opts:
         assert f'.print-opt[data-print="{o}"]::before' in ps.PAGE_CSS, o
-    for o in ("outline", "full", "ink"):
+    for o in ("outline", "full", "all", "ink"):
         assert f'.sm-pick[data-print="{o}"]::before' in ps.HOME_CSS, o
     assert len(ps.PAGE_CSS) <= 4000 and len(ps.HOME_CSS) <= 4000
 
@@ -58,7 +58,7 @@ def test_the_timeline_pages_print_list_shows_a_sketch_beside_each_option(wk, tmp
     pg.wait_for_timeout(1200)
     pg.evaluate("window.AltoShare.open()")
     rows = pg.evaluate(PROBE % "#share-dialog .print-opt")
-    assert {r["dp"] for r in rows} == {"timeline", "current", "all", "ink"}
+    assert {r["dp"] for r in rows} == {"timeline", "full", "current", "all", "ink"}
     for r in rows:
         if not r["bh"]:                                            # "This page" is hidden until a detail page is open
             assert r["dp"] == "current"
@@ -80,7 +80,7 @@ def test_the_homepage_print_dialog_sketches_follow_the_format(wk, fmt, pk, study
     pg.set_content(hosted_home(build_home([])))
     pg.evaluate(f"altoPrintMenu({{heading:'Contracts', fmt:'{fmt}', key:'k'}})")
     rows = {r["dp"]: r for r in pg.evaluate(PROBE % ".share-menu .sm-pick[data-print]")}
-    assert set(rows) == {"outline", "full", "ink"}
+    assert set(rows) == {"outline", "full", "all", "ink"}
     for r in rows.values():
         assert r["bg"].startswith('url("data:image/svg') and abs(r["w"] - 48) < 0.1 and abs(r["h"] - 36) < 0.1 and r["bh"] >= 44, r
     assert rows["ink"]["pk"] == pk and rows["outline"]["pk"] == study == rows["full"]["pk"]
