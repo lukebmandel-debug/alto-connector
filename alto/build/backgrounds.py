@@ -759,7 +759,8 @@ HOME_JS = r"""(function(){
     var w=a.width/zb, st=b.style, row=matchMedia('(max-height:500px) and (pointer:coarse)').matches, edge=row ? innerWidth-(a.left-(c.left-a.left)+a.width) : a.width*24/35; st.setProperty('width',w+'px','important'); st.setProperty('height',w+'px','important');
     st.setProperty('right',(edge/zb)+'px','important');
     if(row){ st.setProperty('top','auto','important'); st.setProperty('bottom',((innerHeight-a.bottom)/zb)+'px','important'); }   /* (a phone on its side: one step left of Search, in the row) */
-    else { st.setProperty('bottom','auto','important'); st.setProperty('top',((innerHeight-a.height)/2/zb)+'px','important'); } }   /* (a computer: alone on the right edge, halfway down) */
+    else { var t0=(innerHeight-a.height)/2/zb; st.setProperty('bottom','auto','important'); st.setProperty('top',t0+'px','important');
+      var q=b.getBoundingClientRect(), dy=innerHeight/2-(q.top+q.height/2); if(Math.abs(dy)>.5) st.setProperty('top',(t0+dy/zb)+'px','important'); } }   /* (a computer: alone on the right edge, halfway down, by its own drawn size) */
   var t=0; function soon(){ clearTimeout(t); t=setTimeout(put,60); }
   addEventListener('resize',soon); addEventListener('load',soon); setTimeout(put,300); setTimeout(put,1200);
   if(typeof MutationObserver==='function') new MutationObserver(soon).observe(de,{attributes:true,attributeFilter:['class']});

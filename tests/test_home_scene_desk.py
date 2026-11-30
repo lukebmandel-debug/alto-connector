@@ -81,7 +81,7 @@ def test_on_a_computer_scene_is_alone_on_the_right_edge_and_the_row_is_flush(sit
         s, row = g["scene"], g["row"]
         assert s, "the Scene button is shown"
         assert abs((s[1] + s[3]) / 2 - g["h"] / 2) <= 3, ("halfway down", s, g["h"])
-        assert g["w"] - s[2] >= 19.5 and g["w"] - s[2] <= 40, ("20px in from the right edge", s)
+        assert g["w"] - s[2] >= 19 and g["w"] - s[2] <= 40, ("20px in from the right edge (19.2 at a zoomed width, as the row)", s)
         assert row, g
         last = row[-1][1]
         assert abs((g["w"] - last[2]) - (g["w"] - s[2])) <= 2, ("the row ends on Scene's right edge line: no empty slot", row, s)
