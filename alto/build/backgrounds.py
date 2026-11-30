@@ -714,13 +714,16 @@ UI_JS = r"""(function(){
 # there and the picker narrows to the screen on a phone.
 HOME_CSS = """
 /* the Scene button stands in the corner row with the page's other controls (Luke, 2026-11-26: "problem with scene toggle freefloating"; it sat alone on the
-   right edge, halfway down): the same round tile; on a computer the last of the row, 20px off the right edge (Luke, 2026-11-26: "put scene button to the right of the other toggles"; HOME_JS reads the row's size, this is the place before it runs), on a phone one step left of Search */
+   right edge, halfway down): the same round tile; on a phone one step left of Search (HOME_JS reads the row's size, this is the place before it runs) */
 html:not(.mobile) body > #bg-toggle{ position:fixed; right:20px; bottom:24px; top:auto; width:35px; height:35px; border:1px solid var(--card-glass-border, var(--border));
   border-radius:50%; z-index:300; box-shadow:none; }
-@media (min-width:641px){ html:not(.mobile) #search-btn.expanded ~ #bg-toggle{ opacity:0; pointer-events:none; } }
-/* the Scene panel opens up from the button's corner (Luke, 2026-11-26: the button is the row's last, 20px off the right edge): its right edge on the button's, its foot 10px above the row, on a computer */
-@media (min-width:641px) and (min-height:501px), (min-width:641px) and (pointer:fine){ html:not(.mobile) #bg-panel{ right:20px; top:auto; bottom:68px; transform:translateY(8px); }
-  html:not(.mobile) #bg-panel.open{ transform:none; } }
+/* a computer (Luke, 2026-11-29: "put scene toggle on desktop homepage back where it normally is and move the remaining toggles on the bottom right over to
+   the right one spot to take the place of scene toggle"): the Scene button is back where it stood before 1.9.312 and where a timeline's Scene button stands,
+   alone on the right edge halfway down (20px in), the same round tile as the row; the row closes up to the right edge (home_look ALIGN_SLOT); the panel
+   opens beside it. A phone, upright or on its side, keeps its place in the row. */
+@media (min-width:641px) and (min-height:501px), (min-width:641px) and (pointer:fine){ html:not(.mobile) body > #bg-toggle{ top:calc(50% - 17.5px); bottom:auto; }
+  html:not(.mobile) #bg-panel{ right:72px; } }
+@media (min-width:641px) and (max-height:500px) and (pointer:coarse){ html:not(.mobile) #search-btn.expanded ~ #bg-toggle{ opacity:0; pointer-events:none; } }
 /* the open Info guide (20px in from the edge, clear of every button) takes the Scene button's place on a computer: the button, 20px in as well, stands aside while it is open (as it does for an open Search pill) */
 @media (min-width:641px){ html:not(.mobile):has(#info-btn.expanded) body > #bg-toggle{ opacity:0; pointer-events:none; } }
 @media (max-width:640px){
@@ -753,8 +756,10 @@ HOME_JS = r"""(function(){
   function put(){ var s=document.getElementById('search-btn'), i=document.getElementById('info-btn'), b=document.getElementById('bg-toggle');
     if(!s||!i||!b||de.classList.contains('mobile')||s.classList.contains('expanded')||i.classList.contains('expanded')||innerWidth<641) return;
     var a=s.getBoundingClientRect(), c=i.getBoundingClientRect(), zb=b.offsetWidth?b.getBoundingClientRect().width/b.offsetWidth:1; if(!a.width||!zb||!(c.left>a.left)) return;   /* (the neighbours carry the page's zoom, this button may not: screen px to its own css px) */
-    var w=a.width/zb, st=b.style, edge=matchMedia('(max-height:500px) and (pointer:coarse)').matches ? innerWidth-(a.left-(c.left-a.left)+a.width) : a.width*24/35; st.setProperty('width',w+'px','important'); st.setProperty('height',w+'px','important'); st.setProperty('top','auto','important');
-    st.setProperty('right',(edge/zb)+'px','important'); st.setProperty('bottom',((innerHeight-a.bottom)/zb)+'px','important'); }
+    var w=a.width/zb, st=b.style, row=matchMedia('(max-height:500px) and (pointer:coarse)').matches, edge=row ? innerWidth-(a.left-(c.left-a.left)+a.width) : a.width*24/35; st.setProperty('width',w+'px','important'); st.setProperty('height',w+'px','important');
+    st.setProperty('right',(edge/zb)+'px','important');
+    if(row){ st.setProperty('top','auto','important'); st.setProperty('bottom',((innerHeight-a.bottom)/zb)+'px','important'); }   /* (a phone on its side: one step left of Search, in the row) */
+    else { st.setProperty('bottom','auto','important'); st.setProperty('top',((innerHeight-a.height)/2/zb)+'px','important'); } }   /* (a computer: alone on the right edge, halfway down) */
   var t=0; function soon(){ clearTimeout(t); t=setTimeout(put,60); }
   addEventListener('resize',soon); addEventListener('load',soon); setTimeout(put,300); setTimeout(put,1200);
   if(typeof MutationObserver==='function') new MutationObserver(soon).observe(de,{attributes:true,attributeFilter:['class']});
