@@ -274,7 +274,7 @@ html.pmin.alto-retro,html.pmin.alto-holo{--nb-hl:12px;}
 html.pmin.mobile:not(.phone-whole).detail-open #detail-page@@{top:calc(52px + env(safe-area-inset-top,0px)) !important;}
 /* (the tiles now stand in the foot row, so the column no longer leaves room for them at the right: 20 pt each side, Luke 2026-11-29 "a bit more wide") */
 /* MARK and NOTES stand on the right rail (x 331-376 of 390), FIND on the left: the page's text starts 20 pt in and stops short of the rail (Luke 2026-11-29: the tiles stay anchored at the sides) */
-html.pmin:is(.mobile,.phone-whole).detail-open #detail-content@@{padding-right:calc(var(--pm-tools,52px) - 14px) !important;box-sizing:border-box !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open #detail-content@@{padding-right:calc(var(--pm-tools,52px) - 12px) !important;box-sizing:border-box !important;}
 html.pmin:is(.mobile,.phone-whole).detail-open #detail-page@@{padding-left:20px !important;padding-right:20px !important;}
 /* with "Back to Overview" showing (it is in #app, not a sibling of the page, so :has), the page's text starts 48 pt under that pill as it does under the header without it */
 html.pmin.mobile:not(.phone-whole).detail-open:has(#back-to-overview-bar.visible) #detail-page@@{padding-top:90px !important;}
