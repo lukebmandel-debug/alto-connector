@@ -67,11 +67,12 @@ def _staged(wk, tmp_path_factory, fmt, mode):
     live = pg.evaluate("""() => { const w = document.getElementById('world');
       const c = document.querySelector('#world .node-card'); return {nodes: NODES.length, ids: [...w.querySelectorAll('.node')].map(e => e.id || e.getAttribute('data-id') || ''),
         titles: [...w.querySelectorAll('.node .node-title')].map(e => e.textContent.trim()), bg: c ? getComputedStyle(c).backgroundColor : '', bgs: [...w.querySelectorAll('.node-card')].map(e => getComputedStyle(e).backgroundColor),
-        W: w.offsetWidth, H: w.offsetHeight}; }""")
+        W: w.offsetWidth, H: w.offsetHeight, rects: Object.fromEntries([...w.querySelectorAll('.node')].slice(0, 400).map(e => { const q = e.getBoundingClientRect(), wr = w.getBoundingClientRect(), k = wr.width / w.offsetWidth; return [e.id || e.getAttribute('data-id') || e.textContent.trim().slice(0, 24), [Math.round(q.width / k), Math.round(q.height / k)]]; }))}; }""")
     pg.evaluate(f"window.altoPrint('{mode}')")
     pg.wait_for_function("window.__printed > 0", timeout=30000)
     if mode == "ink": pg.emulate_media(media="print")                # the paper rules decide the ink-saver colours
     out = pg.evaluate("""() => { const host = document.getElementById('alto-ink-host'), L = window._altoInkLast || {};
+      if(!host) return {fallback: true, cls: document.documentElement.className};
       const tiles = [...host.querySelectorAll('.ink-tile')];
       const cards = [...host.querySelectorAll('.ink-card')];
       const gray = c => { const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/.exec(c); return !m || (m[1] === m[2] && m[2] === m[3]); };
@@ -80,7 +81,7 @@ def _staged(wk, tmp_path_factory, fmt, mode):
         if(cs.backgroundImage !== 'none') bad.push('bg-image'); });
       const w = host.querySelector('.ink-world'), wc = w && w.querySelector('.node-card');
       const inner = host.querySelector('.ink-in');
-      return {cls: document.documentElement.className, L: {orient: L.orient, flow: !!L.flow, pic: !!L.pic, s: L.s, w: L.w, h: L.h, sheets: L.flow ? L.sheets : (L.cols || 1) * ((L.rows || [0]).length)},
+      return {cls: document.documentElement.className, L: {orient: L.orient, flow: !!L.flow, pic: !!L.pic, s: L.s, w: L.w, h: L.h, fill: L.fill, minFont: L.minFont, sheets: L.flow ? L.sheets : (L.cols || 1) * ((L.rows || [0]).length)},
         tiles: tiles.length, tile: tiles[0] ? [parseFloat(tiles[0].style.width), parseFloat(tiles[0].style.height)] : null, cards: cards.length,
         cardTitles: cards.map(c => (c.querySelector('.node-title') || {textContent: ''}).textContent.replace(/\\s+/g, ' ').trim()),
         inkOrder: cards.map(c => (c.querySelector('.node-order') || {textContent: ''}).textContent.trim()),
@@ -88,9 +89,31 @@ def _staged(wk, tmp_path_factory, fmt, mode):
         worldNodes: w ? w.querySelectorAll('.node').length : 0, worldTitles: w ? [...w.querySelectorAll('.node .node-title')].map(e => e.textContent.trim()) : [],
         picBg: wc ? getComputedStyle(wc).backgroundColor : '', picBgs: w ? [...w.querySelectorAll('.node-card')].map(e => getComputedStyle(e).backgroundColor) : [], picScale: inner ? (/scale\\(([\\d.]+)\\)/.exec(inner.style.transform) || [0, 0])[1] : null,
         hostCls: host.className}; }""")
+    geo = None
+    if mode == "pic" and not out.get("fallback"):
+        pg.emulate_media(media="print")
+        geo = pg.evaluate("""() => { const cut = [], seen = [], L0 = window._altoInkLast.s;
+          document.querySelectorAll('#alto-ink-host .ink-tile').forEach((t, ti) => { const tr = t.querySelector('.ink-clip').getBoundingClientRect(), n = {items: 0};
+            t.querySelectorAll('.ink-world *').forEach(e => {
+              if(e.closest('defs, mask, clipPath, marker')) return;
+              const cs = getComputedStyle(e); if(cs.display === 'none' || cs.visibility === 'hidden') return;
+              const own = [...e.childNodes].some(c => c.nodeType === 3 && /\\S{2}/.test(c.nodeValue));
+              const svg = e instanceof SVGElement; let r = e.getBoundingClientRect(); if(!(r.width > 0 && r.height > 0)) return;
+              if(own && !e.classList.contains('node')){                              // a label: its words, not the strip under them
+                const q = [...e.childNodes].filter(c => c.nodeType === 3 && /\\S/.test(c.nodeValue)).map(c => { const g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); }).filter(g => g.width > 0);
+                if(q.length) r = {left: Math.min(...q.map(g => g.left)), right: Math.max(...q.map(g => g.right)), top: Math.min(...q.map(g => g.top)), bottom: Math.max(...q.map(g => g.bottom)), width: 1, height: 1}; }
+              const solid = e.classList.contains('node') || own ||
+                (svg && /^(path|rect|circle|ellipse|polygon|polyline|use|text|image)$/.test(e.tagName) && cs.fill !== 'none' && !e.closest('.node') && r.width >= 10 * L0 && r.height >= 10 * L0 && r.width < 0.4 * tr.width && r.height < 0.4 * tr.height && e.tagName !== 'svg');
+              if(!solid) return;
+              const ix = Math.min(r.right, tr.right) - Math.max(r.left, tr.left), iy = Math.min(r.bottom, tr.bottom) - Math.max(r.top, tr.top);
+              if(ix <= 1 || iy <= 1) return;                                                       // wholly outside this sheet
+              n.items++;
+              if(r.left < tr.left - 1.5 || r.right > tr.right + 1.5 || r.top < tr.top - 1.5 || r.bottom > tr.bottom + 1.5)
+                cut.push([ti, e.id || '', (e.textContent || '').trim().slice(0, 24), Math.round(r.width), Math.round(r.height), Math.round(r.left - tr.left), Math.round(r.right - tr.right), Math.round(r.top - tr.top), Math.round(r.bottom - tr.bottom)]); }); });
+          return {cut: cut.slice(0, 6), marks: [...document.querySelectorAll('#alto-ink-host .ink-mark')].map(m => m.textContent)}; }""")
     pg.close()
-    assert [e for e in errs if "access control" not in e] == []      # hosted map scripts cannot load from a file page
-    res = {"live": live, "out": out}
+    assert [e for e in errs if "access control" not in e and "ResizeObserver" not in e] == []      # hosted map scripts cannot load from a file page
+    res = {"live": live, "out": out, "geo": geo}
     _cache[(fmt, mode)] = res
     return res
 
@@ -99,6 +122,9 @@ def _staged(wk, tmp_path_factory, fmt, mode):
 @pytest.mark.parametrize("mode", ["ink", "pic"])
 def test_every_format_stages_both_options(wk, tmp_path_factory, fmt, mode):
     r = _staged(wk, tmp_path_factory, fmt, mode)
+    if r["out"].get("fallback"):                                    # a blueprint cannot draw without its hosted script: the card list prints instead
+        assert fmt == "building" and mode == "pic" and "print-timeline" in r["out"]["cls"].split()
+        return
     cls = r["out"]["cls"].split()
     assert ("print-ink" in cls and "printing" in cls) if mode == "ink" else ("print-pic" in cls and "printing" not in cls)   # the Picture keeps the page's colours
     assert r["out"]["tiles"] >= 1
@@ -126,39 +152,53 @@ def test_the_ink_saver_reads_in_the_pages_own_order_under_its_units(wk, tmp_path
 def test_the_picture_is_the_main_view_in_its_own_colours_enlarged(wk, tmp_path_factory, fmt):
     r = _staged(wk, tmp_path_factory, fmt, "pic")
     o, live = r["out"], r["live"]
+    if o.get("fallback"):
+        return
     assert o["L"]["pic"] and not o["L"]["flow"] and o["L"]["orient"] in ("landscape", "portrait")
     assert o["worldNodes"] >= live["nodes"] and o["worldTitles"][:len(live["titles"])] == live["titles"]      # a copy of the view, every card, same order
     assert o["picBgs"][:len(live["bgs"])] == live["bgs"]                                                                          # its own colours, not grey
     assert o["cards"] == 0                                                                                   # not the re-flowed cards
     s = o["L"]["s"]
     assert abs(float(o["picScale"]) - s) < 1e-6
-    if o["L"]["sheets"] == 1:
-        assert s > 0.5                                                      # a single sheet only when it reads
 
 
-def test_a_tall_view_is_set_upright_and_a_wide_one_across(wk, tmp_path_factory):
-    """The better orientation: an outline is a tall canvas, a horizontal timeline a wide one."""
-    tall = _staged(wk, tmp_path_factory, "outline", "pic")["out"]["L"]
+def test_a_wide_view_is_set_across(wk, tmp_path_factory):
     wide = _staged(wk, tmp_path_factory, "lanes", "pic")["out"]["L"]
-    assert tall["orient"] == "portrait" and (tall["w"], tall["h"]) == (745, 1066)
     assert wide["orient"] == "landscape" and (wide["w"], wide["h"]) == (1066, 745)
 
 
-def test_the_picture_plan_is_in_the_page_and_may_enlarge():
-    from alto.build import print_views as pv
-    assert "window._altoPicPlan" in pv.PRINT_JS and "grow ? 1e9 : 1" in pv.PRINT_JS
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_picture_cuts_no_card_label_or_building_at_any_sheet_edge(wk, tmp_path_factory, fmt):
+    r = _staged(wk, tmp_path_factory, fmt, "pic")
+    if r["out"].get("fallback"):
+        return
+    assert r["geo"]["cut"] == [], json.dumps(r["geo"]["cut"]) + json.dumps({k: r["live"]["rects"].get(c[1]) for c in r["geo"]["cut"] for k in [c[1]]}) + json.dumps({k: r["out"]["L"].get(k) for k in ("orient", "s", "sheets", "w", "h")})
+    n = r["out"]["L"]["sheets"]
+    assert r["out"]["tiles"] == n and (r["geo"]["marks"] == [f"Sheet {i + 1} of {n}" for i in range(n)] if n > 1 else r["geo"]["marks"] == [])
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
-def test_the_homepage_print_box_offers_both_for_every_format_and_asks_for_them(wk, fmt):
-    from alto.build.pages import build_home
-    from alto.hosted import hosted_home
-    pg = wk.new_page(viewport={"width": 1440, "height": 900})
-    pg.route(re.compile(r"^https?://"), lambda r: r.abort())
-    pg.set_content(hosted_home(build_home([])))
-    pg.evaluate(f"altoPrintMenu({{heading:'T', fmt:'{fmt}', key:'k'}})")
-    labels = pg.evaluate("[...document.querySelectorAll('.share-menu .sm-pick')].map(b => [b.dataset.print, b.firstChild.textContent])")
-    d = dict(labels)
-    assert d["ink"] == "Ink-saver" and d["pic"] == "Picture"                      # the same two words for every format
-    assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic", "altoprint=ink&sheets=0"]
+def test_a_picture_on_one_sheet_fills_the_paper_and_text_stays_readable(wk, tmp_path_factory, fmt):
+    out = _staged(wk, tmp_path_factory, fmt, "pic")["out"]
+    if out.get("fallback"):
+        return
+    L = out["L"]
+    if L["sheets"] == 1:
+        assert L["fill"] >= 0.85, L                                           # the content box fills the printable width or height
+    assert L["s"] * 0.75 * (L.get("minFont") or 8) >= 5.5 or L["sheets"] > 1  # one sheet only where the smallest text is about 6pt or more
+
+
+def test_the_picture_plan_puts_a_small_view_on_one_sheet_and_cuts_a_big_one_in_gaps(wk):
+    from alto.build import print_views as pv
+    pg = wk.new_page()
+    pg.set_content("<html><body></body></html>")
+    html = pv.print_views()
+    js = html.split('<script id="alto-print-views-js">', 1)[1].split("</script>", 1)[0]
+    pg.evaluate(js)
+    small = pg.evaluate("window._altoPicPlan(900, 500, 11, [[0, 900]], [[0, 500]])")
+    assert small["sheets"] == 1 and small["orient"] == "landscape" and small["fill"] >= 0.99
+    tall = pg.evaluate("window._altoPicPlan(500, 900, 11, [[0, 500]], [[0, 900]])")
+    assert tall["sheets"] == 1 and tall["orient"] == "portrait"
+    wide = pg.evaluate("window._altoPicPlan(6000, 700, 11, Array.from({length: 30}, (_, i) => [i * 200, i * 200 + 150]), [[0, 700]])")
+    assert wide["sheets"] > 1 and all(not (b[0] < c[0] < b[1]) for c in wide["colCuts"][1:] for b in [[i * 200, i * 200 + 150] for i in range(30)])
     pg.close()

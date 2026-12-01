@@ -111,6 +111,7 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d2{border-left-width:2px !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:2px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
+  .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .ink-tile .ink-head{position:absolute;left:0;right:0;top:0;height:11px;font:italic 7.5px/11px Georgia,serif;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media print{
@@ -217,10 +218,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
 
   // Which sheet, what scale, and where the cuts fall. Pure, so it can be tested.
   // boxes: [{x,y,w,h}] of every card; segs: optional [[x0,y0,x1,y1]] pieces of the connector lines.
-  window._altoInkPlan = function(w, h, boxes, segs, maxSheets, orient, grow){
-    var o = orient || LAND, s, cols, rows, colCuts;
+  window._altoInkPlan = function(w, h, boxes, segs, maxSheets){
+    var o = LAND, s, cols, rows, colCuts;
     segs = segs || [];
-    var s1 = Math.min(grow ? 1e9 : 1, o.w / w, o.h / h);
+    var s1 = Math.min(1, o.w / w, o.h / h);
     if(s1 >= MIN_ONE){ s = s1; rows = [[0, h]]; colCuts = [[0, w]]; }
     else if(maxSheets > 0){
       // a limit was asked for: the largest scale at which the cut picture fits in that many sheets, however small
@@ -255,16 +256,6 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     return {orient:o.name, w:o.w, h:o.h, s:s, cols:cols, colCuts:colCuts, rows:rows};
   };
 
-
-  // The Picture (Luke 2026-11-30: "the actual main page picture blown up"): the picture the page shows, enlarged to fill a sheet. The better of
-  // portrait and landscape (the one it is enlarged most on); one sheet whenever it is at least half its screen size there, else cut as the
-  // ink-saver picture is, on whichever orientation needs the fewest sheets at the larger scale. Pure, so it can be tested.
-  window._altoPicPlan = function(w, h, boxes, segs){
-    var a = window._altoInkPlan(w, h, boxes, segs, 0, LAND, true), b = window._altoInkPlan(w, h, boxes, segs, 0, PORT, true);
-    var na = a.cols * a.rows.length, nb = b.cols * b.rows.length;
-    if(na !== nb) return na < nb ? a : b;
-    return a.s >= b.s ? a : b;
-  };
 
   // ── Outline sheets ─────────────────────────────────────────────────────────
   // IND: how far a child sits in under its parent; GAP: between cards; TRUNK: where a parent's line runs (from its left edge);
@@ -649,6 +640,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   window._altoInkUnstage = function(){
     var h = document.getElementById('alto-ink-host'); if(h) h.remove();
     var ms = document.getElementById('alto-ink-measure'); if(ms) ms.remove();
+    var pm = document.getElementById('alto-pic-measure'); if(pm) pm.remove();
     var p = document.getElementById('alto-ink-page'); if(p) p.remove();
     if(inkPrev){
       var pv = inkPrev; inkPrev = null;
@@ -657,8 +649,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   };
 
   // Stage the picture. Returns false when this page has no canvas to draw.
-  window._altoInkStage = function(mode){
-    var PIC = mode === 'pic';                                           // the Picture: the page's own view, in its own colours
+  window._altoInkStage = function(){
     window._altoInkUnstage();
     var world = document.getElementById('world');
     if(!world) return false;
@@ -666,7 +657,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       inkPrev = [window._currentDetailType, window._currentDetailId];
       try{ nav(function(){ window.showTimeline(); }); }catch(e){}
     }
-    if(!PIC) try{ if(flowStage()) return true; }catch(e){ var ms2 = document.getElementById('alto-ink-measure'); if(ms2) ms2.remove(); }
+    try{ if(flowStage()) return true; }catch(e){ var ms2 = document.getElementById('alto-ink-measure'); if(ms2) ms2.remove(); }
     var wr = world.getBoundingClientRect();
     var k = (world.offsetWidth ? wr.width / world.offsetWidth : 1) || 1;   // desktop zoom: layout px = rect px / k
     function box(el){
@@ -711,14 +702,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         }
       });
     }catch(e){ segs = []; }
-    var plan = PIC ? window._altoPicPlan(W, H, boxes, segs) : window._altoInkPlan(W, H, boxes, segs, wantSheets());
+    var plan = window._altoInkPlan(W, H, boxes, segs, wantSheets());
 
     // One grey copy of the canvas. SVG paint comes from the LIVE computed style
     // (theme and state decide it, not an attribute) and is turned to grey; the
     // card mask in <defs> is left alone, it is what keeps lines out of cards.
     var proto = world.cloneNode(true);
     var live = world.querySelectorAll('svg, svg *'), copy = proto.querySelectorAll('svg, svg *');
-    for(var i = 0; !PIC && i < live.length && i < copy.length; i++){
+    for(var i = 0; i < live.length && i < copy.length; i++){
       var tag = live[i].tagName.toLowerCase();
       if(!/^(path|line|rect|circle|ellipse|polyline|polygon|text|tspan|use)$/.test(tag)) continue;
       if(live[i].closest('defs, mask, clipPath, marker')) continue;
@@ -732,22 +723,20 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       copy[i].style.setProperty('filter', 'none', 'important');
       copy[i].style.setProperty('opacity', '1', 'important');
     }
-    proto.querySelectorAll((PIC ? '' : '#glass-slab, .phase-band, .unit-bar, .alto-fshadow, ') + '[class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
+    proto.querySelectorAll('#glass-slab, .phase-band, .unit-bar, .alto-fshadow, [class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
     proto.classList.add('ink-world');
     proto.style.cssText += ';position:relative;width:' + world.offsetWidth + 'px;height:' + world.offsetHeight + 'px;transform:none;margin:0;';
 
     // Every piece: the same scale, the same top-left origin on the sheet (a lone column is centred), the piece's own window
     // onto the picture. Pieces of one picture therefore line up edge to edge.
     var host = document.createElement('div'); host.id = 'alto-ink-host';
-    var paper = '#fff';
-    if(PIC){ [document.getElementById('canvas'), document.body, document.documentElement].some(function(e){ var c = e && getComputedStyle(e).backgroundColor; if(c && !/rgba\(.*,\s*0\)$|transparent/.test(c)){ paper = c; return true; } }); }
     var offX = plan.cols === 1 ? Math.max(0, (plan.w - W * plan.s) / 2) : 0;
     var n = 0;
     plan.rows.forEach(function(row){
       plan.colCuts.forEach(function(col){
         var tile = document.createElement('div'); tile.className = 'ink-tile';
         tile.style.cssText = 'width:' + Math.min(plan.w, Math.ceil((col[1] - col[0]) * plan.s) + 1) + 'px;height:' +
-          Math.min(plan.h, Math.ceil((row[1] - row[0]) * plan.s) + 1) + 'px;' + (PIC ? 'background:' + paper + ';' : '');
+          Math.min(plan.h, Math.ceil((row[1] - row[0]) * plan.s) + 1) + 'px;';
         var inner = document.createElement('div'); inner.className = 'ink-in';
         inner.style.cssText = 'left:' + offX + 'px;top:0;width:' + world.offsetWidth + 'px;height:' + world.offsetHeight + 'px;' +
           'transform:scale(' + plan.s + ') translate(' + (-(X0 + col[0])) + 'px,' + (-(Y0 + row[0])) + 'px);';
@@ -769,10 +758,139 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     document.body.appendChild(host);
     pageStyle(plan.orient);
     window._altoInkLast = plan;
-    if(PIC) plan.pic = true;
     return true;
   };
-  window._altoPicStage = function(){ return window._altoInkStage('pic'); };
+  // ── The Picture (Luke 2026-11-30: "the actual main page picture blown up"; the Board: the WHOLE main view, the background and colours, on ONE sheet
+  // in the orientation that suits it, trimmed to its content; more sheets only when the text would fall under 6pt; cut only in a gap, never through a
+  // card, label or building, with the seam repeated and "Sheet n of N" on each). A copy of the live view, not a redraw.
+  var PIC_MIN_PX = 8, PIC_MARK = 14, PIC_SEAM = 60, PIC_PAD = 28;               // 8 CSS px = 6pt on paper
+  // Pure: the fit. W, H: the content; minFont: its smallest text (CSS px); bx, by: [start, end] of every solid item along each axis.
+  window._altoPicPlan = function(W, H, minFont, bx, by){
+    var need = PIC_MIN_PX / Math.max(minFont || PIC_MIN_PX, PIC_MIN_PX * 0.2), best = null;
+    [LAND, PORT].forEach(function(o){
+      var s1 = Math.min(o.w / W, o.h / H), r;
+      if(s1 >= need - 1e-9) r = {o:o, s:s1, colCuts:[[0, W]], rows:[[0, H]]};
+      else {
+        var s = need, c, rw;
+        var sliced = function(cs, sp){ return cs.slice(1).some(function(q){ return sp.some(function(b){ return b[0] < q[0] - 0.5 && q[0] + 0.5 < b[1]; }); }); };
+        for(var g = 0; g < 40; g++, s *= 0.94){                           // no gap to cut in at this size: a little smaller, so that one turns up
+          c = cuts(W, o.w / s, bx, []); rw = cuts(H, (o.h - PIC_MARK) / s, by, []);
+          if(c.length * rw.length <= 40 && !sliced(c, bx) && !sliced(rw, by)) break;
+        }
+        r = {o:o, s:s, colCuts:c, rows:rw};
+      }
+      r.n = r.colCuts.length * r.rows.length;
+      if(!best || r.n < best.n || (r.n === best.n && r.s > best.s)) best = r;
+    });
+    var o = best.o;
+    return {orient:o.name, w:o.w, h:o.h, s:best.s, cols:best.colCuts.length, colCuts:best.colCuts, rows:best.rows, sheets:best.n,
+            fill:Math.max(W * best.s / o.w, H * best.s / o.h)};
+  };
+  // where a piece that follows another may start so that the seam repeats a little: the last gap at least PIC_SEAM before the cut that clears every item
+  function seam(cut, floor, end, cap, spans){
+    var best = cut;
+    spans.forEach(function(b){ [b[0] - 8, b[1] + 8].forEach(function(c){
+      if(c <= cut - PIC_SEAM && c >= floor && end - c <= cap && c < best && spans.every(function(q){ return !(q[0] < c && c < q[1]); })) best = c;
+    }); });
+    return best;
+  }
+  window._altoPicStage = function(){
+    window._altoInkUnstage();
+    var world = document.getElementById('world');
+    if(!world) return false;
+    if(window._currentDetailId && typeof window.showTimeline === 'function'){
+      inkPrev = [window._currentDetailType, window._currentDetailId];
+      try{ nav(function(){ window.showTimeline(); }); }catch(e){}
+    }
+    ['bldg-root', 'wpal-root'].some(function(id){ var e = document.getElementById(id); if(e && e.offsetWidth > 0 && e.offsetHeight > 0){ world = e; return true; } });   // a blueprint or an atlas is the view when it is up
+    var WW = world.offsetWidth, WH = world.offsetHeight;
+    var proto = world.cloneNode(true);
+    proto.querySelectorAll('[class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
+    proto.classList.add('ink-world');
+    proto.style.cssText += ';position:relative;overflow:visible;width:' + WW + 'px;height:' + WH + 'px;transform:none;margin:0;';
+    // a label that sticks to the edge of the screen sits where it belongs on the whole picture, not where this screen has it stuck
+    (function(){ var lv = world.querySelectorAll('*'), pv = proto.querySelectorAll('*');
+      for(var i = 0; i < lv.length && i < pv.length; i++){ if(getComputedStyle(lv[i]).position === 'sticky'){ var st = pv[i].style; st.setProperty('position', 'relative', 'important'); st.setProperty('left', 'auto', 'important'); st.setProperty('top', 'auto', 'important'); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important'); } } })();
+    // Where everything lies is measured on a copy of the picture itself, held still off to the side (what is on the sheet is what is measured:
+    // a live scene that is moving, or laid out another way on paper, would put the cuts through cards)
+    var mbox = document.createElement('div'); mbox.id = 'alto-pic-measure'; mbox.style.cssText = 'position:absolute;left:-30000px;top:0;pointer-events:none;';
+    var hz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;           // the page's fit-to-window zoom is for the screen; on paper it is 1
+    if(hz !== 1) mbox.style.zoom = String(1 / hz);
+    var mroot = proto.cloneNode(true); mbox.appendChild(mroot); document.body.appendChild(mbox);
+    var wr = mroot.getBoundingClientRect(), k = (WW ? wr.width / WW : 1) || 1;
+    var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9, solid = [], minFont = 1e9;
+    mroot.querySelectorAll('*').forEach(function(el){
+      if(el.closest('defs, mask, clipPath, marker, [class*="aed-"], [class*="alto-edit"]')) return;
+      var tag = el.tagName.toLowerCase(); if(tag === 'svg' || tag === 'style' || tag === 'script') return;
+      var cs = getComputedStyle(el);
+      if(cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return;
+      var r = el.getBoundingClientRect(); if(!(r.width > 0 && r.height > 0)) return;
+      var b = {x:(r.left - wr.left) / k, y:(r.top - wr.top) / k, w:r.width / k, h:r.height / k};
+      if(b.w >= 0.9 * WW && b.h >= 0.9 * WH) return;                                   // a full-bleed backdrop is not content
+      var own = false; for(var c = el.firstChild; c; c = c.nextSibling) if(c.nodeType === 3 && /\S{2}/.test(c.nodeValue)){ own = true; break; }
+      if(own && !el.classList.contains('node')){                                       // words: their own extent, not that of the strip or card under them
+        var tr = null; for(var c2 = el.firstChild; c2; c2 = c2.nextSibling) if(c2.nodeType === 3 && /\S/.test(c2.nodeValue)){
+          var rg = document.createRange(); rg.selectNodeContents(c2); var q = rg.getBoundingClientRect();
+          if(q.width > 0){ tr = tr ? {l:Math.min(tr.l, q.left), t:Math.min(tr.t, q.top), r:Math.max(tr.r, q.right), b:Math.max(tr.b, q.bottom)} : {l:q.left, t:q.top, r:q.right, b:q.bottom}; } }
+        var pd = el instanceof SVGElement ? 24 : 6;                                    // a map's labels are placed by the map's own script: more room round them
+        if(tr) b = {x:(tr.l - wr.left) / k - pd, y:(tr.t - wr.top) / k - pd, w:(tr.r - tr.l) / k + 2 * pd, h:(tr.b - tr.t) / k + 2 * pd};
+      }
+      if(own){ var fs = parseFloat(cs.fontSize); if(fs >= 6) minFont = Math.min(minFont, fs); }
+      var svgEl = el instanceof SVGElement, inCard = !!el.closest('.node');
+      var isSolid = el.classList.contains('node') || own ||           // (a phase label's strip is not an item: its words are)
+                    (svgEl && /^(path|rect|circle|ellipse|polygon|polyline|use|text|image)$/.test(tag) && cs.fill !== 'none' && b.w >= 10 && b.h >= 10 && b.w < 0.4 * WW && b.h < 0.4 * WH);   // a building, a marker, a label: not a group
+      if(!isSolid) return;                                                               // the box is the content's: cards, words, buildings (a map's empty grid is not)
+      X0 = Math.min(X0, b.x); Y0 = Math.min(Y0, b.y); X1 = Math.max(X1, b.x + b.w); Y1 = Math.max(Y1, b.y + b.h);
+      if(isSolid){ b.c = tag + '.' + String(el.getAttribute('class') || '').slice(0, 30); solid.push(b); }
+    });
+    mbox.remove();
+    if(X1 <= X0 || Y1 <= Y0) return false;
+    X0 = Math.floor(X0 - PIC_PAD); Y0 = Math.floor(Y0 - PIC_PAD); X1 = Math.ceil(X1 + PIC_PAD); Y1 = Math.ceil(Y1 + PIC_PAD);
+    var W = X1 - X0, H = Y1 - Y0;
+    var bx = solid.map(function(b){ return [b.x - X0, b.x - X0 + b.w]; }), by = solid.map(function(b){ return [b.y - Y0, b.y - Y0 + b.h]; });
+    var plan = window._altoPicPlan(W, H, minFont === 1e9 ? 0 : minFont, bx, by);
+    // the page's own background behind it (the wallpaper, or the paper colour)
+    var bgEl = document.getElementById('page-bg'), bgc = bgEl && getComputedStyle(bgEl), bgCss = '';
+    if(bgc && bgc.display !== 'none' && (bgc.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$/.test(bgc.backgroundColor)))
+      bgCss = 'background-color:' + bgc.backgroundColor + ';background-image:' + bgc.backgroundImage + ';background-size:cover;background-position:center;';
+    else { var pc = '#fff'; [document.getElementById('canvas'), document.body, document.documentElement].some(function(e){ var c = e && getComputedStyle(e).backgroundColor; if(c && !/rgba\(.*,\s*0\)$|transparent/.test(c)){ pc = c; return true; } }); bgCss = 'background:' + pc + ';'; }
+    var host = document.createElement('div'); host.id = 'alto-ink-host'; host.className = 'pic-flow';
+    var single = plan.sheets === 1, N = plan.sheets, n = 0, capW = plan.w / plan.s, capH = (plan.h - (single ? 0 : PIC_MARK)) / plan.s;
+    var rowSpans = by, colSpans = bx;
+    plan.rows.forEach(function(row, ri){
+      var r0 = ri ? seam(row[0], plan.rows[ri - 1][0], row[1], capH, rowSpans) : row[0];
+      plan.colCuts.forEach(function(col, ci){
+        var c0 = ci ? seam(col[0], plan.colCuts[ci - 1][0], col[1], capW, colSpans) : col[0];
+        var tw = single ? plan.w : Math.min(plan.w, Math.ceil((col[1] - c0) * plan.s) + 1), th = single ? plan.h : Math.min(plan.h, Math.ceil((row[1] - r0) * plan.s) + 1 + PIC_MARK);
+        var tile = document.createElement('div'); tile.className = 'ink-tile';
+        tile.style.cssText = 'width:' + tw + 'px;height:' + th + 'px;' + bgCss;
+        var inner = document.createElement('div'); inner.className = 'ink-in';
+        var offX = single ? (plan.w - W * plan.s) / 2 : 0, offY = single ? (plan.h - H * plan.s) / 2 : 0;
+        inner.style.cssText = 'left:' + offX + 'px;top:' + offY + 'px;width:' + WW + 'px;height:' + WH + 'px;' +
+          'transform:scale(' + plan.s + ') translate(' + (-(X0 + c0)) + 'px,' + (-(Y0 + r0)) + 'px);';
+        var cl = proto.cloneNode(true), map = {};
+        cl.querySelectorAll('svg [id]').forEach(function(e){ map[e.id] = e.id + '-pic' + n; e.id = map[e.id]; });
+        if(Object.keys(map).length) cl.querySelectorAll('svg, svg *').forEach(function(e){
+          Array.prototype.slice.call(e.attributes).forEach(function(a){
+            if(a.value.indexOf('url(#') < 0) return;
+            e.setAttribute(a.name, a.value.replace(/url\(#([^)]+)\)/g, function(m, id){ return map[id] ? 'url(#' + map[id] + ')' : m; }));
+          });
+        });
+        var clip = document.createElement('div'); clip.className = 'ink-clip';                // the picture stops above the sheet mark
+        clip.style.cssText = 'position:absolute;left:0;top:0;width:' + tw + 'px;height:' + (single ? th : th - PIC_MARK) + 'px;overflow:hidden;';
+        inner.appendChild(cl); clip.appendChild(inner); tile.appendChild(clip);
+        if(!single){ var mk = document.createElement('div'); mk.className = 'ink-mark'; mk.textContent = 'Sheet ' + (n + 1) + ' of ' + N;
+          mk.style.cssText = 'position:absolute;right:6px;bottom:1px;font:9px/' + PIC_MARK + 'px -apple-system,sans-serif;color:#555;'; tile.appendChild(mk); }
+        n++; host.appendChild(tile);
+      });
+    });
+    host.style.width = (plan.w + 48) + 'px';
+    document.body.appendChild(host);
+    pageStyle(plan.orient);
+    window._altoInkLast = {pic:true, orient:plan.orient, w:plan.w, h:plan.h, s:plan.s, cols:plan.cols, rows:plan.rows, sheets:plan.sheets, fill:plan.fill, minFont:minFont, solid:solid,
+                           bbox:{x:X0, y:Y0, w:W, h:H}};
+    return true;
+  };
 
   // The message that says the print is being prepared, and how far along it is. Opening a page, laying out the cards and the browser
   // building its preview can take seconds each, and the page can be stopped for most of the last: nothing on screen looks like a
