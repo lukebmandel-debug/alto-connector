@@ -51,10 +51,10 @@ def wk():
 _cache = {}
 
 
-def _staged(wk, tmp_path_factory, fmt, mode):
+def _staged(wk, tmp_path_factory, fmt, mode, ps=1):
     """Open the page of a format, stage the print, hand back a summary of what is on the sheets (and keep nothing open)."""
-    if (fmt, mode) in _cache:
-        return _cache[(fmt, mode)]
+    if (fmt, mode, ps) in _cache:
+        return _cache[(fmt, mode, ps)]
     f = tmp_path_factory.mktemp(f"std-{fmt}") / "p.html"
     f.write_text(_html(fmt), encoding="utf-8")
     pg = wk.new_page(viewport={"width": 1440, "height": 900})
@@ -68,6 +68,8 @@ def _staged(wk, tmp_path_factory, fmt, mode):
       const c = document.querySelector('#world .node-card'); return {nodes: NODES.length, ids: [...w.querySelectorAll('.node')].map(e => e.id || e.getAttribute('data-id') || ''),
         titles: [...w.querySelectorAll('.node .node-title')].map(e => e.textContent.trim()), bg: c ? getComputedStyle(c).backgroundColor : '', bgs: [...w.querySelectorAll('.node-card')].map(e => getComputedStyle(e).backgroundColor),
         W: w.offsetWidth, H: w.offsetHeight, rects: Object.fromEntries([...w.querySelectorAll('.node')].slice(0, 400).map(e => { const q = e.getBoundingClientRect(), wr = w.getBoundingClientRect(), k = wr.width / w.offsetWidth; return [e.id || e.getAttribute('data-id') || e.textContent.trim().slice(0, 24), [Math.round(q.width / k), Math.round(q.height / k)]]; }))}; }""")
+    if mode == "pic":
+        pg.evaluate(f"window._altoPicSheets = {ps}")
     pg.evaluate(f"window.altoPrint('{mode}')")
     pg.wait_for_function("window.__printed > 0", timeout=30000)
     if mode == "ink": pg.emulate_media(media="print")                # the paper rules decide the ink-saver colours
@@ -107,14 +109,14 @@ def _staged(wk, tmp_path_factory, fmt, mode):
               if(!solid) return;
               const ix = Math.min(r.right, tr.right) - Math.max(r.left, tr.left), iy = Math.min(r.bottom, tr.bottom) - Math.max(r.top, tr.top);
               if(ix <= 1 || iy <= 1) return;                                                       // wholly outside this sheet
-              n.items++;
+              n.items++; if(e.classList.contains('node') && r.left >= tr.left - 1.5 && r.right <= tr.right + 1.5 && r.top >= tr.top - 1.5 && r.bottom <= tr.bottom + 1.5) seen.push(e.id || (e.textContent || '').trim().slice(0, 30));
               if(r.left < tr.left - 1.5 || r.right > tr.right + 1.5 || r.top < tr.top - 1.5 || r.bottom > tr.bottom + 1.5)
                 cut.push([ti, e.id || '', (e.textContent || '').trim().slice(0, 24), Math.round(r.width), Math.round(r.height), Math.round(r.left - tr.left), Math.round(r.right - tr.right), Math.round(r.top - tr.top), Math.round(r.bottom - tr.bottom)]); }); });
-          return {cut: cut.slice(0, 6), marks: [...document.querySelectorAll('#alto-ink-host .ink-mark')].map(m => m.textContent)}; }""")
+          return {cut: cut.slice(0, 6), seen: seen, marks: [...document.querySelectorAll('#alto-ink-host .ink-mark')].map(m => m.textContent)}; }""")
     pg.close()
     assert [e for e in errs if "access control" not in e and "ResizeObserver" not in e] == []      # hosted map scripts cannot load from a file page
     res = {"live": live, "out": out, "geo": geo}
-    _cache[(fmt, mode)] = res
+    _cache[(fmt, mode, ps)] = res
     return res
 
 
@@ -168,37 +170,64 @@ def test_a_wide_view_is_set_across(wk, tmp_path_factory):
 
 
 @pytest.mark.parametrize("fmt", FORMATS)
-def test_the_picture_cuts_no_card_label_or_building_at_any_sheet_edge(wk, tmp_path_factory, fmt):
-    r = _staged(wk, tmp_path_factory, fmt, "pic")
-    if r["out"].get("fallback"):
-        return
-    assert r["geo"]["cut"] == [], json.dumps(r["geo"]["cut"]) + json.dumps({k: r["live"]["rects"].get(c[1]) for c in r["geo"]["cut"] for k in [c[1]]}) + json.dumps({k: r["out"]["L"].get(k) for k in ("orient", "s", "sheets", "w", "h")})
-    n = r["out"]["L"]["sheets"]
-    assert r["out"]["tiles"] == n and (r["geo"]["marks"] == [f"Sheet {i + 1} of {n}" for i in range(n)] if n > 1 else r["geo"]["marks"] == [])
-
-
-@pytest.mark.parametrize("fmt", FORMATS)
-def test_a_picture_on_one_sheet_fills_the_paper_and_text_stays_readable(wk, tmp_path_factory, fmt):
+def test_the_picture_is_one_sheet_filling_the_paper_with_no_size_threshold(wk, tmp_path_factory, fmt):
     out = _staged(wk, tmp_path_factory, fmt, "pic")["out"]
     if out.get("fallback"):
         return
     L = out["L"]
-    if L["sheets"] == 1:
-        assert L["fill"] >= 0.85, L                                           # the content box fills the printable width or height
-    assert L["s"] * 0.75 * (L.get("minFont") or 8) >= 5.5 or L["sheets"] > 1  # one sheet only where the smallest text is about 6pt or more
+    assert L["sheets"] == 1 and out["tiles"] == 1, L                         # the whole view on one sheet, however small its writing comes out
+    assert L["fill"] >= 0.85, L                                              # the content box fills the printable width or height
 
 
-def test_the_picture_plan_puts_a_small_view_on_one_sheet_and_cuts_a_big_one_in_gaps(wk):
+@pytest.mark.parametrize("fmt,ps", [(f, p) for f in FORMATS for p in (1, 2, 4)])
+def test_the_picture_cuts_no_card_label_or_building_at_any_sheet_edge_and_repeats_no_card(wk, tmp_path_factory, fmt, ps):
+    r = _staged(wk, tmp_path_factory, fmt, "pic", ps)
+    if r["out"].get("fallback"):
+        return
+    assert r["geo"]["cut"] == [], json.dumps(r["geo"]["cut"]) + json.dumps({k: r["out"]["L"].get(k) for k in ("orient", "s", "sheets", "w", "h")})
+    n = r["out"]["L"]["sheets"]
+    assert 1 <= n <= ps and r["out"]["tiles"] == n
+    assert (r["geo"]["marks"] == [f"Sheet {i + 1} of {n}" for i in range(n)]) if n > 1 else r["geo"]["marks"] == []
+    assert len(r["geo"]["seen"]) == len(set(r["geo"]["seen"])), r["geo"]["seen"]        # a card whole on one sheet only
+
+
+@pytest.mark.parametrize("fmt", ["timeline", "outline"])
+def test_more_sheets_blow_the_picture_up_larger(wk, tmp_path_factory, fmt):
+    one = _staged(wk, tmp_path_factory, fmt, "pic", 1)["out"]["L"]
+    four = _staged(wk, tmp_path_factory, fmt, "pic", 4)["out"]["L"]
+    assert four["s"] > one["s"] * 1.3 and 1 < four["sheets"] <= 4, (one["s"], four)
+
+
+def test_the_picture_plan_is_one_sheet_by_default_and_cuts_in_gaps_when_asked(wk):
     from alto.build import print_views as pv
     pg = wk.new_page()
     pg.set_content("<html><body></body></html>")
     html = pv.print_views()
     js = html.split('<script id="alto-print-views-js">', 1)[1].split("</script>", 1)[0]
     pg.evaluate(js)
-    small = pg.evaluate("window._altoPicPlan(900, 500, 11, [[0, 900]], [[0, 500]])")
+    small = pg.evaluate("window._altoPicPlan(900, 500, [[0, 900]], [[0, 500]], 1)")
     assert small["sheets"] == 1 and small["orient"] == "landscape" and small["fill"] >= 0.99
-    tall = pg.evaluate("window._altoPicPlan(500, 900, 11, [[0, 500]], [[0, 900]])")
+    tall = pg.evaluate("window._altoPicPlan(500, 900, [[0, 500]], [[0, 900]], 1)")
     assert tall["sheets"] == 1 and tall["orient"] == "portrait"
-    wide = pg.evaluate("window._altoPicPlan(6000, 700, 11, Array.from({length: 30}, (_, i) => [i * 200, i * 200 + 150]), [[0, 700]])")
-    assert wide["sheets"] > 1 and all(not (b[0] < c[0] < b[1]) for c in wide["colCuts"][1:] for b in [[i * 200, i * 200 + 150] for i in range(30)])
+    huge = pg.evaluate("window._altoPicPlan(6000, 700, [[0, 6000]], [[0, 700]], 1)")
+    assert huge["sheets"] == 1 and huge["s"] < 0.2                           # no threshold: a picture
+    items = [[i * 200, i * 200 + 150] for i in range(30)]
+    four = pg.evaluate("window._altoPicPlan(6000, 700, %s, [[0, 700]], 4)" % json.dumps(items))
+    assert 1 < four["sheets"] <= 4 and four["s"] > huge["s"] * 2
+    assert all(not (b[0] < c[0] < b[1]) for c in four["colCuts"][1:] for b in items)
+    pg.close()
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_homepage_print_box_offers_both_for_every_format_and_asks_for_them(wk, fmt):
+    from alto.build.pages import build_home
+    from alto.hosted import hosted_home
+    pg = wk.new_page(viewport={"width": 1440, "height": 900})
+    pg.route(re.compile(r"^https?://"), lambda r: r.abort())
+    pg.set_content(hosted_home(build_home([])))
+    pg.evaluate(f"altoPrintMenu({{heading:'T', fmt:'{fmt}', key:'k'}})")
+    d = dict(pg.evaluate("[...document.querySelectorAll('.share-menu .sm-pick')].map(b => [b.dataset.print, b.firstChild.textContent])"))
+    assert d["ink"] == "Ink-saver" and d["pic"] == "Picture"                      # the same two words for every format
+    assert pg.evaluate("[...document.querySelectorAll('.share-menu .sm-sheets')].map(l => l.firstChild.textContent.trim())") == ["Ink-saver: fit to", "Picture: sheets"]
+    assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic&picsheets=1", "altoprint=ink&sheets=0"]
     pg.close()

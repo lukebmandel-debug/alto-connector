@@ -1915,13 +1915,15 @@ function printChoices(f){
     ['full', list + ' + detail pages', 'The card list, then every detail page in order, one to a sheet.'],
     ['all', 'Detail pages only', 'Every detail page in order, one to a sheet, without the card list.'],
     ['ink', 'Ink-saver', 'On white with no color or shading: every card in reading order, with its units and nesting, in compact columns that fill the number of sheets you choose below.'],
-    ['pic', 'Picture', 'The page as it looks on screen, in its own colors, enlarged to fill the sheet (turned whichever way suits it best). Cut into several sheets only if it would be too small to read on one.']
+    ['pic', 'Picture', 'The whole page as it looks on screen, in its own colors, on one sheet (turned whichever way suits it best). Choose 2 or 4 sheets below to blow it up larger.']
   ];
 }
 // how many sheets the ink-saver print may use: 0 = as few as still read. Remembered, and passed in the link.
 function altoInkSheets(){ try{ return Math.max(0, Math.min(8, +localStorage.getItem('alto-ink-sheets') || 0)); }catch(e){ return 0; } }
+// how many sheets the Picture may be blown up over: 1 = the whole picture on one sheet. Remembered, and passed in the link.
+function altoPicSheets(){ try{ const v = +localStorage.getItem('alto-pic-sheets') || 1; return v >= 4 ? 4 : v >= 2 ? 2 : 1; }catch(e){ return 1; } }
 function altoPrintUrl(pg, mode){
-  return privateHref(pg) + '#altoprint=' + mode + (mode === 'ink' ? '&sheets=' + altoInkSheets() : '');
+  return privateHref(pg) + '#altoprint=' + mode + (mode === 'ink' ? '&sheets=' + altoInkSheets() : mode === 'pic' ? '&picsheets=' + altoPicSheets() : '');
 }
 // The line under the Print... note for a format whose print opens with a study sheet (alto/build/study_sheet.py,
 // DIALOG_LABELS: the same words). Other formats print as before and get no line. Shared with phones (gate L-1101-120225).
@@ -2029,6 +2031,14 @@ function altoPrintMenu(pg){
   sel.addEventListener('change', () => { try{ localStorage.setItem('alto-ink-sheets', sel.value); }catch(e){} });
   sel.addEventListener('click', e => e.stopPropagation());
   sh.appendChild(sel); body.appendChild(sh);
+  const ph = document.createElement('label'); ph.className = 'sm-sheets';
+  ph.appendChild(document.createTextNode('Picture: sheets '));
+  const ps = document.createElement('select');
+  [['1', '1 (the whole picture)'], ['2', '2'], ['4', '4']].forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
+  ps.value = String(altoPicSheets());
+  ps.addEventListener('change', () => { try{ localStorage.setItem('alto-pic-sheets', ps.value); }catch(e){} });
+  ps.addEventListener('click', e => e.stopPropagation());
+  ph.appendChild(ps); body.appendChild(ph);
   const cancel = document.createElement('button');
   cancel.type = 'button'; cancel.className = 'sm-quiet'; cancel.textContent = 'Cancel';
   cancel.addEventListener('click', e => { e.stopPropagation(); close(); });

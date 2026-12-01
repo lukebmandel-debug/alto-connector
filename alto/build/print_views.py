@@ -334,9 +334,18 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }
     sel.value = String(v);
     if(sel.value !== String(v)) sel.value = '0';
+    var pic = document.querySelector('#share-dialog .print-opt[data-print="pic"]');
+    if(pic && !document.getElementById('pic-sheets')){
+      var pl = document.createElement('label'); pl.className = 'print-sheets';
+      pl.innerHTML = 'Picture: sheets <select id="pic-sheets"><option value="1">1 (the whole picture)</option><option value="2">2</option><option value="4">4</option></select>';
+      pic.parentNode.insertBefore(pl, pic.nextSibling);
+      pl.querySelector('select').value = String(picSheets());
+    }
   }
   document.addEventListener('change', function(e){
-    var t = e.target; if(!t || t.id !== 'ink-sheets') return;
+    var t = e.target;
+    if(t && t.id === 'pic-sheets'){ window._altoPicSheets = +t.value || 1; try{ localStorage.setItem('alto-pic-sheets', String(window._altoPicSheets)); }catch(err){} return; }
+    if(!t || t.id !== 'ink-sheets') return;
     window._altoInkSheets = +t.value || 0;
     try{ localStorage.setItem('alto-ink-sheets', String(window._altoInkSheets)); }catch(err){}
   }, true);
@@ -763,36 +772,35 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // ── The Picture (Luke 2026-11-30: "the actual main page picture blown up"; the Board: the WHOLE main view, the background and colours, on ONE sheet
   // in the orientation that suits it, trimmed to its content; more sheets only when the text would fall under 6pt; cut only in a gap, never through a
   // card, label or building, with the seam repeated and "Sheet n of N" on each). A copy of the live view, not a redraw.
-  var PIC_MIN_PX = 8, PIC_MARK = 14, PIC_SEAM = 60, PIC_PAD = 28;               // 8 CSS px = 6pt on paper
-  // Pure: the fit. W, H: the content; minFont: its smallest text (CSS px); bx, by: [start, end] of every solid item along each axis.
-  window._altoPicPlan = function(W, H, minFont, bx, by){
-    var need = PIC_MIN_PX / Math.max(minFont || PIC_MIN_PX, PIC_MIN_PX * 0.2), best = null;
+  var PIC_MARK = 14, PIC_PAD = 28;
+  // Pure: the fit. W, H: the content; bx, by: [start, end] of every solid item along each axis; N: how many sheets it may use (1 = the whole
+  // picture on one sheet, however small the writing comes out; 2 or 4 = blown up larger and cut at gaps between cards, a card on one sheet only).
+  window._altoPicPlan = function(W, H, bx, by, N){
+    N = Math.max(1, N | 0); var best = null;
+    var sliced = function(cs, sp){ return cs.slice(1).some(function(q){ return sp.some(function(b){ return b[0] < q[0] - 0.5 && q[0] + 0.5 < b[1]; }); }); };
     [LAND, PORT].forEach(function(o){
-      var s1 = Math.min(o.w / W, o.h / H), r;
-      if(s1 >= need - 1e-9) r = {o:o, s:s1, colCuts:[[0, W]], rows:[[0, H]]};
-      else {
-        var s = need, c, rw;
-        var sliced = function(cs, sp){ return cs.slice(1).some(function(q){ return sp.some(function(b){ return b[0] < q[0] - 0.5 && q[0] + 0.5 < b[1]; }); }); };
-        for(var g = 0; g < 40; g++, s *= 0.94){                           // no gap to cut in at this size: a little smaller, so that one turns up
-          c = cuts(W, o.w / s, bx, []); rw = cuts(H, (o.h - PIC_MARK) / s, by, []);
-          if(c.length * rw.length <= 40 && !sliced(c, bx) && !sliced(rw, by)) break;
+      var s1 = Math.min(o.w / W, o.h / H), r = {o:o, s:s1, colCuts:[[0, W]], rows:[[0, H]]};
+      if(N > 1){
+        var ok = null;
+        for(var s = s1; s <= s1 * (N + 1); s *= 1.02){
+          var c = cuts(W, o.w / s, bx, []), rw = cuts(H, (o.h - PIC_MARK) / s, by, []);
+          if(c.length * rw.length > N) break;
+          if(!sliced(c, bx) && !sliced(rw, by)) ok = {o:o, s:s, colCuts:c, rows:rw};
         }
-        r = {o:o, s:s, colCuts:c, rows:rw};
+        if(ok) r = ok;
+        else { r.colCuts = cuts(W, o.w / s1, bx, []); r.rows = cuts(H, (o.h - PIC_MARK) / s1, by, []); }
       }
       r.n = r.colCuts.length * r.rows.length;
-      if(!best || r.n < best.n || (r.n === best.n && r.s > best.s)) best = r;
+      if(!best || r.s > best.s + 1e-9) best = r;
     });
     var o = best.o;
     return {orient:o.name, w:o.w, h:o.h, s:best.s, cols:best.colCuts.length, colCuts:best.colCuts, rows:best.rows, sheets:best.n,
             fill:Math.max(W * best.s / o.w, H * best.s / o.h)};
   };
-  // where a piece that follows another may start so that the seam repeats a little: the last gap at least PIC_SEAM before the cut that clears every item
-  function seam(cut, floor, end, cap, spans){
-    var best = cut;
-    spans.forEach(function(b){ [b[0] - 8, b[1] + 8].forEach(function(c){
-      if(c <= cut - PIC_SEAM && c >= floor && end - c <= cap && c < best && spans.every(function(q){ return !(q[0] < c && c < q[1]); })) best = c;
-    }); });
-    return best;
+  function picSheets(){
+    var v = window._altoPicSheets;
+    if(v == null){ try{ v = +localStorage.getItem('alto-pic-sheets'); }catch(e){ v = 1; } }
+    v = Math.round(+v || 1); return v >= 4 ? 4 : v >= 2 ? 2 : 1;
   }
   window._altoPicStage = function(){
     window._altoInkUnstage();
@@ -803,6 +811,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       try{ nav(function(){ window.showTimeline(); }); }catch(e){}
     }
     ['bldg-root', 'wpal-root'].some(function(id){ var e = document.getElementById(id); if(e && e.offsetWidth > 0 && e.offsetHeight > 0){ world = e; return true; } });   // a blueprint or an atlas is the view when it is up
+    var mapView = document.documentElement.classList.contains('alto-palace') || world.id === 'bldg-root' || world.id === 'wpal-root', solidPad = PIC_PAD;
     var WW = world.offsetWidth, WH = world.offsetHeight;
     var proto = world.cloneNode(true);
     proto.querySelectorAll('[class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
@@ -845,10 +854,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     });
     mbox.remove();
     if(X1 <= X0 || Y1 <= Y0) return false;
-    X0 = Math.floor(X0 - PIC_PAD); Y0 = Math.floor(Y0 - PIC_PAD); X1 = Math.ceil(X1 + PIC_PAD); Y1 = Math.ceil(Y1 + PIC_PAD);
+    if(mapView){ X0 = 0; Y0 = 0; X1 = WW; Y1 = WH; solidPad = 0; }                      // a map is the whole map as the page shows it, streets and districts and all
+    X0 = Math.floor(X0 - solidPad); Y0 = Math.floor(Y0 - solidPad); X1 = Math.ceil(X1 + solidPad); Y1 = Math.ceil(Y1 + solidPad);
     var W = X1 - X0, H = Y1 - Y0;
     var bx = solid.map(function(b){ return [b.x - X0, b.x - X0 + b.w]; }), by = solid.map(function(b){ return [b.y - Y0, b.y - Y0 + b.h]; });
-    var plan = window._altoPicPlan(W, H, minFont === 1e9 ? 0 : minFont, bx, by);
+    var plan = window._altoPicPlan(W, H, bx, by, picSheets());
     // the page's own background behind it (the wallpaper, or the paper colour)
     var bgEl = document.getElementById('page-bg'), bgc = bgEl && getComputedStyle(bgEl), bgCss = '';
     if(bgc && bgc.display !== 'none' && (bgc.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$/.test(bgc.backgroundColor)))
@@ -858,9 +868,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var single = plan.sheets === 1, N = plan.sheets, n = 0, capW = plan.w / plan.s, capH = (plan.h - (single ? 0 : PIC_MARK)) / plan.s;
     var rowSpans = by, colSpans = bx;
     plan.rows.forEach(function(row, ri){
-      var r0 = ri ? seam(row[0], plan.rows[ri - 1][0], row[1], capH, rowSpans) : row[0];
+      var r0 = row[0];
       plan.colCuts.forEach(function(col, ci){
-        var c0 = ci ? seam(col[0], plan.colCuts[ci - 1][0], col[1], capW, colSpans) : col[0];
+        var c0 = col[0];
         var tw = single ? plan.w : Math.min(plan.w, Math.ceil((col[1] - c0) * plan.s) + 1), th = single ? plan.h : Math.min(plan.h, Math.ceil((row[1] - r0) * plan.s) + 1 + PIC_MARK);
         var tile = document.createElement('div'); tile.className = 'ink-tile';
         tile.style.cssText = 'width:' + tw + 'px;height:' + th + 'px;' + bgCss;
@@ -958,6 +968,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   }
   var m = /[#&]altoprint=(outline|full|all|ink|pic)\b/.exec(hashNow());
   if(!m) return;
+  var mp = /[#&]picsheets=(\d+)/.exec(hashNow());
+  if(mp) window._altoPicSheets = +mp[1];                           // how many sheets the Picture may be blown up over (1 = one sheet)
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
   var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink', pic:'pic'}[m[1]];
