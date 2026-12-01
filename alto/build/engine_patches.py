@@ -3090,12 +3090,16 @@ _PV_STAGE_OLD = ("function _stagePrint(mode){\n"
 _PV_STAGE_NEW = (
     "function _stagePrint(mode){\n"
     "  var root = document.documentElement;\n"
-    "  root.classList.remove('printing','print-timeline','print-current','print-all','print-full','print-ink');\n"
+    "  root.classList.remove('printing','print-timeline','print-current','print-all','print-full','print-ink','print-pic');\n"
     "  if(window._altoInkUnstage) window._altoInkUnstage();\n"
     "  window._altoPrintMode = mode;   // study_sheet.py: 'full' counts the detail pages in its \"Page 1 of N\"\n"
     "  if(mode === 'ink'){\n"
     "    if(window._altoInkStage && window._altoInkStage()){ root.classList.add('print-ink','printing'); return; }\n"
     "    mode = 'timeline';   // no canvas to draw: the outline is the fallback\n"
+    "  }\n"
+    "  if(mode === 'pic'){   // the Picture: the page's own view, enlarged to the sheet (no 'printing' class: its rules strip the colours)\n"
+    "    if(window._altoPicStage && window._altoPicStage()){ root.classList.add('print-pic'); return; }\n"
+    "    mode = 'timeline';\n"
     "  }\n"
     "  if(mode === 'full'){\n"
     "    var pa = document.getElementById('print-all');\n"
@@ -3111,11 +3115,12 @@ _PV_STAGE_NEW = (
 _PV_UNSTAGE_OLD = ("function _unstagePrint(){\n"
                    "  document.documentElement.classList.remove('printing','print-timeline','print-current','print-all');\n")
 _PV_UNSTAGE_NEW = ("function _unstagePrint(){\n"
-                   "  document.documentElement.classList.remove('printing','print-timeline','print-current','print-all','print-full','print-ink');\n"
+                   "  document.documentElement.classList.remove('printing','print-timeline','print-current','print-all','print-full','print-ink','print-pic');\n"
                    "  if(window._altoInkUnstage) window._altoInkUnstage();\n")
 _PV_BTN_OLD = "      '<button class=\"print-opt\" data-print=\"all\">All detail pages</button>' +\n"
 _PV_BTN_NEW = ("      '<button class=\"print-opt\" data-print=\"all\">Detail pages only</button>' +\n"
-               "      '<button class=\"print-opt\" data-print=\"ink\">Ink-saver timeline</button>' +\n")
+               "      '<button class=\"print-opt\" data-print=\"ink\">Ink-saver</button>' +\n"
+               "      '<button class=\"print-opt\" data-print=\"pic\">Picture</button>' +\n")
 # the labels say what is on the paper (print_views.py renames them per format when the dialog opens; these are the ones a page starts with)
 _PV_HEAD_OLD = "    '<div class=\"share-dlg-label\">PRINT &nbsp;·&nbsp; INK-SAVER</div>' +\n"
 _PV_HEAD_NEW = "    '<div class=\"share-dlg-label\">PRINT</div>' +\n"

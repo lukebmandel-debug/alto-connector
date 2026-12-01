@@ -43,10 +43,11 @@ PRINT_VIEWS = (ROOT / "alto" / "build" / "print_views.py").read_text(encoding="u
 PAGES = (ROOT / "alto" / "build" / "pages.py").read_text(encoding="utf-8")
 
 
-def test_ink_saver_print_option_names_the_format():
-    assert "function printInkLabel(f)" in HOME and "printInkLabel(f)" in HOME
+def test_every_format_has_the_same_two_picture_options():
+    """Luke 2026-11-30: one Ink-saver and one Picture for every format, not one named for each."""
+    assert "printInkLabel" not in HOME and "['ink', 'Ink-saver'," in HOME and "['pic', 'Picture'," in HOME
     assert "Timeline picture" not in HOME
-    assert "var want = 'Ink-saver ' + (INKNAME[fmtName()] || 'timeline')" in PRINT_VIEWS and "return 'Outline'" in PRINT_VIEWS
+    assert "INKNAME" not in PRINT_VIEWS and "ink.textContent !== 'Ink-saver'" in PRINT_VIEWS
 
 
 def test_unknown_search_kind_shows_no_word():
