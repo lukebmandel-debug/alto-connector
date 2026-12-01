@@ -41,8 +41,13 @@ def _svg(W, H, body, c0, c1):
             f'</linearGradient></defs><rect width="{W}" height="{H}" fill="url(#g)"/>' + "".join(body) + "</svg>")
 
 
+_NOFRAME = [False]          # the ground alone (svg(.., frame=False)): the frame and its corner fans are left out
+
+
 def _frame(W, H, m, col, gap=5, w=1.1, step=14):
     """a thin double rule round the window with stepped (setback) corners"""
+    if _NOFRAME[0]:
+        return []
     out = []
     for k in (0, gap):
         a, s = m + k, step - k * .5
@@ -90,6 +95,8 @@ def _ziggurat(cx, base, tiers, fill, col, w=1.2):
 def _gilding(W, H, gilt, edge, dim):
     """the frame 20 px in, a quarter fan in each corner; on a phone (the content band runs to the window's edge) it is dim gold,
     the top corners of an upright phone (above the band) excepted"""
+    if _NOFRAME[0]:
+        return []
     q = 56 if gilt else 30
     out = _frame(W, H, FRAME_M, edge if gilt else dim, 5, 1.1, 18 if gilt else 12)
     for (x, y, a0) in ((FRAME_M, FRAME_M, 270), (W - FRAME_M, FRAME_M, 180), (FRAME_M, H - FRAME_M, 0), (W - FRAME_M, H - FRAME_M, 90)):
@@ -181,11 +188,15 @@ OLD_IDS = ("r-green-light",)                         # retired grounds: a page t
 FRAMINGS = {"land": ((1440, 900), 1, True), "port": ((390, 844), .62, False), "short": ((844, 390), .42, False)}
 
 
-def svg(bg_id: str, framing) -> str:
-    """one scene in one framing ('land', 'port', 'short'; True/False stand for land/port)"""
+def svg(bg_id: str, framing, frame: bool = True) -> str:
+    """one scene in one framing ('land', 'port', 'short'; True/False stand for land/port); frame=False: the ground without the gilt frame and its fans"""
     framing = {True: "land", False: "port"}.get(framing, framing)
     (W, H), s, gilt = FRAMINGS[framing]
-    return SCENES[bg_id]["fn"](W, H, s, gilt)
+    _NOFRAME[0] = not frame
+    try:
+        return SCENES[bg_id]["fn"](W, H, s, gilt)
+    finally:
+        _NOFRAME[0] = False
 
 
 def _url(s: str) -> str:
@@ -196,14 +207,14 @@ def css_vars() -> str:
     """Each scene's framings as a custom property of the Retro sheet: the portrait one in a portrait window, the short one in a wide window
     under 500 px tall (a phone on its side), the landscape one otherwise."""
     def at(fr):
-        return "".join(f"{v['var']}:{_url(svg(k, fr))};" for k, v in SCENES.items())
+        return "".join(f"{v['var']}:{_url(svg(k, fr))};{v['var']}g:{_url(svg(k, fr, False))};" for k, v in SCENES.items())
     return (f"html.alto-retro{{{at('land')}}}@media (max-aspect-ratio:1/1){{html.alto-retro{{{at('port')}}}}}"
             f"@media (min-aspect-ratio:1/1) and (max-height:500px){{html.alto-retro{{{at('short')}}}}}")
 
 
 def _entry(v: dict) -> dict:
     c0, c1 = v["c"]
-    return {"b": f"var({v['var']}) center bottom / cover no-repeat, linear-gradient(180deg,{c0},{c1})", "a": c0, "s": c0, "q": c1}
+    return {"b": f"var({v['var']}) center bottom / cover no-repeat, linear-gradient(180deg,{c0},{c1})", "a": c0, "s": c0, "q": c1, "v": {"--rt-gnd": f"var({v['var']}g)"}}
 
 
 def client_entries() -> dict:
