@@ -259,6 +259,11 @@
     color:var(--muted);margin-bottom:14px;font-weight:normal;
   }
   .detail-section p{font-size:17px;line-height:2;color:var(--text);}
+  /* Bulleted notes read like the paragraphs around them: same type, a little air between points */
+  .detail-section > :is(ul,ol){font-size:17px;line-height:1.7;color:var(--text);margin:0;padding-left:1.25em;}
+  .detail-section > :is(ul,ol) > li{margin:0 0 .5em;padding-left:.15em;}
+  .detail-section > :is(ul,ol) > li:last-child{margin-bottom:0;}
+  .detail-section > ul > li::marker{color:var(--muted);}
   .char-chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:6px;}
   .char-chip{
     display:flex;align-items:center;gap:7px;padding:6px 14px;
@@ -2967,6 +2972,7 @@ html.mobile #detail-page.visible {
 }
 html.mobile .detail-name   { font-size: 24px; line-height: 1.25; }
 html.mobile .detail-section p { font-size: 15px; line-height: 2; }
+html.mobile #detail-content .detail-section > :is(ul,ol) { font-size: 15px; line-height: 1.7; }
 html.mobile .char-chip     { padding: 8px 16px; font-size: 14px; }
 
 html.mobile #summary-wrap  { top: 96px; backdrop-filter: none; }
@@ -11596,6 +11602,7 @@ html:not(.mobile) .nav-btn{ font-size:12.5px; }
 html:not(.mobile) .csym-btn, html:not(.mobile) .esym-btn, html:not(.mobile) .tsym-btn{ font-size:12.5px; }
 html:not(.mobile) #summary-inner p, html:not(.mobile) .ov-node-link{ font-size:17.5px; line-height:35px; }
 html:not(.mobile) #detail-content p{ font-size:17.5px; line-height:35px; }
+html:not(.mobile) #detail-content .detail-section > :is(ul,ol){ font-size:17.5px; line-height:29px; }
 html:not(.mobile) #notes-list li, html:not(.mobile) #notes-list div{ font-size:12.5px; line-height:20px; }
 html:not(.mobile) #notes-header-title{ font-size:13.75px; }
 html:not(.mobile) #search-input{ font-size:13.75px; }
