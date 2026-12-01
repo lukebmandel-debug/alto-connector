@@ -104,7 +104,9 @@ def test_the_only_dashes_left_are_the_materials_own_arcs():
     css = re.sub(r"/\*.*?\*/", "", LANES_CSS, flags=re.S)
     css = re.sub(r"\.lanes-(?:box|bchip)\{[^}]*\}", "", css)       # (a box tag is a dashed caption on purpose: it is not a path)
     css_dashes = [l for l in css.splitlines() if "dasharray" in l]
-    assert len(css_dashes) == 1 and ".ln-rel" in css_dashes[0]
+    # (the arc, and the cross-reference lines a click follows to the card at their far end, 99690815 2026-11-28: both are links the material draws; "none" only undoes a dash)
+    assert len(css_dashes) == 4 and ".ln-rel" in css_dashes[0] and all(".ln-xline" in l for l in css_dashes[1:]), css_dashes
+    assert [l for l in css_dashes if "dasharray:none" not in l and ".ln-rel" not in l and ".ln-xline" not in l] == []
     assert "ln-fb" not in LANES_CSS and "ln-fb" not in LANES_JS and "'11 9'" not in LANES_JS
     js_dashes = re.findall(r"sw\([^)]*?,'([^']+)'", LANES_JS)
     assert js_dashes == ["7 5"], js_dashes                  # the key: only the arc's swatch is dashed

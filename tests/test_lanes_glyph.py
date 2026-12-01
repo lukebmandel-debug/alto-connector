@@ -28,8 +28,9 @@ def _away(pg):
 
 
 def test_the_static_page_carries_no_switch_and_the_toggle_is_css():
-    assert "#ln-view{opacity:0;" in LANES_CSS and "#ln-view.ln-show,#ln-view:hover,#ln-view:focus-visible{opacity:1;}" in LANES_CSS
-    assert "prefers-reduced-motion:reduce){#ln-view,#ln-offer{transition:none;}" in LANES_CSS
+    # (the toggle's rules also name the Expanded "all outlines" switch, #ln-olall, 76957f2c 2026-11-27)
+    assert ":is(#ln-view,#ln-olall){opacity:0;" in LANES_CSS and ":is(#ln-view,#ln-olall).ln-show,:is(#ln-view,#ln-olall):hover,:is(#ln-view,#ln-olall):focus-visible{opacity:1;}" in LANES_CSS
+    assert "prefers-reduced-motion:reduce){:is(#ln-view,#ln-olall),#ln-offer{transition:none;}" in LANES_CSS
     assert "alto-compact-offer" in LANES_JS and "settings" not in LANES_JS.split("function offerSoon", 1)[1].split("function closeOffer", 1)[0].lower()
 
 

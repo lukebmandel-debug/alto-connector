@@ -254,6 +254,17 @@ BOARD_CSS = r"""
   X .line-tip{background:#000 !important;color:#d9ae55 !important;border:1px solid #d9ae55 !important;border-radius:0 !important;font-family:var(--rt-f) !important;letter-spacing:.06em;text-transform:uppercase;}
 """
 
+# ── the Deadlines / Key figures box (detail_extras.DEADLINES_CSS, figures.py) in Retro: hosted, not in the page (a hosted look's rules never ride in the page) ──
+DEADLINES_RETRO_CSS = r"""
+  X .dl-box{--dl-pw:15em;border:2px solid #d9ae55;border-radius:0;background:#000;box-shadow:0 0 0 4px #000,0 0 0 5px rgba(217,174,85,.45);}
+  X .dl-row + .dl-row{border-top:1px solid rgba(217,174,85,.45);}
+  X .dl-per{color:#f0c15e;font-family:var(--rt-f);font-weight:400;letter-spacing:.06em;text-transform:uppercase;}
+  X .dl-what{color:#efe6cf;font-family:var(--rt-f);font-weight:400;letter-spacing:.14em;text-transform:uppercase;font-size:1em;}
+  X .dl-trg,X .dl-q{color:#e3dccb;}
+  X .dl-q{border-left-color:rgba(217,174,85,.6);}
+  X .dl-cite{color:#d9ae55;font-family:var(--rt-f);font-weight:400;letter-spacing:.2em;}
+"""
+
 # ── every engine page (timeline, horizontal, outline, the palaces' chrome and detail pages) ──
 COMMON_CSS = r"""
   #sk-frame,#sk-mark{display:none;}
@@ -778,7 +789,7 @@ def enlarged_cards(at: str) -> str:
 
 def css() -> str:
     """Every format's Retro rules, as the hosted script adds them."""
-    body = COMMON_CSS.replace("FRAME BRAND WORD", FRAME_CSS + BRAND_CSS + WORDMARK_CSS) + FORMAT_CSS + HOME_CSS + enlarged_cards("#bldg-root .bl-enl")
+    body = COMMON_CSS.replace("FRAME BRAND WORD", FRAME_CSS + BRAND_CSS + WORDMARK_CSS) + FORMAT_CSS + HOME_CSS + DEADLINES_RETRO_CSS + enlarged_cards("#bldg-root .bl-enl")
     return ("@media screen{\n" + _slim(scoped(body, "html.alto-retro")) + "\n}\n"     # (printing: the engine's black on white)
             "@media print{#sk-frame,#sk-mark{display:none !important;}}\n" + _rb.css_vars())
 

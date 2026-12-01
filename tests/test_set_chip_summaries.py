@@ -39,7 +39,8 @@ def test_unknown_id_or_too_long_writes_nothing_and_empty_clears(tid):
 
 def test_a_page_with_no_summary_prints_exactly_what_main_does():
     plain = PV.print_views(None)
-    assert "@@INKSUM@@" not in plain and "_ALTO_CHIPSUM" not in plain and "ink-sum" not in plain
+    assert "@@INKSUM@@" not in plain and "_ALTO_CHIPSUM" not in plain and chip_summaries.HOOK not in plain and chip_summaries.CSS not in plain
+    # (the compact sheets' own spacing rule names the class, `.ink-comp .ink-sum`, cc3a0e22 2026-11-29: a rule that styles nothing on a page without summaries)
     class B:  # a brief with chips but no summary
         entities = []; axes = []
     assert PV.print_views(B()) == plain

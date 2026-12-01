@@ -29,7 +29,7 @@ DESK = {
     "outline": "have Claude build this outline",
     "lanes": "hold to glide",
     "solar": "stops and starts the orbits",
-    "city": "plans a route between two buildings",
+    "city": "click a building to open its card",
     "building": "lists the cards in order (C)",
     "world": "go to the lit places",
 }
@@ -39,7 +39,7 @@ PHONE = {
     "outline": "build this outline",
     "lanes": "steps to the previous or next event",
     "solar": "Tap a body to fly to it",
-    "city": "plans a route between two buildings",
+    "city": "Tap a building to open its card",
     "building": "Tap a room to open its card",
     "world": "the Tour bar steps from place to place",
 }
