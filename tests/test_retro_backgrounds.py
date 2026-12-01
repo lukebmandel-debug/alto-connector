@@ -280,10 +280,14 @@ def test_the_ground_fills_the_window_exactly_so_the_frame_keeps_20px(browser, si
     pg.wait_for_timeout(500)
     pg.evaluate("(id) => window._altoBg.choose(id)", FIRST)
     pg.wait_for_timeout(400)
-    s = pg.evaluate("""(() => { const s = getComputedStyle(document.getElementById('page-bg'), '::before'),
+    s = pg.evaluate("""(() => { const s = getComputedStyle(document.getElementById('page-bg'), '::after'),
       z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;      // (a desk page is drawn zoomed: html carries the scale)
       return [s.position, s.left, s.top, Math.round(parseFloat(s.width) * z), Math.round(parseFloat(s.height) * z)]; })()""")
-    assert s == ["fixed", "0px", "0px", size[0], size[1]], s
+    assert s == ["fixed", "0px", "0px", size[0], size[1]], s              # the ground (no frame) fills the window, under the top bar too
+    f = pg.evaluate("""(() => { const s = getComputedStyle(document.getElementById('page-bg'), '::before'),
+      z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+      return [s.position, Math.round(parseFloat(s.top) * z), Math.round((parseFloat(s.top) + parseFloat(s.height)) * z)]; })()""")
+    assert f[0] == "fixed" and 30 <= f[1] <= 110 and f[2] == size[1], f   # the frame sits whole below the bar (bar foot - 12 px) and runs to the window's foot
     ctx.close()
 
 

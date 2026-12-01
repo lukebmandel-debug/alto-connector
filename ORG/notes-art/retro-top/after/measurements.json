@@ -1,0 +1,338 @@
+{
+ "h-dark-d1440.png": {
+  "brandmark": [
+   22,
+   4,
+   1390
+  ],
+  "brandword": [
+   1369,
+   11,
+   22
+  ],
+  "nodenavbg": null,
+  "hb": "54px"
+ },
+ "h-light-d1440.png": {
+  "brandmark": [
+   22,
+   4,
+   1390
+  ],
+  "brandword": [
+   1369,
+   11,
+   22
+  ],
+  "nodenavbg": null,
+  "hb": "54px"
+ },
+ "r-dark-d1440.png": {
+  "brandmark": [
+   26,
+   12,
+   1381
+  ],
+  "brandword": [
+   1356,
+   20,
+   26
+  ],
+  "nodenavbg": null,
+  "hb": "54px"
+ },
+ "r-light-d1440.png": {
+  "brandmark": [
+   26,
+   12,
+   1381
+  ],
+  "brandword": [
+   1356,
+   20,
+   26
+  ],
+  "nodenavbg": null,
+  "hb": "54px"
+ },
+ "t-dark-d1440.png": {
+  "brandmark": [
+   19,
+   4,
+   1397
+  ],
+  "brandword": [
+   1159,
+   9,
+   239
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "83px"
+ },
+ "t-light-d1440.png": {
+  "brandmark": [
+   19,
+   4,
+   1397
+  ],
+  "brandword": [
+   1159,
+   9,
+   239
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "83px"
+ },
+ "detail-dark-d1440.png": {
+  "brandmark": [
+   19,
+   3,
+   1397
+  ],
+  "brandword": [
+   1159,
+   9,
+   239
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "113px"
+ },
+ "detail-light-d1440.png": {
+  "brandmark": [
+   19,
+   3,
+   1397
+  ],
+  "brandword": [
+   1159,
+   9,
+   239
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "113px"
+ },
+ "h-dark-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": null,
+  "hb": "calc(108px + 0px)"
+ },
+ "h-light-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": null,
+  "hb": "calc(108px + 0px)"
+ },
+ "r-dark-p390.png": {
+  "brandmark": [
+   16,
+   11,
+   347
+  ],
+  "brandword": [
+   0,
+   0,
+   390
+  ],
+  "nodenavbg": null,
+  "hb": "calc(108px + 0px)"
+ },
+ "r-light-p390.png": {
+  "brandmark": [
+   16,
+   11,
+   347
+  ],
+  "brandword": [
+   0,
+   0,
+   390
+  ],
+  "nodenavbg": null,
+  "hb": "calc(108px + 0px)"
+ },
+ "t-dark-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "calc(108px + 0px)"
+ },
+ "t-light-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "calc(108px + 0px)"
+ },
+ "detail-dark-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": "rgb(0, 0, 0)",
+  "hb": "calc(96px + 0px)"
+ },
+ "detail-light-p390.png": {
+  "brandmark": [
+   12,
+   9,
+   351
+  ],
+  "brandword": [
+   329,
+   15,
+   14
+  ],
+  "nodenavbg": "rgb(0, 0, 0)",
+  "hb": "calc(96px + 0px)"
+ },
+ "h-dark-l844.png": {
+  "brandmark": [
+   21,
+   4,
+   796
+  ],
+  "brandword": [
+   777,
+   10,
+   21
+  ],
+  "nodenavbg": null,
+  "hb": "60px"
+ },
+ "h-light-l844.png": {
+  "brandmark": [
+   21,
+   4,
+   796
+  ],
+  "brandword": [
+   777,
+   10,
+   21
+  ],
+  "nodenavbg": null,
+  "hb": "60px"
+ },
+ "r-dark-l844.png": {
+  "brandmark": [
+   26,
+   12,
+   785
+  ],
+  "brandword": [
+   760,
+   20,
+   26
+  ],
+  "nodenavbg": null,
+  "hb": "60px"
+ },
+ "r-light-l844.png": {
+  "brandmark": [
+   26,
+   12,
+   785
+  ],
+  "brandword": [
+   760,
+   20,
+   26
+  ],
+  "nodenavbg": null,
+  "hb": "60px"
+ },
+ "t-dark-l844.png": {
+  "brandmark": [
+   12,
+   9,
+   805
+  ],
+  "brandword": [
+   783,
+   15,
+   14
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "60px"
+ },
+ "t-light-l844.png": {
+  "brandmark": [
+   12,
+   9,
+   805
+  ],
+  "brandword": [
+   783,
+   15,
+   14
+  ],
+  "nodenavbg": "rgba(0, 0, 0, 0)",
+  "hb": "60px"
+ },
+ "detail-dark-l844.png": {
+  "brandmark": [
+   12,
+   9,
+   805
+  ],
+  "brandword": [
+   783,
+   15,
+   14
+  ],
+  "nodenavbg": "rgb(0, 0, 0)",
+  "hb": "96px"
+ },
+ "detail-light-l844.png": {
+  "brandmark": [
+   12,
+   9,
+   805
+  ],
+  "brandword": [
+   783,
+   15,
+   14
+  ],
+  "nodenavbg": "rgb(0, 0, 0)",
+  "hb": "96px"
+ }
+}
