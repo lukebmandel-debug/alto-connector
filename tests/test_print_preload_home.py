@@ -82,23 +82,24 @@ def _home(wk, base, uid="U1"):
     return ctx, pg
 
 
-def _print_tab(pg, base, key="k1"):
+def _print_tab(pg, base, key="k1", mode="outline"):
     t0 = time.time()
     with pg.expect_popup() as pop:
-        pg.evaluate(f"window.open('{base}/pv/{key}/#altoprint=outline', '_blank')")
+        pg.evaluate(f"window.open('{base}/pv/{key}/#altoprint={mode}', '_blank')")
     tab = pop.value
     tab.wait_for_function("window.__shown", timeout=20000)
     return tab, time.time() - t0
 
 
-def test_the_preloaded_page_is_reused_and_nothing_is_fetched_twice(wk, site):
+@pytest.mark.parametrize("mode", ["outline", "ink", "pic"])
+def test_the_preloaded_page_is_reused_and_nothing_is_fetched_twice(wk, site, mode):
     base, hits, delay = site
     ctx, pg = _home(wk, base)
     pg.evaluate("altoPrintPre.start('k1')")
     pg.wait_for_timeout(1500)                                   # the fetch has finished: the print box was open a while
     assert len(hits) == 1
     pg.evaluate("altoPrintPre.keep()")
-    _, took = _print_tab(pg, base)
+    _, took = _print_tab(pg, base, mode=mode)
     assert len(hits) == 1, hits                                  # the print tab did not fetch
     assert took < 0.55, took                                     # and did not wait the 600 ms the fetch takes
     ctx.close()

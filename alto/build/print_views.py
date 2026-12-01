@@ -6,7 +6,7 @@ two ways in share one piece of code:
 
   * the notes panel's share dialog (its PRINT list), and
   * the homepage's Print... dialog, which opens the timeline with
-    `#altoprint=outline|full|ink` and lets the page print itself.
+    `#altoprint=outline|full|ink|pic` and lets the page print itself.
 
 `ink` is the timeline PICTURE (cards and lines) on white paper with no colour,
 no glass, no shadows, always on LANDSCAPE sheets with narrow margins. Two ways
@@ -111,6 +111,8 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d2{border-left-width:2px !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:2px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
+  .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
+  html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .ink-tile .ink-head{position:absolute;left:0;right:0;top:0;height:11px;font:italic 7.5px/11px Georgia,serif;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media print{
     #alto-print-msg{display:none !important;}
@@ -118,13 +120,15 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-full .print-ol-doc,html.printing.print-full .print-tl-doc{break-after:page;page-break-after:always;}
     html.printing.print-timeline.print-all #print-all{display:block !important;}
     /* the picture */
-    html.printing.print-ink #canvas,html.printing.print-ink #detail-page,
-    html.printing.print-ink #print-all,html.printing.print-ink #print-timeline-host{display:none !important;}
-    html.printing.print-ink #alto-ink-host{display:block !important;}
-    html.printing.print-ink,html.printing.print-ink body{min-height:0 !important;height:auto !important;}   /* 100vh body = a blank last sheet */
-    html.printing.print-ink .ink-tile{position:relative;overflow:hidden;contain:size layout paint;break-after:page;page-break-after:always;margin:24px 0 0 24px;}
-    html.printing.print-ink .ink-tile:last-child{break-after:auto;page-break-after:auto;}
-    html.printing.print-ink .ink-tile .ink-in{position:absolute;transform-origin:0 0;}
+    html:is(.printing.print-ink,.print-pic) #canvas,html:is(.printing.print-ink,.print-pic) #detail-page,
+    html:is(.printing.print-ink,.print-pic) #print-all,html:is(.printing.print-ink,.print-pic) #print-timeline-host{display:none !important;}
+    html:is(.printing.print-ink,.print-pic) #alto-ink-host{display:block !important;}
+    html.print-pic #alto-ink-host :is(#bldg-root,#wpal-root){display:block !important;}
+    html.print-pic #alto-ink-host :is(#bldg-root .bl-ui,#wpal-root .wp-bar){display:none !important;}   /* its controls are not the picture */   /* a blueprint or an atlas is hidden on paper; its picture is the page */
+    html:is(.printing.print-ink,.print-pic),html:is(.printing.print-ink,.print-pic) body{min-height:0 !important;height:auto !important;}   /* 100vh body = a blank last sheet */
+    html:is(.printing.print-ink,.print-pic) .ink-tile{position:relative;overflow:hidden;contain:size layout paint;break-after:page;page-break-after:always;margin:24px 0 0 24px;}
+    html:is(.printing.print-ink,.print-pic) .ink-tile:last-child{break-after:auto;page-break-after:auto;}
+    html:is(.printing.print-ink,.print-pic) .ink-tile .ink-in{position:absolute;transform-origin:0 0;}
     html.printing.print-ink #alto-ink-host *{color:#000 !important;background:none !important;background-image:none !important;
       box-shadow:none !important;text-shadow:none !important;filter:none !important;
       -webkit-backdrop-filter:none !important;backdrop-filter:none !important;mix-blend-mode:normal !important;
@@ -144,14 +148,14 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-ink #alto-ink-host .ink-world .phase-label{background:#fff !important;border:1px solid #333 !important;border-radius:8px;}
     /* the page's fit-to-window zoom is for the screen: on paper a CSS px is a CSS px. The page also sizes <body> as 100vw / zoom,
        which on a sheet is wider than the sheet, and the browser then shrinks the whole print to fit that width */
-    html.printing.print-ink{zoom:1 !important;--alto-zoom:1 !important;}
-    html.printing.print-ink.print-ink:not(.mobile) body{width:auto !important;height:auto !important;min-height:0 !important;}
+    html:is(.printing.print-ink,.print-pic){zoom:1 !important;--alto-zoom:1 !important;}
+    html:is(.printing.print-ink,.print-pic):not(.mobile) body{width:auto !important;height:auto !important;min-height:0 !important;}
     html.printing.print-ink #alto-ink-host .ink-card .node-desc,html.printing.print-ink #alto-ink-host .ink-card .node-tag,
     html.printing.print-ink #alto-ink-host .ink-card .node-order,html.printing.print-ink #alto-ink-host .ink-see,
     html.printing.print-ink #alto-ink-host .ink-crumb{color:#333 !important;-webkit-text-fill-color:#333 !important;}
     html.printing.print-ink #alto-ink-host .ink-card .node-title{color:#000 !important;-webkit-text-fill-color:#000 !important;}
     /* nothing but the sheets is laid out: a lighter preview for the browser to build, and nothing wider than the sheets to be scaled to */
-    html.printing.print-ink body > *:not(#alto-ink-host){display:none !important;}
+    html:is(.printing.print-ink,.print-pic) body > *:not(#alto-ink-host){display:none !important;}
     html.printing.print-ink #alto-ink-host svg.ink-lines{display:block !important;}
     html.printing.print-ink #alto-ink-host svg.ink-lines line{stroke:#555 !important;fill:none !important;}
   }
@@ -166,7 +170,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // the document's width is the paper's, so a sheet that runs to the edge of the document runs to the edge of the paper: the
   // document is the sheet plus a quarter inch on each side (the host's width, below). On Letter, which is narrower and taller,
   // the browser scales the same sheets down by 5% to fit the width, and they then stand clear of its height too.
-  var LAND = {w:1066, h:745, name:'landscape'};
+  var LAND = {w:1066, h:745, name:'landscape'}, PORT = {w:745, h:1066, name:'portrait'};
   var MIN_ONE = 0.5, MIN_READ = 0.42;                                                      // below these a sheet is too small to read
 
   function pageStyle(orient){
@@ -308,16 +312,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     return 'Timeline';
   }
   // what each option puts on the paper (the homepage's dialog has its own copy of these words: home_template.html printChoices)
-  var INKNAME = {Outline:'columns', Horizontal:'columns', Timeline:'timeline', system:'chart', map:'timeline', blueprint:'timeline'};   // a palace's ink-saver prints its cards on the timeline, not the map (checked 2026-11-30), so it is named for what it prints
+  // Every format has the same two: Ink-saver (compact columns) and Picture (the page's own view, enlarged).
   function listLabel(){
     var k = window._altoStudySheetKind || '';                       // study_sheet.py: what page 1 is, when the format has one
     return k === 'system' ? 'Unit map + card list' : k ? 'Route + card list' : 'Card list';
   }
   function sheetsSelect(){
     var ink = document.querySelector('#share-dialog .print-opt[data-print="ink"]'); if(!ink) return;
-    var want = 'Ink-saver ' + (INKNAME[fmtName()] || 'timeline');
-    ink.setAttribute('data-pk', INKNAME[fmtName()] === 'columns' ? 'cols' : 'pic');   // which sketch its picture is (print_sketches.py)
-    if(ink.textContent !== want) ink.textContent = want;
+    if(ink.textContent !== 'Ink-saver') ink.textContent = 'Ink-saver';
     var ll = listLabel(), wl = {timeline: ll, full: ll + ' + detail pages'};
     Object.keys(wl).forEach(function(m){
       var bt = document.querySelector('#share-dialog .print-opt[data-print="' + m + '"]');
@@ -334,9 +336,18 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }
     sel.value = String(v);
     if(sel.value !== String(v)) sel.value = '0';
+    var pic = document.querySelector('#share-dialog .print-opt[data-print="pic"]');
+    if(pic && !document.getElementById('pic-sheets')){
+      var pl = document.createElement('label'); pl.className = 'print-sheets';
+      pl.innerHTML = 'Picture: sheets <select id="pic-sheets"><option value="1">1 (the whole picture)</option><option value="2">2</option><option value="4">4</option></select>';
+      pic.parentNode.insertBefore(pl, pic.nextSibling);
+      pl.querySelector('select').value = String(picSheets());
+    }
   }
   document.addEventListener('change', function(e){
-    var t = e.target; if(!t || t.id !== 'ink-sheets') return;
+    var t = e.target;
+    if(t && t.id === 'pic-sheets'){ window._altoPicSheets = +t.value || 1; try{ localStorage.setItem('alto-pic-sheets', String(window._altoPicSheets)); }catch(err){} return; }
+    if(!t || t.id !== 'ink-sheets') return;
     window._altoInkSheets = +t.value || 0;
     try{ localStorage.setItem('alto-ink-sheets', String(window._altoInkSheets)); }catch(err){}
   }, true);
@@ -371,17 +382,29 @@ PRINT_JS = r"""<script id="alto-print-views-js">
      outline"): each unit a heading card, its events under it in page order, every card nested in an event under that event (lanes.py nestOf) */
   function lanesTree(){
     var L = window._ALTO_LANES;
-    if(!L || !L.ev || typeof NODES === 'undefined' || !NODES.length) return null;
-    var ev = L.ev, has = {}, par = {}, kids = {}, act = {}, units = [];
+    if(typeof NODES === 'undefined' || !NODES.length) return null;
+    var ev = (L && L.ev) || null, has = {}, par = {}, kids = {}, act = {}, units = [], order = NODES.slice();
     NODES.forEach(function(n){ has[n.id] = 1; });
-    NODES.forEach(function(n){ var e = ev[n.id] || {}, pp = e.p, q = pp && ev[pp];
+    if(ev) NODES.forEach(function(n){ var e = ev[n.id] || {}, pp = e.p, q = pp && ev[pp];
       if(pp && pp !== n.id && has[pp] && q && (q.l || 'main') === (e.l || 'main')){ par[n.id] = pp; (kids[pp] = kids[pp] || []).push(n.id); } });
+    else {
+      // every other format (a timeline, a system, a palace, a world or a building): the cards in the order the page numbers them, each under
+      // the card it is nested in when the page says so, under its unit
+      var key = function(n){ var o = (typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[n.id]) || ''; return String(o).split(/[^0-9]+/).filter(Boolean).map(Number); };
+      var idx0 = {}; NODES.forEach(function(n, i){ idx0[n.id] = i; });
+      order.sort(function(a, b){ var x = key(a), y = key(b);
+        for(var i = 0; i < Math.max(x.length, y.length); i++){ if((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); }
+        return idx0[a.id] - idx0[b.id]; });
+      NODES.forEach(function(n){ var pp = n.parent || n.nest; if(pp && pp !== n.id && has[pp] && typeof pp === 'string'){ par[n.id] = pp; (kids[pp] = kids[pp] || []).push(n.id); } });
+      var pos = {}; order.forEach(function(n, i){ pos[n.id] = i; });
+      Object.keys(kids).forEach(function(k){ kids[k].sort(function(a, b){ return pos[a] - pos[b]; }); });
+    }
     var seqs = typeof ACT_SEQS !== 'undefined' ? ACT_SEQS : [], meta = typeof PHASE_META !== 'undefined' ? PHASE_META : [];
     seqs.forEach(function(ids, a){ (ids || []).forEach(function(i){ if(act[i] == null) act[i] = a; }); });
     var named = seqs.length > 1 || (meta[0] && meta[0].label);
     if(named) seqs.forEach(function(ids, a){ var pm = meta[a]; if(!pm) return;
       units.push({a:a, n:(window._altoU ? window._altoU(a + 1, 'roman') : String(a + 1)), t:(pm.label.split(' \u2014 ')[1] || pm.label)}); });
-    return {par:par, kids:kids, act:act, units:units};
+    return {par:par, kids:kids, act:act, units:units, order:order};
   }
   // A horizontal timeline's compact card (see flowStage): "1.4 Title  COURT" on one line, the chips as one running line of names
   // (dotted underline; a rule's solid), a depth class for the left edge's weight.
@@ -409,7 +432,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }
   }
   function flowStage(){
-    var O = window._ALTO_OUTLINE, LT = (!O || !O.kids) ? lanesTree() : null;
+    var O = window._ALTO_OUTLINE, LT = (!O || !O.kids) ? lanesTree() : null;   // every format but an outline is set the compact way
     if((!O || !O.kids) && !LT) return false;
     if(typeof NODES === 'undefined' || !NODES.length) return false;
     var par = LT ? LT.par : (O.parent || {}), kids = LT ? LT.kids : (O.kids || {}), num = LT ? {} : (O.num || {}), byId = {}, items = [], seen = {};
@@ -428,11 +451,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     if(LT && LT.units.length){
       LT.units.forEach(function(u){
         var hid = '\u0001u' + u.a; items.push({id:hid, d:0, p:'', unit:u, title:u.n + '  ' + u.t}); seen[hid] = 1;
-        NODES.forEach(function(n){ if(!par[n.id] && LT.act[n.id] === u.a) walk(n.id, 1, hid); });
+        LT.order.forEach(function(n){ if(!par[n.id] && LT.act[n.id] === u.a) walk(n.id, 1, hid); });
       });
-      NODES.forEach(function(n){ if(!par[n.id]) walk(n.id, 1); });
+      LT.order.forEach(function(n){ if(!par[n.id]) walk(n.id, 1); });
     }
-    else NODES.forEach(function(n){ if(!par[n.id]) walk(n.id, 0); });
+    else (LT ? LT.order : NODES).forEach(function(n){ if(!par[n.id]) walk(n.id, 0); });
     if(items.filter(function(it){ return !it.unit; }).length !== NODES.length) return false;
     var idx = {}; items.forEach(function(it, i){ idx[it.id] = i; });
 
@@ -628,6 +651,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   window._altoInkUnstage = function(){
     var h = document.getElementById('alto-ink-host'); if(h) h.remove();
     var ms = document.getElementById('alto-ink-measure'); if(ms) ms.remove();
+    var pm = document.getElementById('alto-pic-measure'); if(pm) pm.remove();
     var p = document.getElementById('alto-ink-page'); if(p) p.remove();
     if(inkPrev){
       var pv = inkPrev; inkPrev = null;
@@ -747,6 +771,138 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     window._altoInkLast = plan;
     return true;
   };
+  // ── The Picture (Luke 2026-11-30: "the actual main page picture blown up"; the Board: the WHOLE main view, the background and colours, on ONE sheet
+  // in the orientation that suits it, trimmed to its content; more sheets only when the text would fall under 6pt; cut only in a gap, never through a
+  // card, label or building, with the seam repeated and "Sheet n of N" on each). A copy of the live view, not a redraw.
+  var PIC_MARK = 14, PIC_PAD = 28;
+  // Pure: the fit. W, H: the content; bx, by: [start, end] of every solid item along each axis; N: how many sheets it may use (1 = the whole
+  // picture on one sheet, however small the writing comes out; 2 or 4 = blown up larger and cut at gaps between cards, a card on one sheet only).
+  window._altoPicPlan = function(W, H, bx, by, N){
+    N = Math.max(1, N | 0); var best = null;
+    var sliced = function(cs, sp){ return cs.slice(1).some(function(q){ return sp.some(function(b){ return b[0] < q[0] - 0.5 && q[0] + 0.5 < b[1]; }); }); };
+    [LAND, PORT].forEach(function(o){
+      var s1 = Math.min(o.w / W, o.h / H), r = {o:o, s:s1, colCuts:[[0, W]], rows:[[0, H]]};
+      if(N > 1){
+        var ok = null;
+        for(var s = s1; s <= s1 * (N + 1); s *= 1.02){
+          var c = cuts(W, o.w / s, bx, []), rw = cuts(H, (o.h - PIC_MARK) / s, by, []);
+          if(c.length * rw.length > N) break;
+          if(!sliced(c, bx) && !sliced(rw, by)) ok = {o:o, s:s, colCuts:c, rows:rw};
+        }
+        if(ok) r = ok;
+        else { r.colCuts = cuts(W, o.w / s1, bx, []); r.rows = cuts(H, (o.h - PIC_MARK) / s1, by, []); }
+      }
+      r.n = r.colCuts.length * r.rows.length;
+      if(!best || r.s > best.s + 1e-9) best = r;
+    });
+    var o = best.o;
+    return {orient:o.name, w:o.w, h:o.h, s:best.s, cols:best.colCuts.length, colCuts:best.colCuts, rows:best.rows, sheets:best.n,
+            fill:Math.max(W * best.s / o.w, H * best.s / o.h)};
+  };
+  function picSheets(){
+    var v = window._altoPicSheets;
+    if(v == null){ try{ v = +localStorage.getItem('alto-pic-sheets'); }catch(e){ v = 1; } }
+    v = Math.round(+v || 1); return v >= 4 ? 4 : v >= 2 ? 2 : 1;
+  }
+  window._altoPicStage = function(){
+    window._altoInkUnstage();
+    var world = document.getElementById('world');
+    if(!world) return false;
+    if(window._currentDetailId && typeof window.showTimeline === 'function'){
+      inkPrev = [window._currentDetailType, window._currentDetailId];
+      try{ nav(function(){ window.showTimeline(); }); }catch(e){}
+    }
+    ['bldg-root', 'wpal-root'].some(function(id){ var e = document.getElementById(id); if(e && e.offsetWidth > 0 && e.offsetHeight > 0){ world = e; return true; } });   // a blueprint or an atlas is the view when it is up
+    var mapView = document.documentElement.classList.contains('alto-palace') || world.id === 'bldg-root' || world.id === 'wpal-root', solidPad = PIC_PAD;
+    var WW = world.offsetWidth, WH = world.offsetHeight;
+    var proto = world.cloneNode(true);
+    proto.querySelectorAll('[class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
+    proto.classList.add('ink-world');
+    proto.style.cssText += ';position:relative;overflow:visible;width:' + WW + 'px;height:' + WH + 'px;transform:none;margin:0;';
+    // a label that sticks to the edge of the screen sits where it belongs on the whole picture, not where this screen has it stuck
+    (function(){ var lv = world.querySelectorAll('*'), pv = proto.querySelectorAll('*');
+      for(var i = 0; i < lv.length && i < pv.length; i++){ if(getComputedStyle(lv[i]).position === 'sticky'){ var st = pv[i].style; st.setProperty('position', 'relative', 'important'); st.setProperty('left', 'auto', 'important'); st.setProperty('top', 'auto', 'important'); st.setProperty('right', 'auto', 'important'); st.setProperty('bottom', 'auto', 'important'); } } })();
+    // Where everything lies is measured on a copy of the picture itself, held still off to the side (what is on the sheet is what is measured:
+    // a live scene that is moving, or laid out another way on paper, would put the cuts through cards)
+    var mbox = document.createElement('div'); mbox.id = 'alto-pic-measure'; mbox.style.cssText = 'position:absolute;left:-30000px;top:0;pointer-events:none;';
+    var hz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;           // the page's fit-to-window zoom is for the screen; on paper it is 1
+    if(hz !== 1) mbox.style.zoom = String(1 / hz);
+    var mroot = proto.cloneNode(true); mbox.appendChild(mroot); document.body.appendChild(mbox);
+    var wr = mroot.getBoundingClientRect(), k = (WW ? wr.width / WW : 1) || 1;
+    var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9, solid = [], minFont = 1e9;
+    mroot.querySelectorAll('*').forEach(function(el){
+      if(el.closest('defs, mask, clipPath, marker, [class*="aed-"], [class*="alto-edit"]')) return;
+      var tag = el.tagName.toLowerCase(); if(tag === 'svg' || tag === 'style' || tag === 'script') return;
+      var cs = getComputedStyle(el);
+      if(cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return;
+      var r = el.getBoundingClientRect(); if(!(r.width > 0 && r.height > 0)) return;
+      var b = {x:(r.left - wr.left) / k, y:(r.top - wr.top) / k, w:r.width / k, h:r.height / k};
+      if(b.w >= 0.9 * WW && b.h >= 0.9 * WH) return;                                   // a full-bleed backdrop is not content
+      var own = false; for(var c = el.firstChild; c; c = c.nextSibling) if(c.nodeType === 3 && /\S{2}/.test(c.nodeValue)){ own = true; break; }
+      if(own && !el.classList.contains('node')){                                       // words: their own extent, not that of the strip or card under them
+        var tr = null; for(var c2 = el.firstChild; c2; c2 = c2.nextSibling) if(c2.nodeType === 3 && /\S/.test(c2.nodeValue)){
+          var rg = document.createRange(); rg.selectNodeContents(c2); var q = rg.getBoundingClientRect();
+          if(q.width > 0){ tr = tr ? {l:Math.min(tr.l, q.left), t:Math.min(tr.t, q.top), r:Math.max(tr.r, q.right), b:Math.max(tr.b, q.bottom)} : {l:q.left, t:q.top, r:q.right, b:q.bottom}; } }
+        var pd = el instanceof SVGElement ? 24 : 6;                                    // a map's labels are placed by the map's own script: more room round them
+        if(tr) b = {x:(tr.l - wr.left) / k - pd, y:(tr.t - wr.top) / k - pd, w:(tr.r - tr.l) / k + 2 * pd, h:(tr.b - tr.t) / k + 2 * pd};
+      }
+      if(own){ var fs = parseFloat(cs.fontSize); if(fs >= 6) minFont = Math.min(minFont, fs); }
+      var svgEl = el instanceof SVGElement, inCard = !!el.closest('.node');
+      var isSolid = el.classList.contains('node') || own ||           // (a phase label's strip is not an item: its words are)
+                    (svgEl && /^(path|rect|circle|ellipse|polygon|polyline|use|text|image)$/.test(tag) && cs.fill !== 'none' && b.w >= 10 && b.h >= 10 && b.w < 0.4 * WW && b.h < 0.4 * WH);   // a building, a marker, a label: not a group
+      if(!isSolid) return;                                                               // the box is the content's: cards, words, buildings (a map's empty grid is not)
+      X0 = Math.min(X0, b.x); Y0 = Math.min(Y0, b.y); X1 = Math.max(X1, b.x + b.w); Y1 = Math.max(Y1, b.y + b.h);
+      if(isSolid){ b.c = tag + '.' + String(el.getAttribute('class') || '').slice(0, 30); solid.push(b); }
+    });
+    mbox.remove();
+    if(X1 <= X0 || Y1 <= Y0) return false;
+    if(mapView){ X0 = 0; Y0 = 0; X1 = WW; Y1 = WH; solidPad = 0; }                      // a map is the whole map as the page shows it, streets and districts and all
+    X0 = Math.floor(X0 - solidPad); Y0 = Math.floor(Y0 - solidPad); X1 = Math.ceil(X1 + solidPad); Y1 = Math.ceil(Y1 + solidPad);
+    var W = X1 - X0, H = Y1 - Y0;
+    var bx = solid.map(function(b){ return [b.x - X0, b.x - X0 + b.w]; }), by = solid.map(function(b){ return [b.y - Y0, b.y - Y0 + b.h]; });
+    var plan = window._altoPicPlan(W, H, bx, by, picSheets());
+    // the page's own background behind it (the wallpaper, or the paper colour)
+    var bgEl = document.getElementById('page-bg'), bgc = bgEl && getComputedStyle(bgEl), bgCss = '';
+    if(bgc && bgc.display !== 'none' && (bgc.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$/.test(bgc.backgroundColor)))
+      bgCss = 'background-color:' + bgc.backgroundColor + ';background-image:' + bgc.backgroundImage + ';background-size:cover;background-position:center;';
+    else { var pc = '#fff'; [document.getElementById('canvas'), document.body, document.documentElement].some(function(e){ var c = e && getComputedStyle(e).backgroundColor; if(c && !/rgba\(.*,\s*0\)$|transparent/.test(c)){ pc = c; return true; } }); bgCss = 'background:' + pc + ';'; }
+    var host = document.createElement('div'); host.id = 'alto-ink-host'; host.className = 'pic-flow';
+    var single = plan.sheets === 1, N = plan.sheets, n = 0, capW = plan.w / plan.s, capH = (plan.h - (single ? 0 : PIC_MARK)) / plan.s;
+    var rowSpans = by, colSpans = bx;
+    plan.rows.forEach(function(row, ri){
+      var r0 = row[0];
+      plan.colCuts.forEach(function(col, ci){
+        var c0 = col[0];
+        var tw = single ? plan.w : Math.min(plan.w, Math.ceil((col[1] - c0) * plan.s) + 1), th = single ? plan.h : Math.min(plan.h, Math.ceil((row[1] - r0) * plan.s) + 1 + PIC_MARK);
+        var tile = document.createElement('div'); tile.className = 'ink-tile';
+        tile.style.cssText = 'width:' + tw + 'px;height:' + th + 'px;' + bgCss;
+        var inner = document.createElement('div'); inner.className = 'ink-in';
+        var offX = single ? (plan.w - W * plan.s) / 2 : 0, offY = single ? (plan.h - H * plan.s) / 2 : 0;
+        inner.style.cssText = 'left:' + offX + 'px;top:' + offY + 'px;width:' + WW + 'px;height:' + WH + 'px;' +
+          'transform:scale(' + plan.s + ') translate(' + (-(X0 + c0)) + 'px,' + (-(Y0 + r0)) + 'px);';
+        var cl = proto.cloneNode(true), map = {};
+        cl.querySelectorAll('svg [id]').forEach(function(e){ map[e.id] = e.id + '-pic' + n; e.id = map[e.id]; });
+        if(Object.keys(map).length) cl.querySelectorAll('svg, svg *').forEach(function(e){
+          Array.prototype.slice.call(e.attributes).forEach(function(a){
+            if(a.value.indexOf('url(#') < 0) return;
+            e.setAttribute(a.name, a.value.replace(/url\(#([^)]+)\)/g, function(m, id){ return map[id] ? 'url(#' + map[id] + ')' : m; }));
+          });
+        });
+        var clip = document.createElement('div'); clip.className = 'ink-clip';                // the picture stops above the sheet mark
+        clip.style.cssText = 'position:absolute;left:0;top:0;width:' + tw + 'px;height:' + (single ? th : th - PIC_MARK) + 'px;overflow:hidden;';
+        inner.appendChild(cl); clip.appendChild(inner); tile.appendChild(clip);
+        if(!single){ var mk = document.createElement('div'); mk.className = 'ink-mark'; mk.textContent = 'Sheet ' + (n + 1) + ' of ' + N;
+          mk.style.cssText = 'position:absolute;right:6px;bottom:1px;font:9px/' + PIC_MARK + 'px -apple-system,sans-serif;color:#555;'; tile.appendChild(mk); }
+        n++; host.appendChild(tile);
+      });
+    });
+    host.style.width = (plan.w + 48) + 'px';
+    document.body.appendChild(host);
+    pageStyle(plan.orient);
+    window._altoInkLast = {pic:true, orient:plan.orient, w:plan.w, h:plan.h, s:plan.s, cols:plan.cols, rows:plan.rows, sheets:plan.sheets, fill:plan.fill, minFont:minFont, solid:solid,
+                           bbox:{x:X0, y:Y0, w:W, h:H}};
+    return true;
+  };
 
   // The message that says the print is being prepared, and how far along it is. Opening a page, laying out the cards and the browser
   // building its preview can take seconds each, and the page can be stopped for most of the last: nothing on screen looks like a
@@ -784,7 +940,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   }
   // Safari cannot be told which way to print (it ignores the page's @page size and shows its dialog in portrait), and a page cannot
   // tell which way the person chose: so, for the picture, say it while they wait.
-  var INK_HINT = CHROMIUM ? '' : 'Safari cannot choose the orientation for you: pick Landscape in the print window. ' +
+  var INK_HINT = CHROMIUM ? '' : 'Safari cannot choose the orientation for you: pick Landscape (the Picture may ask for Portrait) in the print window. ' +
     'Presets ▸ Save Current Settings as Preset… there makes it one click next time.';
 
   // Everything that prints goes through altoPrint: show the message first, give the browser a frame to paint it, then stage and print.
@@ -792,8 +948,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var orig = window.altoPrint;
     if(typeof orig !== 'function' || orig._altoPrep) return;
     var wrapped = function(mode){
-      var self = this, args = arguments, ink = mode === 'ink';
-      prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : 'Laying out the pages…', ink ? INK_HINT : '');
+      var self = this, args = arguments, ink = mode === 'ink', pic = mode === 'pic';
+      prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : pic ? 'Fitting the picture to the sheet…' : 'Laying out the pages…', ink || pic ? INK_HINT : '');
       var run = function(){
         try{ orig.apply(self, args); }
         catch(e){ prep.fail(e); return; }
@@ -812,17 +968,19 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   function hashNow(){
     try{ return (window.__altoQuery && window.__altoQuery.hash) || location['hash'] || ''; }catch(e){ return ''; }
   }
-  var m = /[#&]altoprint=(outline|full|all|ink)\b/.exec(hashNow());
+  var m = /[#&]altoprint=(outline|full|all|ink|pic)\b/.exec(hashNow());
   if(!m) return;
+  var mp = /[#&]picsheets=(\d+)/.exec(hashNow());
+  if(mp) window._altoPicSheets = +mp[1];                           // how many sheets the Picture may be blown up over (1 = one sheet)
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
-  var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink'}[m[1]];
+  var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink', pic:'pic'}[m[1]];
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}   // a reload must not print again
   window.addEventListener('afterprint', function(){
     if(window.opener){ setTimeout(function(){ try{ window.close(); }catch(e){} }, 250); }     // the tab the homepage opened for this
   });
   var tries = 0, lastSig = '';
-  prep.show(0.35, 'Opening…', MODE === 'ink' ? INK_HINT : '');
+  prep.show(0.35, 'Opening…', MODE === 'ink' || MODE === 'pic' ? INK_HINT : '');
   (function wait(){
     var w = document.getElementById('world');
     var ready = document.readyState === 'complete' && typeof window.altoPrint === 'function' && w &&

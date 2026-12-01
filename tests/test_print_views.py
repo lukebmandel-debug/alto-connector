@@ -49,7 +49,7 @@ def test_every_page_carries_the_print_views_and_the_dialog_button():
     html, _ = _build()
     assert 'id="alto-print-views-js"' in html
     assert "window._altoInkStage = function" in html
-    assert 'data-print="ink">Ink-saver timeline</button>' in html
+    assert 'data-print="ink">Ink-saver</button>' in html and 'data-print="pic">Picture</button>' in html
     assert 'data-print="full">Card list + detail pages</button>' in html and 'data-print="all">Detail pages only</button>' in html
     assert 'share-dlg-label">PRINT</div>' in html
     assert "if(mode === 'full'){" in html
@@ -71,7 +71,7 @@ def test_the_homepage_offers_print_with_three_named_choices():
     h = HOME.read_text(encoding="utf-8")
     assert "function altoPrintMenu(pg)" in h
     assert "['outline', list," in h and "['full', list + ' + detail pages'," in h
-    assert "['all', 'Detail pages only'," in h and "['ink', printInkLabel(f)," in h
+    assert "['all', 'Detail pages only'," in h and "['ink', 'Ink-saver'," in h and "['pic', 'Picture'," in h
     assert "privateHref(pg) + '#altoprint=' + mode" in h
     assert """<button data-a="print">Print…</button>""" in h          # in the share dialog
     assert "btn('Print…', ''" in h                                    # and in the ⋯ menu
