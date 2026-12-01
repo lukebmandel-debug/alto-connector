@@ -311,6 +311,7 @@ FORMAT_CSS = r"""
      box-shadow:var(--ho-glow);}
    X:not(.mobile):not(.pmin):not(.phone-whole):not(.pal-elev-on) #detail-page .detail-section > h3:not(#_):not(#__){letter-spacing:.3em;color:var(--ho-ac2) !important;margin:0 0 14px;}
    X:not(.mobile):not(.pmin):not(.phone-whole):not(.pal-elev-on) #detail-page .detail-section p:not(#_):not(#__){font-size:19px;line-height:1.7;}
+   X:not(.mobile):not(.pmin):not(.phone-whole):not(.pal-elev-on) #detail-page .detail-section > :is(ul,ol):not(#_):not(#__){font-size:19px;line-height:1.6;}
    X:not(.mobile):not(.pmin):not(.phone-whole):not(.pal-elev-on) #detail-page .detail-section .alto-lead-num:not(#_):not(#__){opacity:1;color:var(--ho-mu);}
    /* an outline page's rows: a hairline between them */
    X:not(.mobile):not(.pmin):not(.phone-whole):not(.pal-elev-on) #detail-page .detail-section .ol-row:not(#_):not(#__){border-top:1px solid rgba(var(--ho-rgb),.28);padding:12px 0 10px;}
