@@ -40,3 +40,6 @@ DISTRIBUTION.md
 tests/security/node_modules/
 tests/security/build/
 tests/security/*-debug.log
+
+# internal notes and screenshots (never in the public repo)
+ORG/

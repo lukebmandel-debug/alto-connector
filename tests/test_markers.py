@@ -21,9 +21,9 @@ def test_the_blueprint_carries_the_shared_markers_module():
     assert "alto-mk-glide" not in pba.BUILDING_ASSET and "AltoMarkers.glide(S.mk, step)" in pba.BUILDING_JS   # the glide is driven per frame, never a CSS transition (WebKit ran it on into the next zoom)
     js = pba.BUILDING_JS
     assert "function placePills" not in js                               # the per-frame collision pass is gone
-    vb = js[js.index("function applyVB(){"):js.index("// ── panel ──")]
+    vb = js[js.index("function applyVB("):js.index("// ── panel ──")]     # (applyVB(live), f0c734a0 2026-11-26: the All-floors smooth pan/zoom)
     assert "S.mkSet.poke(); movePills();" in vb                          # a zoom frame only moves the chips; layout waits for the settle
-    assert "AltoMarkers.settle(function(){ layoutPills(true); }" in js
+    assert "AltoMarkers.settle(function(){ var all=S.level==='all'; commitVB(all);" in js and "layoutPills(true); }); }); },170)" in js   # (commits the plan, then lays out two frames later: f0c734a0 2026-11-26, All floors)
     assert "AltoMarkers.band(S.near" in js                               # the title threshold is a band
     assert "'gesturechange'" in js                                       # Safari's trackpad pinch zooms the blueprint
 

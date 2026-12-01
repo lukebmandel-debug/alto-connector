@@ -59,7 +59,7 @@ def test_an_unlabelled_page_is_byte_identical_to_main_and_the_star_sorts_first()
     assert tags_of("O", ["\u2605"]) == ["\u2605", "O"]
     d = _brief("outline", labelled=False)
     h = _html(d)
-    assert "alto-lbl" not in h and "_altoChipLbl" not in h and "aed-lblbtn" not in h
+    assert 'class="alto-lbl"' not in h and "_altoChipLbl" not in h and "aed-lblbtn" not in h   # (print_views.py reads `.alto-lbl` to ink a badge when one exists, 2e2103c3 2026-11-28; an unlabelled page has no badge, no hook and no edit button)
     legend_only = _brief("outline", labelled=False)
     legend_only["brief"]["chip_legend"] = copy.deepcopy(LEGEND)
     assert "aed-lblbtn" in _html(legend_only), "a page with a legend lets edit mode add the first label"
