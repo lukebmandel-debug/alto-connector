@@ -50,6 +50,8 @@ BRAND_CSS = r"""  /* Alto's own marks in Retro: the glyph and the wordmark in th
   X svg:is(.brand-mark,.brand-word) [fill^="url"],X svg:is(.brand-mark,.brand-word) .alto-word{fill:#d9ae55 !important;}
   X svg:is(.brand-mark,.brand-word) [stroke^="url"],X svg.brand-mark .alto-head{stroke:#d9ae55 !important;}
   X svg:is(.brand-mark,.brand-word){filter:drop-shadow(0 0 6px rgba(217,174,85,.35));}
+  /* a Retro ground behind the bar (alto-bg-h; Luke 2026-11-30): the frame's rule and corner fan pass under the clef and the wordmark, so each keeps a black halo (no gold line through a glyph) */
+  X.alto-bg-h svg:is(.brand-mark,.brand-word):not(#_){filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 4px #000) drop-shadow(0 0 7px #000) drop-shadow(0 0 6px rgba(217,174,85,.25));}
 """
 WORDMARK_CSS = r"""  X #sk-mark{display:block;position:fixed;left:50%;transform:translateX(-50%);bottom:78px;z-index:300;pointer-events:none;color:#efe6cf;font-size:20px;font-weight:300;letter-spacing:.62em;opacity:.95;white-space:nowrap;}
   X #sk-mark::before,X #sk-mark::after{content:'';display:inline-block;width:64px;height:1.5px;margin:0 22px 6px;background:#d9ae55;vertical-align:middle;}
@@ -83,6 +85,7 @@ opacity as toggles"; was a solid gold plate with cut feet, 2026-11-05 "1, B"), t
     background:#000 !important;box-shadow:0 0 0 3px #000 !important;text-shadow:none;}   /* the chip groups' names on a black pad: readable over whatever passes under them */
   X :is(#title-bar,#nav,#node-nav-bar):not(#_){background:transparent !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;border-color:transparent !important;}
   X.detail-open :is(#title-bar,#nav,#node-nav-bar):not(#_){background:#000 !important;border-bottom:1px solid rgba(217,174,85,.35) !important;}
+  X.detail-open.alto-bg-h:not(.mobile):not(.phone-whole) :is(#title-bar,#nav,#node-nav-bar):not(#_):not(#__){background:transparent !important;}   /* (a Retro ground chosen: it runs under the bars to the window's top; the page scrolls below them, from 116px, so no text sits on text; their gold rules stay; Luke 2026-11-30) */
   X :is(#title-bar,#nav,#node-nav-bar):not(#_)::before,X :is(#title-bar,#nav,#node-nav-bar):not(#_)::after{background:transparent !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X #nav .nav-btn:not(#_){background:#000 !important;color:#efe6cf !important;border:1.5px solid rgba(217,174,85,.55) !important;border-radius:0 !important;box-shadow:none !important;
     -webkit-backdrop-filter:none !important;backdrop-filter:none !important;font-family:var(--rt-f) !important;text-transform:uppercase;letter-spacing:.12em;font-size:10px !important;}
@@ -452,6 +455,13 @@ HOME_CSS = r"""
   @media (max-width:640px){ X.alto-home::before{content:'';position:fixed;left:0;right:0;top:0;height:calc(108px + env(safe-area-inset-top,0px));background:linear-gradient(#000 calc(100% - 12px),transparent);z-index:101;pointer-events:none;} }
   @media (min-width:641px) and (max-height:500px){ X.alto-home::before{content:'';position:fixed;left:0;right:0;top:0;height:60px;background:linear-gradient(#000 calc(100% - 10px),transparent);z-index:101;pointer-events:none;} }
   @media (min-width:641px) and (min-height:501px){ X.alto-home::before{content:'';position:fixed;left:0;right:0;top:0;height:54px;background:linear-gradient(#000 calc(100% - 10px),transparent);z-index:101;pointer-events:none;} }   /* (desktop Home: tiles tuck under the rule, not through it) */
+  /* a Retro ground chosen (alto-bg-h, retro_backgrounds.py; Luke 2026-11-30, real Safari: "retro background isn't reaching the top"): the strip above is a flat black slab over the art's top 54px, so the rays, arcs and the gold frame
+     started under the rule. With the ground on the strip goes, and the tiles fade out under the bar instead (a mask on the list, the same height and soft edge as the strip), so the logo, HOME and the wordmark never sit on a tile's text */
+  X.alto-home.alto-bg-h:not(#_)::before{display:none !important;}
+  @media (max-width:640px){ X.alto-home.alto-bg-h #projects-wrap:not(#_){-webkit-mask-image:linear-gradient(transparent calc(86px + env(safe-area-inset-top,0px)),#000 calc(108px + env(safe-area-inset-top,0px)));mask-image:linear-gradient(transparent calc(86px + env(safe-area-inset-top,0px)),#000 calc(108px + env(safe-area-inset-top,0px)));} }
+  @media (min-width:641px) and (max-height:500px){ X.alto-home.alto-bg-h.alto-clear-top #title-bar:not(#_):not(#__){background:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;} }   /* (pages.py's phone-on-its-side glass: Retro's was solid black) */
+  @media (min-width:641px) and (max-height:500px){ X.alto-home.alto-bg-h #projects-wrap:not(#_){-webkit-mask-image:linear-gradient(transparent 38px,#000 60px);mask-image:linear-gradient(transparent 38px,#000 60px);} }
+  @media (min-width:641px) and (min-height:501px){ X.alto-home.alto-bg-h #projects-wrap:not(#_){-webkit-mask-image:linear-gradient(transparent 32px,#000 54px);mask-image:linear-gradient(transparent 32px,#000 54px);} }
   X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:40px;width:min(46vw,520px);}   /* (Art option D: on Home the same plain line under the HOME tab) */
   @media (max-width:640px){ X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:54px;width:88vw;} }
   @media (max-height:500px) and (orientation:landscape){ X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:44px;} }
