@@ -35,7 +35,13 @@ def _f(v):
     return f"{v:.1f}".rstrip("0").rstrip(".")
 
 
+_ONLY = [False]             # the frame alone (frame_svg): _FR collects what _frame and _gilding draw
+_FR: list = []
+
+
 def _svg(W, H, body, c0, c1):
+    if _ONLY[0]:
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="none">' + "".join(_FR) + "</svg>")   # (laid over the window below the bar edge to edge: 20 px in whatever the window's shape)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" preserveAspectRatio="xMidYMax slice">'
             f'<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{c0}"/><stop offset="1" stop-color="{c1}"/>'
             f'</linearGradient></defs><rect width="{W}" height="{H}" fill="url(#g)"/>' + "".join(body) + "</svg>")
@@ -56,6 +62,8 @@ def _frame(W, H, m, col, gap=5, w=1.1, step=14):
              f"H{_f(a + s)}V{_f(H - a - s / 2)}H{_f(a + s / 2)}V{_f(H - a - s)}H{_f(a)}"
              f"V{_f(a + s)}H{_f(a + s / 2)}V{_f(a + s / 2)}H{_f(a + s)}Z")
         out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="{w}"/>')
+    if _ONLY[0]:
+        _FR.extend(out)
     return out
 
 
@@ -99,8 +107,11 @@ def _gilding(W, H, gilt, edge, dim):
         return []
     q = 56 if gilt else 30
     out = _frame(W, H, FRAME_M, edge if gilt else dim, 5, 1.1, 18 if gilt else 12)
+    n0 = len(out)
     for (x, y, a0) in ((FRAME_M, FRAME_M, 270), (W - FRAME_M, FRAME_M, 180), (FRAME_M, H - FRAME_M, 0), (W - FRAME_M, H - FRAME_M, 90)):
         out.append(_fan(x, y, q, 6, a0, a0 + 90, edge if (gilt or (y < H / 2 and H > W)) else dim, .9, rings=(1, .7, .4)))
+    if _ONLY[0]:
+        _FR.extend(out[n0:])
     return out
 
 
@@ -199,6 +210,23 @@ def svg(bg_id: str, framing, frame: bool = True) -> str:
         _NOFRAME[0] = False
 
 
+LIFT = 12                                            # the frame's box starts 12 px above the bar's foot, its top rule (20 px inside the box) 8 px below it
+BAR = {"land": 54, "port": 108, "short": 60}         # the top bar's height in each framing (retro.py --rt-hb): the frame stands below it
+
+
+def frame_svg(bg_id: str, framing) -> str:
+    """the gilt frame and its corner fans alone, drawn for the window below the top bar (so the whole frame, top rule and fans, sits under the bar)"""
+    framing = {True: "land", False: "port"}.get(framing, framing)
+    (W, H), s, gilt = FRAMINGS[framing]
+    _ONLY[0] = True
+    del _FR[:]
+    try:
+        SCENES[bg_id]["fn"](W, H - BAR[framing] + LIFT, s, gilt)
+        return _svg(W, H - BAR[framing] + LIFT, [], "", "")
+    finally:
+        _ONLY[0] = False
+
+
 def _url(s: str) -> str:
     return 'url("data:image/svg+xml,' + quote(s.replace('"', "'"), safe=" '=/:;,.-()!") + '")'
 
@@ -207,14 +235,14 @@ def css_vars() -> str:
     """Each scene's framings as a custom property of the Retro sheet: the portrait one in a portrait window, the short one in a wide window
     under 500 px tall (a phone on its side), the landscape one otherwise."""
     def at(fr):
-        return "".join(f"{v['var']}:{_url(svg(k, fr))};{v['var']}g:{_url(svg(k, fr, False))};" for k, v in SCENES.items())
+        return "".join(f"{v['var']}:{_url(svg(k, fr))};{v['var']}g:{_url(svg(k, fr, False))};{v['var']}f:{_url(frame_svg(k, fr))};" for k, v in SCENES.items())
     return (f"html.alto-retro{{{at('land')}}}@media (max-aspect-ratio:1/1){{html.alto-retro{{{at('port')}}}}}"
             f"@media (min-aspect-ratio:1/1) and (max-height:500px){{html.alto-retro{{{at('short')}}}}}")
 
 
 def _entry(v: dict) -> dict:
     c0, c1 = v["c"]
-    return {"b": f"var({v['var']}) center bottom / cover no-repeat, linear-gradient(180deg,{c0},{c1})", "a": c0, "s": c0, "q": c1, "v": {"--rt-gnd": f"var({v['var']}g)"}}
+    return {"b": f"var({v['var']}) center bottom / cover no-repeat, linear-gradient(180deg,{c0},{c1})", "a": c0, "s": c0, "q": c1, "v": {"--rt-gnd": f"var({v['var']}g)", "--rt-frm": f"var({v['var']}f)"}}
 
 
 def client_entries() -> dict:

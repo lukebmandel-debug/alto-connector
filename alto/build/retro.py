@@ -211,12 +211,13 @@ BOARD_CSS = r"""
   X.alto-bg-h #page-bg:not(#_):not(#__)::before{display:block !important;position:fixed !important;left:0 !important;right:0 !important;bottom:0 !important;top:0 !important;}   /* (the window exactly, like holo_anim's: not the 40 px overhang a blurred photograph needs, nor the phone layer's taller box, which scaled the art up half again: the Deco frame is drawn 20 px in from the window's edge) */
   X.alto-bg-h :is(body,#app,#canvas):not(#_):not(#__){background:transparent !important;}
   /* the ground runs under the top bar to the window's top, the gilt frame (rules and corner fans) starts below the bar, where it was (Board B-1439): the ground alone, without the frame (--rt-gnd, retro_backgrounds.py),
-     is the layer behind; the full art (ground + frame) is cut off above --rt-hb, the bar's bottom edge, and laps over it */
+     is the layer behind; the frame alone (--rt-frm: top rule, side rules, corner fans, drawn for the window below the bar) is moved down to start at --rt-hb, the bar's bottom edge, whole, not cut */
   html.alto-retro.alto-bg-h #page-bg:not(#_):not(#__)::after{display:block !important;content:'';position:fixed;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;background:var(--rt-gnd) center bottom / cover no-repeat,var(--alto-top) !important;}
-  html.alto-retro.alto-bg-h #page-bg:not(#_):not(#__)::before{-webkit-clip-path:inset(var(--rt-hb) 0 0 0);clip-path:inset(var(--rt-hb) 0 0 0);}
+  html.alto-retro.alto-bg-h #page-bg:not(#_):not(#__):not(#___)::before{top:calc(var(--rt-hb) - 12px) !important;background:var(--rt-frm) 0 0 / 100% 100% no-repeat !important;}
   html.alto-retro:not(#_){--rt-hb:54px;}
   html.alto-retro.detail-open:not(#_){--rt-hb:113px;}
   @media (max-width:640px){ html.alto-retro:not(#_){--rt-hb:calc(108px + env(safe-area-inset-top,0px));} html.alto-retro.detail-open:not(#_){--rt-hb:calc(96px + env(safe-area-inset-top,0px));} }
+  @media (min-width:641px) and (min-height:501px){ html.alto-retro:not(.alto-home):not(.alto-rep):not(.detail-open):not(#_){--rt-hb:83px;} }   /* (a timeline's title bar and chip row reach 83px) */
   @media (min-width:641px) and (max-height:500px){ html.alto-retro:not(#_){--rt-hb:60px;} html.alto-retro.detail-open:not(#_){--rt-hb:96px;} }
   X.alto-bg-h #bldg-root:not(#_):not(#__){background:transparent !important;}   /* (the Museum's plan sits on the scene: its black floor would hide it) */
   X #glass-slab{background:none !important;box-shadow:none !important;border-color:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
