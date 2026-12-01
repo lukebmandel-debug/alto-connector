@@ -31,3 +31,8 @@ def test_the_sanitizer_keeps_lists_in_section_text():
     src = (ROOT / "alto" / "build" / "sanitize.py").read_text()
     assert '"ul", "ol", "li"' in src
     assert sanitize is not None
+
+
+def test_nested_points_sit_under_their_lead_point():
+    assert ".detail-section li > :is(ul,ol){margin:.35em 0 0;padding-left:1.25em;" in TPL
+    assert ".detail-section li > ul > li{list-style-type:circle;}" in TPL
