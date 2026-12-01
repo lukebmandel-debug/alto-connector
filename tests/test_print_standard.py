@@ -231,3 +231,61 @@ def test_the_homepage_print_box_offers_both_for_every_format_and_asks_for_them(w
     assert pg.evaluate("[...document.querySelectorAll('.share-menu .sm-sheets')].map(l => l.firstChild.textContent.trim())") == ["Ink-saver: fit to", "Picture: sheets"]
     assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic&picsheets=1", "altoprint=ink&sheets=0"]
     pg.close()
+
+
+def test_a_building_page_with_its_blueprint_drawn_prints_the_picture(wk, tmp_path_factory):
+    """The blueprint needs its hosted renderer and plan (a bare file page falls back to the card list, which is why the building fixture above does). With
+    both served, as on the real site, the Picture is the blueprint on one sheet, nothing cut."""
+    from alto.build import building_schema as bs, palace_assets
+    from test_building_palace_tools import built
+    import http.server
+    import threading
+    html = built()[0]
+    pname, ptext = bs.hosted_json(bs.fixture())
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            path = self.path.split("?")[0]
+            hit = palace_assets.find(path, building_plans={pname: ptext}) if path.startswith("/bldg/") else None
+            if path in ("/", "/index.html"):
+                ctype, body = "text/html", html
+            elif path == "/alto-cloud.js":
+                ctype, body = "text/javascript", ""
+            elif hit:
+                ctype, body = hit
+            else:
+                self.send_response(404); self.end_headers(); return
+            b = body.encode("utf-8") if isinstance(body, str) else body
+            self.send_response(200); self.send_header("Content-Type", ctype); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    origin = f"http://127.0.0.1:{srv.server_address[1]}"
+    pg = wk.new_page(viewport={"width": 1440, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("window.print = function(){ window.__printed = (window.__printed || 0) + 1; };")
+    pg.goto(origin + "/index.html")
+    pg.wait_for_selector("#bldg-root .bl-tab", timeout=20000)
+    pg.wait_for_timeout(800)
+    pg.evaluate("window.altoPrint('pic')")
+    pg.wait_for_function("window.__printed > 0", timeout=30000)
+    L = pg.evaluate("window._altoInkLast")
+    cls = pg.evaluate("document.documentElement.className").split()
+    assert "print-pic" in cls and "print-timeline" not in cls, cls                 # the picture, not the card list
+    assert L and L["pic"] and L["sheets"] == 1 and L["fill"] >= 0.85, L
+    pg.emulate_media(media="print")
+    vis = pg.evaluate("[...document.querySelectorAll('#alto-ink-host .ink-world .bl-room')].filter(e => e.getBoundingClientRect().width > 20).length")
+    assert vis >= 2, vis                                                                                   # the blueprint's rooms are really on the sheet, not hidden
+    assert pg.evaluate("[...document.querySelectorAll('#alto-ink-host .bl-ui')].every(e => getComputedStyle(e).display === 'none')")   # and its controls are not
+    pg.emulate_media(media="screen")
+    import os
+    shot = os.environ.get("ALTO_PIC_SHOT")
+    if shot:                                                                      # (for the notes: ALTO_PIC_SHOT=<png path>)
+        pg.set_viewport_size({"width": int(L["w"]) + 48, "height": int(L["h"]) + 30}); pg.emulate_media(media="print"); pg.wait_for_timeout(400)
+        pg.query_selector("#alto-ink-host .ink-tile").screenshot(path=shot)
+    pg.close()
+    srv.shutdown()
+    assert [e for e in errs if "ResizeObserver" not in e] == []

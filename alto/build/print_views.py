@@ -123,6 +123,8 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html:is(.printing.print-ink,.print-pic) #canvas,html:is(.printing.print-ink,.print-pic) #detail-page,
     html:is(.printing.print-ink,.print-pic) #print-all,html:is(.printing.print-ink,.print-pic) #print-timeline-host{display:none !important;}
     html:is(.printing.print-ink,.print-pic) #alto-ink-host{display:block !important;}
+    html.print-pic #alto-ink-host :is(#bldg-root,#wpal-root){display:block !important;}
+    html.print-pic #alto-ink-host :is(#bldg-root .bl-ui,#wpal-root .wp-bar){display:none !important;}   /* its controls are not the picture */   /* a blueprint or an atlas is hidden on paper; its picture is the page */
     html:is(.printing.print-ink,.print-pic),html:is(.printing.print-ink,.print-pic) body{min-height:0 !important;height:auto !important;}   /* 100vh body = a blank last sheet */
     html:is(.printing.print-ink,.print-pic) .ink-tile{position:relative;overflow:hidden;contain:size layout paint;break-after:page;page-break-after:always;margin:24px 0 0 24px;}
     html:is(.printing.print-ink,.print-pic) .ink-tile:last-child{break-after:auto;page-break-after:auto;}
