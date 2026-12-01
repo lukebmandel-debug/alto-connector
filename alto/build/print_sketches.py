@@ -5,8 +5,8 @@ Two boxes list print options: the homepage's Print... dialog (home_template.html
 timeline page's share dialog (engine template, `.print-opt`, data-print = timeline | current | all | ink). Each option gets a 48x36 drawing as
 its `::before`: a data-URI svg, so no markup is added to either box and no text is touched. The paper is always white (it is paper) with a thin
 grey edge, so it reads on Classic, Retro, light and dark alike; the colour options carry a little blue and green, the ink-saver ones are
-grey line only. The ink-saver sketch follows the file's format (`data-pk`): `cols` for an outline or a horizontal timeline (compact columns,
-a few sheets), `pic` for every other picture (one spine of cards cut into sheets). A format whose print opens with a study sheet
+grey line only. Every format has the same two (Luke 2026-11-30, standard print): the Ink-saver, always compact columns (`cols`), and the
+Picture (`view`), the page's own view in colour, enlarged to the sheet. A format whose print opens with a study sheet
 (system, palace, world, building) shows that sheet in front of the outline (`data-pk=study`).
 """
 
@@ -52,6 +52,13 @@ def _pic():
     return f"<path d='M6 18h36{st}'/><path d='{c}'/>"
 
 
+def _view():
+    """the page's own view, in colour, filling the sheet: a few coloured cards on their lines"""
+    c = "".join(f"<rect x='{x}' y='{y}' width='9' height='5' fill='%23{f}' stroke='%2347c'/>" for x, y, f in
+                ((10, 7, "cde"), (27, 10, "fe9"), (13, 17, "cec"), (28, 23, "cde"), (14, 26, "fe9")))
+    return "<path d='M19 9.5h8M32 15v8M18 19.5h10M23 26v-3'/>" + c
+
+
 def _study():
     return (_page(10, 4, 20, 28) + _page(18, 2, 20, 28) +
             "<rect x='21' y='5' width='14' height='10' fill='%23cdc' stroke-width='.7'/><path d='M25 10h.1M31 8h.1' stroke='%2347c' stroke-width='3'/>" + _lines(21, 19, 3, 14))
@@ -64,6 +71,7 @@ SK = {
     "details": _page(10, 4, 24, 30, _lines(14, 9, 3, 14)) + _page(18, 2, 24, 30, _detail(20, 2)),
     "cols": _page(11, 3, 35, 25) + _page(4, 9, 38, 25, _cols()),
     "pic": _page(4, 6, 40, 26, _pic()),
+    "view": _page(7, 3, 34, 30, _view()),
     "study": _study(),
 }
 
@@ -82,8 +90,7 @@ _BOX = ("{content:'';flex:none;width:48px;height:36px;margin:0 2px 0 0;backgroun
 PAGE_CSS = (
     "#share-dialog .print-opt{display:flex;align-items:center;gap:12px;min-height:48px;}"
     "#share-dialog .print-opt::before" + _BOX +
-    _css("#share-dialog .print-opt", {"timeline": "outline", "current": "current", "full": "full", "all": "details", "ink": "pic"}) +
-    "#share-dialog .print-opt[data-print=\"ink\"][data-pk=\"cols\"]::before{--ps:" + _svg(SK["cols"]) + ";}"
+    _css("#share-dialog .print-opt", {"timeline": "outline", "current": "current", "full": "full", "all": "details", "ink": "cols", "pic": "view"}) +
     "#share-dialog .print-opt[data-pk=\"study\"]::before{--ps:" + _svg(SK["study"]) + ";}"
 )
 
@@ -93,12 +100,11 @@ HOME_CSS = (
     ".share-menu .sm-pick[data-print]{display:grid;grid-template-columns:48px 1fr;column-gap:12px;align-items:center;}"
     ".share-menu .sm-pick[data-print]::before" + _BOX.replace("margin:0 2px 0 0;", "grid-row:1/3;") +
     ".share-menu .sm-pick[data-print]>small{grid-column:2;}"
-    + _css(".share-menu .sm-pick", {"outline": "outline", "full": "full", "all": "details", "ink": "pic"}) +
-    ".share-menu .sm-pick[data-print=\"ink\"][data-pk=\"cols\"]::before{--ps:" + _svg(SK["cols"]) + ";}"
-    + "".join(f".share-menu .sm-pick[data-print=\"{m}\"][data-pk=\"study\"]::before{{--ps:{_svg(SK['study'])};}}" for m in ("outline", "full")) +
+    + _css(".share-menu .sm-pick", {"outline": "outline", "full": "full", "all": "details", "ink": "cols", "pic": "view"}) +
+    "".join(f".share-menu .sm-pick[data-print=\"{m}\"][data-pk=\"study\"]::before{{--ps:{_svg(SK['study'])};}}" for m in ("outline", "full")) +
     "@media (max-width:640px){.share-menu .sm-pick[data-print]{min-height:56px;}}"
     "</style>"
 )
 
-# the homepage: which sketch a format's ink-saver option gets (an outline or a horizontal timeline is set in columns), and which formats open with a study sheet
-HOME_TAG = "b.dataset.pk = (ch[0] === 'ink' ? (pg.fmt === 'outline' || pg.fmt === 'lanes' ? 'cols' : 'pic') : (/^(system|palace|world|building)$/.test(pg.fmt) ? 'study' : ''));"
+# the homepage: which formats open with a study sheet (their first two options show it)
+HOME_TAG = "b.dataset.pk = (/^(outline|full)$/.test(ch[0]) && /^(system|palace|world|building)$/.test(pg.fmt) ? 'study' : '');"

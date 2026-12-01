@@ -1908,17 +1908,14 @@ function privateHref(pg){ return '/pv/' + encodeURIComponent(pg.key) + '/'; }
 function printListLabel(f){
   return f === 'system' ? 'Unit map + card list' : (f === 'palace' || f === 'world' || f === 'building') ? 'Route + card list' : 'Card list';
 }
-const PRINT_INK_NAME = {outline: 'columns', lanes: 'columns', timeline: 'timeline', system: 'chart', palace: 'timeline', world: 'timeline', building: 'timeline'};   // their ink-saver prints the cards on the timeline, not the map
-function printInkLabel(f){ return 'Ink-saver ' + (PRINT_INK_NAME[f] || 'timeline'); }
 function printChoices(f){
-  const cols = f === 'outline' || f === 'lanes', list = printListLabel(f);
+  const list = printListLabel(f);
   return [
     ['outline', list, 'Numbered cards, each with its title and short description.'],
     ['full', list + ' + detail pages', 'The card list, then every detail page in order, one to a sheet.'],
     ['all', 'Detail pages only', 'Every detail page in order, one to a sheet, without the card list.'],
-    ['ink', printInkLabel(f), cols
-      ? 'On white with no color or shading. Set in compact columns, a whole branch to a column, that fill the number of sheets you choose below.'
-      : 'On white with no color or shading, as large as the sheets allow, cut into as few sheets as still read.']
+    ['ink', 'Ink-saver', 'On white with no color or shading: every card in reading order, with its units and nesting, in compact columns that fill the number of sheets you choose below. The same for every format.'],
+    ['pic', 'Picture', 'The page as it looks on screen, in its own colors, enlarged to fill the sheet (turned whichever way suits it best). Cut into several sheets only if it would be too small to read on one.']
   ];
 }
 // how many sheets the ink-saver print may use: 0 = as few as still read. Remembered, and passed in the link.

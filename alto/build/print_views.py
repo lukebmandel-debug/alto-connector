@@ -6,7 +6,7 @@ two ways in share one piece of code:
 
   * the notes panel's share dialog (its PRINT list), and
   * the homepage's Print... dialog, which opens the timeline with
-    `#altoprint=outline|full|ink` and lets the page print itself.
+    `#altoprint=outline|full|ink|pic` and lets the page print itself.
 
 `ink` is the timeline PICTURE (cards and lines) on white paper with no colour,
 no glass, no shadows, always on LANDSCAPE sheets with narrow margins. Two ways
@@ -111,6 +111,7 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d2{border-left-width:2px !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:2px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
+  html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   .ink-tile .ink-head{position:absolute;left:0;right:0;top:0;height:11px;font:italic 7.5px/11px Georgia,serif;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media print{
     #alto-print-msg{display:none !important;}
@@ -118,13 +119,13 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-full .print-ol-doc,html.printing.print-full .print-tl-doc{break-after:page;page-break-after:always;}
     html.printing.print-timeline.print-all #print-all{display:block !important;}
     /* the picture */
-    html.printing.print-ink #canvas,html.printing.print-ink #detail-page,
-    html.printing.print-ink #print-all,html.printing.print-ink #print-timeline-host{display:none !important;}
-    html.printing.print-ink #alto-ink-host{display:block !important;}
-    html.printing.print-ink,html.printing.print-ink body{min-height:0 !important;height:auto !important;}   /* 100vh body = a blank last sheet */
-    html.printing.print-ink .ink-tile{position:relative;overflow:hidden;contain:size layout paint;break-after:page;page-break-after:always;margin:24px 0 0 24px;}
-    html.printing.print-ink .ink-tile:last-child{break-after:auto;page-break-after:auto;}
-    html.printing.print-ink .ink-tile .ink-in{position:absolute;transform-origin:0 0;}
+    html:is(.printing.print-ink,.print-pic) #canvas,html:is(.printing.print-ink,.print-pic) #detail-page,
+    html:is(.printing.print-ink,.print-pic) #print-all,html:is(.printing.print-ink,.print-pic) #print-timeline-host{display:none !important;}
+    html:is(.printing.print-ink,.print-pic) #alto-ink-host{display:block !important;}
+    html:is(.printing.print-ink,.print-pic),html:is(.printing.print-ink,.print-pic) body{min-height:0 !important;height:auto !important;}   /* 100vh body = a blank last sheet */
+    html:is(.printing.print-ink,.print-pic) .ink-tile{position:relative;overflow:hidden;contain:size layout paint;break-after:page;page-break-after:always;margin:24px 0 0 24px;}
+    html:is(.printing.print-ink,.print-pic) .ink-tile:last-child{break-after:auto;page-break-after:auto;}
+    html:is(.printing.print-ink,.print-pic) .ink-tile .ink-in{position:absolute;transform-origin:0 0;}
     html.printing.print-ink #alto-ink-host *{color:#000 !important;background:none !important;background-image:none !important;
       box-shadow:none !important;text-shadow:none !important;filter:none !important;
       -webkit-backdrop-filter:none !important;backdrop-filter:none !important;mix-blend-mode:normal !important;
@@ -144,14 +145,14 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-ink #alto-ink-host .ink-world .phase-label{background:#fff !important;border:1px solid #333 !important;border-radius:8px;}
     /* the page's fit-to-window zoom is for the screen: on paper a CSS px is a CSS px. The page also sizes <body> as 100vw / zoom,
        which on a sheet is wider than the sheet, and the browser then shrinks the whole print to fit that width */
-    html.printing.print-ink{zoom:1 !important;--alto-zoom:1 !important;}
-    html.printing.print-ink.print-ink:not(.mobile) body{width:auto !important;height:auto !important;min-height:0 !important;}
+    html:is(.printing.print-ink,.print-pic){zoom:1 !important;--alto-zoom:1 !important;}
+    html:is(.printing.print-ink,.print-pic):not(.mobile) body{width:auto !important;height:auto !important;min-height:0 !important;}
     html.printing.print-ink #alto-ink-host .ink-card .node-desc,html.printing.print-ink #alto-ink-host .ink-card .node-tag,
     html.printing.print-ink #alto-ink-host .ink-card .node-order,html.printing.print-ink #alto-ink-host .ink-see,
     html.printing.print-ink #alto-ink-host .ink-crumb{color:#333 !important;-webkit-text-fill-color:#333 !important;}
     html.printing.print-ink #alto-ink-host .ink-card .node-title{color:#000 !important;-webkit-text-fill-color:#000 !important;}
     /* nothing but the sheets is laid out: a lighter preview for the browser to build, and nothing wider than the sheets to be scaled to */
-    html.printing.print-ink body > *:not(#alto-ink-host){display:none !important;}
+    html:is(.printing.print-ink,.print-pic) body > *:not(#alto-ink-host){display:none !important;}
     html.printing.print-ink #alto-ink-host svg.ink-lines{display:block !important;}
     html.printing.print-ink #alto-ink-host svg.ink-lines line{stroke:#555 !important;fill:none !important;}
   }
@@ -166,7 +167,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // the document's width is the paper's, so a sheet that runs to the edge of the document runs to the edge of the paper: the
   // document is the sheet plus a quarter inch on each side (the host's width, below). On Letter, which is narrower and taller,
   // the browser scales the same sheets down by 5% to fit the width, and they then stand clear of its height too.
-  var LAND = {w:1066, h:745, name:'landscape'};
+  var LAND = {w:1066, h:745, name:'landscape'}, PORT = {w:745, h:1066, name:'portrait'};
   var MIN_ONE = 0.5, MIN_READ = 0.42;                                                      // below these a sheet is too small to read
 
   function pageStyle(orient){
@@ -216,10 +217,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
 
   // Which sheet, what scale, and where the cuts fall. Pure, so it can be tested.
   // boxes: [{x,y,w,h}] of every card; segs: optional [[x0,y0,x1,y1]] pieces of the connector lines.
-  window._altoInkPlan = function(w, h, boxes, segs, maxSheets){
-    var o = LAND, s, cols, rows, colCuts;
+  window._altoInkPlan = function(w, h, boxes, segs, maxSheets, orient, grow){
+    var o = orient || LAND, s, cols, rows, colCuts;
     segs = segs || [];
-    var s1 = Math.min(1, o.w / w, o.h / h);
+    var s1 = Math.min(grow ? 1e9 : 1, o.w / w, o.h / h);
     if(s1 >= MIN_ONE){ s = s1; rows = [[0, h]]; colCuts = [[0, w]]; }
     else if(maxSheets > 0){
       // a limit was asked for: the largest scale at which the cut picture fits in that many sheets, however small
@@ -254,6 +255,16 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     return {orient:o.name, w:o.w, h:o.h, s:s, cols:cols, colCuts:colCuts, rows:rows};
   };
 
+
+  // The Picture (Luke 2026-11-30: "the actual main page picture blown up"): the picture the page shows, enlarged to fill a sheet. The better of
+  // portrait and landscape (the one it is enlarged most on); one sheet whenever it is at least half its screen size there, else cut as the
+  // ink-saver picture is, on whichever orientation needs the fewest sheets at the larger scale. Pure, so it can be tested.
+  window._altoPicPlan = function(w, h, boxes, segs){
+    var a = window._altoInkPlan(w, h, boxes, segs, 0, LAND, true), b = window._altoInkPlan(w, h, boxes, segs, 0, PORT, true);
+    var na = a.cols * a.rows.length, nb = b.cols * b.rows.length;
+    if(na !== nb) return na < nb ? a : b;
+    return a.s >= b.s ? a : b;
+  };
 
   // ── Outline sheets ─────────────────────────────────────────────────────────
   // IND: how far a child sits in under its parent; GAP: between cards; TRUNK: where a parent's line runs (from its left edge);
@@ -308,16 +319,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     return 'Timeline';
   }
   // what each option puts on the paper (the homepage's dialog has its own copy of these words: home_template.html printChoices)
-  var INKNAME = {Outline:'columns', Horizontal:'columns', Timeline:'timeline', system:'chart', map:'timeline', blueprint:'timeline'};   // a palace's ink-saver prints its cards on the timeline, not the map (checked 2026-11-30), so it is named for what it prints
+  // Every format has the same two: Ink-saver (compact columns) and Picture (the page's own view, enlarged).
   function listLabel(){
     var k = window._altoStudySheetKind || '';                       // study_sheet.py: what page 1 is, when the format has one
     return k === 'system' ? 'Unit map + card list' : k ? 'Route + card list' : 'Card list';
   }
   function sheetsSelect(){
     var ink = document.querySelector('#share-dialog .print-opt[data-print="ink"]'); if(!ink) return;
-    var want = 'Ink-saver ' + (INKNAME[fmtName()] || 'timeline');
-    ink.setAttribute('data-pk', INKNAME[fmtName()] === 'columns' ? 'cols' : 'pic');   // which sketch its picture is (print_sketches.py)
-    if(ink.textContent !== want) ink.textContent = want;
+    if(ink.textContent !== 'Ink-saver') ink.textContent = 'Ink-saver';
     var ll = listLabel(), wl = {timeline: ll, full: ll + ' + detail pages'};
     Object.keys(wl).forEach(function(m){
       var bt = document.querySelector('#share-dialog .print-opt[data-print="' + m + '"]');
@@ -371,17 +380,29 @@ PRINT_JS = r"""<script id="alto-print-views-js">
      outline"): each unit a heading card, its events under it in page order, every card nested in an event under that event (lanes.py nestOf) */
   function lanesTree(){
     var L = window._ALTO_LANES;
-    if(!L || !L.ev || typeof NODES === 'undefined' || !NODES.length) return null;
-    var ev = L.ev, has = {}, par = {}, kids = {}, act = {}, units = [];
+    if(typeof NODES === 'undefined' || !NODES.length) return null;
+    var ev = (L && L.ev) || null, has = {}, par = {}, kids = {}, act = {}, units = [], order = NODES.slice();
     NODES.forEach(function(n){ has[n.id] = 1; });
-    NODES.forEach(function(n){ var e = ev[n.id] || {}, pp = e.p, q = pp && ev[pp];
+    if(ev) NODES.forEach(function(n){ var e = ev[n.id] || {}, pp = e.p, q = pp && ev[pp];
       if(pp && pp !== n.id && has[pp] && q && (q.l || 'main') === (e.l || 'main')){ par[n.id] = pp; (kids[pp] = kids[pp] || []).push(n.id); } });
+    else {
+      // every other format (a timeline, a system, a palace, a world or a building): the cards in the order the page numbers them, each under
+      // the card it is nested in when the page says so, under its unit
+      var key = function(n){ var o = (typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[n.id]) || ''; return String(o).split(/[^0-9]+/).filter(Boolean).map(Number); };
+      var idx0 = {}; NODES.forEach(function(n, i){ idx0[n.id] = i; });
+      order.sort(function(a, b){ var x = key(a), y = key(b);
+        for(var i = 0; i < Math.max(x.length, y.length); i++){ if((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); }
+        return idx0[a.id] - idx0[b.id]; });
+      NODES.forEach(function(n){ var pp = n.parent || n.nest; if(pp && pp !== n.id && has[pp] && typeof pp === 'string'){ par[n.id] = pp; (kids[pp] = kids[pp] || []).push(n.id); } });
+      var pos = {}; order.forEach(function(n, i){ pos[n.id] = i; });
+      Object.keys(kids).forEach(function(k){ kids[k].sort(function(a, b){ return pos[a] - pos[b]; }); });
+    }
     var seqs = typeof ACT_SEQS !== 'undefined' ? ACT_SEQS : [], meta = typeof PHASE_META !== 'undefined' ? PHASE_META : [];
     seqs.forEach(function(ids, a){ (ids || []).forEach(function(i){ if(act[i] == null) act[i] = a; }); });
     var named = seqs.length > 1 || (meta[0] && meta[0].label);
     if(named) seqs.forEach(function(ids, a){ var pm = meta[a]; if(!pm) return;
       units.push({a:a, n:(window._altoU ? window._altoU(a + 1, 'roman') : String(a + 1)), t:(pm.label.split(' \u2014 ')[1] || pm.label)}); });
-    return {par:par, kids:kids, act:act, units:units};
+    return {par:par, kids:kids, act:act, units:units, order:order};
   }
   // A horizontal timeline's compact card (see flowStage): "1.4 Title  COURT" on one line, the chips as one running line of names
   // (dotted underline; a rule's solid), a depth class for the left edge's weight.
@@ -409,7 +430,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }
   }
   function flowStage(){
-    var O = window._ALTO_OUTLINE, LT = (!O || !O.kids) ? lanesTree() : null;
+    var O = window._ALTO_OUTLINE, LT = (!O || !O.kids) ? lanesTree() : null;   // every format but an outline is set the compact way
     if((!O || !O.kids) && !LT) return false;
     if(typeof NODES === 'undefined' || !NODES.length) return false;
     var par = LT ? LT.par : (O.parent || {}), kids = LT ? LT.kids : (O.kids || {}), num = LT ? {} : (O.num || {}), byId = {}, items = [], seen = {};
@@ -428,11 +449,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     if(LT && LT.units.length){
       LT.units.forEach(function(u){
         var hid = '\u0001u' + u.a; items.push({id:hid, d:0, p:'', unit:u, title:u.n + '  ' + u.t}); seen[hid] = 1;
-        NODES.forEach(function(n){ if(!par[n.id] && LT.act[n.id] === u.a) walk(n.id, 1, hid); });
+        LT.order.forEach(function(n){ if(!par[n.id] && LT.act[n.id] === u.a) walk(n.id, 1, hid); });
       });
-      NODES.forEach(function(n){ if(!par[n.id]) walk(n.id, 1); });
+      LT.order.forEach(function(n){ if(!par[n.id]) walk(n.id, 1); });
     }
-    else NODES.forEach(function(n){ if(!par[n.id]) walk(n.id, 0); });
+    else (LT ? LT.order : NODES).forEach(function(n){ if(!par[n.id]) walk(n.id, 0); });
     if(items.filter(function(it){ return !it.unit; }).length !== NODES.length) return false;
     var idx = {}; items.forEach(function(it, i){ idx[it.id] = i; });
 
@@ -636,7 +657,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   };
 
   // Stage the picture. Returns false when this page has no canvas to draw.
-  window._altoInkStage = function(){
+  window._altoInkStage = function(mode){
+    var PIC = mode === 'pic';                                           // the Picture: the page's own view, in its own colours
     window._altoInkUnstage();
     var world = document.getElementById('world');
     if(!world) return false;
@@ -644,7 +666,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       inkPrev = [window._currentDetailType, window._currentDetailId];
       try{ nav(function(){ window.showTimeline(); }); }catch(e){}
     }
-    try{ if(flowStage()) return true; }catch(e){ var ms2 = document.getElementById('alto-ink-measure'); if(ms2) ms2.remove(); }
+    if(!PIC) try{ if(flowStage()) return true; }catch(e){ var ms2 = document.getElementById('alto-ink-measure'); if(ms2) ms2.remove(); }
     var wr = world.getBoundingClientRect();
     var k = (world.offsetWidth ? wr.width / world.offsetWidth : 1) || 1;   // desktop zoom: layout px = rect px / k
     function box(el){
@@ -689,14 +711,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         }
       });
     }catch(e){ segs = []; }
-    var plan = window._altoInkPlan(W, H, boxes, segs, wantSheets());
+    var plan = PIC ? window._altoPicPlan(W, H, boxes, segs) : window._altoInkPlan(W, H, boxes, segs, wantSheets());
 
     // One grey copy of the canvas. SVG paint comes from the LIVE computed style
     // (theme and state decide it, not an attribute) and is turned to grey; the
     // card mask in <defs> is left alone, it is what keeps lines out of cards.
     var proto = world.cloneNode(true);
     var live = world.querySelectorAll('svg, svg *'), copy = proto.querySelectorAll('svg, svg *');
-    for(var i = 0; i < live.length && i < copy.length; i++){
+    for(var i = 0; !PIC && i < live.length && i < copy.length; i++){
       var tag = live[i].tagName.toLowerCase();
       if(!/^(path|line|rect|circle|ellipse|polyline|polygon|text|tspan|use)$/.test(tag)) continue;
       if(live[i].closest('defs, mask, clipPath, marker')) continue;
@@ -710,20 +732,22 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       copy[i].style.setProperty('filter', 'none', 'important');
       copy[i].style.setProperty('opacity', '1', 'important');
     }
-    proto.querySelectorAll('#glass-slab, .phase-band, .unit-bar, .alto-fshadow, [class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
+    proto.querySelectorAll((PIC ? '' : '#glass-slab, .phase-band, .unit-bar, .alto-fshadow, ') + '[class*="aed-"], [class*="alto-edit"]').forEach(function(e){ e.remove(); });
     proto.classList.add('ink-world');
     proto.style.cssText += ';position:relative;width:' + world.offsetWidth + 'px;height:' + world.offsetHeight + 'px;transform:none;margin:0;';
 
     // Every piece: the same scale, the same top-left origin on the sheet (a lone column is centred), the piece's own window
     // onto the picture. Pieces of one picture therefore line up edge to edge.
     var host = document.createElement('div'); host.id = 'alto-ink-host';
+    var paper = '#fff';
+    if(PIC){ [document.getElementById('canvas'), document.body, document.documentElement].some(function(e){ var c = e && getComputedStyle(e).backgroundColor; if(c && !/rgba\(.*,\s*0\)$|transparent/.test(c)){ paper = c; return true; } }); }
     var offX = plan.cols === 1 ? Math.max(0, (plan.w - W * plan.s) / 2) : 0;
     var n = 0;
     plan.rows.forEach(function(row){
       plan.colCuts.forEach(function(col){
         var tile = document.createElement('div'); tile.className = 'ink-tile';
         tile.style.cssText = 'width:' + Math.min(plan.w, Math.ceil((col[1] - col[0]) * plan.s) + 1) + 'px;height:' +
-          Math.min(plan.h, Math.ceil((row[1] - row[0]) * plan.s) + 1) + 'px;';
+          Math.min(plan.h, Math.ceil((row[1] - row[0]) * plan.s) + 1) + 'px;' + (PIC ? 'background:' + paper + ';' : '');
         var inner = document.createElement('div'); inner.className = 'ink-in';
         inner.style.cssText = 'left:' + offX + 'px;top:0;width:' + world.offsetWidth + 'px;height:' + world.offsetHeight + 'px;' +
           'transform:scale(' + plan.s + ') translate(' + (-(X0 + col[0])) + 'px,' + (-(Y0 + row[0])) + 'px);';
@@ -745,8 +769,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     document.body.appendChild(host);
     pageStyle(plan.orient);
     window._altoInkLast = plan;
+    if(PIC) plan.pic = true;
     return true;
   };
+  window._altoPicStage = function(){ return window._altoInkStage('pic'); };
 
   // The message that says the print is being prepared, and how far along it is. Opening a page, laying out the cards and the browser
   // building its preview can take seconds each, and the page can be stopped for most of the last: nothing on screen looks like a
@@ -784,7 +810,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   }
   // Safari cannot be told which way to print (it ignores the page's @page size and shows its dialog in portrait), and a page cannot
   // tell which way the person chose: so, for the picture, say it while they wait.
-  var INK_HINT = CHROMIUM ? '' : 'Safari cannot choose the orientation for you: pick Landscape in the print window. ' +
+  var INK_HINT = CHROMIUM ? '' : 'Safari cannot choose the orientation for you: pick Landscape (the Picture may ask for Portrait) in the print window. ' +
     'Presets ▸ Save Current Settings as Preset… there makes it one click next time.';
 
   // Everything that prints goes through altoPrint: show the message first, give the browser a frame to paint it, then stage and print.
@@ -792,8 +818,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var orig = window.altoPrint;
     if(typeof orig !== 'function' || orig._altoPrep) return;
     var wrapped = function(mode){
-      var self = this, args = arguments, ink = mode === 'ink';
-      prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : 'Laying out the pages…', ink ? INK_HINT : '');
+      var self = this, args = arguments, ink = mode === 'ink', pic = mode === 'pic';
+      prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : pic ? 'Fitting the picture to the sheet…' : 'Laying out the pages…', ink || pic ? INK_HINT : '');
       var run = function(){
         try{ orig.apply(self, args); }
         catch(e){ prep.fail(e); return; }
@@ -812,17 +838,17 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   function hashNow(){
     try{ return (window.__altoQuery && window.__altoQuery.hash) || location['hash'] || ''; }catch(e){ return ''; }
   }
-  var m = /[#&]altoprint=(outline|full|all|ink)\b/.exec(hashNow());
+  var m = /[#&]altoprint=(outline|full|all|ink|pic)\b/.exec(hashNow());
   if(!m) return;
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
-  var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink'}[m[1]];
+  var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink', pic:'pic'}[m[1]];
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}   // a reload must not print again
   window.addEventListener('afterprint', function(){
     if(window.opener){ setTimeout(function(){ try{ window.close(); }catch(e){} }, 250); }     // the tab the homepage opened for this
   });
   var tries = 0, lastSig = '';
-  prep.show(0.35, 'Opening…', MODE === 'ink' ? INK_HINT : '');
+  prep.show(0.35, 'Opening…', MODE === 'ink' || MODE === 'pic' ? INK_HINT : '');
   (function wait(){
     var w = document.getElementById('world');
     var ready = document.readyState === 'complete' && typeof window.altoPrint === 'function' && w &&

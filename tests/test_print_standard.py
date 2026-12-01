@@ -1,0 +1,164 @@
+"""Two print options for every format (Luke 2026-11-30, "standardizing the ink saver printing across all formats").
+
+  Ink-saver  one look for every format: white paper, no fills, every card once in reading order with its units and nesting, in the
+             compact columns the outline and the horizontal timeline use (same fit search).
+  Picture    the page's own main view, in its own colours, enlarged to the sheet (the better of portrait and landscape; cut across sheets
+             only when it would be too small to read on one). Not a redraw.
+
+Runs in WebKit (the browser Luke prints from); window.print is stubbed, no network.
+"""
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tests"))
+
+from alto.build.builder import build_timeline, load_brief  # noqa: E402
+
+pw = pytest.importorskip("playwright.sync_api")
+HOME = ROOT / "alto" / "engine" / "home_template.html"
+FORMATS = ["timeline", "outline", "lanes", "system", "palace", "world", "building"]
+
+
+def _sample(name):
+    return build_timeline(*load_brief(json.loads((ROOT / "samples" / name).read_text(encoding="utf-8"))))[0]
+
+
+def _html(fmt):
+    import test_study_sheet as ts
+    return {"timeline": lambda: _sample("contracts_brief.json"), "outline": lambda: _sample("outline_brief.json"),
+            "lanes": lambda: _sample("lanes_brief.json"), "system": lambda: ts._outline(), "palace": lambda: ts._city(),
+            "world": lambda: ts._world(), "building": lambda: ts._building()}[fmt]()
+
+
+@pytest.fixture(scope="module")
+def wk():
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no WebKit: {e}")
+        yield b
+        b.close()
+
+
+_cache = {}
+
+
+def _staged(wk, tmp_path_factory, fmt, mode):
+    """Open the page of a format, stage the print, hand back a summary of what is on the sheets (and keep nothing open)."""
+    if (fmt, mode) in _cache:
+        return _cache[(fmt, mode)]
+    f = tmp_path_factory.mktemp(f"std-{fmt}") / "p.html"
+    f.write_text(_html(fmt), encoding="utf-8")
+    pg = wk.new_page(viewport={"width": 1440, "height": 900})
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.add_init_script("window.print = function(){ window.__printed = (window.__printed || 0) + 1; };")
+    pg.goto(f.as_uri())
+    pg.wait_for_function("document.querySelectorAll('#world .node').length > 0", timeout=20000)
+    pg.wait_for_timeout(900)
+    live = pg.evaluate("""() => { const w = document.getElementById('world');
+      const c = document.querySelector('#world .node-card'); return {nodes: NODES.length, ids: [...w.querySelectorAll('.node')].map(e => e.id || e.getAttribute('data-id') || ''),
+        titles: [...w.querySelectorAll('.node .node-title')].map(e => e.textContent.trim()), bg: c ? getComputedStyle(c).backgroundColor : '', bgs: [...w.querySelectorAll('.node-card')].map(e => getComputedStyle(e).backgroundColor),
+        W: w.offsetWidth, H: w.offsetHeight}; }""")
+    pg.evaluate(f"window.altoPrint('{mode}')")
+    pg.wait_for_function("window.__printed > 0", timeout=30000)
+    if mode == "ink": pg.emulate_media(media="print")                # the paper rules decide the ink-saver colours
+    out = pg.evaluate("""() => { const host = document.getElementById('alto-ink-host'), L = window._altoInkLast || {};
+      const tiles = [...host.querySelectorAll('.ink-tile')];
+      const cards = [...host.querySelectorAll('.ink-card')];
+      const gray = c => { const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/.exec(c); return !m || (m[1] === m[2] && m[2] === m[3]); };
+      const bad = []; host.querySelectorAll('*').forEach(e => { const cs = getComputedStyle(e);
+        if(!gray(cs.color) || !gray(cs.borderTopColor) || !gray(cs.backgroundColor)) bad.push(e.className && e.className.baseVal === undefined ? e.className : e.tagName);
+        if(cs.backgroundImage !== 'none') bad.push('bg-image'); });
+      const w = host.querySelector('.ink-world'), wc = w && w.querySelector('.node-card');
+      const inner = host.querySelector('.ink-in');
+      return {cls: document.documentElement.className, L: {orient: L.orient, flow: !!L.flow, pic: !!L.pic, s: L.s, w: L.w, h: L.h, sheets: L.flow ? L.sheets : (L.cols || 1) * ((L.rows || [0]).length)},
+        tiles: tiles.length, tile: tiles[0] ? [parseFloat(tiles[0].style.width), parseFloat(tiles[0].style.height)] : null, cards: cards.length,
+        cardTitles: cards.map(c => (c.querySelector('.node-title') || {textContent: ''}).textContent.replace(/\\s+/g, ' ').trim()),
+        inkOrder: cards.map(c => (c.querySelector('.node-order') || {textContent: ''}).textContent.trim()),
+        units: host.querySelectorAll('.ink-unit').length, bad: bad.slice(0, 5),
+        worldNodes: w ? w.querySelectorAll('.node').length : 0, worldTitles: w ? [...w.querySelectorAll('.node .node-title')].map(e => e.textContent.trim()) : [],
+        picBg: wc ? getComputedStyle(wc).backgroundColor : '', picBgs: w ? [...w.querySelectorAll('.node-card')].map(e => getComputedStyle(e).backgroundColor) : [], picScale: inner ? (/scale\\(([\\d.]+)\\)/.exec(inner.style.transform) || [0, 0])[1] : null,
+        hostCls: host.className}; }""")
+    pg.close()
+    assert [e for e in errs if "access control" not in e] == []      # hosted map scripts cannot load from a file page
+    res = {"live": live, "out": out}
+    _cache[(fmt, mode)] = res
+    return res
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+@pytest.mark.parametrize("mode", ["ink", "pic"])
+def test_every_format_stages_both_options(wk, tmp_path_factory, fmt, mode):
+    r = _staged(wk, tmp_path_factory, fmt, mode)
+    cls = r["out"]["cls"].split()
+    assert ("print-ink" in cls and "printing" in cls) if mode == "ink" else ("print-pic" in cls and "printing" not in cls)   # the Picture keeps the page's colours
+    assert r["out"]["tiles"] >= 1
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_ink_saver_is_the_same_compact_columns_for_every_format(wk, tmp_path_factory, fmt):
+    o = _staged(wk, tmp_path_factory, fmt, "ink")["out"]
+    live = _staged(wk, tmp_path_factory, fmt, "ink")["live"]
+    assert o["L"]["flow"] and o["L"]["orient"] == "landscape" and o["hostCls"] == "ink-flow"      # the columns, never the picture
+    assert o["tile"] == [o["L"]["w"], o["L"]["h"]] == [1066, 745]                                  # the same sheet for every format
+    assert o["cards"] - o["units"] == live["nodes"]                                                # every card once (units head them)
+    assert o["bad"] == []                                                                          # no colour, fill or image
+
+
+def test_the_ink_saver_reads_in_the_pages_own_order_under_its_units(wk, tmp_path_factory):
+    """Cards come in the order the page numbers them (a unit, then its cards), for a format that was never set in columns before."""
+    o = _staged(wk, tmp_path_factory, "timeline", "ink")["out"]
+    nums = [[int(x) for x in re.findall(r"\d+", n)] for n in o["inkOrder"] if re.search(r"\d", n)]
+    assert nums and nums == sorted(nums)
+    assert o["units"] >= 1
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_picture_is_the_main_view_in_its_own_colours_enlarged(wk, tmp_path_factory, fmt):
+    r = _staged(wk, tmp_path_factory, fmt, "pic")
+    o, live = r["out"], r["live"]
+    assert o["L"]["pic"] and not o["L"]["flow"] and o["L"]["orient"] in ("landscape", "portrait")
+    assert o["worldNodes"] >= live["nodes"] and o["worldTitles"][:len(live["titles"])] == live["titles"]      # a copy of the view, every card, same order
+    assert o["picBgs"][:len(live["bgs"])] == live["bgs"]                                                                          # its own colours, not grey
+    assert o["cards"] == 0                                                                                   # not the re-flowed cards
+    s = o["L"]["s"]
+    assert abs(float(o["picScale"]) - s) < 1e-6
+    if o["L"]["sheets"] == 1:
+        assert s > 0.5                                                      # a single sheet only when it reads
+
+
+def test_a_tall_view_is_set_upright_and_a_wide_one_across(wk, tmp_path_factory):
+    """The better orientation: an outline is a tall canvas, a horizontal timeline a wide one."""
+    tall = _staged(wk, tmp_path_factory, "outline", "pic")["out"]["L"]
+    wide = _staged(wk, tmp_path_factory, "lanes", "pic")["out"]["L"]
+    assert tall["orient"] == "portrait" and (tall["w"], tall["h"]) == (745, 1066)
+    assert wide["orient"] == "landscape" and (wide["w"], wide["h"]) == (1066, 745)
+
+
+def test_the_picture_plan_is_in_the_page_and_may_enlarge():
+    from alto.build import print_views as pv
+    assert "window._altoPicPlan" in pv.PRINT_JS and "grow ? 1e9 : 1" in pv.PRINT_JS
+
+
+@pytest.mark.parametrize("fmt", FORMATS)
+def test_the_homepage_print_box_offers_both_for_every_format_and_asks_for_them(wk, fmt):
+    from alto.build.pages import build_home
+    from alto.hosted import hosted_home
+    pg = wk.new_page(viewport={"width": 1440, "height": 900})
+    pg.route(re.compile(r"^https?://"), lambda r: r.abort())
+    pg.set_content(hosted_home(build_home([])))
+    pg.evaluate(f"altoPrintMenu({{heading:'T', fmt:'{fmt}', key:'k'}})")
+    labels = pg.evaluate("[...document.querySelectorAll('.share-menu .sm-pick')].map(b => [b.dataset.print, b.firstChild.textContent])")
+    d = dict(labels)
+    assert d["ink"] == "Ink-saver" and d["pic"] == "Picture"                      # the same two words for every format
+    assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic", "altoprint=ink&sheets=0"]
+    pg.close()
