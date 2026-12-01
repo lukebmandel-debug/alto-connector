@@ -49,7 +49,7 @@ def test_the_glass_is_screen_only_and_every_rule_is_holo_scoped_so_ink_print_is_
     for i, ch in enumerate(h):                                      # one @media screen block holds the whole sheet
         depth += (ch == "{") - (ch == "}")
         assert depth > 0 or i == len(h) - 1 or i < 14, i
-    block = holo.UNIT_GLASS_CSS
+    block = re.sub(r"/\*.*?\*/", "", holo.UNIT_GLASS_CSS, flags=re.S)   # (a comment may stand before a rule: c1966fc1 2026-11-27 "one title rule in every look")
     assert "@media print" not in block
     for rule in re.findall(r"(?:^|\n)\s*([^{}\n@][^{}]*)\{", block):
         sel = rule.strip()

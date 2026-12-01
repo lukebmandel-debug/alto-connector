@@ -57,6 +57,8 @@ def _vars(t: dict, units: list) -> str:
 
 # ── what only Projector has ──
 HOLO_CSS = r"""
+  /* (the filter chips and their group names stand solid over the board: Holographic's own ground under the S1 sheen and blur; the page carries only Classic's rule, engine_patches.py, 66d51e81) */
+  X:not(.mobile) :is(#ct-chips, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){ background-color:rgba(var(--ho-bgrgb),1) !important; }
   /* the plate of the page: the faint grid and the scan lines, under everything (the palaces and the Star chart draw their own ground) */
   X:not(.alto-palace):not(.alto-stars):not(.alto-bg-h) :is(body,#canvas):not(#_){background-color:var(--ho-bg) !important;
     background-image:repeating-linear-gradient(0deg,rgba(var(--ho-rgb),.045) 0 1px,transparent 1px 3px),linear-gradient(rgba(var(--ho-rgb),.07) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--ho-rgb),.07) 1px,transparent 1px) !important;
@@ -596,6 +598,17 @@ def ink(css: str) -> str:
     return css
 
 
+DEADLINES_HOLO_CSS = r"""
+  X .dl-box{--dl-pw:12.5em;border:1px solid rgba(var(--ho-rgb),.85);border-radius:0;background:rgba(var(--ho-rgb),.07);
+    box-shadow:var(--ho-glow),inset 0 0 28px rgba(var(--ho-rgb),.12);}
+  X .dl-row + .dl-row{border-top:1px solid rgba(var(--ho-rgb),.3);}
+  X .dl-per{color:var(--ho-ac);font-weight:300;letter-spacing:.04em;text-shadow:var(--ho-glow);}
+  X .dl-what{letter-spacing:.14em;text-transform:uppercase;font-weight:500;font-size:1em;color:var(--ho-ac2);}
+  X .dl-q{border-left-color:rgba(var(--ho-rgb),.6);}
+  X .dl-cite{color:var(--ho-ac2);letter-spacing:.2em;}
+"""
+
+
 def atlas_cards(css: str) -> str:
     """The board's card rules (`#world .node...`: plate, rim, glow, type, chips, the chosen card) said again for the card the Memory Atlas enlarges
     (`#wpal-root .wp-enl .node...`, palace_world.py borrows the board's own card), so the map's card wears exactly what the board's does. A System's
@@ -609,7 +622,7 @@ def css() -> str:
     """Every format's Holographic rules, as the hosted script adds them."""
     base = ink(_rt.CHROME_CSS + _rt.BOARD_CSS + _rt.FORMAT_CSS + _rt.HOME_CSS)   # (HOME_CSS: the homepage, home_look.py)
     board = base + "\n" + HOLO_CSS
-    body = board + PROJ_CSS + FORMAT_CSS + atlas_cards(board) + _UNIT_CSS + S1_CSS + UNIT_GLASS_CSS + G273_CSS
+    body = board + DEADLINES_HOLO_CSS + PROJ_CSS + FORMAT_CSS + atlas_cards(board) + _UNIT_CSS + S1_CSS + UNIT_GLASS_CSS + G273_CSS
     sel = "html.alto-holo"
     toks = (f"  {sel}:not(#_){{color-scheme:light;{_vars(TOKENS['light'], UNITS['light'])}}}\n"
             f"  :is({sel}.dark,{sel}.alto-stars.sk-real):not(#_){{color-scheme:dark;{_vars(TOKENS['dark'], UNITS['dark'])}}}\n")   # (the Star chart's sky is space in both themes)

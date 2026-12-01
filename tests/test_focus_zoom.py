@@ -128,5 +128,7 @@ def test_the_page_name_and_the_filter_row_are_solid_over_the_board(html):
     through them while a card was enlarged. Classic gives both the page's own surface, Holographic its row its own ground; no frost."""
     flat = html.replace("\n", " ")
     assert ":is(#title-bar #title-text, #ct-chips, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__){ background:var(--surface, #fff) !important;" in flat
-    assert ":is(#ct-chips, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){ background-color:rgba(var(--ho-bgrgb),1) !important;" in flat
+    from alto.build import holo
+    assert ":is(#ct-chips, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){ background-color:rgba(var(--ho-bgrgb),1) !important;" in holo.css().replace("\n", " ")
+    assert "html.alto-holo" not in flat and "html.alto-retro" not in flat     # (the other two looks' rules live in their hosted sheets: the page carries Classic's only)
     assert "#nav{" not in flat.split("Each one solid on its own", 1)[1][:2000]                   # each chip on its own, never the row as one band

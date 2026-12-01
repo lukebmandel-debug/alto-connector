@@ -672,20 +672,6 @@ DEADLINES_CSS = r"""
   html.mobile .dl-box,html.pmin .dl-box,html.phone-whole .dl-box{padding:4px 16px;margin-left:5px;margin-right:5px;}
   html.mobile .dl-row,html.pmin .dl-row,html.phone-whole .dl-row{grid-template-columns:minmax(0,1fr);row-gap:6px;padding:14px 0;}
   html.mobile .dl-per,html.pmin .dl-per,html.phone-whole .dl-per{font-size:2.3em;}
-  html.alto-retro .dl-box{--dl-pw:15em;border:2px solid #d9ae55;border-radius:0;background:#000;box-shadow:0 0 0 4px #000,0 0 0 5px rgba(217,174,85,.45);}
-  html.alto-retro .dl-row + .dl-row{border-top:1px solid rgba(217,174,85,.45);}
-  html.alto-retro .dl-per{color:#f0c15e;font-family:var(--rt-f);font-weight:400;letter-spacing:.06em;text-transform:uppercase;}
-  html.alto-retro .dl-what{color:#efe6cf;font-family:var(--rt-f);font-weight:400;letter-spacing:.14em;text-transform:uppercase;font-size:1em;}
-  html.alto-retro .dl-trg,html.alto-retro .dl-q{color:#e3dccb;}
-  html.alto-retro .dl-q{border-left-color:rgba(217,174,85,.6);}
-  html.alto-retro .dl-cite{color:#d9ae55;font-family:var(--rt-f);font-weight:400;letter-spacing:.2em;}
-  html.alto-holo .dl-box{--dl-pw:12.5em;border:1px solid rgba(var(--ho-rgb),.85);border-radius:0;background:rgba(var(--ho-rgb),.07);
-    box-shadow:var(--ho-glow),inset 0 0 28px rgba(var(--ho-rgb),.12);}
-  html.alto-holo .dl-row + .dl-row{border-top:1px solid rgba(var(--ho-rgb),.3);}
-  html.alto-holo .dl-per{color:var(--ho-ac);font-weight:300;letter-spacing:.04em;text-shadow:var(--ho-glow);}
-  html.alto-holo .dl-what{letter-spacing:.14em;text-transform:uppercase;font-weight:500;font-size:1em;color:var(--ho-ac2);}
-  html.alto-holo .dl-q{border-left-color:rgba(var(--ho-rgb),.6);}
-  html.alto-holo .dl-cite{color:var(--ho-ac2);letter-spacing:.2em;}
   @media print{ html.printing.is-blink:not(.mobile) body,html.printing.vw-unzoomed:not(.mobile) body{width:auto !important;}
     .dl-box,html.printing .dl-box{background:none !important;box-shadow:none !important;border:2px solid #000 !important;border-radius:6px !important;
       break-inside:avoid;page-break-inside:avoid;color:#000 !important;}
