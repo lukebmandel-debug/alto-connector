@@ -573,6 +573,7 @@ def sanitize_brief(b, nodes=None) -> list:
     for slot, ax in zip(("env", "theme"), b.axes[:2]):
         link_types.update({v.id: slot for v in ax.values})
     link_types.update({e.id: "char" for e in b.entities})
+    chip_types = dict(link_types)          # a tree step's chips: a card of the same id never hides one
     link_types.update({n.id: "node" for n in (nodes or [])})
 
     sec_warnings: list[str] = []
@@ -593,7 +594,7 @@ def sanitize_brief(b, nodes=None) -> list:
                 # it), and a cleaned tree must never reach the store.
                 s.tree = copy.deepcopy(s.tree)
                 sec_warnings.extend(sanitize_tree(s.tree, link_types, sources,
-                                                  f"{what} section {i + 1}"))
+                                                  f"{what} section {i + 1}", chip_types))
             if getattr(s, "cards", None) or getattr(s, "quiz", None):
                 from .study import sanitize_study
                 s.cards, s.quiz = copy.deepcopy(s.cards), copy.deepcopy(s.quiz)   # the stored dicts stay as they were

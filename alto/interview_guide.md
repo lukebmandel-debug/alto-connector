@@ -937,7 +937,7 @@ instead (only when the material really branches like that, and only if the
 student wants it) a decision tree inside that concept's page: a section with a
 `tree` (`add_nodes` → `sections: [{h, t?, tree}]`). It sits in that section,
 under the section's text, and the rest of the page is untouched. Each step is
-`{id, title, parent?, text?, tag?, edge?, tone?, link?, sections?}`. Exactly one
+`{id, title, parent?, text?, tag?, edge?, tone?, link?, chips?, sections?}`. Exactly one
 step has no parent (the first question). `edge` is the answer written on the
 line from its parent ("Yes", "No", "Consent given"). `tone` colors the step
 (green, red, amber, blue, violet, gray). The student decides what each step
@@ -951,6 +951,11 @@ first) and `label` (the bar's name). Readers can fold any branch, switch
 between tree and list, and hover a step to light up its path. §0 as
 everywhere: every question, answer and outcome comes from the notes. A tree's
 steps are not cards on the map and need no ids anywhere else.
+`chips: ["garratt", "rst-13"]` puts chips on a step: ids of this page's axis
+values or entities (the cases or Restatement sections that decided that branch),
+drawn as the chips a card carries, each opening its page. Section trees on a
+chip's own page (`set_entities` / `set_axis_values` sections) take them too. An
+id that is not a chip of the page is left off with a warning.
 
 **Mini timelines inside a page.** A concept or element whose page is really a
 sequence in time — the road to a statute, a case's procedural history, an
