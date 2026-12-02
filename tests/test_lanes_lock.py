@@ -200,7 +200,13 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     u = pg.evaluate(ST)
-    assert u["top"] >= min(a["top"], ext[0] - 40) - 2, (a, u, ext)
+    # the branch's top card may come down far enough to clear the top bar, the title and the chip rows by 20 px (Luke 2026-12-02: "I can't
+    # scroll any higher ... can't fully see the top node"; lanes_nav.py lockBand), and no further into empty board
+    room = pg.evaluate("""() => { const c = document.getElementById('canvas'), r = c.getBoundingClientRect(), k = r.height / c.clientHeight || 1;
+      let f = r.top + 28; ['title-bar', 'title-text', 'nav'].forEach(id => { const e = document.getElementById(id), q = e && e.getBoundingClientRect();
+        if (q && q.height && q.bottom < r.top + r.height / 2) f = Math.max(f, q.bottom + 20); }); return (f - r.top) / k + 12; }""")
+    assert u["top"] >= min(a["top"], ext[0] - max(40, room / max(u["k"], .1))) - 2, (a, u, ext, room)
+    assert u["top"] <= ext[0] + 2 or u["top"] <= a["top"] + 2, (a, u, ext)        # it reached the branch's top
     pg.evaluate("(r) => window._altoLanesKids.open(r, false)", root)            # shut: the view eases home to the spine
     pg.wait_for_timeout(2000)
     h = pg.evaluate(ST)
