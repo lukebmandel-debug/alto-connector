@@ -311,7 +311,7 @@ def _jdump(v) -> str:
 def _shown(obj):
     """The object's sections a page carries, by own index (subtree.prepare
     gives a tree section a slot, so it shows even with no words of its own)."""
-    return [j for j, s in enumerate(obj.sections) if s.t or s.tree or s.cards or s.quiz or s.photos or s.figures]
+    return [j for j, s in enumerate(obj.sections) if s.t or s.tree or s.cards or s.quiz or s.photos or s.figures or s.columns]
 
 
 def order_sig(obj) -> str:

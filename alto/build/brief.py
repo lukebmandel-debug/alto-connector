@@ -126,6 +126,9 @@ class Section:
     # Key figures drawn inside this section like a Deadlines box (figures.py): {items: [{id?, figure, label?, detail?, quote?, cite?}]}.
     # One of tree / cards / quiz / photos / figures. Empty: none.
     figures: dict = field(default_factory=dict)
+    # A Met / Not met two-column block (columns.py): {met: [{text, chips?}], not_met: [{text, chips?}], met_label?, not_met_label?}.
+    # One of tree / cards / quiz / photos / figures / columns. Empty: none.
+    columns: dict = field(default_factory=dict)
 
 
 PROVENANCE = {"quoted": "Quoted", "notes": "From your notes",
@@ -653,6 +656,12 @@ def _check_sections(sections, what, warnings=None) -> None:
                 raise BriefError(f"{what} section {i+1}: a section carries one of `tree`, "
                                  "`cards`, `quiz`, `photos` or `figures` — put each in its own section")
             check_figures(s.figures, f"{what} section {i+1}")
+        if s.columns:
+            from .columns import check_columns
+            if any((s.tree, s.cards, s.quiz, s.photos, s.figures)):
+                raise BriefError(f"{what} section {i+1}: a section carries one of `tree`, `cards`, "
+                                 "`quiz`, `photos`, `figures` or `columns` — put each in its own section")
+            check_columns(s.columns, f"{what} section {i+1}")
         if (warnings is not None and s.t and s.prov != "quoted"
                 and (s.h or "").strip().lower() in PRIMARY_TEXT_HEADINGS):
             warnings.append(

@@ -957,6 +957,17 @@ drawn as the chips a card carries, each opening its page. Section trees on a
 chip's own page (`set_entities` / `set_axis_values` sections) take them too. An
 id that is not a chip of the page is left off with a warning.
 
+**Met / Not met columns.** A concept or element page can set out, side by
+side, the circumstances that satisfy it and those that defeat it. It is a
+section with `columns: {met: [{text, chips?}], not_met: [{text, chips?}],
+met_label?, not_met_label?}` (add_nodes, set_entities or set_axis_values
+sections). Each item is a plain sentence; `chips` are ids of this page's axis
+values or entities (the cases or provisions that show it), drawn under the item
+as chips that open their pages. One of tree / cards / quiz / photos / figures /
+columns per section; `t` may be empty. It stacks on a phone and prints side by
+side. It is not edited by hand on the page. §0 as everywhere unless the student
+asks for inference.
+
 **Mini timelines inside a page.** A concept or element whose page is really a
 sequence in time — the road to a statute, a case's procedural history, an
 element's development — can carry a small horizontal timeline instead of a
