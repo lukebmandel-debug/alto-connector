@@ -557,9 +557,9 @@ def test_the_outline_tag_is_only_on_an_open_branch_and_the_outline_follows_its_p
     ref = "warn-terms"
     for i, (dx, dy, w, par) in plan.items():
         assert abs((k[i]["x"] - k[ref]["x"]) - (dx - plan[ref][0])) < 1.5, i        # the plan's own places (up to one shift of the whole fan)
-        assert abs((k[i]["y"] - k[ref]["y"]) - (dy - plan[ref][1])) < 1.5, i
+        assert abs(abs(k[i]["y"] - k[ref]["y"]) - (dy - plan[ref][1])) < 1.5, i   # (dy is the distance out from the root's card: up, for a branch over the line)
         assert k[i]["w"] == w
-    assert k["warn-lamp"]["x"] < k["warn-terms"]["x"] < k["warn-rock"]["x"]      # the sections side by side
+    assert k["warn-lamp"]["x"] < k["warn-terms"]["x"] < k["warn-rock"]["x"]      # a card's two children side by side under it
     assert not _overlaps(_rects(pg))
     assert min(q["x"] - q["w"] / 2 for q in g["kids"]) >= 20 and max(q["x"] + q["w"] / 2 for q in g["kids"]) <= g["W"] - 20
     assert not errs
@@ -767,7 +767,8 @@ def test_every_branch_as_an_outline_at_once_runs_into_nothing(browser, tmp_path)
 
 
 def _civ_wide():
-    """_civ with one WIDE outline: the second event holds seven sections of two points, so its outline fans far wider than the step between events."""
+    """_civ with one WIDE outline: the second event holds seven sections of two points, so its outline (four columns of the tree) fans far
+    wider than the step between events."""
     d = _civ()
     m = [n for n in d["nodes"] if not n.get("nest")][1]
     base = {k: v for k, v in m.items() if k not in ("id", "nest", "title", "desc", "present", "flash")}
@@ -805,7 +806,7 @@ def test_an_outline_owns_the_strip_under_its_card_and_the_line_stretches_to_make
     pg.evaluate("() => window._altoLanesKids.outlineAll(true)")
     pg.wait_for_timeout(1400)
     o = pg.evaluate(_STRIPS)
-    assert o["n"] >= 8 and o["wide"] >= 900, (o["n"], o["wide"])                       # the fixture: one outline far wider than a step
+    assert o["n"] >= 8 and o["wide"] >= 780, (o["n"], o["wide"])                       # the fixture: one outline far wider than a step
     assert o["tangled"] == [] and o["far"] == [] and o["under"] == [], o
     assert o["off"] <= 2 and o["left"] >= 23, (o["off"], o["left"])                    # card over the middle; 24px inside the left edge
     assert max(o["xs"]) > max(lists["xs"]) + 300, (max(lists["xs"]), max(o["xs"]))     # the line made the room
@@ -1085,4 +1086,73 @@ def test_no_two_lines_run_on_one_track(browser, tmp_path):
     pg.evaluate("() => window._altoLanesKids.outlineAll(true)")
     pg.wait_for_timeout(1600)
     check("outline all")
+    assert not errs
+
+
+def _shapes():
+    """Nested sets of every build: a fork at the top, a fork only two cards down, one card holding many, many holding a few, three levels."""
+    chain = {"r": ["a"], "a": ["b"], "b": ["c", "d"]}
+    many = {"r": ["h"], "h": [f"k{i}" for i in range(9)]}
+    wide = {"r": [f"s{i}" for i in range(8)], **{f"s{i}": [f"s{i}p{j}" for j in range(3)] for i in range(8)}}
+    deep = {"r": ["s0", "s1"], "s0": ["p0", "p1"], "s1": ["p2", "p3"], "p0": ["n0"], "p1": ["n1"], "p2": ["n2"], "p3": ["n3"]}
+    pair = {"r": ["a", "b"]}
+    return {"chain": chain, "many": many, "wide": wide, "deep": deep, "pair": pair}
+
+
+@pytest.mark.parametrize("name", ["chain", "many", "wide", "deep", "pair"])
+def test_an_outline_branches_wherever_a_card_holds_two_or_more(name):
+    """Luke 2026-12-02, in Safari on Civ Pro (Judgment, Preclusion): "I'm seeing no significant difference in mode nested branches between
+    list and outline. For some of them outline does look right, but outline should not be a straight line". Any nested set with a fork is
+    set out over two columns or more, wherever the fork is; every card is under its parent's row, no card on another, and it never grows
+    past six columns."""
+    from alto.build.lanes import NEST_COLS, NEST_W, _nest_tree
+    kids = _shapes()[name]
+    n = sum(len(v) for v in kids.values())
+    pos = _nest_tree("r", kids, n)
+    assert len(pos) == n
+    xs = sorted({round(x) for x, _ in pos.values()})
+    assert len(xs) >= 2 and xs[-1] - xs[0] <= (NEST_COLS - 1) * (NEST_W + 24), (name, xs)
+    ps = list(pos.items())
+    assert not [(a, b) for q, (a, (ax, ay)) in enumerate(ps) for b, (bx, by) in ps[q + 1:] if abs(ax - bx) < NEST_W and abs(ay - by) < 60]
+    for p, ks in kids.items():
+        for k in ks:
+            assert pos[k][1] > (pos[p][1] if p != "r" else -1), (p, k)                 # a card is below the card that holds it
+    assert max(y for _, y in pos.values()) < n * 100                                    # and shorter than the same cards in one list
+
+
+def test_a_single_file_set_stays_one_column_and_the_page_carries_the_tree():
+    """Nothing to branch: a card under a card under a card stays one column. The page's plan carries the same tree for a real brief."""
+    from alto.build.lanes import _nest_tree
+    pos = _nest_tree("r", {"r": ["a"], "a": ["b"], "b": ["c"]}, 3)
+    assert len({x for x, _ in pos.values()}) == 1 and len({y for _, y in pos.values()}) == 3
+    out = _payload(_deep())["out"]
+    assert len(out) >= 8
+    for r, f in out.items():
+        assert len({v[0] for v in f.values()}) >= 2, (r, f)
+
+
+_COLS = """() => { const G = window._altoLanesGeo, F = G.fams || {}, w = document.getElementById('world').getBoundingClientRect(), sl = document.getElementById('canvas').getBoundingClientRect();
+  const R = i => document.querySelector('#node-' + i + ' .node-card').getBoundingClientRect();
+  const k = w.width / document.getElementById('world').offsetWidth;
+  return {fams: Object.keys(F).map(r => ({root: r, n: F[r].length, span: (Math.max(...F[r].map(i => R(i).left)) - Math.min(...F[r].map(i => R(i).left))) / k})),
+          left: (Math.min(...Object.values(F).flat().map(i => R(i).left)) - w.left) / k}; }"""
+
+
+def test_every_open_outline_is_a_tree_on_the_page_and_a_list_is_still_a_list(browser, tmp_path):
+    """The same on the page in WebKit: Outline all, and every branch with a fork stands over two columns or more, no card on another,
+    nothing through a card, no card nearer than 20px to the board's left edge. As lists, each branch is one column, as before."""
+    pg, errs = _open(browser, _deep(), tmp_path)
+    pg.evaluate("() => window._altoLanesKids.view('expanded')")
+    pg.wait_for_timeout(1500)
+    lists = pg.evaluate(_COLS)
+    assert len(lists["fams"]) >= 8 and all(f["span"] < 180 for f in lists["fams"]), lists     # a list: one column, each level a step in
+    pg.evaluate("() => window._altoLanesKids.outlineAll(true)")
+    pg.wait_for_timeout(1800)
+    tree = pg.evaluate(_COLS)
+    assert all(f["span"] >= 200 for f in tree["fams"] if f["n"] >= 2), tree                # an outline: columns a whole card apart
+    assert tree["left"] >= 20, tree["left"]
+    rs = _rects(pg)
+    assert not _overlaps(rs), _overlaps(rs)[:6]
+    t = pg.evaluate(_THROUGH)
+    assert t["through"] == 0 and t["off"] == 0, t
     assert not errs
