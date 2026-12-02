@@ -452,6 +452,9 @@ class Brief:
     # own, instead of cramming or stacking downward. Readers then get a switch to fold
     # it back into the window. Off (the default): the page as it was before Extend.
     extend: bool = False
+    # A chip's hover label also shows its one-line summary (set_chip_summaries, chip_summaries.py), on a computer.
+    # The owner's choice per page, from Claude or the editing bar's switch; off by default.
+    chip_tip_summaries: bool = False
     # Where individual cards go, {node id: hints} (layout.outline_plan). The
     # tree's own arrangement is the default; a hint overrides it for one card
     # and the cards under it follow. `arrange` says how a card's children sit
@@ -884,6 +887,8 @@ def validate_brief(b: Brief) -> list[str]:
         raise BriefError(f"layout {b.layout!r}: must be one of {LAYOUTS}")
     if b.tree_lines not in TREE_LINES:
         raise BriefError(f"tree_lines {b.tree_lines!r}: must be one of {TREE_LINES}")
+    if not isinstance(b.chip_tip_summaries, bool):
+        raise BriefError(f"chip_tip_summaries {b.chip_tip_summaries!r}: must be true or false")
     if not isinstance(b.extend, bool):
         raise BriefError(f"extend {b.extend!r}: must be true or false")
     if b.outcomes not in OUTCOME_LAYOUTS:

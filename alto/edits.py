@@ -416,6 +416,9 @@ def _target(key, brief, by_id, conns):
     # the owner's Extend switch for an outline or a horizontal timeline (manual_edit `pg|extend`, 1 or 0): brief.extend
     if kind == "pg" and len(p) == 2 and p[1] == "extend" and brief.get("mode") in ("outline", "lanes"):
         return brief, "extend", "pgflag"
+    # the owner's "chip summaries on hover" switch (manual_edit `pg|chiptip`, 1 or 0; chip_summaries.py)
+    if kind == "pg" and len(p) == 2 and p[1] == "chiptip":
+        return brief, "chip_tip_summaries", "pgflag"
     if kind == "ln" and len(p) == 2 and re.match(r"^[a-z0-9][a-z0-9_-]{0,40}$", p[1]) and p[1] != "main":
         return brief, p[1], "lane"
     # a horizontal timeline's flashback (lanes.py): the whole {id, label}, or None to remove it

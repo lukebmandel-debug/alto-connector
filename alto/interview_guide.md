@@ -732,6 +732,11 @@ leave a chip unlabelled when its status is not clear from their materials.
 The owner can add or change a label, and the legend, in manual edit mode on the
 chip's page.
 
+A chip can also carry a one-line **summary** (`set_chip_summaries`), printed in
+ink-saver under the card that stars it. Only if the user asks,
+`set_chip_summaries(..., on_hover=true)` also shows it when they hover the chip
+on a computer; off by default, and the Edit bar's "Chip summaries" switches it.
+
 ### B2. The Filter toggle (`chip_filters`, `line_filter`)
 Every page has one **Filter** toggle — a tab on the right edge on desktop
 (under Notes), a tile at the bottom-left on a phone — and every filter lives in
