@@ -14,7 +14,7 @@ def test_named_chip_label_rules_are_in_every_page():
     assert "html:not(.mobile) .node-card .chip-tip.on{" in html
     # name fully visible in the chip's own text -> no label; cut off -> label
     assert "window._altoChipNoTip=function(chip,label)" in html
-    assert "chip.scrollWidth<=chip.clientWidth+1" in html
+    assert "w.scrollWidth<=w.clientWidth+1" in html
     # phone long-press asks the same helper
     assert "window._altoChipNoTip && window._altoChipNoTip(target,title)" in html
     assert "window._altoTipShow(chip,tip);" in html
