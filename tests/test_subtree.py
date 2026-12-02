@@ -191,3 +191,42 @@ def test_building_never_changes_the_stored_tree():
     assert d == before
     second, _ = _build(d)
     assert _data(first) == _data(second)
+
+
+def _chip_brief(chips):
+    d = _d()                                   # the sample has a case axis ("carbolic") and entities
+    d["nodes"][0]["sections"][-1]["tree"]["nodes"][2]["chips"] = chips
+    return d
+
+
+def test_a_steps_chips_are_resolved_to_their_pages_and_a_stranger_is_left_off():
+    html, rep = _build(_chip_brief(["carbolic", "carbolic", "consideration", "no-such-case", "definiteness"]))
+    steps = {n["i"]: n for n in _data(html)["n-formation-1"]["n"]}
+    assert steps["yes"]["q"] == [["env", "carbolic"], ["char", "consideration"]]
+    assert "q" not in steps["no"]
+    left = [w for w in rep["warnings"] if "left off" in w]
+    assert any("no-such-case" in w for w in left) and any("definiteness" in w for w in left)
+
+
+def _both_kinds():
+    """One step with a case chip and a Restatement chip: a second axis added to the sample."""
+    d = _chip_brief(["carbolic", "rst-24"])
+    d["brief"]["axes"].append({"label": "Restatement Provisions", "singular": "Provision", "values": [
+        {"id": "rst-24", "name": "\u00a7 24 Offer defined", "symbol_svg": "",
+         "sections": [{"h": "Rule", "t": "A manifestation of willingness to bargain."}]}]})
+    return d
+
+
+def test_one_step_takes_chips_from_both_axes():
+    html, rep = _build(_both_kinds())
+    steps = {n["i"]: n for n in _data(html)["n-formation-1"]["n"]}
+    assert steps["yes"]["q"] == [["env", "carbolic"], ["theme", "rst-24"]]
+    assert not any("left off" in w for w in rep["warnings"])
+
+
+def test_chips_must_be_a_list_of_ids_and_survive_a_hand_edit_round_trip():
+    from alto.edits import _tree_from_list
+    with pytest.raises(BriefError, match="chips must be a list"):
+        check_tree({"nodes": [{"id": "q", "title": "Q", "chips": "carbolic"}]}, "x")
+    back = _tree_from_list([{"i": "q", "t": "Q", "q": [["char", "carbolic"]]}], {})
+    assert back["nodes"][0]["chips"] == ["carbolic"]

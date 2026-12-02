@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.422"
+__version__ = "1.9.423"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1595,7 +1595,10 @@ def set_entities(timeline_id: str, entities: list[dict],
     all share the same fallback ◆ and become indistinguishable. Detail-page
     sections must come verbatim from the user's materials (§0). A section may
     also carry flash cards or a quiz (`cards` / `quiz`, see add_nodes), only from
-    the user's own materials."""
+    the user's own materials.
+    A section's decision `tree` steps may carry `chips: [axis-value or entity
+    ids]`, drawn on the step as chips that open those pages (see add_nodes).
+    """
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -1676,7 +1679,10 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
     §0: `sections` are verbatim from the user's materials. This tool exists
     because an axis declared inside create_timeline is authored BEFORE
     record_materials_consent runs — so axis values carrying real content had no
-    gate. This one is consent-locked like add_nodes."""
+    gate. This one is consent-locked like add_nodes.
+    A section's decision `tree` steps may carry `chips: [axis-value or entity
+    ids]`, drawn on the step as chips that open those pages (see add_nodes).
+    """
     if slot not in (1, 2):
         return {"error": "bad_slot", "message": "slot must be 1 or 2"}
     doc, err = _timeline_or_error(timeline_id)
@@ -1791,11 +1797,14 @@ def add_nodes(timeline_id: str, nodes: list[dict]) -> dict:
     inherits its parent's.
     A section may carry a decision tree drawn inside it, under its text
     (`t` may then be empty): `tree: {nodes: [{id, title, parent?, text?,
-    tag?, edge?, tone?, link?, sections?}], layout?, open?, fold_below?,
-    label?}` — one step without a parent, `edge` = the answer on the line
+    tag?, edge?, tone?, link?, chips?, sections?}], layout?, open?,
+    fold_below?, label?}` — one step without a parent, `edge` = the answer on the line
     from its parent, `link` = a page of this one the step opens,
     `sections` = a small page of its own; see the guide's "Decision trees
-    inside a page". Only when the student wants one.
+    inside a page". Only when the student wants one. `chips`: [axis-value or
+    entity ids] on a step — the cases (or Restatement sections) that decided
+    that branch, drawn on the step as the chips a card carries, each opening
+    its page (a timeline event takes them too).
     The same `tree` with `layout: "timeline"` is a MINI HORIZONTAL TIMELINE
     inside the page instead: no parents, items in reading order, each
     `{id, title, when?, text?, tag?, tone?, link?, sections?, kind?, to?,

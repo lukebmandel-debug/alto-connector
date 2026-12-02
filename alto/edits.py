@@ -581,6 +581,8 @@ def _tree_from_list(v, old):
             kind = {"e": "event", "f": "flag", "b": "box"}.get(c["k"], "event")
             if kind != "event":
                 n["kind"] = kind
+        if c.get("q"):
+            n["chips"] = [q[-1] if isinstance(q, list) else q for q in c["q"]]
         if c.get("l"):
             n["link"] = c["l"][-1] if isinstance(c["l"], list) else c["l"]
         if c.get("s"):
