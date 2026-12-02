@@ -167,6 +167,8 @@ def manual_edit(b, nodes=()) -> str:
     if dcfg.available:                       # Add from Drive (below): all three identifiers set, else nothing changes at all
         js, css = drive_patch(js, css, dcfg)
         pre = drive_cfg_script(dcfg)
+    from . import chip_summaries as _chip_summaries
+    js, css = _chip_summaries.patch_manual(js, css, b)
     from . import bass_ui
     if bass_ui.enabled():                    # Bass (bass_ui.py): its button in the Edit pill and the loader of its hosted bundle; off, the markers vanish and nothing changes
         js = js.replace("/*__BASS_FN__*/", bass_ui.PILL_FN).replace("/*__BASS_USE__*/", bass_ui.PILL_USE).replace("/*__BASS_WIRE__*/", bass_ui.PILL_WIRE)
