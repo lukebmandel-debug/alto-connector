@@ -628,13 +628,95 @@ def _nest_of(n, by) -> str:
     return n.nest
 
 
+def _nest_tree(root, kids, n) -> dict:
+    """A branch as a tree: {member id: (centre x from the root's centre, top below the root's top)}. A card's children stand side by side
+    under it, the card centred over them, each child heading a column of its own. A family has a number of columns to keep to (about as
+    wide as it is tall: two at least wherever any card has two children, NEST_COLS at most), which a card shares out among its children by
+    the size of what hangs from each. A child left with one column carries everything under it down that column, in the notes' order; and
+    where a card has more children than columns, they go down its columns in order, a balanced run to each. So every column is one straight
+    stack with a clear gutter beside it for the lines to its lower cards, and no card ever stands under a card of another column's run."""
+    W, H, GX, GY = NEST_W, 60, 24, 40
+    cols0 = max(2, min(NEST_COLS, round((n * (H + GY) * 1.8 / (W + GX)) ** 0.5)))
+    size = {}
+
+    def sz(i):
+        size[i] = 1 + sum(sz(k) for k in kids.get(i) or [])
+        return size[i]
+    sz(root)
+    wide = {}
+
+    def wd(i):   # the most columns a card's set can use: its leaves
+        wide[i] = max(1, sum(wd(k) for k in kids.get(i) or []))
+        return wide[i]
+    wd(root)
+
+    def column(ids):
+        """These cards and everything under each, down one column: [(id, cx, top)], height."""
+        out, top = [], 0
+
+        def walk(i):
+            nonlocal top
+            out.append((i, W / 2, top))
+            top += H + GY
+            for k in kids.get(i) or []:
+                walk(k)
+        for i in ids:
+            walk(i)
+        return out, top - GY
+
+    def block(i, cols):
+        """Card i over its children, in at most `cols` columns: width, height, [(id, cx, top)]."""
+        ks = kids.get(i) or []
+        if not ks:
+            return W, H, [(i, W / 2, 0)]
+        if cols < 2:
+            items, h = column([i])
+            return W, h, items
+        parts = []
+        if len(ks) <= cols:
+            give = {k: 1 for k in ks}
+            for _ in range(cols - len(ks)):
+                room = [k for k in ks if give[k] < wide[k]]
+                if not room:
+                    break
+                give[max(room, key=lambda k: size[k] / give[k])] += 1
+            parts = [block(k, give[k]) for k in ks]
+        else:
+            total, run, acc, left = sum(size[k] for k in ks), [], 0, cols
+            runs = []
+            for q, k in enumerate(ks):
+                run.append(k)
+                acc += size[k]
+                rest = len(ks) - q - 1
+                if left > 1 and (acc >= total / cols * (cols - left + 1) or rest <= left - 1) and rest >= left - 1 and rest:
+                    runs.append(run)
+                    run, left = [], left - 1
+            runs.append(run)
+            for r in runs:
+                items, h = column(r)
+                parts.append((W, h, items))
+        bw = sum(p[0] for p in parts) + GX * (len(parts) - 1)
+        items, x0 = [(i, bw / 2, 0)], 0
+        for p in parts:
+            items += [(k, x0 + cx, H + GY + ty) for k, cx, ty in p[2]]
+            x0 += p[0] + GX
+        return bw, H + GY + max(p[1] for p in parts), items
+
+    _, _, items = block(root, cols0)
+    rx = next(cx for k, cx, _ in items if k == root)
+    return {k: (cx - rx, ty) for k, cx, ty in items if k != root}
+
+
+NEST_W, NEST_COLS = 180, 6
+
+
 def _nest_outlines(nodes, by) -> dict:
-    """Each family's outline (the second way to open a nested branch): the shared outline tree layout (layout.outline_plan)
-    run over the family alone — its root on top, its children by level, sections side by side — at the child cards' fixed
-    size, so no browser measuring is needed. {root id: {member id: [dx, dy, w, parent id]}}: the card's centre across from the root's
-    centre, its centre's distance beyond the root card's far edge, its width."""
-    import copy
-    from .layout import outline_plan, run_plan
+    """Each family's outline (the second way to open a nested branch): a tree of its own (_nest_tree) — the root on top, every card's
+    children side by side under it — at the child cards' fixed size, so no browser measuring is needed. {root id: {member id: [dx, dy, w,
+    parent id]}}: the card's centre across from the root's centre, its centre's distance beyond the root card's far edge, its width.
+    (Luke 2026-12-02: "I'm seeing no significant difference in mode nested branches between list and outline... outline should not be a
+    straight line". It was the outline PAGE's planner, which sets only a root's sections side by side and stacks every other card down
+    one spine: 13 of civ-pro's 14 branches of two cards or more came out as a single column.)"""
     kid, fam = {}, {}
     for n in nodes:
         if _nest_of(n, by):
@@ -646,20 +728,13 @@ def _nest_outlines(nodes, by) -> dict:
         fam.setdefault(r, []).append(i)
     out = {}
     for r, ids in fam.items():
-        try:
-            ns = []
-            for i in [r] + ids:
-                c = copy.copy(by[i])
-                c.parent = kid.get(i)
-                ns.append(c)
-            plan = outline_plan(ns, 1)
-            y, x, _ = run_plan(plan, ns, {c.id: 60 for c in ns})
-            if any(i not in x or i not in y for i in [r] + ids):
-                continue
-            lift = 70 - min(y[i] - y[r] - 60 for i in ids)     # (the first level always clears the hanging tag: 40px between the cards)
-            out[r] = {i: [round(x[i] - x[r]), round(y[i] - y[r] - 60 + lift), min(220, int(plan["w"].get(i, 220))), kid[i]] for i in ids}
-        except Exception:                       # (a family the tree cannot lay out keeps its column: no second state)
+        under = {}
+        for i in ids:
+            under.setdefault(kid[i], []).append(i)
+        pos = _nest_tree(r, under, len(ids))
+        if any(i not in pos for i in ids):
             continue
+        out[r] = {i: [round(pos[i][0]), round(pos[i][1] - 60 + 30), NEST_W, kid[i]] for i in ids}
     return out
 
 
@@ -1041,7 +1116,7 @@ function famPack(order, kidH, kidE, sideOf, rowOf){
   var vo={}, mx={}, rows={}; order.forEach(function(id){ if(!kidH[id] || !kidE[id]) return; var k=sideOf[id]+'|'+rowOf[id]; (rows[k]=rows[k]||[]).push(id); });
   Object.keys(rows).forEach(function(k){ var ids=rows[k], put=[]; ids.sort(function(a,b){ return kidE[a][0]-kidE[b][0]; });
     ids.forEach(function(i){ var e=kidE[i], v=0, moved=true;
-      while(moved){ moved=false; put.forEach(function(p){ if(e[0]<p.r && p.l<e[1] && v<p.v+p.h && p.v<v+kidH[i]){ v=p.v+p.h; moved=true; } }); }
+      while(moved){ moved=false; put.forEach(function(p){ if(e[0]<p.r-1 && p.l<e[1]-1 && v<p.v+p.h && p.v<v+kidH[i]){ v=p.v+p.h; moved=true; } }); }
       vo[i]=v; put.push({l:e[0], r:e[1], v:v, h:kidH[i]}); mx[k]=Math.max(mx[k]||0, v+kidH[i]); }); });
   return {vo:vo, mx:mx};
 }
@@ -1610,7 +1685,14 @@ function placeKids(){
       /* every card on the board where it really stands, in the svg's own px, once every family is placed (measured: the plan's heights and
          frames are not the cards', and a neighbour family's outline can reach under this one) */
       var famR=function(){ if(FR) return FR; FR={}; var Mx=svg.getScreenCTM(); if(!Mx) return FR; var inv=Mx.inverse(), pt=svg.createSVGPoint();
-        [].forEach.call(document.querySelectorAll('#world .node[id^="node-"]:not(.ln-kid-shut)'), function(n){ var m=n.id.slice(5), e=n.querySelector('.node-card'); if(!e) return; var r=e.getBoundingClientRect(); if(!r.width) return;
+        [].forEach.call(document.querySelectorAll('#world .node[id^="node-"]:not(.ln-kid-shut)'), function(n){ var m=n.id.slice(5), e=n.querySelector('.node-card'); if(!e) return;
+          /* a card this layout has just placed is taken where it is GOING (its centre, its own height), not where it is this frame: turning
+             a branch from a list into a tree slides its cards a long way, and lines drawn round where they started ran through where they
+             landed (Luke 2026-12-02, the tree outline: 59 of civ-pro's 212) */
+          var gk=geoK[m], eh=e.offsetHeight;
+          if(gk && eh){ FR[m]=[gk.x-gk.w/2, gk.y+P-eh/2, gk.x+gk.w/2, gk.y+P+eh/2]; return; }
+          if(G.X[m]!=null && G.pos[m]!=null && G.w[m] && eh){ FR[m]=[G.X[m]-G.w[m]/2, G.pos[m]+P-eh/2, G.X[m]+G.w[m]/2, G.pos[m]+P+eh/2]; return; }
+          var r=e.getBoundingClientRect(); if(!r.width) return;
           pt.x=r.left; pt.y=r.top; var a2=pt.matrixTransform(inv); pt.x=r.right; pt.y=r.bottom; var b2=pt.matrixTransform(inv); FR[m]=[a2.x, a2.y, b2.x, b2.y]; }); return FR; };
       /* does a run of points cross any card but the two it joins (2 px inside the card's edge) */
       var crosses=function(pts, skip){ var R=famR(); for(var k=1;k<pts.length;k++){ var a=pts[k-1], b=pts[k], x0=Math.min(a[0], b[0]), x1=Math.max(a[0], b[0]), y0=Math.min(a[1], b[1]), y1=Math.max(a[1], b[1]);
