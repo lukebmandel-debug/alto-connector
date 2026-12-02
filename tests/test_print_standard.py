@@ -3,7 +3,8 @@
   Ink-saver  one look for every format: white paper, no fills, every card once in reading order with its units and nesting, in the
              compact columns the outline and the horizontal timeline use (same fit search).
   Picture    the page's own main view, in its own colours, enlarged to the sheet (the better of portrait and landscape; cut across sheets
-             only when it would be too small to read on one). Not a redraw.
+             only when it would be too small to read on one). Not a redraw. A card view (timeline, outline, horizontal) goes on white paper
+             with its big fills as tints (test_print_picture_ink.py).
 
 Runs in WebKit (the browser Luke prints from); window.print is stubbed, no network.
 """
@@ -83,7 +84,7 @@ def _staged(wk, tmp_path_factory, fmt, mode, ps=1):
         if(cs.backgroundImage !== 'none') bad.push('bg-image'); });
       const w = host.querySelector('.ink-world'), wc = w && w.querySelector('.node-card');
       const inner = host.querySelector('.ink-in');
-      return {cls: document.documentElement.className, L: {orient: L.orient, flow: !!L.flow, pic: !!L.pic, s: L.s, w: L.w, h: L.h, fill: L.fill, minFont: L.minFont, sheets: L.flow ? L.sheets : (L.cols || 1) * ((L.rows || [0]).length)},
+      return {cls: document.documentElement.className, L: {orient: L.orient, flow: !!L.flow, pic: !!L.pic, light: !!L.light, s: L.s, w: L.w, h: L.h, fill: L.fill, minFont: L.minFont, sheets: L.flow ? L.sheets : (L.cols || 1) * ((L.rows || [0]).length)},
         tiles: tiles.length, tile: tiles[0] ? [parseFloat(tiles[0].style.width), parseFloat(tiles[0].style.height)] : null, cards: cards.length,
         cardTitles: cards.map(c => (c.querySelector('.node-title') || {textContent: ''}).textContent.replace(/\\s+/g, ' ').trim()),
         inkOrder: cards.map(c => (c.querySelector('.node-order') || {textContent: ''}).textContent.trim()),
@@ -158,7 +159,10 @@ def test_the_picture_is_the_main_view_in_its_own_colours_enlarged(wk, tmp_path_f
         return
     assert o["L"]["pic"] and not o["L"]["flow"] and o["L"]["orient"] in ("landscape", "portrait")
     assert o["worldNodes"] >= live["nodes"] and o["worldTitles"][:len(live["titles"])] == live["titles"]      # a copy of the view, every card, same order
-    assert o["picBgs"][:len(live["bgs"])] == live["bgs"]                                                                          # its own colours, not grey
+    if o["L"]["light"]:                                                       # a card view on white paper: each card a near-white tint, opaque
+        assert len(o["picBgs"]) >= len(live["bgs"]) and all(re.match(r"rgb\((2[2-5]\d), (2[2-5]\d), (2[2-5]\d)\)$", c) for c in o["picBgs"]), o["picBgs"][:5]
+    else:
+        assert o["picBgs"][:len(live["bgs"])] == live["bgs"]                                                                      # its own colours, not grey
     assert o["cards"] == 0                                                                                   # not the re-flowed cards
     s = o["L"]["s"]
     assert abs(float(o["picScale"]) - s) < 1e-6
@@ -229,7 +233,7 @@ def test_the_homepage_print_box_offers_both_for_every_format_and_asks_for_them(w
     d = dict(pg.evaluate("[...document.querySelectorAll('.share-menu .sm-pick')].map(b => [b.dataset.print, b.firstChild.textContent])"))
     assert d["ink"] == "Ink-saver" and d["pic"] == "Picture"                      # the same two words for every format
     assert pg.evaluate("[...document.querySelectorAll('.share-menu .sm-sheets')].map(l => l.firstChild.textContent.trim())") == ["Ink-saver: fit to", "Picture: sheets"]
-    assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic&picsheets=1", "altoprint=ink&sheets=0"]
+    assert pg.evaluate("[altoPrintUrl({key:'k', fmt:'x'}, 'pic'), altoPrintUrl({key:'k', fmt:'x'}, 'ink')].map(u => u.split('#')[1])") == ["altoprint=pic&picsheets=0", "altoprint=ink&sheets=0"]   # the Picture: as few sheets as still read
     pg.close()
 
 

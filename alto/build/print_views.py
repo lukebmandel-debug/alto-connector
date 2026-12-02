@@ -113,6 +113,9 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
   .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
+  #alto-ink-host.pic-light .ink-world :is(*,*::before,*::after){-webkit-filter:none;filter:none;}
+  #alto-ink-host.pic-light .ink-world :is(*::before,*::after){box-shadow:none !important;text-shadow:none !important;}   /* no glow or drop shadow on paper */
+  #alto-ink-host.pic-light #glass-slab{display:none !important;}   /* the page's coloured glass behind the units (repainted by its own script): white paper instead */
   .ink-tile .ink-head{position:absolute;left:0;right:0;top:0;height:11px;font:italic 7.5px/11px Georgia,serif;color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media print{
     #alto-print-msg{display:none !important;}
@@ -339,14 +342,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var pic = document.querySelector('#share-dialog .print-opt[data-print="pic"]');
     if(pic && !document.getElementById('pic-sheets')){
       var pl = document.createElement('label'); pl.className = 'print-sheets';
-      pl.innerHTML = 'Picture: sheets <select id="pic-sheets"><option value="1">1 (the whole picture)</option><option value="2">2</option><option value="4">4</option></select>';
+      pl.innerHTML = 'Picture: sheets <select id="pic-sheets"><option value="0">as few as still read</option><option value="1">1 (the whole picture)</option><option value="2">2</option><option value="4">4</option></select>';
       pic.parentNode.insertBefore(pl, pic.nextSibling);
       pl.querySelector('select').value = String(picSheets());
     }
   }
   document.addEventListener('change', function(e){
     var t = e.target;
-    if(t && t.id === 'pic-sheets'){ window._altoPicSheets = +t.value || 1; try{ localStorage.setItem('alto-pic-sheets', String(window._altoPicSheets)); }catch(err){} return; }
+    if(t && t.id === 'pic-sheets'){ window._altoPicSheets = +t.value || 0; try{ localStorage.setItem('alto-pic-fit', String(window._altoPicSheets)); }catch(err){} return; }
     if(!t || t.id !== 'ink-sheets') return;
     window._altoInkSheets = +t.value || 0;
     try{ localStorage.setItem('alto-ink-sheets', String(window._altoInkSheets)); }catch(err){}
@@ -777,8 +780,30 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   var PIC_MARK = 14, PIC_PAD = 28;
   // Pure: the fit. W, H: the content; bx, by: [start, end] of every solid item along each axis; N: how many sheets it may use (1 = the whole
   // picture on one sheet, however small the writing comes out; 2 or 4 = blown up larger and cut at gaps between cards, a card on one sheet only).
+  // N = 0 (Auto, the default; Luke 2026-12-01, "Picture printing should very closely resemble what appears on screen"): the page at a scale that
+  // still reads (PIC_READ, its card text about 5pt), across as few sheets as that needs, in the orientation that needs fewest; a picture that
+  // reads on one sheet is one sheet. (A whole tall outline on one sheet came out at 7%: a sliver, nothing like the screen.)
+  var PIC_READ = 0.5, PIC_FILL = 0.62, PIC_CAP = 40;
   window._altoPicPlan = function(W, H, bx, by, N){
-    N = Math.max(1, N | 0); var best = null;
+    N = Math.max(0, N | 0); var best = null;
+    if(N === 0){
+      [LAND, PORT].forEach(function(o){
+        var s1 = Math.min(o.w / W, o.h / H);
+        // as wide as the sheet when that still reads (up to PIC_FILL), or just readable: whichever needs fewer sheets
+        (s1 >= PIC_READ ? [s1] : [Math.max(PIC_READ, Math.min(o.w / W, PIC_FILL)), PIC_READ]).forEach(function(s){
+          var c = [[0, W]], rw = [[0, H]];
+          if(s1 < PIC_READ) for(var g = 0; g < 30; g++){
+            c = cuts(W, o.w / s, bx, []); rw = cuts(H, (o.h - PIC_MARK) / s, by, []);
+            if(c.length * rw.length <= PIC_CAP) break;
+            s *= 0.9;
+          }
+          var r = {o:o, s:s, colCuts:c, rows:rw, n:c.length * rw.length};
+          if(!best || r.n < best.n || (r.n === best.n && r.s > best.s + 1e-9)) best = r;
+        });
+      });
+      return {orient:best.o.name, w:best.o.w, h:best.o.h, s:best.s, cols:best.colCuts.length, colCuts:best.colCuts, rows:best.rows, sheets:best.n,
+              fill:Math.max(W * best.s / best.o.w, H * best.s / best.o.h)};
+    }
     var sliced = function(cs, sp){ return cs.slice(1).some(function(q){ return sp.some(function(b){ return b[0] < q[0] - 0.5 && q[0] + 0.5 < b[1]; }); }); };
     [LAND, PORT].forEach(function(o){
       var s1 = Math.min(o.w / W, o.h / H), r = {o:o, s:s1, colCuts:[[0, W]], rows:[[0, H]]};
@@ -800,9 +825,66 @@ PRINT_JS = r"""<script id="alto-print-views-js">
             fill:Math.max(W * best.s / o.w, H * best.s / o.h)};
   };
   function picSheets(){
-    var v = window._altoPicSheets;
-    if(v == null){ try{ v = +localStorage.getItem('alto-pic-sheets'); }catch(e){ v = 1; } }
-    v = Math.round(+v || 1); return v >= 4 ? 4 : v >= 2 ? 2 : 1;
+    var v = window._altoPicSheets;                                 // 0 = Auto (as few sheets as still read); 1 = the whole picture on one
+    if(v == null){ try{ v = +(localStorage.getItem('alto-pic-fit') || 0); }catch(e){ v = 0; } }   // (a new key: the old one held 1 for everyone)
+    v = Math.round(+v || 0); return v >= 4 ? 4 : v >= 2 ? 2 : v === 1 ? 1 : 0;
+  }
+  // The Picture on paper (Luke 2026-12-01: "very closely resemble what appears on screen, just being mindful of ink"): the page's own cards,
+  // lines, unit colours, chips and glyphs where the page has them, on white. Every big fill (a card, a unit band, a glass panel) becomes a
+  // near-white tint of its colour with a thin outline in that colour; small fills (chips, glyph tiles, dots) keep their colour; no shadows,
+  // blur or glow; text too light for white paper (a dark or Retro page) is darkened, keeping its hue. Read from `src` (a copy in the document),
+  // written onto the same element of `dst` (the copy that goes on the sheets) and onto `src` (so the measuring sees it too).
+  function picLight(src, dst, WW, WH){
+    var se = [src].concat(Array.prototype.slice.call(src.querySelectorAll('*'))), de = [dst].concat(Array.prototype.slice.call(dst.querySelectorAll('*')));
+    var rgb = function(c){ var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(c || ''); return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null; };
+    var onWhite = function(c){ return [0, 1, 2].map(function(i){ return c[i] * c[3] + 255 * (1 - c[3]); }); };       // as it shows over white paper
+    var lum = function(c){ return (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255; };
+    var sat = function(c){ return Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]); };
+    var css = function(c){ return 'rgb(' + c.map(function(v){ return Math.round(Math.max(0, Math.min(255, v))); }).join(',') + ')'; };
+    var dark = function(c){ var l = lum(c); if(l <= 0.5) return c; if(sat(c) < 40) return [40, 40, 40];   // grey/white text on a dark page: near black
+      var k = 0.42 / l; return c.map(function(v){ return v * k; }); };                                         // a light colour: the same hue, darker
+    var tint = function(c){ return sat(c) < 24 ? [255, 255, 255] : c.map(function(v){ return 255 - (255 - v) * 0.1; }); };   // 10% of the colour
+    var set = function(i, k, v){ se[i].style.setProperty(k, v, 'important'); if(de[i]) de[i].style.setProperty(k, v, 'important'); };
+    for(var i = 0; i < se.length; i++){
+      var el = se[i]; if(el instanceof SVGElement){
+        if(el.tagName.toLowerCase() === 'svg') continue;
+        var sc = getComputedStyle(el), st = rgb(sc.stroke);
+        if(st && st[3] > 0 && lum(onWhite(st)) > 0.72) set(i, 'stroke', css(dark(st[3] < 1 ? st.slice(0, 3) : st.slice(0, 3))));   // a white line on a dark page
+        if(sc.filter && sc.filter !== 'none') set(i, 'filter', 'none');
+        continue;
+      }
+      var cs = getComputedStyle(el);
+      if(cs.display === 'none'){ set(i, 'background', 'none'); continue; }                      // hidden here, maybe shown by a print rule (Retro's glass slab): no fill
+      var fc = rgb(cs.color), ff = rgb(cs.webkitTextFillColor);
+      var own = false; for(var tn = el.firstChild; tn; tn = tn.nextSibling) if(tn.nodeType === 3 && /\S/.test(tn.nodeValue)){ own = true; break; }
+      if(fc && (lum(fc) > 0.5 || own && (fc[3] < 0.3 || ff && ff[3] < 0.3))){                       // too light, or see-through (Holographic's lit titles)
+        var dc = css(dark(fc.slice(0, 3))); set(i, 'color', dc); set(i, '-webkit-text-fill-color', dc);
+      }
+      if(cs.boxShadow !== 'none') set(i, 'box-shadow', 'none');
+      if(cs.textShadow !== 'none') set(i, 'text-shadow', 'none');
+      if(cs.filter !== 'none' && !/^(img|canvas|video)$/i.test(el.tagName)) set(i, 'filter', 'none');
+      if((cs.backdropFilter || cs.webkitBackdropFilter || 'none') !== 'none'){ set(i, 'backdrop-filter', 'none'); set(i, '-webkit-backdrop-filter', 'none'); }
+      var w = el.offsetWidth, h = el.offsetHeight;
+      if(!w || !h || cs.visibility === 'hidden' || +cs.opacity === 0){ set(i, 'background', 'none'); continue; }   // not drawn here (the glass slab): no fill on paper either
+      var big = w * h >= 6000 && w >= 60 && h >= 40, full = w >= 0.9 * WW && h >= 0.5 * WH;
+      var bg = rgb(cs.backgroundColor), img = cs.backgroundImage !== 'none';
+      if(!(bg && bg[3] > 0.02) && !img) continue;
+      if(full){ set(i, 'background', 'transparent'); continue; }                                       // the page's own ground: the paper
+      if(!big){                                                                                       // a chip, a glyph tile, a dot: its colour stays,
+        if(img && /url\(/.test(cs.backgroundImage) === false && bg && bg[3] > 0.02) set(i, 'background-image', 'none');   // as a flat fill
+        if(bg && bg[3] > 0.02 && lum(onWhite(bg)) < 0.6 && w >= 12 && h >= 12){                      // unless it is dark (a dark page's chip or glyph tile): then
+          var cb = onWhite(bg); set(i, 'background', css(sat(cb) >= 40 ? tint(cb) : [246, 246, 246]));  // a light one, so its words read
+          if(!(parseFloat(cs.borderTopWidth) > 0)) set(i, 'box-shadow', 'inset 0 0 0 1px ' + css(sat(cb) >= 40 ? dark(cb) : [150, 150, 150]));
+        }
+        continue;
+      }
+      var base = bg && bg[3] > 0.02 ? onWhite(bg) : [255, 255, 255];
+      var bc = rgb(cs.borderTopColor), bw = parseFloat(cs.borderTopWidth) || 0;
+      var acc = bc && bw > 0 && bc[3] > 0.2 && sat(bc) >= 40 ? bc.slice(0, 3) : sat(base) >= 40 ? base : bc && bw > 0 && bc[3] > 0.2 && lum(onWhite(bc)) < 0.85 ? onWhite(bc) : [170, 170, 170];
+      set(i, 'background', css(tint(base)));
+      if(bw > 0) set(i, 'border-color', css(dark(acc)));
+      else set(i, 'box-shadow', 'inset 0 0 0 1px ' + css(dark(acc)));                                  // an outline that moves nothing
+    }
   }
   window._altoPicStage = function(){
     window._altoInkUnstage();
@@ -828,6 +910,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var hz = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;           // the page's fit-to-window zoom is for the screen; on paper it is 1
     if(hz !== 1) mbox.style.zoom = String(1 / hz);
     var mroot = proto.cloneNode(true); mbox.appendChild(mroot); document.body.appendChild(mbox);
+    var light = !mapView && !document.documentElement.classList.contains('alto-solar');
+    if(light) picLight(mroot, proto, WW, WH);
     var wr = mroot.getBoundingClientRect(), k = (WW ? wr.width / WW : 1) || 1;
     var X0 = 1e9, Y0 = 1e9, X1 = -1e9, Y1 = -1e9, solid = [], minFont = 1e9;
     mroot.querySelectorAll('*').forEach(function(el){
@@ -863,10 +947,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var plan = window._altoPicPlan(W, H, bx, by, picSheets());
     // the page's own background behind it (the wallpaper, or the paper colour)
     var bgEl = document.getElementById('page-bg'), bgc = bgEl && getComputedStyle(bgEl), bgCss = '';
-    if(bgc && bgc.display !== 'none' && (bgc.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$/.test(bgc.backgroundColor)))
+    if(light) bgCss = 'background:#fff;';                                                    // white paper, not the wallpaper (picLight)
+    else if(bgc && bgc.display !== 'none' && (bgc.backgroundImage !== 'none' || !/rgba\(.*,\s*0\)$/.test(bgc.backgroundColor)))
       bgCss = 'background-color:' + bgc.backgroundColor + ';background-image:' + bgc.backgroundImage + ';background-size:cover;background-position:center;';
     else { var pc = '#fff'; [document.getElementById('canvas'), document.body, document.documentElement].some(function(e){ var c = e && getComputedStyle(e).backgroundColor; if(c && !/rgba\(.*,\s*0\)$|transparent/.test(c)){ pc = c; return true; } }); bgCss = 'background:' + pc + ';'; }
-    var host = document.createElement('div'); host.id = 'alto-ink-host'; host.className = 'pic-flow';
+    var host = document.createElement('div'); host.id = 'alto-ink-host'; host.className = 'pic-flow' + (light ? ' pic-light' : '');
     var single = plan.sheets === 1, N = plan.sheets, n = 0, capW = plan.w / plan.s, capH = (plan.h - (single ? 0 : PIC_MARK)) / plan.s;
     var rowSpans = by, colSpans = bx;
     plan.rows.forEach(function(row, ri){
@@ -899,7 +984,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     host.style.width = (plan.w + 48) + 'px';
     document.body.appendChild(host);
     pageStyle(plan.orient);
-    window._altoInkLast = {pic:true, orient:plan.orient, w:plan.w, h:plan.h, s:plan.s, cols:plan.cols, rows:plan.rows, sheets:plan.sheets, fill:plan.fill, minFont:minFont, solid:solid,
+    window._altoInkLast = {pic:true, light:light, orient:plan.orient, w:plan.w, h:plan.h, s:plan.s, cols:plan.cols, rows:plan.rows, sheets:plan.sheets, fill:plan.fill, minFont:minFont, solid:solid,
                            bbox:{x:X0, y:Y0, w:W, h:H}};
     return true;
   };
@@ -971,7 +1056,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   var m = /[#&]altoprint=(outline|full|all|ink|pic)\b/.exec(hashNow());
   if(!m) return;
   var mp = /[#&]picsheets=(\d+)/.exec(hashNow());
-  if(mp) window._altoPicSheets = +mp[1];                           // how many sheets the Picture may be blown up over (1 = one sheet)
+  if(mp) window._altoPicSheets = +mp[1];                           // how many sheets the Picture may be blown up over (0 = as few as read, 1 = one sheet)
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
   var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink', pic:'pic'}[m[1]];
