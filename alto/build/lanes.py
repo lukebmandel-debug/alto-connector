@@ -2749,9 +2749,10 @@ LANES_EXT_TAIL = r"""
       +'html.phone-whole:not(.alto-holo):not(.alto-retro) :is(#lanes-nav,#pmin-find,#hamburger-tab):not(#_):not(#__){background:var(--surface,#fff) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}'
       +'html.phone-whole.alto-retro #lanes-nav:not(#_){background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}'
       +'@media (prefers-reduced-motion:reduce){#lanes-nav .lnv-main{transition:none}}'
-      /* the brand marks in the top corners and the name: a backing while the board runs under them (Classic and Holo frosted, Retro black). On phones only the marks
-         and the name: Holo's trace overlay is an svg of #nav too, and backed it covered the word with an empty box (Board 2026-11-27) */
-      +'html.ln-under:not(.phone-whole):not(.alto-retro) #title-bar>svg:is(.brand-mark,.brand-word){background:var(--surface,#fff);border-radius:10px;box-shadow:0 0 0 4px var(--surface,#fff)}'
+      /* the brand marks in the top corners stand bare while the board runs under them (Luke 2026-12-02, "get rid of the boxes around alto logo and glyph"):
+         a soft glow in the page's own surface keeps them legible (a dark one where the marks are already the pale pair). Holo keeps its own glow; Retro keeps its black. */
+      +'html.ln-under:not(.alto-retro) :is(#title-bar,#nav)>svg:is(.brand-mark,.brand-word){filter:drop-shadow(0 0 3px var(--surface,#fff)) drop-shadow(0 0 7px var(--surface,#fff))}'
+      +'html.ln-under.brand-on-dark:not(.alto-retro) :is(#title-bar,#nav)>svg:is(.brand-mark,.brand-word){filter:drop-shadow(0 0 3px rgba(0,0,0,.8)) drop-shadow(0 1px 7px rgba(0,0,0,.6))}'
       /* the name tab too: frosted glass let a passing card's words read under the name (no text on text): the page's own surface instead */
       +'html.ln-under:not(.phone-whole):not(.alto-retro):not(.detail-open) #title-bar #title-text:not(#_):not(#_){background:var(--surface,#fff) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}'
       +'html.ln-under.alto-retro:not(.phone-whole) #title-bar>svg:is(.brand-mark,.brand-word){background:#000;box-shadow:0 0 0 4px #000}'
@@ -2759,7 +2760,7 @@ LANES_EXT_TAIL = r"""
       /* Retro's top bar is see-through (retro.py): while the board runs under it, it is the poster's black with its gold hairline, so no card's
          words stand under the name (Luke's Safari shot 2026-11-26: "EVOLUTIO… UNDER" under the title) */
       +'html.ln-under.alto-retro:not(.phone-whole):not(.detail-open) #title-bar:not(#_):not(#_){background:#000 !important;border-bottom:1px solid rgba(217,174,85,.35) !important}'
-      +'html.phone-whole.ln-under:not(.alto-retro) #nav>:is(svg.brand-mark,svg.brand-word,.title){background:var(--card-glass-bg,rgba(255,255,255,.5));-webkit-backdrop-filter:blur(18px) saturate(1.9) brightness(1.1);backdrop-filter:blur(18px) saturate(1.9) brightness(1.1);border-radius:10px;box-shadow:0 0 0 4px var(--card-glass-bg,rgba(255,255,255,.5))}';
+      +'html.phone-whole.ln-under:not(.alto-retro) #nav>.title{background:var(--card-glass-bg,rgba(255,255,255,.5));-webkit-backdrop-filter:blur(18px) saturate(1.9) brightness(1.1);backdrop-filter:blur(18px) saturate(1.9) brightness(1.1);border-radius:10px;box-shadow:0 0 0 4px var(--card-glass-bg,rgba(255,255,255,.5))}';
     document.head.appendChild(st);
     var tag=document.querySelector('#world .lanes-tag.ln-main-tag'), nm=(tag && tag.textContent.trim()) || 'Main timeline';
     nm=nm.charAt(0).toUpperCase()+nm.slice(1).toLowerCase();

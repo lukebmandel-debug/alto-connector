@@ -310,6 +310,7 @@ CHROME = r"""() => {
     // does this element paint something (text or a box) of its own?
     const ownText = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()), box = e.tagName === 'BUTTON' || e.tagName === 'svg' || ownText;
     if (!box) return;
+    if (e.matches('svg.brand-mark, svg.brand-word') && !de.classList.contains('alto-retro')) return;   // the corner marks stand bare outside Retro (Luke 2026-12-02)
     const hit = txt.some(t => t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom); if (!hit) return;
     // its backing: the first ancestor-or-self with a background or backdrop
     let x = e, bg = null;
@@ -346,11 +347,12 @@ def test_nothing_over_the_board_lets_card_text_show_through(site, style, w, h, p
         assert not d["bare"] and not d["weak"], (dy, d["bare"], d["weak"])
         seen += d["n"]
     assert seen > 0                                                       # (the board did run under them)
-    if not phone:                                                         # the brand marks in the top corners keep a backing too
-        marks = pg.evaluate("""() => document.documentElement.classList.contains('ln-under') ? [...document.querySelectorAll('#title-bar > svg.brand-mark, #title-bar > svg.brand-word')]
-          .map(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.backdropFilter || s.webkitBackdropFilter || 'none']; }) : null""")
-        assert marks, marks
-        assert all(bg not in ("rgba(0, 0, 0, 0)", "transparent") for bg, _ in marks), marks
+    # the brand marks stand bare: no box behind them, a soft glow instead (Luke 2026-12-02)
+    marks = pg.evaluate("""() => document.documentElement.classList.contains('ln-under') && !document.documentElement.classList.contains('alto-retro')
+      ? [...document.querySelectorAll(':is(#title-bar,#nav) > svg.brand-mark, :is(#title-bar,#nav) > svg.brand-word')]
+        .map(e => { const s = getComputedStyle(e); return [s.backgroundColor, s.boxShadow, s.filter]; }) : null""")
+    for bg, shadow, filt in marks or []:
+        assert bg == "rgba(0, 0, 0, 0)" and shadow == "none" and (style == "holo" or "drop-shadow" in filt), marks   # (Holo keeps its own light on the marks)
     masked = pg.evaluate("() => [...document.querySelectorAll('#world > *')].filter(e => e.style.maskImage || e.style.webkitMaskImage).length")
     assert masked == 0                                                    # and no fade
     ctx.close()
