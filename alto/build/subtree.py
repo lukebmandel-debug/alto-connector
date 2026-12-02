@@ -358,12 +358,12 @@ TREE_CSS = r"""<style id="alto-dt-css">
   .adt-chip{font-size:11px;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);
     background:var(--chip-plate,transparent);cursor:pointer;white-space:nowrap;}
   .adt-chip:hover{color:var(--text);border-color:var(--muted);}
-  .adt .adt-cases{gap:5px;margin-top:8px;}
-  .adt .adt-case{font-size:11px;line-height:1.3;padding:3px 8px;max-width:100%;box-sizing:border-box;white-space:normal;
+  .adt-cases{gap:5px;margin-top:8px;}
+  .adt-cases .adt-case{font-size:11px;line-height:1.3;padding:3px 8px;max-width:100%;box-sizing:border-box;white-space:normal;
     overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;}
-  .adt .adt-case svg{width:1em;height:1em;vertical-align:-.125em;}
-  .adt .adt-case:focus-visible{outline:2px solid var(--accent,#7c6cf0);outline-offset:2px;}
-  html.mobile .adt .adt-case{font-size:12px;padding:5px 10px;}
+  .adt-cases .adt-case svg{width:1em;height:1em;vertical-align:-.125em;}
+  .adt-cases .adt-case:focus-visible{outline:2px solid var(--accent,#7c6cf0);outline-offset:2px;}
+  html.mobile .adt-cases .adt-case{font-size:12px;padding:5px 10px;}
   .adt-fold{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);z-index:2;min-width:22px;height:20px;padding:0 6px;
     border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font:inherit;font-size:11px;line-height:18px;cursor:pointer;}
   .adt-fold:hover{color:var(--text);border-color:var(--muted);}
@@ -498,6 +498,7 @@ TREE_JS = r"""<script id="alto-dt">
     window.showDetail(c.getAttribute('data-chip-type'), c.getAttribute('data-chip-id'));
     return true;
   }
+  window._altoChips = {el: chipsEl, click: chipClick};     // columns.py draws the same chips
   // ── the mini timeline (layout "timeline"): events along a horizontal axis ──
   function pageName(l){
     try{

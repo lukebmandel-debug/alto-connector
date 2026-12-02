@@ -607,6 +607,11 @@ def sanitize_brief(b, nodes=None) -> list:
             if getattr(s, "figures", None):
                 from .figures import sanitize_items as _fg_items
                 s.figures = {"items": _fg_items(s.figures.get("items"))}
+            if getattr(s, "columns", None):
+                from .columns import sanitize_columns
+                s.columns = copy.deepcopy(s.columns)
+                sec_warnings.extend(sanitize_columns(s.columns, chip_types,
+                                                     f"{what} section {i + 1}"))
 
     b.title = plain_text(b.title)
     b.subject = plain_text(b.subject)
