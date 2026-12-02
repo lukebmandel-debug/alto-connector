@@ -484,6 +484,14 @@ HOME_CSS = r"""
   @media (min-width:641px) and (max-height:500px){ html.alto-retro.alto-home.alto-bg-h.alto-clear-top #title-bar:not(#_):not(#__){background:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;} }   /* (pages.py's phone-on-its-side glass: Retro's was solid black) */
   @media (min-width:641px) and (max-height:500px){ html.alto-retro.alto-home.alto-bg-h #projects-wrap:not(#_){-webkit-mask-image:linear-gradient(transparent 38px,#000 60px);mask-image:linear-gradient(transparent 38px,#000 60px);} }
   @media (min-width:641px) and (min-height:501px){ html.alto-retro.alto-home.alto-bg-h #projects-wrap:not(#_){-webkit-mask-image:linear-gradient(transparent 32px,#000 54px);mask-image:linear-gradient(transparent 32px,#000 54px);} }
+  /* the two framed grounds (Setback, Portal; Luke 2026-12-01: "it looks weird to have the content on the page going beyond the artificial borders ... make the top and bottom cutoff
+     at the drawn borders"): the list stops at the frame's double rule, top and bottom. The window-fixed layer below repaints the ground and the frame, exactly where #page-bg draws
+     them, but only in the strip above the top rule's inner line (--rt-hb + 14) and below the bottom rule's inner line (26 px up); in between it is clipped away (a zero-width seam
+     down the left edge joins the two strips), so the tiles scroll under the rules, never past them. The bars and corner buttons stay above it */
+  html.alto-retro.alto-bg-h:is(.alto-home,.alto-rep):not(#_)::after{content:'';display:block;position:fixed;left:0;right:0;top:0;bottom:0;z-index:100;pointer-events:none;
+    background:var(--rt-frm) 0 calc(var(--rt-hb) - 12px) / 100% calc(100% - var(--rt-hb) + 12px) no-repeat,var(--rt-gnd) center bottom / cover no-repeat,var(--alto-top);
+    -webkit-clip-path:polygon(0 0,100% 0,100% calc(var(--rt-hb) + 14px),0 calc(var(--rt-hb) + 14px),0 calc(100% - 26px),100% calc(100% - 26px),100% 100%,0 100%);
+    clip-path:polygon(0 0,100% 0,100% calc(var(--rt-hb) + 14px),0 calc(var(--rt-hb) + 14px),0 calc(100% - 26px),100% calc(100% - 26px),100% 100%,0 100%);}
   X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:40px;width:min(46vw,520px);}   /* (Art option D: on Home the same plain line under the HOME tab) */
   @media (max-width:640px){ X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:54px;width:88vw;} }
   @media (max-height:500px) and (orientation:landscape){ X:is(.alto-home,.alto-rep) #sk-frame b:not(#_){top:44px;} }
