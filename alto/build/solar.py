@@ -135,8 +135,11 @@ SOLAR = {
     # sun's), between a planet and its moons, a moon and its satellites
     "RING_GAP": 26, "MOON_GAP": 10, "SAT_GAP": 6,
     # between systems, from the world's side edges, above the first row (the
-    # engine's band-label reserve, layout.LABEL_RESERVE) and under the last
-    "SYS_GAP": 90, "MARGIN": 115, "TOP": 184, "BOTTOM": 160, "WORLD_W": 1700,
+    # engine's band-label reserve, layout.LABEL_RESERVE) and under the last.
+    # Two systems keep SYS_GAP apart, or SYS_GAP_K of their mean radius when
+    # that is more, so big systems are as clearly apart as small ones (Luke
+    # 2026-12-02, torts System: "more space between star systems please")
+    "SYS_GAP": 180, "SYS_GAP_K": 0.8, "MARGIN": 115, "TOP": 184, "BOTTOM": 160, "WORLD_W": 1700,
     # orbit periods in seconds, inner ring → outer (inner faster): planets
     # round their sun, moons round their planet, satellites round their moon
     "P_PLANET": (112.5, 187.5), "P_MOON": (37.5, 62.5), "P_SAT": (17.5, 30.0),   # (all x1.25 = 20% slower, 1.9.117)
@@ -582,6 +585,11 @@ def solar_plan(brief, nodes) -> dict:
     }
 
 
+def sys_gap(Ra, Rb):
+    """The clear space kept between two systems of radii Ra and Rb."""
+    return max(SOLAR["SYS_GAP"], SOLAR["SYS_GAP_K"] * (Ra + Rb) / 2)
+
+
 def _galaxy(Rs):
     """Where each system's sun goes: ([(cx, cy)], world w, world h, core or None).
     One system: centred across, under TOP. Two or more: a spiral galaxy round
@@ -601,7 +609,8 @@ def _galaxy(Rs):
         W = int(math.ceil(max(S["WORLD_W"], 2 * R + 2 * S["MARGIN"])))
         return [(W / 2, S["TOP"] + R)], W, int(math.ceil(S["TOP"] + 2 * R + S["BOTTOM"])), None
     arms, gap, cg = S["ARMS"], S["SYS_GAP"], S["CORE_R"] + S["CORE_GAP"]
-    b = (sum(2 * r for r in Rs) / len(Rs) + gap) * arms / (2 * math.pi)
+    gk = S["SYS_GAP_K"]
+    b = (sum(2 * r for r in Rs) / len(Rs) + max(gap, gk * sum(Rs) / len(Rs))) * arms / (2 * math.pi)
     a = cg + Rs[0]
     cur = [0.0] * arms
     out = []
@@ -612,7 +621,7 @@ def _galaxy(Rs):
             rho = a + b * th
             ang = SPIN * (th + arm * 2 * math.pi / arms)
             x, y = rho * math.cos(ang), rho * math.sin(ang)
-            if rho >= R + cg - 1e-6 and all(math.hypot(x - px, y - py) >= R + pr + gap - 1e-6 for px, py, pr in out):
+            if rho >= R + cg - 1e-6 and all(math.hypot(x - px, y - py) >= R + pr + sys_gap(R, pr) - 1e-6 for px, py, pr in out):
                 break
             th += min(0.05, S["GAL_STEP"] / rho)
         cur[arm] = th
