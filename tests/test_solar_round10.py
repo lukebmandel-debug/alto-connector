@@ -482,8 +482,8 @@ def test_ships_point_along_their_way_and_arrive_into_an_orbit(browser, page):
     f = pg.evaluate("""() => new Promise(function(done){ var off=[], n=0, big=0;
       (function g(){ var F=window._altoSolarFlight(), c=document.querySelector('#solar-fly-svg .fly-craft');
         if(F && c){ var m=/rotate\\((-?[\\d.]+)\\)/.exec(c.getAttribute('transform')), sp=Math.hypot(F.v[0], F.v[1]);
-          if(m && sp>60){ var d=Math.abs(((+m[1]-Math.atan2(F.v[1], F.v[0])*180/Math.PI)%360+540)%360-180); off.push(d); if(d>12) big++; }
-          n++; requestAnimationFrame(g); }
+          if(m && sp>60){ var d=Math.abs(((+m[1]-(F.hd!=null ? F.hd : Math.atan2(F.v[1], F.v[0]))*180/Math.PI)%360+540)%360-180); off.push(d); if(d>12) big++; }
+          n++; requestAnimationFrame(g); }   /* (F.hd: the way's heading at the moment the craft was drawn — a long way at warp turns tens of degrees a frame) */
         else done({n:n, off:off.length, big:big, k:document.querySelector('#solar-fly-svg .fly-ship').getAttribute('transform'),
           w:document.querySelector('#solar-fly-svg .fly-ship').getBoundingClientRect().width}); })(); })""")
     assert f["n"] > 30 and f["off"] > 20 and f["big"] <= f["off"] * .05, f        # the nose on the way's tangent

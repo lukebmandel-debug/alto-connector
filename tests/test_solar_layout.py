@@ -30,7 +30,7 @@ from alto.build.brief import Act, Brief, BriefError, Node, solar_style, validate
 from alto.build.builder import build_timeline, load_brief, place, run_layout  # noqa: E402
 from alto.build import detail_extras as dx  # noqa: E402
 from alto.build.layout import plan_js, run_plan  # noqa: E402
-from alto.build.solar import (SOLAR, body_d, solar_heights, solar_plan,  # noqa: E402
+from alto.build.solar import (SOLAR, sys_gap, body_d, solar_heights, solar_plan,  # noqa: E402
                               solar_tree_plan)
 
 NODE = shutil.which("node") or str(Path.home() / ".local/node/bin/node")
@@ -281,7 +281,7 @@ def _assert_systems_apart(plan):
     for i, a in enumerate(ss):
         for b in ss[i + 1:]:
             # a whole system may turn about its sun: its disc is what it needs
-            assert math.hypot(a["cx"] - b["cx"], a["cy"] - b["cy"]) >= a["R"] + b["R"] + SOLAR["SYS_GAP"] - 0.5
+            assert math.hypot(a["cx"] - b["cx"], a["cy"] - b["cy"]) >= a["R"] + b["R"] + sys_gap(a["R"], b["R"]) - 0.5   # (Luke 2026-12-02: "more space between star systems")
 
 
 def _assert_margins(plan):
