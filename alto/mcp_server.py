@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.423"
+__version__ = "1.9.424"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1597,7 +1597,9 @@ def set_entities(timeline_id: str, entities: list[dict],
     also carry flash cards or a quiz (`cards` / `quiz`, see add_nodes), only from
     the user's own materials.
     A section's decision `tree` steps may carry `chips: [axis-value or entity
-    ids]`, drawn on the step as chips that open those pages (see add_nodes).
+    ids]`, drawn on the step as chips that open those pages, and a section may
+    carry `columns: {met: [{text, chips?}], not_met: [{text, chips?}]}`, a Met /
+    Not met two-column block (see add_nodes).
     """
     doc, err = _timeline_or_error(timeline_id)
     if err:
@@ -1681,7 +1683,9 @@ def set_axis_values(timeline_id: str, slot: int, label: str | None = None,
     record_materials_consent runs — so axis values carrying real content had no
     gate. This one is consent-locked like add_nodes.
     A section's decision `tree` steps may carry `chips: [axis-value or entity
-    ids]`, drawn on the step as chips that open those pages (see add_nodes).
+    ids]`, drawn on the step as chips that open those pages, and a section may
+    carry `columns: {met: [{text, chips?}], not_met: [{text, chips?}]}`, a Met /
+    Not met two-column block (see add_nodes).
     """
     if slot not in (1, 2):
         return {"error": "bad_slot", "message": "slot must be 1 or 2"}
@@ -1822,6 +1826,14 @@ def add_nodes(timeline_id: str, nodes: list[dict]) -> dict:
     every card, question, answer and explanation must be grounded in their notes
     — never outside knowledge. Offer a quiz or cards for outline concepts; see
     the guide's "Flash cards and quizzes". A bad one is refused with the reason.
+    MET / NOT MET (two columns, e.g. when an element is satisfied or defeated): a
+    section's `columns: {met: [{text, chips?}], not_met: [{text, chips?}],
+    met_label?, not_met_label?}` (labels default "Met" / "Not met"). `chips` are
+    axis-value or entity ids (cases, provisions…), drawn under the item as chips
+    that open their pages. Plain text; at most 30 items a side; `t` may be empty;
+    ONE of tree / cards / quiz / photos / figures / columns per section. The
+    columns stack on a phone and print side by side. Not edited by hand on the
+    page: keep them (get_timeline) when you rewrite a section.
     KEY FIGURES (a Deadlines-style block, only from the user's own words): a section's
     `figures: {items: [{figure, label?, detail?, quote?, cite?}]}` draws rows of a big
     figure ("21 days", "$75,000", "3 years", "12") over a label, with an optional
