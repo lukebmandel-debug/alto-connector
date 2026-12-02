@@ -214,3 +214,24 @@ def test_the_owner_switches_it_in_the_edit_bar(tmp_path):
         assert pg.evaluate("window._ALTO_CHIPTIP") == 0
         assert not errs, errs
         b.close()
+
+
+def test_an_element_chip_shows_its_summary_too(tmp_path, tid):
+    r = M.set_entities(tid, [{"id": "intent", "name": "Intent"}])
+    assert not r.get("error"), r
+    assert not M.set_chip_summaries(tid, {"intent": SUM}, on_hover=True).get("error")
+    d = _both_kinds()
+    d["brief"]["entities"] = [{"id": "intent", "name": "Intent", "summary": SUM}]
+    d["brief"]["chip_tip_summaries"] = True
+    for n in d["nodes"]:
+        n["entity_ids"] = ["intent"]
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _build(d)[0])
+        chip = pg.locator(".node-card .node-footer .csym-btn").first
+        chip.scroll_into_view_if_needed()
+        for _ in range(2):
+            chip.hover()
+            pg.wait_for_timeout(900)
+        assert chip.evaluate(TIP)["sum"] == SUM
+        assert not errs, errs
+        b.close()
