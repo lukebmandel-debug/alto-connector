@@ -556,7 +556,7 @@ function draw(p, v, s, now, th){
   var dt=FL.lt ? Math.min(.05, (now-FL.lt)/1000) : 0, st=FL.st, e=A.engines ? A.engines(th) : {m:0, r:0, f:0}; FL.lt=now;
   var fx=FL.fx || {vis:1, warp:0, fa:0, fb:0, fw:0}, sx=Math.max(fx.warp, fx.ws||0);
   if(fx.wu>.02) e.m=Math.max(e.m, fx.wu);                 /* (winding up: the engines spool up before the warp or the jump) */
-  A.steer(st, v, dt); if(fx.warp>.02){ st.hs=st.ht=Math.atan2(v[1], v[0]); st.bk=0; }      /* (at warp: on its way exactly, whatever it turns between frames) */
+  FL.hd=Math.atan2(v[1], v[0]); A.steer(st, v, dt); if(fx.warp>.02){ st.hs=st.ht=Math.atan2(v[1], v[0]); st.bk=0; }      /* (at warp: on its way exactly, whatever it turns between frames) */
   ship.setAttribute('transform', A.xf(p, st.hs+(FL.tr.sg||1)*Math.PI*e.f, st.bk*(1-e.f), k));
   var pr=PR; if(A.burn && pr && (e.m>.02 || e.r>.02 || FL.bu)){ FL.bu=e.m>.02 || e.r>.02; A.burn(pr, e, now); }
   /* a warp or a jump (solar_craft.py travel): the craft seen or not (no trail through a jump), stretched at warp with
@@ -732,7 +732,7 @@ window._altoSolarFlyCan=can;   /* (solar_draw.py's Tour: a move in normal mode f
 window._altoSolarFlight=function(last){ if(last) return LAST; if(!FL) return null; var R=FL.R, tau=tauOf(performance.now());
   var q=FL.tr.pv(tau), x=FL.tv ? Math.min(1, xOf(performance.now())) : null, rt=FL.tv ? R.D*FL.tv.dmap(x)/FL.S : 1/FL.k, fx=FL.fx || null;
   return {from:FL.from, to:FL.to, D:R.D, tau:tau, steps:R.steps.map(function(q){ return q[0]; }), at:[q[0], q[1]], v:[q[2]*rt, q[3]*rt],
-    mode:FL.tv ? FL.tv.mode : null, x:x, S:FL.S || R.D*FL.k, fx:fx, pa:FL.pa || null, pb:FL.pb || null, k:FL.k, queued:Q.slice(), ms:FL.ms.slice(), legs:FL.tr.segs||null, path:FL.pts, thr:FL.tr.thr ? FL.tr.thr(tau) : null, sg:FL.tr.sg||1}; };
+    mode:FL.tv ? FL.tv.mode : null, x:x, S:FL.S || R.D*FL.k, fx:fx, pa:FL.pa || null, pb:FL.pb || null, k:FL.k, queued:Q.slice(), ms:FL.ms.slice(), legs:FL.tr.segs||null, path:FL.pts, thr:FL.tr.thr ? FL.tr.thr(tau) : null, sg:FL.tr.sg||1, hd:FL.hd==null ? null : FL.hd}; };
 })();
 """.replace("__RT__", json.dumps(FLY_RT, separators=(",", ":")))
 

@@ -2134,11 +2134,11 @@ function system(unit, sun, planets, size, looks){
 function galaxy(Rs){
   if(!Rs.length) return [[], C.WORLD_W, C.TOP+C.BOTTOM, null];
   if(Rs.length===1){ var W1=Math.ceil(Math.max(C.WORLD_W, 2*Rs[0]+2*C.MARGIN)); return [[[W1/2, C.TOP+Rs[0]]], W1, Math.ceil(C.TOP+2*Rs[0]+C.BOTTOM), null]; }
-  var A=C.ARMS, gap=C.SYS_GAP, cg=C.CORE_R+C.CORE_GAP, b=(Rs.reduce(function(s, r){ return s+2*r; }, 0)/Rs.length+gap)*A/(2*PI), a=cg+Rs[0], cur=[], out=[];
+  var A=C.ARMS, gap=C.SYS_GAP, gk=C.SYS_GAP_K||0, mr=Rs.reduce(function(s, r){ return s+r; }, 0)/Rs.length, cg=C.CORE_R+C.CORE_GAP, b=(2*mr+Math.max(gap, gk*mr))*A/(2*PI), a=cg+Rs[0], cur=[], out=[];
   for(var j=0;j<A;j++) cur.push(0);
   Rs.forEach(function(R, k){ var arm=k%A, th=cur[arm], x=0, y=0;
     for(var it=0;it<200000;it++){ var rho=a+b*th, ang=__SPIN__*(th+arm*2*PI/A); x=rho*Math.cos(ang); y=rho*Math.sin(ang);
-      if(rho>=R+cg-1e-6 && out.every(function(q){ return Math.hypot(x-q[0], y-q[1])>=R+q[2]+gap-1e-6; })) break;
+      if(rho>=R+cg-1e-6 && out.every(function(q){ return Math.hypot(x-q[0], y-q[1])>=R+q[2]+Math.max(gap, gk*(R+q[2])/2)-1e-6; })   /* (solar.sys_gap) */) break;
       th+=Math.min(.05, C.GAL_STEP/rho); }
     cur[arm]=th; out.push([x, y, R]); });
   var G=Math.max.apply(null, out.map(function(q){ return Math.hypot(q[0], q[1])+q[2]; })), W=Math.ceil(Math.max(C.WORLD_W, 2*G+2*C.MARGIN)), ox=W/2, oy=C.TOP+G;

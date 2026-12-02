@@ -77,10 +77,11 @@ def _hover(pg):
     return chip
 
 
-TIP = """c => { var t=c.closest('.node-footer').querySelector(':scope > .chip-tip'); if(!t) return null;
+TIP = """c => { var t=document.getElementById('alto-sumtip'); if(!t || t.hidden) return null;
   var r=t.getBoundingClientRect(), a=c.getBoundingClientRect(), s=t.querySelector('.alto-sum-t');
-  return {text:t.textContent, sum:s?s.textContent:'', op:+getComputedStyle(t).opacity, w:r.width, l:r.left, r:r.right, top:r.top,
-          above:r.bottom<=a.top+1}; }"""
+  return {text:t.textContent, sum:s?s.textContent:'', n:document.querySelectorAll('#alto-sumtip').length, pe:getComputedStyle(t).pointerEvents,
+          w:r.width, l:r.left, r:r.right, top:r.top, b:r.bottom, above:r.bottom<=a.top+1}; }"""
+SHOWN = "() => { var t=document.getElementById('alto-sumtip'); return !!t && !t.hidden; }"
 
 
 @pytest.mark.parametrize("on", [True, False])
@@ -92,11 +93,109 @@ def test_hovering_a_chip(tmp_path, on):
         chip = _hover(pg)
         t = chip.evaluate(TIP)
         if on:
-            assert t["sum"] == SUM and "Carbolic" in t["text"] and t["op"] == 1 and t["above"], t
+            assert t["sum"] == SUM and "Carbolic" in t["text"] and t["above"] and t["n"] == 1 and t["pe"] == "none", t
             assert 0 <= t["l"] and t["r"] <= 1440 and t["w"] < 320, t
         else:
-            assert not t or not t["sum"], t
+            assert not t, t
         assert card.evaluate("c => [c.offsetWidth, c.offsetHeight]") == before
+        assert not errs, errs
+        b.close()
+
+
+@pytest.mark.parametrize("how", ["leave", "escape", "click", "wheel", "moved"])
+def test_it_closes(tmp_path, how):
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _page(True))
+        chip = _hover(pg)
+        assert pg.evaluate(SHOWN)
+        if how == "leave":
+            pg.mouse.move(5, 450)
+        elif how == "escape":
+            pg.keyboard.press("Escape")
+        elif how == "click":
+            pg.mouse.click(5, 450)
+        elif how == "wheel":
+            pg.mouse.wheel(0, 200)
+        else:                                      # the view moves under a still pointer: no mouse event at all
+            chip.evaluate("c => c.closest('.node').style.marginLeft='400px'")
+        pg.wait_for_timeout(500)
+        assert not pg.evaluate(SHOWN)
+        assert not errs, errs
+        b.close()
+
+
+def test_on_a_touch_screen_the_first_tap_shows_and_a_tap_away_closes(tmp_path):
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _page(True), has_touch=True)
+        chip = pg.locator(".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[title*='Carbolic']").first
+        chip.scroll_into_view_if_needed()
+        pg.wait_for_timeout(500)
+        chip.tap()
+        pg.wait_for_timeout(600)
+        assert pg.evaluate(SHOWN) and not pg.evaluate("!!document.querySelector('#detail-page.visible')")
+        pg.touchscreen.tap(5, 450)
+        pg.wait_for_timeout(400)
+        assert not pg.evaluate(SHOWN)
+        assert not errs, errs
+        b.close()
+
+
+def test_a_badged_chip_shows_its_summary_with_the_legend_below_in_one_popup(tmp_path):
+    d = _both_kinds()
+    v = next(v for v in d["brief"]["axes"][0]["values"] if v["id"] == "carbolic")
+    v["summary"], v["labels"] = SUM, ["R"]
+    d["brief"]["chip_legend"] = [{"label": "R", "meaning": "states the rule"}]
+    d["brief"]["chip_tip_summaries"] = True
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _build(d)[0])
+        chip = pg.locator(".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[data-tn*='Carbolic']").first
+        chip.scroll_into_view_if_needed()
+        for _ in range(2):
+            chip.hover()
+            pg.wait_for_timeout(900)
+        text = chip.evaluate(TIP)["text"]
+        assert text.index(SUM) < text.index("states the rule"), text
+        assert not pg.evaluate("(() => { var t=document.getElementById('alto-lbl-tip'); return !!t && t.style.display==='block'; })()")
+        assert not errs, errs
+        b.close()
+
+
+def _system_page():
+    import copy
+    from test_solar_draw import solar_doc, SMALL
+    from alto.build.builder import build_timeline, load_brief
+    d = copy.deepcopy(solar_doc(SMALL, "orbit", (), None))
+    d["brief"]["axes"] = [{"label": "Provisions", "singular": "Provision", "values": [
+        {"id": "rst-3", "name": "\u00a7 3 Agreement", "summary": SUM}, {"id": "rst-4", "name": "\u00a7 4 Promise", "summary": SUM}]}]
+    d["brief"]["chip_tip_summaries"] = True
+    for n in d["nodes"]:
+        n["axis1_values"] = ["rst-3", "rst-4"]
+    return build_timeline(*load_brief(d))[0]
+
+
+@pytest.mark.parametrize("style", ["classic", "retro"])
+def test_in_a_system_the_popup_is_beside_the_body_and_on_screen(tmp_path, style):
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _system_page())
+        pg.evaluate("s => window._altoStyle && window._altoStyle.set(s)", style)
+        pg.wait_for_timeout(1500)
+        first = "node-u1-p1"
+        pg.mouse.move(2, 890)
+        pg.evaluate("window.enterFocus('u1-p1')")
+        pg.wait_for_timeout(3500)
+        chip = pg.locator("#" + first + " .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)").first
+        chip.hover()
+        pg.wait_for_timeout(900)
+        chip.hover()
+        pg.wait_for_timeout(900)
+        pg.screenshot(path=str(tmp_path / f"system-{style}.png"))
+        t = chip.evaluate(TIP)
+        c = pg.locator("#" + first + " .node-card").evaluate("c => { var r=c.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; }")
+        assert t and t["l"] >= 0 and t["r"] <= 1440 and t["top"] >= 0 and t["b"] <= 900, t
+        assert t["l"] >= c[1] or t["r"] <= c[0] or t["top"] >= c[3] or t["b"] <= c[2], (t, c)     # clear of the circle
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        assert not pg.evaluate(SHOWN)
         assert not errs, errs
         b.close()
 

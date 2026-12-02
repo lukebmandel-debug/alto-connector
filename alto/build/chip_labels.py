@@ -111,16 +111,21 @@ JS = r"""
     ordered(LEG.map(function(r){ return r.label; })).forEach(function(l){ var r={label:l,meaning:means[l]}; var d=document.createElement('div'); d.className='lg'; var b=document.createElement('b'); b.textContent=r.label; var t=document.createElement('span'); t.textContent=r.meaning; d.appendChild(b); d.appendChild(t); s.appendChild(d); });
     body.insertBefore(s,body.firstChild);
   }
+  function rowsInto(el,box){
+    var tags=(el.getAttribute('data-lbl')||'').split(' ').filter(Boolean); if(!tags.length) return;
+    ordered(LEG.map(function(r){ return r.label; }).concat(tags)).forEach(function(l){ var d=document.createElement('div'); if(tags.indexOf(l)>=0) d.className='on'; var b=document.createElement('b'); b.textContent=l; d.appendChild(b);
+      if(means[l]){ var t=document.createElement('span'); t.textContent=means[l]; d.appendChild(t); } box.appendChild(d); });
+  }
+  window._altoLblRows=rowsInto;
   /* the bubble: hover on a computer, a long press on a touch screen */
   var tip=null, hideT=0;
   function show(el){
     var tags=(el.getAttribute('data-lbl')||'').split(' ').filter(Boolean); if(!tags.length) return;
+    if(!window._altoLblTouch&&window._altoSumHas&&window._altoSumHas(el)) return;   /* that chip's summary popup carries these rows */
     if(!tip){ tip=document.createElement('div'); tip.id='alto-lbl-tip'; document.body.appendChild(tip); }
     tip.textContent='';
     var nm=el.getAttribute('data-tn'); if(nm){ var hd=document.createElement('div'); hd.style.fontWeight='600'; hd.style.marginBottom='4px'; hd.textContent=nm; tip.appendChild(hd); }
-    var rows=ordered(LEG.map(function(r){ return r.label; }).concat(tags)).map(function(l){ return {label:l,meaning:means[l]||''}; });
-    rows.forEach(function(r){ var d=document.createElement('div'); if(tags.indexOf(r.label)>=0) d.className='on'; var b=document.createElement('b'); b.textContent=r.label; d.appendChild(b);
-      if(r.meaning){ var t=document.createElement('span'); t.textContent=r.meaning; d.appendChild(t); } tip.appendChild(d); });
+    rowsInto(el,tip);
     tip.style.display='block';
     var r=el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight, x=Math.max(20,Math.min(window.innerWidth-w-20,r.left+r.width/2-w/2));
     var y=r.top-h-8; if(y<20) y=r.bottom+8;
