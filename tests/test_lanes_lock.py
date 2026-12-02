@@ -343,3 +343,100 @@ def test_travelling_across_a_flashback_keeps_the_camera_level_and_its_cards_in_t
         assert abs(m["st"] - tops[0]) < 0.5, (size, m["st"], tops[0])
     assert not pg._errs
     ctx.close()
+
+
+BR = """() => { const K = window._altoLanesKids, G = window._altoLanesGeo, c = document.getElementById('canvas'), cr = c.getBoundingClientRect(), kc = K.cursor();
+  const fam = id => { let x = id, n = 0; while (K.nest(x) && n++ < 20) x = K.nest(x); return x; };
+  const q = kc && document.querySelector('#node-' + kc + ' .node-card').getBoundingClientRect(), bar = document.getElementById('lanes-nav'), br = bar && bar.getBoundingClientRect();
+  const h = document.querySelector('#lanes-svg circle.ln-here');
+  return {kc, root: kc ? fam(kc) : '', cur: window._altoLanesCurrent(), top: c.scrollTop, left: c.scrollLeft, held: document.documentElement.classList.contains('ln-slock'), locked: K.locked(),
+          here: h ? h.getAttribute('data-id') : null, seen: q ? (q.top >= cr.top + 20 && q.bottom <= (br && br.height ? br.top : cr.bottom) - 10 && q.left >= cr.left && q.right <= cr.right) : null,
+          card: q ? [Math.round(q.top), Math.round(q.bottom)] : null}; }"""
+
+HWHEEL = """([x, y, dx]) => { const t = document.elementFromPoint(x, y) || document.body;
+  t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX: dx, deltaY: 0, deltaMode: 0})); }"""
+
+
+def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_enter_holds_it_there(site):
+    """Luke 2026-12-02: "And we forgot to lock scrolling. Here is how i want it in horizontal when nested branch is open: scrolling stays on the
+    main line only unless the nested branch is the dot that has been navigated to. Once that locks into place as the one (we need a dot tracker
+    on the line showing us where we are on the main line), then if the branch is open, you can use up down arrow keys to navigate on the
+    branch, then scroll like an outline, or press enter to switch over to scrolling on the list/outline only and not beyond it. Press escape or
+    go back to the main line to scroll normal on timeline again." Every branch out (Expanded): on a dot with no branch an up and down moves
+    nothing up or down; on a dot with one it does, inside it; the ring on the line is on that dot; the arrows stay in the branch with the card
+    in view; Enter holds the scroll there (no travel, never past its first card); Esc gives the timeline back."""
+    ctx, pg = _open(site, "tall")
+    pg.evaluate("() => window._altoLanesKids.view('expanded')")
+    pg.wait_for_timeout(1800)
+    ids = pg.evaluate("() => window._altoLanesTravel() ? window._altoLanesTravel().ids : (window._altoLanesStep('first'), [])") or pg.evaluate("() => window._altoLanesTravel().ids")
+    fams = pg.evaluate("() => window._altoLanesGeo.fams")
+    root = next(i for i in ids if len(fams.get(i, [])) >= 4)
+    bare = next(i for i in ids if i not in fams)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+
+    def wheel(dy, n=40):
+        for _ in range(n):
+            pg.evaluate(WHEEL, [c[0], c[1], dy, False])
+            pg.wait_for_timeout(8)
+        pg.wait_for_timeout(1300)
+
+    pg.evaluate("(i) => window._altoLanesStep(i)", bare)                            # a dot with no branch: other dots' open branches hold nothing
+    pg.wait_for_timeout(1600)
+    a = pg.evaluate(BR)
+    assert a["cur"] == bare and a["here"] == bare, a                              # the tracker is on the dot you are on
+    pg.evaluate(WHEEL, [c[0], c[1], 30, False])
+    pg.wait_for_timeout(1300)
+    assert abs(pg.evaluate(BR)["top"] - a["top"]) < 1.5                            # no up and down
+    pg.evaluate("(i) => window._altoLanesStep(i)", root)                            # the dot with a branch
+    pg.wait_for_timeout(1600)
+    b = pg.evaluate(BR)
+    assert b["cur"] == root and b["here"] == root and not b["held"], b
+    side = pg.evaluate("(r) => document.getElementById('node-' + r).classList.contains('ln-sd-1') ? -1 : 1", root)
+    into, back = ("ArrowDown", "ArrowUp") if side > 0 else ("ArrowUp", "ArrowDown")
+    wheel(40 * side)
+    assert abs(pg.evaluate(BR)["top"] - b["top"]) > 20                             # its branch scrolls
+    pg.keyboard.press(back)                                                       # the key away from the branch: never a hop to another line
+    pg.wait_for_timeout(700)
+    assert pg.evaluate(BR)["cur"] == root
+    seen = []
+    for _ in range(30):                                                           # (Board: thirty presses ran off into the next step, the card under the step bar)
+        pg.keyboard.press(into)
+        pg.wait_for_timeout(330)
+        s = pg.evaluate(BR)
+        assert s["root"] == root and s["seen"], s
+        seen.append(s["kc"])
+    assert len(set(seen)) >= 4 and pg.evaluate(BR)["here"] == root, seen           # through the branch, the ring still on its dot
+    pg.keyboard.press("Enter")                                                    # hold the scroll in this branch
+    pg.wait_for_timeout(500)
+    h = pg.evaluate(BR)
+    assert h["held"] and h["locked"] == root and h["kc"] == seen[-1], h
+    for _ in range(40):
+        pg.keyboard.press(back)
+        pg.wait_for_timeout(120)
+    pg.wait_for_timeout(600)
+    t = pg.evaluate(BR)
+    assert t["root"] == root and t["kc"] == fams[root][0] and t["seen"] and t["held"], t      # never past its first card
+    for _ in range(12):
+        pg.evaluate(HWHEEL, [c[0], c[1], 60])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1200)
+    u = pg.evaluate(BR)
+    assert abs(u["left"] - t["left"]) < 1.5 and u["cur"] == root, (t, u)            # nothing travels along the line
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(1800)
+    e = pg.evaluate(BR)
+    assert not e["held"] and not e["locked"] and not e["kc"] and e["cur"] == root, e
+    for _ in range(12):
+        pg.evaluate(HWHEEL, [c[0], c[1], 60])
+        pg.wait_for_timeout(8)
+    pg.wait_for_timeout(1500)
+    assert abs(pg.evaluate(BR)["left"] - e["left"]) > 20                           # the timeline's scroll again
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_a_phone_has_no_dot_tracker_and_no_enter_hold(site):
+    ctx, pg = _open(site, "tall", 390, 844, phone=True)
+    assert pg.evaluate("() => !document.querySelector('#lanes-svg circle.ln-here') && !document.documentElement.classList.contains('ln-slock')")
+    assert not pg._errs, pg._errs
+    ctx.close()
