@@ -258,6 +258,33 @@ BOARD_CSS = r"""
 """
 
 # ── the Deadlines / Key figures box (detail_extras.DEADLINES_CSS, figures.py) in Retro: hosted, not in the page (a hosted look's rules never ride in the page) ──
+
+def _side_clip_css() -> str:
+    """The two framed grounds on a file page (Luke 2026-12-02, Civil Procedure's lanes in Retro: "apply the same border rule to moving horizontally"):
+    what pans or scrolls stops at the frame's double rule on all four sides, as the homepage's list does top and bottom (HOME_CSS). A window-fixed
+    layer repaints the ground and the frame exactly where #page-bg draws them, clipped to the ring outside the rules' inner line (a polygon with
+    the inner box wound the other way: a hole). The frame is drawn for each framing's window (retro_backgrounds.FRAMINGS) and stretched to the
+    real one, so the rule's inset is that framing's share of the width and of the frame box's height, not a fixed number of pixels. Under the
+    bars, chips and corner buttons (z 99); not on a detail page, which covers the board."""
+    m = _rb.FRAME_M + 6                                      # the inner rule (5 px in) and its stroke
+    q = {}
+    for k, ((W, H), _s, _g) in _rb.FRAMINGS.items():
+        q[k] = f"--rt-kx:{m / W * 100:.4f}%;--rt-ky:{m / (H - _rb.BAR[k] + _rb.LIFT):.5f};"
+    top = "calc(var(--rt-hb) - 12px + (100% - var(--rt-hb) + 12px) * var(--rt-ky))"
+    bot = "calc(100% - (100% - var(--rt-hb) + 12px) * var(--rt-ky))"
+    lft, rgt = "var(--rt-kx)", "calc(100% - var(--rt-kx))"
+    poly = f"polygon(0 0,100% 0,100% 100%,0 100%,0 {top},{lft} {top},{lft} {bot},{rgt} {bot},{rgt} {top},{lft} {top},0 {top})"
+    return (f"  html.alto-retro:not(#_){{{q['land']}}}@media (max-aspect-ratio:1/1){{html.alto-retro:not(#_){{{q['port']}}}}}"
+            f"@media (min-aspect-ratio:1/1) and (max-height:500px){{html.alto-retro:not(#_){{{q['short']}}}}}\n"
+            "  html.alto-retro.alto-bg-h:not(.alto-home):not(.alto-rep):not(.detail-open):not(#_)::after{content:'';display:block;position:fixed;left:0;right:0;top:0;bottom:0;z-index:99;pointer-events:none;"
+            "background:var(--rt-frm) 0 calc(var(--rt-hb) - 12px) / 100% calc(100% - var(--rt-hb) + 12px) no-repeat,var(--rt-gnd) center bottom / cover no-repeat,var(--alto-top);"
+            f"-webkit-clip-path:{poly};clip-path:{poly};}}\n"
+            # (the lanes board starts its main line's tag 8 px off the window's edge: framed, it starts as far inside the rule)
+            "  html.alto-retro.alto-bg-h.alto-lanes:not(#_):not(#__) #world:not(#_){margin-left:var(--rt-kx) !important;}\n")
+
+
+BOARD_CSS += _side_clip_css()
+
 DEADLINES_RETRO_CSS = r"""
   X .dl-box{--dl-pw:15em;border:2px solid #d9ae55;border-radius:0;background:#000;box-shadow:0 0 0 4px #000,0 0 0 5px rgba(217,174,85,.45);}
   X .dl-row + .dl-row{border-top:1px solid rgba(217,174,85,.45);}
