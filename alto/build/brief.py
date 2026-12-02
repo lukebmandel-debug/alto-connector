@@ -110,7 +110,7 @@ class Section:
     prov: str = ""
     # A decision tree drawn inside this section, under its text (subtree.py):
     # {nodes: [{id, title, parent?, text?, tag?, edge?, tone?, link?,
-    # sections?}], layout?, open?, fold_below?, label?}. Empty: no tree.
+    # chips?, sections?}], layout?, open?, fold_below?, label?}. Empty: no tree.
     tree: dict = field(default_factory=dict)
     # Flash cards / a quiz drawn inside this section (study.py): {cards: [{id?,
     # front, back}], shuffle?, label?} and {questions: [{id?, q, choices,

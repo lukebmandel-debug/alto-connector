@@ -22,6 +22,11 @@ Each step of a tree is a card. What a card leads to is the author's choice:
             "fold_below": 0,                      # levels open at first (0 = all)
             "label": ""}                          # the bar's name ("Decision tree")
 
+A step may also carry `chips`: [axis-value or entity ids] — the cases (or
+Restatement sections, etc.) that decided that branch, drawn on the card as the
+same chips a card's own page uses, each opening its page. An id that is not a
+chip of this page is dropped with a warning.
+
 Exactly one step has no parent (the first question); `edge` is the label on the
 line from the parent ("Yes", "No", "Consent given"). §0 applies as everywhere:
 every word comes from the user's material.
@@ -59,12 +64,14 @@ MAX_TL_ITEMS = 60
 TONES = ("", "green", "red", "amber", "blue", "violet", "gray")
 TREE_KEYS = {"nodes", "layout", "open", "fold_below", "label"}
 NODE_KEYS = {"id", "parent", "title", "text", "tag", "edge", "tone", "link",
-             "sections", "when", "to", "kind", "side"}
+             "sections", "chips", "when", "to", "kind", "side"}
 TL_ONLY = ("when", "to", "kind", "side")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 _LIMITS = {"title": 300, "text": 4000, "tag": 80, "edge": 80, "label": 120,
            "when": 80, "to": 80}
 MAX_TREE_SECTIONS = 8
+MAX_STEP_CHIPS = 24
+CHIP_TYPES = ("env", "theme", "char")
 
 
 def _err(msg):
@@ -129,6 +136,7 @@ def check_tree(tree, what: str) -> None:
                 raise _err(f"{w} ({nid}) section {j + 1}: must be {{h, t, prov?}}")
             if len(str(s.get("t") or "")) > 20_000:
                 raise _err(f"{w} ({nid}) section {j + 1}: text is longer than 20000 characters")
+        check_chips(n.get("chips"), f"{w} ({nid})")
         parent[nid] = n.get("parent") or ""
         if tl:
             _check_tl_item(n, w, nid)
@@ -170,12 +178,37 @@ def _check_tl_item(n, w, nid) -> None:
         raise _err(f"{w} ({nid}): a {kind} stands at a date — give it `when`")
     if n.get("to") and kind != "flag":
         raise _err(f"{w} ({nid}): `to` (where an era ends) belongs to a flag")
-    if kind != "event" and (n.get("sections") or n.get("link") or n.get("text")):
-        raise _err(f"{w} ({nid}): a {kind} is just its words; text, link and "
+    if kind != "event" and (n.get("sections") or n.get("link") or n.get("text") or n.get("chips")):
+        raise _err(f"{w} ({nid}): a {kind} is just its words; text, link, chips and "
                    "sections belong to an event")
 
 
-def sanitize_tree(tree, link_types: dict, sources, what: str) -> list[str]:
+def check_chips(chips, where: str) -> None:
+    """A list of chip ids (an already resolved [type, id] pair is accepted)."""
+    if chips is None:
+        return
+    if not isinstance(chips, list) or len(chips) > MAX_STEP_CHIPS or not all(
+            isinstance(c, str) or (isinstance(c, list) and len(c) == 2) for c in chips):
+        raise _err(f"{where}: chips must be a list of at most {MAX_STEP_CHIPS} "
+                   "axis-value ids")
+
+
+def resolve_chips(chips, link_types: dict, where: str) -> "tuple[list, list[str]]":
+    """Ids → [[type, id]] for the ones that are chips of this page."""
+    out, warnings, seen = [], [], set()
+    for c in chips or []:
+        cid = str((c[-1] if isinstance(c, list) and c else c) or "").strip()
+        typ = link_types.get(cid)
+        if typ not in CHIP_TYPES:
+            warnings.append(f"{where}: chip {cid!r} is not a chip of this page — left off")
+        elif cid not in seen:
+            seen.add(cid)
+            out.append([typ, cid])
+    return out, warnings
+
+
+def sanitize_tree(tree, link_types: dict, sources, what: str,
+                  chip_types: "dict | None" = None) -> list[str]:
     """Plain text for the card fields, allowlisted markup for a step's own
     sections, and each `link` resolved to the page it names. In place;
     returns warnings (an unknown link is dropped, the card stays)."""
@@ -200,6 +233,10 @@ def sanitize_tree(tree, link_types: dict, sources, what: str) -> list[str]:
                 warnings.append(f"{what} tree step {n['id']}: link {link!r} is not a "
                                 "page of this one — the card shows without it")
                 n.pop("link", None)
+        if "chips" in n:
+            n["chips"], w = resolve_chips(n.get("chips"), link_types if chip_types is None else chip_types,
+                                          f"{what} tree step {n['id']}")
+            warnings.extend(w)
         for i, s in enumerate(n.get("sections") or []):
             s["h"] = plain_text(s.get("h") or "")
             s["t"], w = clean_linked_markup(s.get("t") or "", link_types, sources)
@@ -263,6 +300,8 @@ def _compact(tree) -> dict:
                          ("edge", "e"), ("tone", "c"), ("link", "l")):
             if n.get(src):
                 c[dst] = n[src]
+        if n.get("chips"):
+            c["q"] = n["chips"]
         secs = [{"h": s.get("h") or "", "t": s["t"]}
                 for s in n.get("sections") or [] if s.get("t")]
         if secs:
@@ -319,6 +358,12 @@ TREE_CSS = r"""<style id="alto-dt-css">
   .adt-chip{font-size:11px;line-height:1;padding:4px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);
     background:var(--chip-plate,transparent);cursor:pointer;white-space:nowrap;}
   .adt-chip:hover{color:var(--text);border-color:var(--muted);}
+  .adt .adt-cases{gap:5px;margin-top:8px;}
+  .adt .adt-case{font-size:11px;line-height:1.3;padding:3px 8px;max-width:100%;box-sizing:border-box;white-space:normal;
+    overflow-wrap:anywhere;cursor:pointer;-webkit-user-select:none;user-select:none;}
+  .adt .adt-case svg{width:1em;height:1em;vertical-align:-.125em;}
+  .adt .adt-case:focus-visible{outline:2px solid var(--accent,#7c6cf0);outline-offset:2px;}
+  html.mobile .adt .adt-case{font-size:12px;padding:5px 10px;}
   .adt-fold{position:absolute;left:50%;bottom:-11px;transform:translateX(-50%);z-index:2;min-width:22px;height:20px;padding:0 6px;
     border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font:inherit;font-size:11px;line-height:18px;cursor:pointer;}
   .adt-fold:hover{color:var(--text);border-color:var(--muted);}
@@ -427,6 +472,32 @@ TREE_JS = r"""<script id="alto-dt">
   var D = window._ALTO_DT || {}, SVGNS = 'http://www.w3.org/2000/svg';
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   function mobile(){ return document.documentElement.classList.contains('mobile'); }
+  // ── a step's chips: the same chip a card's page lists, opening the same page ──
+  var HUE = {env:'var(--env-color)', theme:'var(--theme-color)', char:'var(--muted)'};
+  function chipsEl(list){
+    var row = el('div', 'char-chips adt-cases');
+    (list || []).forEach(function(q){
+      var v = null;
+      try{ var M = q[0] === 'char' ? CHARS : q[0] === 'env' ? ENVS : THEMES; v = M && M[q[1]]; }catch(e){}
+      if(!v) return;
+      var col = (!v.color || v.color === '#8888aa') ? HUE[q[0]] : v.color;
+      var c = el('span', 'char-chip adt-case'); c.tabIndex = 0; c.setAttribute('role', 'link');
+      c.setAttribute('data-chip-type', q[0]); c.setAttribute('data-chip-id', q[1]);
+      c.style.color = col;
+      c.style.borderColor = 'color-mix(in srgb, ' + col + ' 30%, transparent)';
+      c.style.background = 'color-mix(in srgb, ' + col + ' 8%, transparent)';
+      c.innerHTML = (v.symbol || '') + ' ' + v.name;
+      row.appendChild(c);
+    });
+    return row.firstChild ? row : null;
+  }
+  function addChips(into, n, before){ var r = n.q && chipsEl(n.q); if(r) into.insertBefore(r, before || null); }
+  function chipClick(e){
+    var c = e.target.closest && e.target.closest('.adt-case'); if(!c) return false;
+    e.stopPropagation(); e.preventDefault();
+    window.showDetail(c.getAttribute('data-chip-type'), c.getAttribute('data-chip-id'));
+    return true;
+  }
   // ── the mini timeline (layout "timeline"): events along a horizontal axis ──
   function pageName(l){
     try{
@@ -491,6 +562,7 @@ TREE_JS = r"""<script id="alto-dt">
           if(n.g) c.appendChild(el('div', 'adt-tag', n.g));
           c.appendChild(el('div', 'adt-t', n.t));
           if(n.x) c.appendChild(el('div', 'adt-x', n.x));
+          addChips(c, n);
           var foot = el('div', 'adt-foot');
           if(n.s) foot.appendChild(el('span', 'adt-chip adt-more', 'More ›'));
           if(n.l){ var lc = el('span', 'adt-chip adt-link', '↗ ' + pageName(n.l)); lc.setAttribute('data-go', '1'); foot.appendChild(lc); }
@@ -610,6 +682,7 @@ TREE_JS = r"""<script id="alto-dt">
       var x = el('button', 'adt-btn', 'Close'); x.type = 'button'; x.onclick = closePanel; head.appendChild(x);
       panel.appendChild(head);
       if(n.x) panel.appendChild(el('div', 'adt-x', n.x));
+      addChips(panel, n);
       (n.s || []).forEach(function(s){
         var wv = el('div', 'adt-ps'); if(s.h) wv.appendChild(el('h4', '', s.h));
         var t = el('div'); t.innerHTML = s.t; wv.appendChild(t); panel.appendChild(wv);
@@ -619,12 +692,13 @@ TREE_JS = r"""<script id="alto-dt">
       panel.hidden = false;
       try{ panel.scrollIntoView({block: 'nearest', behavior: 'smooth'}); }catch(e){}
     }
-    function opens(n){ return mode === 'chips' ? !!(n.x || n.s || n.l || n.w) : hasMore(n); }
+    function opens(n){ return mode === 'chips' ? !!(n.x || n.s || n.l || n.w || n.q) : hasMore(n); }
     box.addEventListener('click', function(e){
       var t = e.target;
       if(scroll._moved){ scroll._moved = 0; e.stopPropagation(); e.preventDefault(); return; }
       var sel = window.getSelection && String(window.getSelection() || '');
       if(sel && sel.trim().length > 1 && !t.closest('button')) return;
+      if(chipClick(e)) return;
       if(t.closest('.amt-nav')) return;
       if(t.closest('.adt-bar') && box.classList.contains('shut') && !t.closest('button')){ shut(false); return; }
       var it = t.closest('.amt-i'); if(!it) return;
@@ -634,6 +708,7 @@ TREE_JS = r"""<script id="alto-dt">
       if(opens(n)) openPanel(n.i);
     });
     box.addEventListener('keydown', function(e){
+      if((e.key === 'Enter' || e.key === ' ') && chipClick(e)) return;
       var it = e.target.closest && e.target.closest('.amt-i'); if(!it || e.target.isContentEditable) return;
       if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); it.click(); return; }
       if(e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
@@ -701,6 +776,7 @@ TREE_JS = r"""<script id="alto-dt">
       if(n.g) card.appendChild(el('div', 'adt-tag', n.g));
       card.appendChild(el('div', 'adt-t', n.t));
       if(n.x) card.appendChild(el('div', 'adt-x', n.x));
+      addChips(card, n);
       var foot = el('div', 'adt-foot');
       if(n.s) foot.appendChild(el('span', 'adt-chip adt-more', 'More ›'));
       if(n.l){ var lc = el('span', 'adt-chip adt-link', '↗ ' + pageName(n.l)); lc.setAttribute('data-go', '1'); foot.appendChild(lc); }
@@ -817,6 +893,7 @@ TREE_JS = r"""<script id="alto-dt">
         panel.appendChild(path);
       }
       if(n.x) panel.appendChild(el('div', 'adt-x', n.x));
+      addChips(panel, n);
       (n.s || []).forEach(function(s){
         var w = el('div', 'adt-ps'); if(s.h) w.appendChild(el('h4', '', s.h));
         var t = el('div'); t.innerHTML = s.t; w.appendChild(t); panel.appendChild(w);
@@ -832,6 +909,7 @@ TREE_JS = r"""<script id="alto-dt">
       var sel = window.getSelection && String(window.getSelection() || '');
       if(sel && sel.trim().length > 1 && !t.closest('button')) return;      // a highlight, not a click
       if(t.closest('.adt-bar') && box.classList.contains('shut') && !t.closest('button')){ shut(false); return; }
+      if(chipClick(e)) return;
       var fb = t.closest('[data-fold]');
       if(fb){ e.stopPropagation(); subs[fb.getAttribute('data-fold')].classList.toggle('folded'); syncFolds(); layout(); return; }
       var card = t.closest('.adt-card'); if(!card) return;
@@ -841,6 +919,7 @@ TREE_JS = r"""<script id="alto-dt">
     });
     box.addEventListener('keydown', function(e){
       if(e.key !== 'Enter' && e.key !== ' ') return;
+      if(chipClick(e)) return;
       var card = e.target.closest && e.target.closest('.adt-card.go'); if(!card) return;
       e.preventDefault(); card.click();
     });
