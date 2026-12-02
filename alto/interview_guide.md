@@ -766,6 +766,19 @@ they are and what to call the axis (`entity_axis_label`, e.g. "Characters",
 palette) → `set_entities`. Entities can carry their own detail pages
 (`sections`) built from user material.
 
+**Element chips (a course outline's Elements axis).** The rule:
+- a chip marks the element the card's question is about — its exam issue
+  heading;
+- the top card of a doctrine carries the full checklist, every other card 1-2,
+  and every card at least one;
+- elements are requirements, never categories ("Defenses" is not one);
+- the set grows as new material arrives: when no element fits a new card, add
+  one with `set_entities`.
+Keep tagging in every later pass, not only the first. add_nodes lists cards
+sent without a chip, and build_timeline and get_timeline report any gap
+(`element_chip_gap`): close it before you call the page finished, or tell the
+user what is untagged and why.
+
 #### C1. Glyphs — design them, don't skip them
 Every entity and every **navigable** axis value should get a unique
 `symbol_svg` chip glyph. Anything without one falls back to the same ◆
