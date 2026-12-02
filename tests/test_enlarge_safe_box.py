@@ -189,7 +189,7 @@ def test_an_enlarged_card_stays_clear_of_the_chrome_on_a_computer(browser, site,
     try:
         tall = _enlarge(pg, TALL)
         chrome = pg.evaluate(CHROME)
-        assert tall["rows"] >= rows, f"the chip bar wraps to {tall['rows']} rows, not {rows}"
+        assert tall["rows"] == 1, f"the chip bar is one line (1.9.430), not {tall['rows']} rows"
         if size == "d1280":
             assert tall["sf"], f"{size}: the long card fits today; the test card is meant to collide ({tall})"
         _check(tall, chrome, f"{style} {size} {rows} rows, long card", ref)
@@ -203,7 +203,7 @@ def test_an_enlarged_card_stays_clear_of_the_chrome_on_a_computer(browser, site,
     assert not errors, errors
 
 
-def test_the_fitted_card_scrolls_under_the_wheel_and_refits_when_the_chips_wrap(browser, site):
+def test_the_fitted_card_scrolls_under_the_wheel_and_refits_when_the_window_narrows(browser, site):
     ctx, pg, errors = _open(browser, site, 2, "holo", DESKTOP["d1440"])
     try:
         m = _enlarge(pg, TALL)
@@ -212,11 +212,11 @@ def test_the_fitted_card_scrolls_under_the_wheel_and_refits_when_the_chips_wrap(
         pg.wait_for_timeout(500)
         assert pg.evaluate("document.querySelector('#world .node.focused .node-card').scrollTop") > 0
         assert pg.evaluate("window._focusedNodeId") == TALL                             # the wheel scrolled the card, it did not hop
-        pg.set_viewport_size({"width": 1100, "height": 900})                            # the chips wrap to more rows
+        pg.set_viewport_size({"width": 1100, "height": 900})                            # a narrower window: the chip line scrolls
         pg.wait_for_timeout(1400)
         m2 = pg.evaluate(CARD)
-        assert m2["rows"] > m["rows"], (m["rows"], m2["rows"])
-        _check(m2, pg.evaluate(CHROME), "after the chips wrapped further", m)
+        assert m2["rows"] == 1, (m["rows"], m2["rows"])
+        _check(m2, pg.evaluate(CHROME), "after the window narrowed", m)
     finally:
         ctx.close()
     assert not errors, errors

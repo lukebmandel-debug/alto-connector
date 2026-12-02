@@ -1,7 +1,7 @@
 """The header's chip bar is one line, always (Luke 2026-12-02: "when the top chip bar gets too many lines and it starts interfering with other
 stuff"). What does not fit scrolls sideways (wheel, trackpad, drag, the ‹ › arrows), fading at the edge there is more past. The group labels
 stay as segments in the line. The engine places the board under the bar's real height (--nav-bottom), so one line gives the room back.
-Computers only: a phone's chips are in its drawer. Inside the two framed Retro grounds the bar keeps within the side rules (retro.py --rt-kx)."""
+Computers only: a phone's chips are in its drawer. Retro's own rules (square arrows, and the bar kept within a framed ground's side rules) are in its hosted sheet (retro.py)."""
 from __future__ import annotations
 
 CSS = ("<style id=\"alto-chip-bar-css\">"
@@ -15,11 +15,8 @@ CSS = ("<style id=\"alto-chip-bar-css\">"
        "html.chipline.cb-over.cb-r:not(.cb-l) #nav{-webkit-mask-image:linear-gradient(270deg,transparent,#000 32px);mask-image:linear-gradient(270deg,transparent,#000 32px);}"
        "html.chipline.cb-over.cb-l.cb-r #nav{-webkit-mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent);"
        "mask-image:linear-gradient(90deg,transparent,#000 32px,#000 calc(100% - 32px),transparent);}"
-       "html.chipline.alto-retro.alto-bg-h:not(.detail-open):not(.mobile) #nav:not(#_):not(#__):not(#___){left:calc(var(--rt-kx,2.2%) + 6px) !important;right:calc(var(--rt-kx,2.2%) + 6px) !important;}"
-       "html.chipline.cb-over.alto-retro.alto-bg-h:not(.detail-open):not(.mobile) #nav:not(#_):not(#__):not(#___){left:calc(var(--rt-kx,2.2%) + 64px) !important;right:calc(var(--rt-kx,2.2%) + 30px) !important;}"
        ".cb-arrow{position:fixed;z-index:121;width:22px;height:22px;margin-top:-11px;padding:0;border-radius:50%;display:none;align-items:center;justify-content:center;"
        "font:600 15px/1 system-ui,sans-serif;cursor:pointer;color:var(--text);border:1px solid var(--border);background:var(--surface,#fff);}"
-       "html.alto-retro .cb-arrow{border-radius:0;background:#000;color:#d9ae55;border-color:#d9ae55;}"
        "html.cb-over.cb-l:not(.ct-chips-off) .cb-arrow.l,html.cb-over.cb-r:not(.ct-chips-off) .cb-arrow.r{display:flex;}"
        "html.mobile .cb-arrow{display:none !important;}@media print{.cb-arrow{display:none !important;}}"
        "</style>")
