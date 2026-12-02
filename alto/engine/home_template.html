@@ -1921,7 +1921,7 @@ function printChoices(f){
 // how many sheets the ink-saver print may use: 0 = as few as still read. Remembered, and passed in the link.
 function altoInkSheets(){ try{ return Math.max(0, Math.min(8, +localStorage.getItem('alto-ink-sheets') || 0)); }catch(e){ return 0; } }
 // how many sheets the Picture may be blown up over: 1 = the whole picture on one sheet. Remembered, and passed in the link.
-function altoPicSheets(){ try{ const v = +localStorage.getItem('alto-pic-sheets') || 1; return v >= 4 ? 4 : v >= 2 ? 2 : 1; }catch(e){ return 1; } }
+function altoPicSheets(){ try{ const v = +(localStorage.getItem('alto-pic-fit') || 0); return v >= 4 ? 4 : v >= 2 ? 2 : v === 1 ? 1 : 0; }catch(e){ return 0; } }   // 0 = as few sheets as still read
 function altoPrintUrl(pg, mode){
   return privateHref(pg) + '#altoprint=' + mode + (mode === 'ink' ? '&sheets=' + altoInkSheets() : mode === 'pic' ? '&picsheets=' + altoPicSheets() : '');
 }
@@ -2034,9 +2034,9 @@ function altoPrintMenu(pg){
   const ph = document.createElement('label'); ph.className = 'sm-sheets';
   ph.appendChild(document.createTextNode('Picture: sheets '));
   const ps = document.createElement('select');
-  [['1', '1 (the whole picture)'], ['2', '2'], ['4', '4']].forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
+  [['0', 'as few as still read'], ['1', '1 (the whole picture)'], ['2', '2'], ['4', '4']].forEach(o => { const op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; ps.appendChild(op); });
   ps.value = String(altoPicSheets());
-  ps.addEventListener('change', () => { try{ localStorage.setItem('alto-pic-sheets', ps.value); }catch(e){} });
+  ps.addEventListener('change', () => { try{ localStorage.setItem('alto-pic-fit', ps.value); }catch(e){} });
   ps.addEventListener('click', e => e.stopPropagation());
   ph.appendChild(ps); body.appendChild(ph);
   const cancel = document.createElement('button');
