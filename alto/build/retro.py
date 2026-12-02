@@ -79,7 +79,7 @@ opacity as toggles"; was a solid gold plate with cut feet, 2026-11-05 "1, B"), t
   X:not(.mobile) #title-bar #title-text:not(#_){--tt-pt:10px;--tt-i:var(--tt-syd) !important;background:#000 !important;color:#d9ae55 !important;border:0 !important;border-radius:0 !important;
     box-shadow:0 0 0 1px rgba(217,174,85,.55) !important;font-weight:500 !important;font-size:14px;letter-spacing:.3em;text-transform:uppercase;translate:0 calc(3px / var(--alto-zoom,.8));
     clip-path:none;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
-  X:is(.alto-home,.alto-rep):not(.mobile) #title-bar #title-text:not(#_){box-shadow:none !important;border:1.5px solid #d9ae55 !important;border-top-width:0 !important;}
+  X:not(.mobile) #title-bar #title-text:not(#_){box-shadow:none !important;border:1.5px solid #d9ae55 !important;border-top-width:0 !important;}
   }
   X #nav .nav-group-label:not(#_){color:#d9ae55 !important;font-family:var(--rt-f) !important;font-weight:400 !important;letter-spacing:.28em !important;
     background:#000 !important;box-shadow:0 0 0 3px #000 !important;text-shadow:none;}   /* the chip groups' names on a black pad: readable over whatever passes under them */
@@ -134,7 +134,10 @@ opacity as toggles"; was a solid gold plate with cut feet, 2026-11-05 "1, B"), t
      mode because we already have the title at the bottom of the page"); a detail page, a narrow window and the horizontal timeline have
      no cartouche: there the name stays and the crown goes back to the very top */
   /* (Luke, 2026-10-28: "don't try to squeeze in the title there underneath it. It kind of mushes it together": the crown stands alone, at every width and on the horizontal timeline too) */
-  X:not(.detail-open):not(.mobile) #title-bar #title-text:not(#_){visibility:hidden !important;}
+  /* (Luke 2026-12-01: "then on retro, we can move the title back to the top, it works on homepage, so it should work in file pages the same way"): every Retro page now
+     names itself as the homepage does, the name in the open-topped gold tab in the bar, the crown's rule under it; the cartouche at the foot goes */
+  X #sk-mark:not(#_):not(#__){display:none !important;}
+  X.alto-lanes:not(.detail-open):not(.mobile) #title-bar #title-text:not(#_):not(#__){visibility:hidden !important;}   /* (the horizontal timeline already carries its name on the crown) */
   /* the rest of a detail page (Luke, 2026-10-22: "detail pages are the worst"): its back button, the page's chips, the study blocks' buttons */
   X:not(.mobile) #desk-back:not(#_){translate:none;}   /* (Luke 2026-11-26: "the back button is not centered with everything else in that row": the clef no longer drops in Retro, so the 7.6px Back used to drop with it left Back ~7px low; it stands on the clef's centre line like Classic and Holographic) */
   X:is(.mobile,.phone-whole) #detail-back-fixed:not(#_){background:#000 !important;color:#d9ae55 !important;border:0 !important;border-radius:0 !important;box-shadow:0 0 0 1px rgba(217,174,85,.55) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
@@ -498,8 +501,8 @@ HOME_CSS = r"""
   X.alto-home #sk-mark{display:none !important;}   /* (nothing new along the bottom edge: the corner controls keep it) */
   X.alto-rep #sk-mark{display:none !important;}   /* (the Reports page: the same as the homepage, its name hangs from the top) */
   /* the top row: the Home pill a square chip in gold capitals */
-  X:is(.alto-home,.alto-rep,.wpal-open,.bldg-open):not(.detail-open):not(.mobile):not(.alto-lanes) #title-bar #title-text:not(#_){visibility:visible !important;}   /* (the other formats hide the name above 900px for the cartouche; the homepage has none, nor have the world map or the Blueprint: Board 1119, their title was missing in Retro) */
-  @media (max-width:640px){ X:is(.alto-home,.alto-rep) #title-bar #title-text:not(#_){color:#d9ae55 !important;background:#000 !important;border:1.5px solid #d9ae55 !important;border-radius:0 !important;padding:5px 16px !important;font-size:13px;font-weight:500 !important;letter-spacing:.2em;} }   /* (a phone keeps its Home chip: Luke, 1 B, phone unchanged) */
+  X:not(.detail-open):not(.mobile):not(.alto-lanes) #title-bar #title-text:not(#_){visibility:visible !important;}   /* (Luke 2026-12-01: every page names itself in the bar like the homepage; the horizontal timeline keeps its name on the crown) */   /* (the other formats hide the name above 900px for the cartouche; the homepage has none, nor have the world map or the Blueprint: Board 1119, their title was missing in Retro) */
+  @media (max-width:640px){ X #title-bar #title-text:not(#_){font-family:var(--rt-f) !important;text-transform:uppercase;color:#d9ae55 !important;background:#000 !important;border:1.5px solid #d9ae55 !important;border-radius:0 !important;padding:5px 16px !important;font-size:13px;font-weight:500 !important;letter-spacing:.2em;} }   /* (a phone keeps its Home chip: Luke, 1 B, phone unchanged) */
   /* projects: no glass, a fine gold rim, the name in gold capitals */
   X.alto-home .project-slab:not(.new-project-slab):not(#_){background:#000 !important;border:1px solid rgba(217,174,85,.4) !important;border-radius:0 !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X.alto-home .project-slab .slab-kicker:not(#_){color:#d9ae55;font-family:var(--rt-f);font-size:12px;letter-spacing:.14em;font-weight:400;}
