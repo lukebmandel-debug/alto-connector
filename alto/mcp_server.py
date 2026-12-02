@@ -1587,6 +1587,11 @@ def set_entities(timeline_id: str, entities: list[dict],
     for one (see set_chip_legend for what each tag means).
     In outline mode give each entity sections on how it is satisfied, from the
     material, where the material says — otherwise its page lists concepts only.
+    ELEMENT CHIPS (entities that are a doctrine's elements): a chip marks the
+    element a card's question is about (its exam issue heading); the top card of
+    a doctrine carries the full checklist, every other card 1-2, every card at
+    least one; elements are requirements, never categories; and the set GROWS
+    as new material arrives (add the element, then tag the new cards).
     `autolink` picks which kinds of page are linked by name in running text:
     any of 'char' (these entities), 'env', 'theme' (default ['env','theme']);
     `autolink_overview` false leaves the Overview unlinked.
@@ -1868,6 +1873,12 @@ def add_nodes(timeline_id: str, nodes: list[dict]) -> dict:
     cross-links that carry their own meaning. If the user wants a card put
     somewhere else, or a unit's concepts in a row, that is place_nodes, not
     `col`.
+    ELEMENT CHIPS: on a page with entities, give EVERY card `entity_ids`, in
+    later passes too. A chip marks the element the card's question is about (its
+    exam issue heading): the top card of a doctrine carries the full checklist,
+    every other card 1-2, every card at least one. Elements are requirements,
+    never categories; if none fits new material, add one with set_entities.
+    The reply lists cards sent without one.
     Locked until the consent gate is open."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
@@ -1935,8 +1946,13 @@ def add_nodes(timeline_id: str, nodes: list[dict]) -> dict:
         same = [i for i in titles.get((n.get("title") or "").strip().lower(), []) if i != n["id"]]
         if same:
             warnings.append(f"'{n['id']}' has the same title as existing node(s): {', '.join(same[:4])}")
+    from .build import element_chips
+    untagged, note = element_chips.added_note(doc["brief"], nodes)
+    if note:
+        warnings.append(note)
     st.put_nodes(uid(), timeline_id, nodes)
-    return {"accepted": [n["id"] for n in nodes],
+    return {**({"cards_without_element_chip": untagged} if untagged else {}),
+            "accepted": [n["id"] for n in nodes],
             "added": [n["id"] for n in nodes if n["id"] not in old_by_id], "updated": updated,
             "total_nodes": len(merged), "warnings": warnings}
 
@@ -3543,6 +3559,10 @@ def build_timeline(timeline_id: str, layout: str = "",
             f"private page is {report['private_stored_bytes'] // 1024} KB "
             f"compressed, over the {MAX_PAGE_BYTES // 1024} KB a private-web "
             "page can be; publish it as a link or offline instead")
+    from .build import element_chips
+    raw = st.list_nodes(uid(), timeline_id)
+    if element_chips.untagged(doc.get("brief"), raw):
+        report["warnings"] += element_chips.warnings(doc["brief"], raw, _card_numbers(timeline_id))
     st.put_artifact(uid(), timeline_id, "timeline.html", html)
     st.put_artifact(uid(), timeline_id, "hosted.html", hosted)
     # The srcdoc-ready variant the private shell uploads. Built here so it is
@@ -4049,6 +4069,7 @@ def get_timeline(timeline_id: str, compact: bool = False) -> dict:
     nodes = st.list_nodes(uid(), timeline_id)
     conns = st.get_connections(uid(), timeline_id)
     nums = _card_numbers(timeline_id)
+    from .build import element_chips
     return {
         **({"manual_edits": edits} if edits else {}),
         "timeline_id": timeline_id,
@@ -4060,6 +4081,7 @@ def get_timeline(timeline_id: str, compact: bool = False) -> dict:
         "connection_count": len(conns),
         "urls": doc.get("urls", {}),
         **_completeness(doc, nodes, conns),
+        **({"element_chip_gap": gap} if (gap := element_chips.warnings(doc.get("brief"), nodes, nums)) else {}),
         "status": _status_out(doc, _src_digest(doc.get("brief"), nodes, conns)),
         **_publish_times(doc),
     }
