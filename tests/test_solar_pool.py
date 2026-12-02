@@ -25,7 +25,7 @@ GEO = r"""(id) => { var n=document.getElementById('node-'+id), c=n.querySelector
   return {R:R/k, k:k, sD:parseFloat(n.style.getPropertyValue('--sD')), body:[br.left,br.top,br.right,br.bottom],
     chips:chips.map(function(x){ var q=x.getBoundingClientRect(); return {t:x.textContent, more:x.className.indexOf('sol-more')>=0, tag:x.tagName, rect:[q.left,q.top,q.right,q.bottom],
       edge:Math.min.apply(null, [].concat(corners(x).map(function(p){ return R/k-Math.hypot(p[0],p[1]); }))), cy:(q.top+q.bottom)/2-cy, h:q.height,
-      arc:x.getAttribute('data-arc'), rad:Math.hypot((q.left+q.width/2-cx)/k, (q.top+q.height/2-cy)/k), pts:corners(x), cut:x.scrollWidth>x.clientWidth+1,
+      arc:x.getAttribute('data-arc'), rad:Math.hypot((q.left+q.width/2-cx)/k, (q.top+q.height/2-cy)/k), pts:corners(x), cut:(function(e){ return e.scrollWidth>e.clientWidth+1; })(x.querySelector(':scope > .sol-nm')||x),
       ell:getComputedStyle(x).textOverflow, one:x.offsetHeight<30}; }),
     text:txt, cx:cx, cy:cy, text_overflow:b.scrollHeight>b.clientHeight+1}; }"""
 
