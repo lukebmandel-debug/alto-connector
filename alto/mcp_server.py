@@ -1591,7 +1591,7 @@ def set_chip_legend(timeline_id: str, legend: list[dict]) -> dict:
 def set_entities(timeline_id: str, entities: list[dict],
                  autolink: list[str] | None = None,
                  autolink_overview: bool | None = None) -> dict:
-    """Define the entity axis (the chips): ≤12 entities
+    """Define the entity axis (the chips): ≤32 entities
     [{id, name, role?, color?, symbol_svg?, labels?, label?, sections?: [{h,t,prov?}],
       aliases?: [str], sources?: [source id]}].
     `labels` (up to 2 tags, each 1-2 letters/digits, or ★ for a critical case)

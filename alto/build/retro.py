@@ -81,6 +81,9 @@ opacity as toggles"; was a solid gold plate with cut feet, 2026-11-05 "1, B"), t
     clip-path:none;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X:not(.mobile) #title-bar #title-text:not(#_){box-shadow:none !important;border:1.5px solid #d9ae55 !important;border-top-width:0 !important;}
   }
+  X .cb-arrow{border-radius:0;background:#000;color:#d9ae55;border-color:#d9ae55;}
+  X.alto-bg-h.chipline:not(.detail-open):not(.mobile) #nav:not(#_):not(#__):not(#___){left:calc(var(--rt-kx,2.2%) + 6px) !important;right:calc(var(--rt-kx,2.2%) + 6px) !important;}
+  X.alto-bg-h.chipline.cb-over:not(.detail-open):not(.mobile) #nav:not(#_):not(#__):not(#___){left:calc(var(--rt-kx,2.2%) + 64px) !important;right:calc(var(--rt-kx,2.2%) + 30px) !important;}
   X #nav .nav-group-label:not(#_){color:#d9ae55 !important;font-family:var(--rt-f) !important;font-weight:400 !important;letter-spacing:.28em !important;
     background:#000 !important;box-shadow:0 0 0 3px #000 !important;text-shadow:none;}   /* the chip groups' names on a black pad: readable over whatever passes under them */
   X :is(#title-bar,#nav,#node-nav-bar):not(#_){background:transparent !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;border-color:transparent !important;}

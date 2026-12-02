@@ -40,6 +40,16 @@ def _check_len(value, kind, what) -> str:
 PALETTE = ["#4a9eff", "#e8a87c", "#a78bfa", "#f43f5e", "#10b981", "#fb923c",
            "#94a3b8", "#7dd3fc", "#f472b6", "#a3e635", "#fbbf24", "#2dd4bf"]
 
+# The entity axis holds more than twelve (26 doctrinal elements on one course),
+# so it goes on to deeper shades past PALETTE: the first twelve are unchanged,
+# and no colour repeats. PALETTE itself still cycles for acts and lines.
+MAX_ENTITIES = 32
+ENTITY_PALETTE = PALETTE + [
+    "#2563eb", "#b45309", "#7c3aed", "#be123c", "#047857", "#c2410c",
+    "#475569", "#0369a1", "#be185d", "#4d7c0f", "#a16207", "#0f766e",
+    "#ef4444", "#6366f1", "#d946ef", "#65a30d", "#0891b2", "#8b5e3c",
+    "#9d7f9f", "#808000"]
+
 _ROMAN_PARTS = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
                 (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"),
                 (5, "V"), (4, "IV"), (1, "I"))
@@ -940,8 +950,8 @@ def validate_brief(b: Brief) -> list[str]:
         raise BriefError(f"columns={b.columns}: engine grids are 3 or 5 columns")
     if len(b.axes) > 2:
         raise BriefError("at most 2 extra filter axes (plus the entity axis)")
-    if len(b.entities) > 12:
-        raise BriefError("at most 12 entities")
+    if len(b.entities) > MAX_ENTITIES:
+        raise BriefError(f"at most {MAX_ENTITIES} entities")
     if not b.entities:
         warnings.append("no entities defined — cards will carry no chips")
     _check_id(b.timeline_id, "timeline")
@@ -974,7 +984,7 @@ def validate_brief(b: Brief) -> list[str]:
                 "will list its concepts but not how it is satisfied; add "
                 "sections from the material if it says")
         e.color = _check_hex(e.color or None, f"entity {e.id}",
-                             PALETTE[i % len(PALETTE)])
+                             ENTITY_PALETTE[i % len(ENTITY_PALETTE)])
     for slot, ax in enumerate(b.axes, 1):
         _check_len(ax.label, "label", "axis label")
         _check_len(ax.singular, "singular", "axis singular")

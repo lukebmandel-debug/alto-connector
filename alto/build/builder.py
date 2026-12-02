@@ -8,7 +8,7 @@ from pathlib import Path
 from .brief import Brief, Node, Act, Axis, AxisValue, Entity, FilterSpec, \
     FilterValue, Relation, Section, validate_brief, validate_nodes, solar_style, migrate_brief, building_view, world_view
 from .blocks import timeline_blocks, connections_block, ID_PATTERNS
-from . import backgrounds, chip_labels, chip_summaries, clear_top, unit_numbers, focus_branch, format_symbols, hover_lines, select_guard, title_tab
+from . import backgrounds, chip_bar, chip_labels, chip_summaries, clear_top, unit_numbers, focus_branch, format_symbols, hover_lines, select_guard, title_tab
 JUMP_WITHOUT_REASON = 3   # places a line may skip before it needs a stated reason
 from .emit import emit
 from .engine_patches import apply_patches
@@ -382,6 +382,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
             + backgrounds.ui_block("This " + _bg_noun(brief), rail=True) + unit_numbers.panel_block() + hover_lines.block()
             + (focus_branch.block() if brief.mode == "outline" and not solar_style(brief) else "")   # focus on a branch: the normal outline only (Luke L-1114-focus: not the timeline, the horizontal timeline or any other format)
             + clear_top.block(sheet=brief.mode != "palace" and not solar_style(brief), hl_key=ID_PATTERNS["hl_key"].format(tid=brief.timeline_id))
+            + (chip_bar.block() if brief.mode != "palace" else "")   # the header chips: one line that scrolls
             + select_guard.block()
             + title_tab.block(format_symbols.key_of(brief))
             + card_block(phone_mode(brief)) + history_nav())   # last: the outermost wrapper of showDetail / showTimeline
