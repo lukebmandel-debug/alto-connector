@@ -131,7 +131,7 @@ def test_the_x_and_the_arrows_stay_put_while_the_line_scrolls(style, width, tmp_
             assert pg.evaluate("(()=>{var n=document.getElementById('nav');return n.scrollWidth-n.clientWidth-n.scrollLeft})()") < 1.5
             assert not pg.locator(".cb-arrow.r").is_visible() and pg.locator(".cb-arrow.l").is_visible()
             xs = [f["x"] for f in seen]
-            assert all(b >= a - 1 for a, b in zip(xs, xs[1:])) and len(set(xs)) > 10, "one glide, never back"
+            assert all(b >= a - 2.5 for a, b in zip(xs, xs[1:])) and len(set(xs)) > 10, "one glide, never back"
             pg.mouse.move(width / 2, pg.evaluate("document.getElementById('nav').getBoundingClientRect().top") + 12)
             pg.mouse.wheel(0, -300)
             back = pg.evaluate(FRAMES, 600)

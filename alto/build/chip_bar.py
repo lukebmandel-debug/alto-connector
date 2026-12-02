@@ -9,18 +9,18 @@ CSS = ("<style id=\"alto-chip-bar-css\">"
        "scrollbar-width:none;overscroll-behavior:contain;justify-content:center !important;}"
        "html.chipline #nav::-webkit-scrollbar{display:none;}"
        "html.chipline:not(.mobile) #nav>*{flex-shrink:0 !important;white-space:nowrap;}"
-       "html.chipline.cb-over:not(.mobile) #nav:not(#_):not(#__){justify-content:flex-start !important;left:64px !important;right:30px !important;"
-       "padding-left:4px !important;padding-right:4px !important;}"
-       "@property --cb-fl{syntax:'<length>';inherits:false;initial-value:0px;}@property --cb-fr{syntax:'<length>';inherits:false;initial-value:0px;}"
-       "html.chipline.cb-over:not(.mobile) #nav{transition:--cb-fl .18s,--cb-fr .18s;"
-       "-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--cb-fl),#000 calc(100% - var(--cb-fr)),transparent);"
-       "mask-image:linear-gradient(90deg,transparent,#000 var(--cb-fl),#000 calc(100% - var(--cb-fr)),transparent);}"
-       "html.chipline.cb-over.cb-l:not(.mobile) #nav{--cb-fl:32px;}html.chipline.cb-over.cb-r:not(.mobile) #nav{--cb-fr:32px;}"
+       # the strip keeps the bar's whole width: its own ground never ends short of the window, and only the chips fade (each its own mask, edges() below)
+       "html.chipline.cb-over:not(.mobile) #nav:not(#_):not(#__){justify-content:flex-start !important;padding-left:64px !important;padding-right:36px !important;}"
+       # the x, the arrows and the group names are glass on a scrolling line, never solid blocks
+       "html.chipline.cb-over:not(.mobile):not(.alto-retro):not(.alto-holo) :is(#ct-chips,.cb-arrow,#nav .nav-group-label):not(#_):not(#__):not(#___){"
+       "background:color-mix(in srgb,var(--surface,#fff) 55%,transparent) !important;-webkit-backdrop-filter:blur(10px) saturate(160%) !important;"
+       "backdrop-filter:blur(10px) saturate(160%) !important;box-shadow:none !important;}"
        ".cb-arrow{position:fixed;z-index:121;width:22px;height:22px;margin-top:-11px;padding:0;border-radius:50%;display:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .15s;align-items:center;justify-content:center;"
-       "font:600 15px/1 system-ui,sans-serif;cursor:pointer;color:var(--text);border:1px solid var(--border);background:var(--surface,#fff);}"
+       "font:600 15px/1 system-ui,sans-serif;cursor:pointer;color:var(--text);border:1px solid var(--card-glass-border,var(--border));"
+       "background:color-mix(in srgb,var(--surface,#fff) 55%,transparent);-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);}"
        "html.cb-over:not(.ct-chips-off) .cb-arrow{display:flex;}"   # both keep their place; at an end one only fades
        "html.cb-over.cb-l:not(.ct-chips-off) .cb-arrow.l,html.cb-over.cb-r:not(.ct-chips-off) .cb-arrow.r{opacity:1;visibility:visible;pointer-events:auto;}"
-       "@media (prefers-reduced-motion:reduce){.cb-arrow,html #nav{transition:none !important;}}"
+       "@media (prefers-reduced-motion:reduce){.cb-arrow{transition:none !important;}}"
        "html.mobile .cb-arrow{display:none !important;}@media print{.cb-arrow{display:none !important;}}"
        "</style>")
 
@@ -41,6 +41,7 @@ JS = r"""(function(){
     var max=nav.scrollWidth-nav.clientWidth;
     if(to===null){ at=nav.scrollLeft; to=at; }
     to=Math.max(0, Math.min(max, to+d));
+    if(!gid && Math.abs(to-at)<3){ to=null; return; }   /* already at that end: not a twitch (a zoomed page rounds the ends by a pixel or two) */
     var quiet=false; try{ quiet=matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){}
     if(quiet){ nav.scrollLeft=to; to=null; return; }
     var last=0;
@@ -51,13 +52,32 @@ JS = r"""(function(){
   }
   var L=arrow('l','‹','Earlier chips'), R=arrow('r','›','More chips'), q=0;
   function edges(){
-    var max=nav.scrollWidth-nav.clientWidth;
-    de.classList.toggle('cb-l', nav.scrollLeft>1); de.classList.toggle('cb-r', nav.scrollLeft<max-1);
+    var max=nav.scrollWidth-nav.clientWidth, l=nav.scrollLeft>1, r=nav.scrollLeft<max-1;
+    de.classList.toggle('cb-l', l); de.classList.toggle('cb-r', r);
+    fade(de.classList.contains('cb-over'), l, r);
+  }
+  /* each chip fades itself out before the slot at either end (the x and the arrows), so no part of the bar is cut or covered */
+  function fade(over, l, r){
+    var n=nav.getBoundingClientRect(), k=z(), lo=n.left+62*k, hi=n.right-34*k, F=28*k, kids=[].slice.call(nav.children);
+    var boxes=kids.map(function(c){ return over ? c.getBoundingClientRect() : null; });
+    kids.forEach(function(c, i){
+      var b=boxes[i], m='', gone=false;
+      if(b && b.width){
+        var cutL=b.left<lo+(l?F:0)-.5, cutR=b.right>hi-(r?F:0)+.5;
+        if(cutL || cutR){
+          var ck=b.width/(c.offsetWidth||b.width), px=function(x){ return ((x-b.left)/ck).toFixed(1)+'px'; };
+          gone=b.right<=lo || b.left>=hi;
+          m=gone ? 'linear-gradient(transparent,transparent)' : 'linear-gradient(90deg,transparent '+px(lo)+',#000 '+px(lo+(l?F:0))+',#000 '+px(hi-(r?F:0))+',transparent '+px(hi)+')';
+        }
+      }
+      if((c._cbm||'')!==m){ c._cbm=m; c.style.webkitMaskImage=m; c.style.maskImage=m; }
+      if(!!c._cbg!==gone){ c._cbg=gone; c.style.visibility=gone ? 'hidden' : ''; }
+    });
   }
   function need(){   /* the line's own length against the room there is without the arrows' gutters */
     var w=0, n=0; [].forEach.call(nav.children, function(c){ if(c.offsetWidth){ var s=getComputedStyle(c); w+=c.offsetWidth+(parseFloat(s.marginLeft)||0)+(parseFloat(s.marginRight)||0); n++; } });
     var gap=parseFloat(getComputedStyle(nav).columnGap)||0;
-    return w+gap*Math.max(0,n-1)+54 > (nav.parentElement.clientWidth||innerWidth);
+    return w+gap*Math.max(0,n-1)+100 > (nav.parentElement.clientWidth||innerWidth);
   }
   function fit(){
     q=0;
@@ -65,7 +85,7 @@ JS = r"""(function(){
     de.classList.toggle('cb-over', over);
     if(!over){ nav.scrollLeft=0; }
     var r=nav.getBoundingClientRect(), k=z(), y=Math.round((r.top+r.height/2)/k)+'px';
-    L.style.top=R.style.top=y; L.style.left=Math.round(r.left/k-26)+'px'; R.style.left=Math.round(r.right/k+2)+'px';
+    L.style.top=R.style.top=y; L.style.left=Math.round(r.left/k+38)+'px'; R.style.left=Math.round(r.right/k-28)+'px';
     edges();
     if(over!==was) window.dispatchEvent(new Event('resize'));   /* the bar's height changed: the board's inset follows */
   }
