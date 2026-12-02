@@ -461,9 +461,21 @@ function lockRange(){
   if(!LOCK || phone() || !M.pth) return null;
   if(_lr===undefined) _lr=lockEdges();
   if(!_lr) return null;
-  var B=band(cv()), home=pathAt(M.u)[1]+M.oy, mt=M.pth.mt;
-  var lo=Math.max(0, Math.min(home, _lr[0]-B.t-12)), hi=Math.min(mt, Math.max(home, _lr[1]-B.b+12));
+  var B=lockBand(cv()), home=pathAt(M.u)[1]+M.oy, mt=M.pth.mt;
+  var lo=Math.max(0, Math.min(home, _lr[0]-B.t)), hi=Math.min(mt, Math.max(home, _lr[1]-B.b));
   return [lo, Math.max(lo, hi)]; }
+/* the room a branch's cards may scroll to (Luke 2026-12-02, Civil Procedure's lanes, a tall branch: "I can't scroll any higher ... can't fully
+   see the top node"): the board runs under the bars, so its top card stops 20 px under the lowest of the top bar, the title and the chip
+   rows, and its bottom card 20 px over the step bar and the minimap (band() alone kept 16 px from the window's top) */
+function lockBand(c){
+  var B=band(c), r=c.getBoundingClientRect(), k=zk(c), ch=c.clientHeight, t=B.t+12, b=B.b-12, q;
+  ['title-bar', 'title-text', 'nav'].forEach(function(id){ if((q=shown(document.getElementById(id))) && q.bottom<r.top+ch/2) t=Math.max(t, (q.bottom-r.top)/k+20); });
+  var mm=document.getElementById('ln-mm');
+  if(mm && mm.classList.contains('on') && (q=shown(mm)) && q.top>r.top+ch/2) b=Math.min(b, (q.top-r.top)/k-20);
+  if((q=shown(document.getElementById('lanes-nav'))) && q.top>r.top+ch/2) b=Math.min(b, (q.top-r.top)/k-20);
+  if(b-t<120) return {t:B.t+12, b:B.b-12};
+  return {t:t, b:b};
+}
 function lockEdges(){      /* the branch's top and bottom in scrollTop px (they do not move as the view scrolls) */
   var c=cv(), w=document.getElementById('world'); if(!c || !w) return null;
   var K=window._altoLanesKids, ex=K && K.view && K.view()==='expanded', roots=[].slice.call(w.querySelectorAll('.node.ln-has-kids.ln-open'));

@@ -19,6 +19,7 @@ html.ct-on :is(#title-bar,#nav,#node-nav-bar):not(#_)::before,html.ct-on :is(#ti
   background:transparent !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;box-shadow:none !important;}
 /* the board still opens below the bars and anything scrolled into view lands below them: it slides beneath only as it scrolls */
 html.ct-on #canvas{padding-top:var(--nav-bottom,0px);scroll-padding-top:var(--nav-bottom,0px);}
+html.ct-on.alto-lanes:not(.mobile):not(.phone-whole) #canvas:not(#_){scroll-padding-top:calc(var(--nav-bottom,0px) + 20px);scroll-padding-bottom:72px;}   /* (a lanes branch's card brought into view by the keys: 20 px clear of the chip rows and of the step bar, as lanes_nav.py lockBand keeps a pan; Luke 2026-12-02) */
 /* a panel over the board runs the window's full height (Luke, 2026-10-30, his Torts Overview: "You see the problem at the top?
    Fix it across everything that is affected"): with no glass on the bars any more, a panel that began under them left the board
    showing above it as a cut strip, and the Overview's fixed height stopped short of the foot. Each starts at the top instead,
