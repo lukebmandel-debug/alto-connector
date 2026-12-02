@@ -767,7 +767,7 @@ would change nothing when picked).
 The most prominent filter axis: the recurring "actors" of the page —
 characters in a novel, doctrines in a course, teams in a project. Ask what
 they are and what to call the axis (`entity_axis_label`, e.g. "Characters",
-"Doctrines"). ≤12 entities, each gets a color (offer to auto-assign a clean
+"Doctrines"). ≤32 entities, each gets a color (offer to auto-assign a clean
 palette) → `set_entities`. Entities can carry their own detail pages
 (`sections`) built from user material.
 
