@@ -209,7 +209,9 @@ SOLAR_CSS = r"""
     max-width:min(130px,calc(var(--sD) * .4));pointer-events:auto;font-size:11px;line-height:14px;transform-origin:50% 50%;}
   .node-card>.node-footer>.esym-btn,.node-card>.node-footer>.tsym-btn,.node-card>.node-footer>.sol-more{padding:0 10px !important;}
   /* a named chip is one line; past its width the text ends in an ellipsis (a flex box cannot take one) */
-  .node-card>.node-footer>button.sol-txt{display:block;line-height:22px;text-align:center;}
+  .node-card>.node-footer>button.sol-txt{display:flex;line-height:22px;text-align:center;justify-content:center;}
+  .node-card>.node-footer>button.sol-txt>.sol-nm{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .node-card>.node-footer>button.sol-txt>:not(.sol-nm){flex:none;}
   /* the engine's chip label inside a disc: wraps (it may be a long name) and is kept inside the circle (sol-tip) */
   html.alto-solar:not(.mobile) #world .node[data-solar] .node-footer .chip-tip{white-space:normal;width:max-content;max-width:calc(var(--sD) * .62);text-align:center;}
   .node-card>.node-footer>.sol-more{font-weight:600;color:var(--text);cursor:default;border:1px dashed var(--border);background:var(--chip-plate,var(--surface));}
@@ -411,7 +413,15 @@ function pool(n){
   if(!more){ more=document.createElement('span'); more.className='sol-more'; more.setAttribute('role', 'note'); ft.appendChild(more); }
   if(!tm){ tm=document.createElement('span'); tm.className='sol-more sol-tm'; tm.setAttribute('role', 'note'); ft.appendChild(tm); }
   btns.forEach(function(k){ k.style.display=''; k.style.transform=''; k.style.maxWidth=CAPW+'px';
-    k.classList.toggle('sol-txt', !k.children.length && (k.textContent||'').trim().length>2); });     /* a named chip: block, so its text can take an ellipsis */
+    /* a named chip (a case's name, perhaps after its glyph, perhaps with a case-key badge, chip_labels.py): its words go in one span that takes the
+       ellipsis, the glyph and the badge stay whole beside it (Luke 2026-12-02: "it shouldn't be cut off like that, do the normal thing with cutoffs") */
+    var nm=k.querySelector(':scope > .sol-nm'), words='';
+    [].forEach.call(k.childNodes, function(x){ if(x.nodeType===3) words+=x.nodeValue; });
+    if(!nm && words.trim().length>2){ nm=document.createElement('span'); nm.className='sol-nm';
+      [].slice.call(k.childNodes).forEach(function(x){ if(x.nodeType===3) nm.appendChild(x); });
+      var first=[].slice.call(k.children).filter(function(e){ return !e.classList.contains('alto-lbl'); }).pop();
+      k.insertBefore(nm, first ? first.nextSibling : k.firstChild); }
+    k.classList.toggle('sol-txt', !!nm && (nm.textContent||'').trim().length>2); });     /* a named chip: its words can take an ellipsis */
   [more, tm].forEach(function(el){ el.style.display='none'; el.style.transform=''; el.style.maxWidth=CAPW+'px'; });
   /* (Luke, round 10) glyph chips keep the bottom arcs, upright; named chips sit level in centred rows under the text */
   var all=btns.filter(function(k){ return !k.classList.contains('sol-txt'); }), txt=btns.filter(function(k){ return k.classList.contains('sol-txt'); });

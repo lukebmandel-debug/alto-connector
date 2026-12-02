@@ -2966,7 +2966,8 @@ _NOTIP_FN_NEW = (
     "  window._altoChipNoTip=function(chip,label){\n"
     "    var norm=function(s){ return String(s||'').replace(/\\s+/g,' ').trim().toLowerCase(); };\n"
     "    if(!norm(chip.textContent) || norm(chip.textContent).indexOf(norm(label))<0) return false;\n"
-    "    return chip.scrollWidth<=chip.clientWidth+1;   // name fully visible\n"
+    "    var w=chip.querySelector(':scope > .sol-nm')||chip;   // (a System disc's named chip keeps its words in .sol-nm, which takes the ellipsis)\n"
+    "    return w.scrollWidth<=w.clientWidth+1;   // name fully visible\n"
     "  };\n"
     "  document.addEventListener('mouseover', function(e){")
 _NOTIP_M_OLD = "      if(!title) return;\n      // Stash and remove `title`"
