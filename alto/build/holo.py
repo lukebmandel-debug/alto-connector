@@ -58,7 +58,7 @@ def _vars(t: dict, units: list) -> str:
 # ── what only Projector has ──
 HOLO_CSS = r"""
   /* (the filter chips and their group names stand solid over the board: Holographic's own ground under the S1 sheen and blur; the page carries only Classic's rule, engine_patches.py, 66d51e81) */
-  X:not(.mobile) :is(#ct-chips, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){ background-color:rgba(var(--ho-bgrgb),1) !important; }
+  X:not(.mobile) :is(#ct-chips, .cb-arrow, #nav .nav-btn, #nav .nav-group-label):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){ background-color:rgba(var(--ho-bgrgb),1) !important; }
   /* the plate of the page: the faint grid and the scan lines, under everything (the palaces and the Star chart draw their own ground) */
   X:not(.alto-palace):not(.alto-stars):not(.alto-bg-h) :is(body,#canvas):not(#_){background-color:var(--ho-bg) !important;
     background-image:repeating-linear-gradient(0deg,rgba(var(--ho-rgb),.045) 0 1px,transparent 1px 3px),linear-gradient(rgba(var(--ho-rgb),.07) 1px,transparent 1px),linear-gradient(90deg,rgba(var(--ho-rgb),.07) 1px,transparent 1px) !important;
