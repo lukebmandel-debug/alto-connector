@@ -64,7 +64,7 @@ MAX_TL_ITEMS = 60
 TONES = ("", "green", "red", "amber", "blue", "violet", "gray")
 TREE_KEYS = {"nodes", "layout", "open", "fold_below", "label"}
 NODE_KEYS = {"id", "parent", "title", "text", "tag", "edge", "tone", "link",
-             "sections", "chips", "when", "to", "kind", "side", "links", "counter"}
+             "sections", "chips", "when", "to", "kind", "side", "links", "counter", "guide"}
 MAX_STEP_LINKS = 6
 TL_ONLY = ("when", "to", "kind", "side")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
@@ -138,6 +138,7 @@ def check_tree(tree, what: str) -> None:
             if len(str(s.get("t") or "")) > 20_000:
                 raise _err(f"{w} ({nid}) section {j + 1}: text is longer than 20000 characters")
         check_chips(n.get("chips"), f"{w} ({nid})")
+        _check_guide(n.get("guide"), f"{w} ({nid})")
         _check_links(n.get("links"), f"{w} ({nid})")
         cn = n.get("counter")
         if cn is not None and (not isinstance(cn, list) or not cn or len(cn) > MAX_STEP_LINKS
@@ -184,6 +185,26 @@ def check_tree(tree, what: str) -> None:
             cur, depth = parent[cur], depth + 1
         if depth >= MAX_TREE_DEPTH:
             raise _err(f"{what} tree step {nid}: more than {MAX_TREE_DEPTH} levels deep")
+
+
+MAX_GUIDE = 4
+
+
+def _check_guide(guide, w) -> None:
+    """Exam Mode: an option's guiding questions (Luke 2026-12-03: "a drop down menu with guiding questions for each option"):
+    1-4 items, each a plain string or {q, chips?}, the question up to 200 characters."""
+    if guide is None:
+        return
+    ok = isinstance(guide, list) and 1 <= len(guide) <= MAX_GUIDE
+    for g in guide if ok else []:
+        q = g if isinstance(g, str) else g.get("q") if isinstance(g, dict) and not set(g) - {"q", "chips"} else None
+        if not isinstance(q, str) or not q.strip() or len(q) > 200:
+            ok = False
+        elif isinstance(g, dict):
+            check_chips(g.get("chips"), f"{w} guide")
+    if not ok:
+        raise _err(f"{w}: guide must be a list of 1-{MAX_GUIDE} guiding questions, each a plain string of up to 200 "
+                   "characters or {q, chips?}")
 
 
 def _check_links(links, w) -> None:
@@ -285,6 +306,17 @@ def sanitize_tree(tree, link_types: dict, sources, what: str,
                 n["links"] = keep
             else:
                 n.pop("links", None)
+        if n.get("guide"):   # {q, chips} with the chips resolved like a step's own
+            gd = []
+            for g in n["guide"]:
+                g = {"q": g} if isinstance(g, str) else dict(g)
+                g["q"] = tree_text(g["q"])
+                if g.get("chips"):
+                    g["chips"], w = resolve_chips(g["chips"], link_types if chip_types is None else chip_types,
+                                                  f"{what} tree step {n['id']} guide")
+                    warnings.extend(w)
+                gd.append(g)
+            n["guide"] = gd
         if "chips" in n:
             n["chips"], w = resolve_chips(n.get("chips"), link_types if chip_types is None else chip_types,
                                           f"{what} tree step {n['id']}")
@@ -358,6 +390,8 @@ def _compact(tree) -> dict:
             c["lk"] = [[l["to"], l["step"], l.get("label") or ""] for l in n["links"]]
         if n.get("counter"):
             c["cn"] = list(n["counter"])
+        if n.get("guide"):
+            c["gd"] = [[g, []] if isinstance(g, str) else [g.get("q") or "", g.get("chips") or []] for g in n["guide"]]
         secs = [{"h": s.get("h") or "", "t": s["t"]}
                 for s in n.get("sections") or [] if s.get("t")]
         if secs:
