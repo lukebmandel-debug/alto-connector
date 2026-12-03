@@ -1,0 +1,242 @@
+"""Exam Mode (exam_mode.py): a claim's stages and options are read off the outline (element chips, the element pages' trees named for
+the claim, the outcome cards under it, a Defenses card's children), never authored; the page stays byte-identical without brief.exam;
+set_exam_mode checks ids and writes nothing on a bad one; and in WebKit the workspace builds a tree stage by stage (keyboard first, Esc
+undoes), shows only the current stage's options, keeps every claim across a reload and copies an issue-by-issue outline.
+The fixture is a made-up outline (no real course content)."""
+import copy
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from alto.build import exam_mode  # noqa: E402
+from alto.build.brief import BriefError, validate_brief  # noqa: E402
+from alto.build.builder import build_timeline, load_brief  # noqa: E402
+
+
+def _tree(*nodes):
+    return {"nodes": [dict(zip(("id", "title", "parent", "edge", "tone", "chips"), n)) for n in nodes]}
+
+
+def _strip(d):
+    return {k: v for k, v in d.items() if v is not None}
+
+
+def payload(exam=True):
+    tree_alpha = _tree(("a", "Was there alpha?", None, None, None, ["c1"]),
+                       ("y", "Liable: Alpha", "a", "Yes", "green", ["c1"]),
+                       ("b", "Any excuse?", "a", "No", None, None),
+                       ("n", "Not Liable: Excused", "b", "Yes", "red", ["c2"]),
+                       ("m", "Liable: No Excuse", "b", "No", "green", None))
+    tree_one = lambda word: _tree(("r", word + " root?", None, None, None, None), ("l", "Liable: " + word, "r", "Yes", "green", None),
+                                  ("x", "Not Liable: " + word, "r", "No", "red", None))
+    ent = lambda i, secs=(): {"id": i, "name": i.title(), "summary": i.title() + " rule in one line.",
+                              "sections": [{"h": h, "t": "", "tree": t} for h, t in secs]}
+    brief = {
+        "title": "Wrongs", "timeline_id": "wrongs", "mode": "outline", "columns": 5, "node_noun": "Concept",
+        "acts": [{"label": "UNIT A", "short": "Unit A", "color": "#e0654a"}, {"label": "UNIT B", "short": "Unit B", "color": "#3b82c4"}],
+        "entities": [ent("alpha", [("Poke: how to decide", tree_alpha)]),
+                     ent("beta", [("Slight: how to decide", tree_one("Slight beta")), ("Poke and Prod: how to decide", tree_one("Poke beta"))]),
+                     ent("gamma"), ent("delta", [("Slight: how to decide", tree_one("Delta"))])],
+        "axes": [{"label": "Cases", "singular": "Case", "values": [{"id": "c1", "name": "Able v. Baker"}, {"id": "c2", "name": "Cole v. Dunn"}]}],
+        "relations": [{"key": "spine", "label": "Contains"}],
+        "filters": [{"id": "out", "label": "Outcome", "source": "custom", "values": [{"id": "yes", "name": "Liable"}, {"id": "no", "name": "Not Liable"}]}],
+    }
+    if exam:
+        brief["exam"] = {"claims": [{"card": "poke"}, {"card": "slight"}]}
+    N = lambda i, act, title, parent="", chips=(), out=None, cases=(): _strip({
+        "id": i, "act": act, "tag": "Outcome" if out else "Concept", "title": title, "desc": title + " text.", "parent": parent,
+        "entity_ids": list(chips), "axis1_values": list(cases), "filters": {"out": out} if out else None})
+    nodes = [N("harms", 0, "Harms", "", ["alpha", "beta"]),
+             N("poke", 0, "Poke", "harms", ["alpha", "beta", "gamma"]),
+             N("poke-alpha", 0, "Alpha Questions", "poke", ["alpha"]),
+             N("poke-alpha-y", 0, "Liable: Alpha Shown", "poke-alpha", ["alpha"], "yes", ["c1"]),
+             N("poke-alpha-n", 0, "Not Liable: No Alpha", "poke-alpha", ["alpha"], "no", ["c2"]),
+             N("slight", 1, "Slight", "", ["delta", "beta"]),
+             N("slight-beta-y", 1, "Liable: Beta Met", "slight", ["beta"], "yes"),
+             N("slight-defenses", 1, "Defenses", "slight"),
+             N("dodge", 1, "Dodge", "slight-defenses"),
+             N("dodge-y", 1, "Liable: Dodge Fails", "dodge", [], "yes"),
+             N("dodge-n", 1, "Not Liable: Dodged", "dodge", [], "no")]
+    return {"brief": brief, "nodes": nodes, "connections": []}
+
+
+def built(exam=True):
+    b, nodes, conns = load_brief(copy.deepcopy(payload(exam)))
+    return b, nodes, build_timeline(b, nodes, conns)[0]
+
+
+# ── the skeleton, read off the outline ──────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_stages_and_options_come_from_the_outline():
+    b, nodes = load_brief(copy.deepcopy(payload()))[:2]
+    t = exam_mode.table(b, nodes)
+    poke, slight = t["claims"]
+    assert t["sides"] == ["Liable", "Not Liable"]
+    # chips one unit alone uses come first, then the page's order; the parent (a unit's top card) adds nothing
+    assert [s["e"] for s in poke["st"]] == ["alpha", "gamma", "beta"]
+    assert [s["e"] for s in slight["st"]] == ["delta", "beta"]
+    st = {s["e"]: s for s in poke["st"]}
+    assert [k for k, _ in st["alpha"]["tr"]] == ["c-alpha-0"]
+    assert [x[0] for x in st["alpha"]["cd"]] == ["poke-alpha-y", "poke-alpha-n"] and st["alpha"]["cd"][0][1] == "Alpha Questions"
+    assert st["gamma"]["tr"] == [] and st["gamma"]["cd"] == []           # nothing in the outline: nothing offered
+    assert [sc for _, sc in st["beta"]["tr"]] == ["Poke and Prod"]       # the heading that names this claim, not the other unit's
+    assert [sc for _, sc in {s["e"]: s for s in slight["st"]}["beta"]["tr"]] == ["Slight"]
+    assert st["alpha"]["r"] == "Alpha rule in one line."
+    assert poke["df"] == [] and [d["t"] for d in slight["df"]] == ["Dodge"]
+    assert [x[0] for x in slight["df"][0]["cd"]] == ["dodge-y", "dodge-n"]
+    assert poke["u"] == "Unit A" and poke["c"] == "#e0654a"
+
+
+def test_owner_overrides_and_bad_shapes():
+    d = payload()
+    d["brief"]["exam"] = {"claims": [{"card": "poke", "elements": ["beta", "alpha"], "defenses": ["dodge"]}, {"card": "gone"}]}
+    b, nodes = load_brief(d)[:2]
+    t = exam_mode.table(b, nodes)
+    assert len(t["claims"]) == 1 and [s["e"] for s in t["claims"][0]["st"]] == ["beta", "alpha"] and t["claims"][0]["df"][0]["g"] == "dodge"
+    for bad in ({"claims": []}, {"claims": [{"x": 1}]}, {"claims": [{"card": "poke", "elements": "alpha"}]}, []):
+        d = payload()
+        d["brief"]["exam"] = bad
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(d)[0])
+
+
+def test_a_page_without_exam_is_byte_identical():
+    _, _, plain = built(exam=False)
+    assert "alto-exam" not in plain and "_ALTO_EXAM" not in plain and "exam-toggle" not in plain
+    _, _, on = built()
+    assert "window._ALTO_EXAM=" in on and 'id="alto-exam-js"' in on
+    # the only differences: the Exam block, and the chip popup also serving the Exam's chips (chip_card.block(exam=True))
+    i = on.index("<script>window._ALTO_EXAM=")
+    j = on.index("</script>", on.index('id="alto-exam-js"')) + len("</script>\n")
+    rest = (on[:i] + on[j:]).replace(',#alto-exam [onclick*="showDetail("]', "")
+    assert rest == plain
+
+
+def test_no_network_in_the_feature():
+    src = exam_mode.CSS + exam_mode.JS
+    for bad in ("fetch(", "XMLHttpRequest", "http://", "https://", "import(", "src=", "sendBeacon", "WebSocket", "firebase"):
+        assert bad not in src, bad
+
+
+# ── set_exam_mode ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_set_exam_mode_checks_ids_and_switches_off():
+    from alto import mcp_server as M
+    pid = M.create_project("Wrongs", "1L", "studying")["project_id"]
+    d = payload(exam=False)
+    t = M.create_timeline(pid, {k: v for k, v in d["brief"].items() if k not in ("entities", "axes", "filters")})
+    assert not t.get("error"), t
+    tid = t["timeline_id"]
+    M.record_materials_consent(tid, ["my own outline"], True)
+    assert not M.set_axis_values(tid, 1, "Cases", "Case", d["brief"]["axes"][0]["values"]).get("error")
+    assert not M.set_entities(tid, d["brief"]["entities"]).get("error")
+    r = M.add_nodes(tid, [{k: v for k, v in n.items() if k != "filters"} for n in d["nodes"]])
+    assert not r.get("error"), r
+    before = json.dumps(M.get_timeline(tid)["brief"], sort_keys=True)
+    assert M.set_exam_mode(tid, [{"card": "nope"}]).get("error") == "invalid_exam"
+    assert M.set_exam_mode(tid, [{"card": "poke", "elements": ["zeta"]}]).get("error") == "invalid_exam"
+    assert M.set_exam_mode(tid, []).get("error") == "invalid_exam"
+    assert json.dumps(M.get_timeline(tid)["brief"], sort_keys=True) == before
+    r = M.set_exam_mode(tid, [{"card": "poke"}])
+    assert r.get("exam") is True, r
+    assert r["claims"][0]["stages"][:2] == ["Alpha", "Gamma"] and "Gamma" in r["claims"][0]["empty_stages"]
+    assert M.get_timeline(tid)["brief"]["exam"] == {"claims": [{"card": "poke"}]}
+    assert M.set_exam_mode(tid, off=True)["exam"] is False and "exam" not in M.get_timeline(tid)["brief"]
+
+
+# ── in WebKit (Luke reads in Safari) ───────────────────────────────────────────────────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def page_file(tmp_path_factory):
+    f = tmp_path_factory.mktemp("exam") / "wrongs.html"
+    f.write_text(built()[2], encoding="utf-8")
+    return f
+
+
+@pytest.fixture(scope="module")
+def webkit():
+    pw = pytest.importorskip("playwright.sync_api")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no webkit: {e}")
+        yield b
+        b.close()
+
+
+OPTS = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o .ex-ot')).map(e => e.textContent)"
+
+
+def _open(webkit, f, **kw):
+    ctx = webkit.new_context(**({"viewport": {"width": 1400, "height": 900}} | kw))
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(f.as_uri())
+    pg.wait_for_timeout(900)
+    return ctx, pg, errs
+
+
+def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.click("#tab-rail #exam-toggle")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    assert pg.evaluate(OPTS)[:2] == ["Poke", "Slight"]
+    pg.keyboard.type("slight")
+    assert pg.evaluate(OPTS) == ["Slight"]
+    pg.keyboard.press("Enter")                                  # a claim: Slight (delta, beta, then the Dodge defense)
+    assert "delta root?" in pg.inner_text("#alto-exam .ex-stage.now").lower()
+    assert pg.evaluate(OPTS) == ["Liable: Delta", "Not Liable: Delta", "Not at issue"]   # only this stage's options
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                  # Not Liable: Delta
+    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta", "Liable: Beta Met", "Not at issue"]
+    pg.keyboard.press("Escape")                                 # undo a step
+    assert "delta root?" in pg.inner_text("#alto-exam .ex-stage.now").lower()
+    pg.keyboard.press("Enter")                                  # Liable: Delta
+    pg.keyboard.type("beta met")
+    pg.keyboard.press("Enter")                                  # the outcome card
+    assert pg.evaluate(OPTS) == ["Liable: Dodge Fails", "Not Liable: Dodged", "Defense not raised"]
+    pg.keyboard.press("Enter")
+    assert pg.locator("#alto-exam .ex-done").count() == 1
+    pg.fill("#alto-exam .ex-fact >> nth=1", "the hypo's fact")
+    # a second claim, kept beside the first
+    pg.click("#alto-exam .ex-new")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    assert pg.evaluate(OPTS)[:3] == ["Liable: Alpha", "Any excuse?", "Liable: Alpha Shown"]
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("Enter")                                  # a question: the next options are its branches
+    assert pg.evaluate(OPTS) == ["Not Liable: Excused", "Liable: No Excuse", "Not at issue here"]
+    pg.keyboard.press("Enter")
+    assert pg.locator("#alto-exam .ex-node.n .ex-chip", has_text="Cole v. Dunn").count() == 1   # the step's case chip
+    # every claim survives a reload, and the outline lists them issue by issue
+    pg.reload()
+    pg.wait_for_timeout(900)
+    out = pg.evaluate("window._altoExam.outline()")
+    assert out.startswith("1. P v. D: Slight\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line.")
+    assert "Facts: the hypo's fact" in out and "C. Defense: Dodge — Liable: Dodge Fails" in out
+    assert "2. P v. D: Poke\n   A. Alpha — Not Liable: Excused" in out and "Authorities: Cole v. Dunn" in out
+    assert not errs, errs
+    ctx.close()
+
+
+def test_phone_gets_a_menu_row_and_a_full_sheet(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    assert pg.evaluate("document.documentElement.classList.contains('mobile')")
+    assert pg.locator("#nav-drawer-body #drawer-exam-btn").count() == 1
+    rows = pg.evaluate("document.querySelectorAll('#nav-drawer-body .drawer-btn').length")
+    pg.evaluate("document.getElementById('drawer-exam-btn').click()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    box = pg.evaluate("(() => { const r = document.getElementById('alto-exam').getBoundingClientRect(); return [r.left, r.width]; })()")
+    assert box == [0, 390]
+    assert pg.evaluate("document.documentElement.scrollWidth") == 390
+    assert pg.evaluate("document.querySelectorAll('#nav-drawer-body .drawer-btn').length") == rows   # nothing taken away
+    assert not [e for e in errs if "phone/" not in e], errs                                      # (the hosted phone layer cannot load from a file)
+    ctx.close()

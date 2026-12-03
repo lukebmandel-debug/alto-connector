@@ -129,12 +129,18 @@ JS = r"""(function(){
 })();"""
 
 
-def block() -> str:
+_DETAIL = """c=t.closest('#detail-page [onclick*="showDetail("]');"""
+
+
+def block(exam: bool = False) -> str:
+    """exam: the page has Exam Mode (exam_mode.py), whose steps' chips get the same popup as a detail page's."""
     import re
     js = re.sub(r"/\*.*?\*/", "", JS, flags=re.S)
+    if exam:
+        js = js.replace(_DETAIL, _DETAIL.replace("\"]'", "\"],#alto-exam [onclick*=\"showDetail(\"]'"))
     return CSS + '<script id="alto-chiptip-js">' + "\n".join(x.strip() for x in js.splitlines() if x.strip()) + "</script>\n"
 
 
-def with_card(parts: str) -> str:
+def with_card(parts: str, exam: bool = False) -> str:
     """The labels' and summaries' blocks, then the card they share; nothing on a page with neither."""
-    return parts + block() if parts else ""
+    return parts + block(exam) if parts else ""

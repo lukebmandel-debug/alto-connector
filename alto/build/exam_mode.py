@@ -1,0 +1,576 @@
+"""Exam Mode: while reading an exam hypo, build one decision tree per claim, stage by stage, from the page's own outline.
+
+Luke, 2026-12-02: "It will be a hybrid of search and manually building a decision tree. Say i am reading a hypo on an exam, and I see a
+negligence claim, the engine would be preloaded to build a decision tree going through each of the five elements. i would be able to do this
+for every possible claim I find in the hypo without losing any of the trees. It will need to work with no internet when the file is
+downloaded. ... Search results should only show the options at the stage in the tree you are at." ("don't forget about other units")
+
+Nothing here is legal content. A page whose owner switched Exam Mode on (brief.exam, set_exam_mode) names its CLAIM cards; everything else is
+read off the outline at build time:
+  * a claim's STAGES are its card's element chips (Node.entity_ids, the tort's checklist), plus its parent's when the parent is not a unit's
+    top card (Trespass → Trespass to Land), ordered as the page orders its chips, with the chips only one unit uses first (Defect before Duty);
+  * an element's OPTIONS are (a) the element page's decision trees for this claim (the entity's sections that carry a tree, matched to the
+    claim by their heading, "Negligence: land occupiers: how to decide") and (b) the outcome cards (cards with a value of the page's
+    outcome filter, Liable / Not Liable) under the claim that carry that element's chip;
+  * DEFENSE stages are the children of a "Defenses" card under the claim (each child's outcome cards are its options), or cards the owner
+    names.
+At run time the trees come from window._ALTO_DT (subtree.py), the cards from NODES_SRC and the chips from CHARS / ENVS / THEMES, so the page
+carries only a small table of ids. The work is kept in this browser (localStorage), never sent anywhere; no network, no hosted script, so a
+downloaded page works offline. A page without brief.exam is byte-identical to one built before Exam Mode.
+"""
+from __future__ import annotations
+
+import re
+
+from .sanitize import js_json
+
+_STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
+_SCOPE_END = re.compile(r"\s*:\s*(how to decide|met or not)\s*$", re.I)
+_DEFENSES = re.compile(r"^\s*defen[cs]es?\b", re.I)
+MAX_CLAIMS = 40
+
+
+def _stems(s: str) -> set:
+    return {w[:4] for w in re.findall(r"[a-z]+", (s or "").lower()) if len(w) >= 4 and w not in _STOP}
+
+
+def _g(o, k, d=None):
+    return o.get(k, d) if isinstance(o, dict) else getattr(o, k, d)
+
+
+def check(exam) -> None:
+    """Shape only (brief validation); card ids are checked against the nodes by the tool and skipped at build."""
+    from .brief import BriefError
+    if exam is None:
+        return
+    if not isinstance(exam, dict) or not isinstance(exam.get("claims"), list) or not 1 <= len(exam["claims"]) <= MAX_CLAIMS:
+        raise BriefError(f"exam: {{claims: [{{card, elements?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
+    for c in exam["claims"]:
+        if not isinstance(c, dict) or not isinstance(c.get("card"), str) or not c["card"]:
+            raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], defenses?: [node ids]}")
+        for k in ("elements", "defenses"):
+            if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
+                raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
+
+
+def table(brief, nodes) -> dict | None:
+    exam = getattr(brief, "exam", None)
+    if not exam or getattr(brief, "mode", "") not in ("", "outline", "timeline"):
+        return None
+    by = {n.id: n for n in nodes}
+    kids: dict = {}
+    for n in nodes:
+        kids.setdefault(n.parent or "", []).append(n)
+    ents = {e.id: e for e in brief.entities}
+    eorder = {e.id: i for i, e in enumerate(brief.entities)}
+    flt = next((f for f in (brief.filters or []) if len(_g(f, "values") or []) == 2), None)
+    fid = _g(flt, "id") if flt else ""
+    fvals = [_g(v, "id") for v in (_g(flt, "values") or [])] if flt else []
+
+    def side(n):
+        v = (n.filters or {}).get(fid) if fid else None
+        return "" if v is None else "l" if v == fvals[0] else "n" if v == fvals[1] else ""
+
+    def under(root):
+        out, stack = [], list(kids.get(root.id, []))
+        while stack:
+            n = stack.pop(0)
+            out.append(n)
+            stack[0:0] = kids.get(n.id, [])
+        return out
+
+    def chain(n):
+        out, p = [], by.get(n.parent)
+        while p is not None and len(out) < 20:
+            out.append(p)
+            p = by.get(p.parent)
+        return out
+
+    def ctx(n):
+        p = by.get(n.parent)
+        return p.title if p is not None else ""
+
+    # an element's trees, by the section's heading (before ": how to decide")
+    trees = {}
+    for e in brief.entities:
+        for i, s in enumerate(e.sections or []):
+            if getattr(s, "tree", None) and (s.tree or {}).get("nodes"):
+                scope = _SCOPE_END.sub("", s.h or "").strip() or e.name
+                trees.setdefault(e.id, []).append((f"c-{e.id}-{i}", scope, _stems(scope)))
+    # chips only one unit uses come first in a claim's checklist (Defect before Duty)
+    units_of: dict = {}
+    for n in nodes:
+        for c in n.entity_ids or []:
+            units_of.setdefault(c, set()).add(n.act)
+
+    wanted = [c for c in exam.get("claims") or [] if c.get("card") in by]
+    claims = []
+    for spec in wanted:
+        card = by[spec["card"]]
+        anc = chain(card)
+        if spec.get("elements"):
+            els = [x for x in spec["elements"] if x in ents]
+        else:
+            els = list(card.entity_ids or [])
+            if anc and anc[0].parent:      # the parent, unless it is a unit's top card
+                els += [x for x in anc[0].entity_ids or [] if x not in els]
+            els = sorted((x for x in dict.fromkeys(els) if x in ents),
+                         key=lambda x: (len(units_of.get(x, ())) != 1, eorder[x]))
+        sibs = [by[c["card"]] for c in wanted if c["card"] != card.id and by[c["card"]].parent == card.parent]
+        mine = _stems(card.title) | set().union(*(_stems(a.title) for a in anc)) if anc else _stems(card.title)
+        clash = set().union(*(_stems(s.title) for s in sibs)) - mine if sibs else set()
+        inside = [n for n in under(card)]
+        stages = []
+        for el in els:
+            pick, levels = [], [card] + anc
+            for li, lv in enumerate(levels):
+                own = _stems(lv.title)
+                if not own:
+                    continue
+                cand = [(len(own & st) / len(own), k, sc) for k, sc, st in trees.get(el, []) if own & st
+                        and not (li and clash & st)]
+                if cand:
+                    top = max(c[0] for c in cand)
+                    pick = [[k, sc] for s_, k, sc in cand if s_ == top]
+                    break
+            cards = [[n.id, ctx(n)] for n in inside if side(n) and el in (n.entity_ids or [])]
+            stages.append({"e": el, "t": ents[el].name, "r": (ents[el].summary or "").strip(), "tr": pick, "cd": cards})
+        dfs = []
+        groups = [by[x] for x in spec.get("defenses") or [] if x in by]
+        if not groups:
+            for n in inside:
+                if _DEFENSES.match(n.title or ""):
+                    groups += kids.get(n.id, [])
+        for gnode in groups:
+            cards = [[n.id, ctx(n)] for n in ([gnode] + under(gnode)) if side(n)]
+            if cards:
+                dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards})
+        act = brief.acts[card.act] if 0 <= card.act < len(brief.acts) else None
+        claims.append({"id": card.id, "t": card.title, "u": act.short if act else "", "c": act.color if act else "",
+                       "st": stages, "df": dfs})
+    if not claims:
+        return None
+    names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
+    return {"tl": brief.timeline_id, "sides": names[:2], "claims": claims}
+
+
+def block(brief, nodes) -> str:
+    """The Exam workspace (data, style, script) on a page that has Exam Mode on; nothing otherwise."""
+    t = table(brief, nodes) if brief is not None else None
+    if not t:
+        return ""
+    return ("<script>window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";</script>\n" + CSS + _lean(JS) + "\n")
+
+
+def _lean(js: str) -> str:
+    return "\n".join(l for l in js.split("\n") if not l.strip().startswith("//"))
+
+
+CSS = r"""<style id="alto-exam-css">
+#exam-toggle{width:34px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:12px 0;writing-mode:vertical-rl;font-size:11px;letter-spacing:.08em;
+  color:var(--muted);background:var(--card-glass-bg,var(--surface));-webkit-backdrop-filter:blur(18px) saturate(190%);backdrop-filter:blur(18px) saturate(190%);
+  border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;cursor:pointer;font-family:inherit;}
+#exam-toggle:hover,#exam-toggle[aria-pressed=true]{color:var(--text);border-color:var(--muted);}
+html.alto-exam-open:not(.mobile) #exam-toggle{opacity:0;pointer-events:none;}
+#alto-exam{position:fixed;z-index:9000;top:0;right:0;bottom:0;width:var(--ex-w,440px);box-sizing:border-box;display:none;flex-direction:column;
+  background:var(--surface,#fff);
+  border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.14);color:var(--text);font:14px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
+html.alto-exam-open #alto-exam{display:flex;}
+html.mobile #alto-exam{left:0;width:auto;border-left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg,var(--surface));}
+#alto-exam button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.ex-head{display:flex;align-items:center;gap:6px;padding:12px 12px 8px 16px;}
+.ex-h{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);flex:1;}
+.ex-btn{font-size:12px !important;line-height:1;padding:7px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;white-space:nowrap;}
+.ex-btn:hover{border-color:var(--muted);}
+.ex-x{width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--border);background:transparent;font-size:16px !important;line-height:1;}
+html.mobile .ex-btn{padding:9px 13px;font-size:13px !important;}
+html.mobile .ex-x{width:38px;height:38px;}
+.ex-tabs{display:flex;gap:6px;padding:0 12px 10px 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);flex:none;}
+.ex-tabs::-webkit-scrollbar{display:none;}
+.ex-tab{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px !important;padding:6px 11px;border-radius:10px;
+  border:1px solid var(--border);background:transparent;border-left:3px solid var(--exc,var(--border));}
+.ex-tab[aria-selected=true]{background:var(--surface);font-weight:600;border-color:var(--muted);border-left-color:var(--exc,var(--muted));}
+.ex-tab.ex-new{border-style:dashed;border-left-width:1px;color:var(--muted);}
+.ex-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px 40px 16px;}
+.ex-claim{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:2px 0 6px;font-size:16px;font-weight:600;}
+.ex-claim input{font:inherit;color:inherit;width:6.5em;min-width:3em;padding:1px 5px;border:1px dashed var(--border);border-radius:6px;background:transparent;}
+.ex-claim .ex-ct{color:var(--exc,var(--text));}
+.ex-del{margin-left:auto;font-size:11.5px !important;border:0;background:none;color:var(--muted);padding:2px 4px;}
+.ex-del.sure{color:#c0392b;font-weight:600;}
+.ex-tally{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;}
+.ex-tally span{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);}
+.ex-tally .l{color:#1e8e4e;border-color:color-mix(in srgb,#1e8e4e 45%,transparent);}
+.ex-tally .n{color:#c0392b;border-color:color-mix(in srgb,#c0392b 45%,transparent);}
+.ex-tally .cur{color:var(--text);border-color:var(--text);}
+.ex-stage{position:relative;padding:0 0 14px 22px;}
+.ex-stage::before{content:"";position:absolute;left:6px;top:20px;bottom:0;width:1.5px;background:color-mix(in srgb,var(--text) 22%,transparent);}
+.ex-stage:last-child::before{display:none;}
+.ex-dot{position:absolute;left:0;top:4px;width:13px;height:13px;border-radius:50%;box-sizing:border-box;border:2px solid var(--ecol,var(--muted));background:var(--surface,#fff);}
+.ex-stage.done .ex-dot{background:var(--ecol,var(--muted));}
+.ex-stage.todo{opacity:.48;}
+.ex-sh{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ecol,var(--muted));margin:0 0 6px;}
+.ex-sh svg{width:13px;height:13px;}
+.ex-sh .ex-k{font-weight:500;letter-spacing:.04em;text-transform:none;color:var(--muted);}
+.ex-node{border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin:0 0 6px;background:color-mix(in srgb,var(--surface) 70%,transparent);}
+.ex-node.l{border-left:4px solid #1e8e4e;}
+.ex-node.n{border-left:4px solid #c0392b;}
+.ex-node.q{border-style:dashed;}
+.ex-q{font-size:12.5px;color:var(--muted);}
+.ex-edge{display:inline-block;margin:3px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted);}
+.ex-t{font-weight:600;margin-top:2px;}
+.ex-node.l .ex-t{color:#1e8e4e;} .ex-node.n .ex-t{color:#c0392b;}
+html.dark .ex-node.l .ex-t,html.dark .ex-tally .l{color:#5fd391;} html.dark .ex-node.n .ex-t,html.dark .ex-tally .n{color:#ff8a7a;}
+.ex-x2{font-size:12.5px;color:var(--muted);margin-top:3px;}
+.ex-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.ex-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;line-height:1.25;padding:2px 8px;border-radius:999px;border:1px solid;cursor:pointer;max-width:100%;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.ex-chip svg{width:11px;height:11px;flex:none;}
+.ex-fact{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px;color:inherit;padding:5px 8px;border-radius:8px;border:1px dashed var(--border);background:transparent;}
+html.mobile .ex-fact{font-size:16px;}
+.ex-fact:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
+.ex-pick{border:1px solid var(--muted);border-radius:14px;padding:8px;background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.08);}
+.ex-search{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:inherit;padding:8px 11px;border-radius:10px;border:1px solid var(--border);background:transparent;}
+html.mobile .ex-search{font-size:16px;}
+.ex-hint{font-size:11px;color:var(--muted);margin:6px 2px 4px;display:flex;gap:8px;flex-wrap:wrap;}
+.ex-hint b{font-weight:600;}
+.ex-opts{list-style:none;margin:4px 0 0;padding:0;max-height:min(48vh,440px);overflow-y:auto;overscroll-behavior:contain;}
+html.mobile .ex-opts{max-height:none;}
+.ex-g{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 6px 3px;}
+.ex-o{padding:7px 8px;border-radius:9px;cursor:pointer;border-left:3px solid transparent;}
+.ex-o.l{border-left-color:#1e8e4e;} .ex-o.n{border-left-color:#c0392b;}
+.ex-o.on,.ex-o:hover{background:color-mix(in srgb,var(--text) 8%,transparent);}
+.ex-o .ex-ot{font-weight:600;font-size:13.5px;}
+.ex-o.l .ex-ot{color:#1e8e4e;} .ex-o.n .ex-ot{color:#c0392b;}
+html.dark .ex-o.l .ex-ot{color:#5fd391;} html.dark .ex-o.n .ex-ot{color:#ff8a7a;}
+.ex-o .ex-os{font-size:12px;color:var(--muted);}
+.ex-o .ex-chips{margin-top:3px;pointer-events:none;}
+.ex-o .ex-chip{font-size:10.5px;padding:1px 6px;}
+.ex-none{font-size:12.5px;color:var(--muted);padding:8px 6px;}
+.ex-done{font-size:13px;color:var(--muted);padding:6px 0 0;}
+.ex-empty{color:var(--muted);font-size:13.5px;padding:18px 4px;}
+.ex-toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:var(--text);color:var(--bg,#fff);font-size:12.5px;padding:7px 13px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;}
+.ex-toast.on{opacity:.92;}
+#alto-exam-pill{display:none;position:fixed;z-index:8999;right:12px;bottom:calc(60px + env(safe-area-inset-bottom,0px));font:600 13px -apple-system,system-ui,sans-serif;padding:10px 15px;border-radius:999px;
+  border:1px solid var(--border);background:var(--card-glass-bg,var(--surface));-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);color:var(--text);box-shadow:0 6px 18px rgba(0,0,0,.18);}
+html.mobile.alto-exam-min #alto-exam-pill{display:block;}
+/* Retro: square, ink lines; Holo: the glass rim */
+html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
+html.alto-retro :is(.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-fact,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
+html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
+html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
+/* print: the outline of every claim, nothing else */
+#alto-exam-print{display:none;}
+@media print{
+  html.ex-printing body>*:not(#alto-exam-print){display:none !important;}
+  html.ex-printing #alto-exam-print{display:block !important;position:static;color:#000;background:#fff;font:11pt/1.4 Georgia,serif;}
+  #alto-exam-print h2{font-size:13pt;margin:14pt 0 4pt;} #alto-exam-print h3{font-size:11pt;margin:8pt 0 2pt;}
+  #alto-exam-print p{margin:1pt 0 1pt 14pt;} #alto-exam-print .l{color:#145c32;} #alto-exam-print .n{color:#8e2318;}
+}
+</style>
+"""
+
+JS = r"""<script id="alto-exam-js">
+(function(){
+  var X = window._ALTO_EXAM; if(!X || !X.claims) return;
+  var de = document.documentElement, KEY = 'alto-exam:' + (X.tl || ''), CL = {}, S, box, body, tabsEl, sel = 0, opts = [], toastT = 0;
+  X.claims.forEach(function(c){ CL[c.id] = c; });
+  var PRO = (X.sides && X.sides[0]) || 'Liable', CON = (X.sides && X.sides[1]) || 'Not Liable';
+  function mobile(){ return de.classList.contains('mobile'); }
+  function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
+  // ── saved on this device only ──
+  function load(){ try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ S = null; }
+    if(!S || !Array.isArray(S.claims)) S = {v:1, cur:null, claims:[]};
+    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+  function cur(){ for(var i = 0; i < S.claims.length; i++) if(S.claims[i].u === S.cur) return S.claims[i]; return null; }
+  // ── the page's own data ──
+  function card(id){ try{ for(var i = 0; i < NODES_SRC.length; i++) if(NODES_SRC[i].id === id) return NODES_SRC[i]; }catch(e){} return null; }
+  function tree(k){ return (window._ALTO_DT || {})[k] || null; }
+  function tnode(k, id){ var t = tree(k); if(!t) return null; for(var i = 0; i < t.n.length; i++) if(t.n[i].i === id) return t.n[i]; return null; }
+  function kidsOf(k, id){ var t = tree(k); return t ? t.n.filter(function(n){ return (n.p || null) === (id || null); }) : []; }
+  function reg(t){ try{ return t === 'char' ? CHARS : t === 'env' ? ENVS : THEMES; }catch(e){ return {}; } }
+  function nodeSide(n){ var t = (n.t || '').toLowerCase();
+    if(t.indexOf(CON.toLowerCase() + ':') === 0 || t === CON.toLowerCase()) return 'n';
+    if(t.indexOf(PRO.toLowerCase() + ':') === 0 || t === PRO.toLowerCase()) return 'l';
+    return n.c === 'green' ? 'l' : n.c === 'red' ? 'n' : ''; }
+  function cardSide(c){ return c && c.era === 'liable' ? 'l' : c && c.era === 'not-liable' ? 'n' : ''; }
+  function cardChips(c){ var q = []; if(!c) return q;
+    (c.chars || []).forEach(function(i){ q.push(['char', i]); }); (c.envs || []).forEach(function(i){ q.push(['env', i]); }); (c.themes || []).forEach(function(i){ q.push(['theme', i]); });
+    return q; }
+  function chipName(q){ var v = reg(q[0])[q[1]]; return v ? v.name : ''; }
+  function chipsEl(list){
+    var row = el('div', 'ex-chips');
+    (list || []).forEach(function(q){
+      var v = reg(q[0])[q[1]]; if(!v) return;
+      var col = (!v.color || v.color === '#8888aa') ? (q[0] === 'env' ? 'var(--env-color,var(--muted))' : q[0] === 'theme' ? 'var(--theme-color,var(--muted))' : 'var(--muted)') : v.color;
+      var c = el('span', 'ex-chip'); c.setAttribute('role', 'link'); c.tabIndex = 0;
+      c.setAttribute('onclick', "showDetail('" + q[0] + "','" + String(q[1]).replace(/[^\w.:-]/g, '') + "')");
+      c.style.color = col; c.style.borderColor = 'color-mix(in srgb,' + col + ' 35%,transparent)'; c.style.background = 'color-mix(in srgb,' + col + ' 8%,transparent)';
+      c.innerHTML = (q[0] === 'char' ? (v.symbol || '') : '') + '<span></span>'; c.lastChild.textContent = v.name;
+      var L = window._altoChipLbl && window._altoChipLbl.get(q[0], q[1]);           // the chip's own badges (chip_labels.py): ★, A, R…
+      if(L && L.length){ L.forEach(function(l){ var b = el('i', 'alto-lbl' + (l === '\u2605' ? ' star' : ''), l); b.setAttribute('aria-hidden', 'true'); c.appendChild(b); }); c.setAttribute('data-lbl', L.join(' ')); }
+      row.appendChild(c);
+    });
+    return row.firstChild ? row : null;
+  }
+  // ── a claim's stages and where it stands ──
+  function stages(c){ var d = CL[c.c]; if(!d) return [];
+    return d.st.map(function(s){ return {k:'e', s:s}; }).concat(d.df.map(function(s){ return {k:'d', s:s}; })); }
+  function where(c){ var at = 0, pos = null;
+    c.picks.forEach(function(p){ if(p.k === 'q') pos = {key:p.key, n:p.n}; else { at = p.s + 1; pos = null; } });
+    return {at:at, pos:pos}; }
+  function outcome(c, si){ var o = null; c.picks.forEach(function(p){ if(p.s === si && p.k !== 'q') o = p; }); return o; }
+  function pickSide(p){ if(!p) return ''; if(p.k === 'c') return cardSide(card(p.id)); if(p.k === 't'){ var n = tnode(p.key, p.n); return n ? nodeSide(n) : ''; } return ''; }
+  // ── the options at the stage you are at ──
+  function options(c){
+    var st = stages(c), w = where(c), out = [];
+    if(w.at >= st.length) return out;
+    var S0 = st[w.at];
+    function fromTree(key, parentId, group){
+      var par = parentId ? tnode(key, parentId) : null;
+      kidsOf(key, parentId).forEach(function(n){
+        var leaf = !kidsOf(key, n.i).length;
+        out.push({g:group, lab:n.t, sub:(n.e ? n.e : ''), side:leaf ? nodeSide(n) : '', q:n.q || [], txt:(n.x || '') + ' ' + (par ? par.t : ''),
+          p:{s:w.at, k:leaf ? 't' : 'q', key:key, n:n.i}});
+      });
+    }
+    if(w.pos){ var pn = tnode(w.pos.key, w.pos.n); fromTree(w.pos.key, w.pos.n, pn ? pn.t : ''); }
+    else {
+      if(S0.k === 'e') (S0.s.tr || []).forEach(function(tr){
+        var roots = kidsOf(tr[0], null);
+        roots.forEach(function(r){ if(kidsOf(tr[0], r.i).length) fromTree(tr[0], r.i, r.t); else out.push({g:tr[1], lab:r.t, side:nodeSide(r), q:r.q || [], txt:r.x || '', p:{s:w.at, k:'t', key:tr[0], n:r.i}}); });
+      });
+      (S0.s.cd || []).forEach(function(x){ var k = card(x[0]); if(!k) return;
+        out.push({g:'Your cards', lab:k.title, sub:x[1], side:cardSide(k), q:cardChips(k).filter(function(q){ return q[0] !== 'char'; }), txt:k.desc || '', p:{s:w.at, k:'c', id:x[0]}}); });
+    }
+    out.push({g:'', lab:w.pos ? 'Not at issue here' : (S0.k === 'd' ? 'Defense not raised' : 'Not at issue'), sub:'skip to the next stage', side:'', q:[], txt:'', p:{s:w.at, k:'s'}, skip:1});
+    return out;
+  }
+  function match(o, q){
+    if(!q) return true;
+    var hay = (o.g + ' ' + o.lab + ' ' + (o.sub || '') + ' ' + o.txt + ' ' + o.q.map(chipName).join(' ')).toLowerCase();
+    return q.toLowerCase().split(/\s+/).every(function(w){ return !w || hay.indexOf(w) >= 0; });
+  }
+  // ── drawing ──
+  function toast(t){ var e = box.querySelector('.ex-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ e.classList.remove('on'); }, 1600); }
+  function label(c){ var d = CL[c.c]; return (c.p || 'P') + ' v. ' + (c.d || 'D') + ': ' + (d ? d.t : ''); }
+  function drawTabs(){
+    tabsEl.textContent = '';
+    S.claims.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', label(c)); b.type = 'button'; b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', c.u === S.cur ? 'true' : 'false'); if(d && d.c) b.style.setProperty('--exc', d.c);
+      b.onclick = function(){ S.cur = c.u; save(); draw(true); }; tabsEl.appendChild(b); });
+    var n = el('button', 'ex-tab ex-new', '+ New claim'); n.type = 'button'; n.setAttribute('aria-selected', S.cur ? 'false' : 'true');
+    n.onclick = function(){ S.cur = null; save(); draw(true); }; tabsEl.appendChild(n);
+    var a = tabsEl.querySelector('[aria-selected=true]'); if(a && a.scrollIntoView) try{ tabsEl.scrollLeft = a.offsetLeft - 16; }catch(e){}
+  }
+  function nodeEl(c, p, idx){
+    var n = el('div', 'ex-node'), side = pickSide(p);
+    if(p.k === 'q' || p.k === 't'){
+      var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
+      if(par){ n.appendChild(el('div', 'ex-q', par.t)); if(tn.e) n.appendChild(el('span', 'ex-edge', tn.e)); }
+      n.appendChild(el('div', 'ex-t', tn ? tn.t : '')); if(p.k === 'q') n.classList.add('q');
+      if(tn && tn.x && p.k === 't') n.appendChild(el('div', 'ex-x2', tn.x));
+      var r = tn && chipsEl(tn.q); if(r) n.appendChild(r);
+    } else if(p.k === 'c'){
+      var k = card(p.id); n.appendChild(el('div', 'ex-t', k ? k.title : p.id));
+      var d0 = CL[c.c], ctx = ''; stages(c).forEach(function(s, i){ if(i === p.s) (s.s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; }); });
+      if(ctx) n.insertBefore(el('div', 'ex-q', ctx), n.firstChild);
+      if(k && k.desc) n.appendChild(el('div', 'ex-x2', k.desc));
+      var r2 = chipsEl(cardChips(k)); if(r2) n.appendChild(r2);
+    } else { n.appendChild(el('div', 'ex-t', 'Not at issue')); n.classList.add('q'); }
+    if(side) n.classList.add(side);
+    var f = el('input', 'ex-fact'); f.type = 'text'; f.placeholder = 'Fact from the hypo'; f.value = p.f || ''; f.setAttribute('aria-label', 'Fact from the hypo');
+    f.oninput = function(){ p.f = f.value; save(); };
+    f.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); var s = box.querySelector('.ex-search'); if(s) s.focus(); } };
+    n.appendChild(f);
+    return n;
+  }
+  function drawPicker(c, host, keep){
+    var wrap = el('div', 'ex-pick'), inp = el('input', 'ex-search'), ul = el('ul', 'ex-opts');
+    inp.type = 'search'; inp.placeholder = c ? 'Search this step’s options…' : 'Which claim? Search…'; inp.setAttribute('aria-label', inp.placeholder);
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false');
+    if(keep) inp.value = keep;
+    var hint = el('div', 'ex-hint'); hint.innerHTML = '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>';
+    wrap.appendChild(inp); if(!mobile()) wrap.appendChild(hint); wrap.appendChild(ul); host.appendChild(wrap);
+    function fill(){
+      var all = c ? options(c) : X.claims.map(function(d){ return {g:d.u, lab:d.t, sub:d.st.map(function(s){ return s.t; }).join(' · '), side:'', q:[], txt:'', claim:d.id}; });
+      opts = all.filter(function(o){ return match(o, inp.value.trim()); });
+      sel = Math.min(sel, Math.max(0, opts.length - 1));
+      ul.textContent = ''; var g = null;
+      if(!opts.length) ul.appendChild(el('li', 'ex-none', 'Nothing at this step matches. Esc clears.'));
+      else if(c && !inp.value && opts.length === 1 && opts[0].skip) ul.appendChild(el('li', 'ex-none', 'Your outline has no options for this step. Note the facts and move on.'));
+      opts.forEach(function(o, i){
+        if(o.g !== g && o.g){ g = o.g; ul.appendChild(el('li', 'ex-g', g)); } else if(!o.g && g !== ''){ g = ''; }
+        var li = el('li', 'ex-o' + (o.side ? ' ' + o.side : '') + (i === sel ? ' on' : '')); li.setAttribute('role', 'option');
+        li.appendChild(el('div', 'ex-ot', o.lab)); if(o.sub) li.appendChild(el('div', 'ex-os', o.sub));
+        var r = o.q.length && chipsEl(o.q.slice(0, 6)); if(r){ r.querySelectorAll('[onclick]').forEach(function(x){ x.removeAttribute('onclick'); }); li.appendChild(r); }
+        li.onmousedown = function(e){ e.preventDefault(); };
+        li.onclick = function(){ sel = i; choose(); };
+        ul.appendChild(li);
+      });
+    }
+    function mark(){ var on = ul.querySelectorAll('.ex-o'); for(var i = 0; i < on.length; i++) on[i].classList.toggle('on', i === sel);
+      var s = on[sel]; if(s){ var a = s.offsetTop - ul.offsetTop, b = a + s.offsetHeight; if(a < ul.scrollTop) ul.scrollTop = a - 24; else if(b > ul.scrollTop + ul.clientHeight) ul.scrollTop = b - ul.clientHeight; } }
+    function choose(){
+      var o = opts[sel]; if(!o) return;
+      if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:'P', d:'D', picks:[]}); S.cur = u; save(); sel = 0; draw(true); return; }
+      var p = {}; for(var k in o.p) p[k] = o.p[k]; p.f = '';
+      c.picks.push(p); save(); sel = 0; draw(true);
+    }
+    inp.oninput = function(){ sel = 0; fill(); };
+    inp.onkeydown = function(e){
+      if(e.key === 'ArrowDown'){ e.preventDefault(); if(sel < opts.length - 1){ sel++; mark(); } }
+      else if(e.key === 'ArrowUp'){ e.preventDefault(); if(sel > 0){ sel--; mark(); } }
+      else if(e.key === 'Enter'){ e.preventDefault(); choose(); }
+      else if(e.key === 'Escape' || (e.key === 'Backspace' && !inp.value)){
+        e.preventDefault(); e.stopPropagation();
+        if(inp.value){ inp.value = ''; sel = 0; fill(); }
+        else if(c && c.picks.length){ c.picks.pop(); save(); sel = 0; draw(true); }
+        else if(e.key === 'Escape' && !c && S.claims.length){ S.cur = S.claims[S.claims.length - 1].u; save(); draw(true); }
+      }
+    };
+    fill();
+    return inp;
+  }
+  function draw(focus){
+    if(!box) return;
+    drawTabs(); body.textContent = '';
+    var c = cur(), inp = null;
+    if(!c){
+      var h = el('div', 'ex-empty', S.claims.length ? 'Add another claim you spot in the hypo.' : 'Spot a claim in the hypo, then pick it here. Each claim gets its own tree; you can add as many as you find, and none is lost.');
+      body.appendChild(h); inp = drawPicker(null, body);
+    } else {
+      var d = CL[c.c], st = stages(c), w = where(c);
+      if(d.c) box.style.setProperty('--exc', d.c);
+      var hd = el('div', 'ex-claim'), pi = el('input'), di = el('input');
+      pi.value = c.p || 'P'; di.value = c.d || 'D'; pi.setAttribute('aria-label', 'Plaintiff'); di.setAttribute('aria-label', 'Defendant');
+      pi.oninput = function(){ c.p = pi.value; save(); drawTabs(); }; di.oninput = function(){ c.d = di.value; save(); drawTabs(); };
+      hd.appendChild(pi); hd.appendChild(el('span', '', 'v.')); hd.appendChild(di); hd.appendChild(el('span', 'ex-ct', ': ' + d.t));
+      var del = el('button', 'ex-del', 'Delete'); del.type = 'button';
+      del.onclick = function(){ if(!del.classList.contains('sure')){ del.classList.add('sure'); del.textContent = 'Delete this tree?'; return; }
+        S.claims = S.claims.filter(function(x){ return x !== c; }); S.cur = S.claims.length ? S.claims[S.claims.length - 1].u : null; save(); draw(true); };
+      hd.appendChild(del); body.appendChild(hd);
+      var ty = el('div', 'ex-tally');
+      st.forEach(function(s, i){ var o = outcome(c, i), sd = pickSide(o), t = el('span', sd || (i === w.at ? 'cur' : ''), s.s.t + (sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o ? ' •' : ''));
+        t.title = sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o ? 'Decided' : ''; ty.appendChild(t); });
+      body.appendChild(ty);
+      st.forEach(function(s, i){
+        var sec = el('div', 'ex-stage' + (i < w.at ? ' done' : i > w.at ? ' todo' : ' now')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
+        if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
+        sec.appendChild(el('span', 'ex-dot'));
+        var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.appendChild(el('span', '', s.k === 'e' ? s.s.t : 'Defense: ' + s.s.t));
+        if(s.k === 'e' && i === 0) sh.appendChild(el('span', 'ex-k', '· element ' + (i + 1) + ' of ' + d.st.length));
+        else if(s.k === 'e') sh.appendChild(el('span', 'ex-k', '· ' + (i + 1) + ' of ' + d.st.length));
+        sec.appendChild(sh);
+        c.picks.forEach(function(p, pi2){ if(p.s === i) sec.appendChild(nodeEl(c, p, pi2)); });
+        if(i === w.at) inp = drawPicker(c, sec);
+        body.appendChild(sec);
+      });
+      if(w.at >= st.length){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step.'); body.appendChild(dn);
+        dn.tabIndex = -1; dn.onkeydown = function(e){ if(e.key === 'Escape' || e.key === 'Backspace'){ e.preventDefault(); c.picks.pop(); save(); draw(true); } }; inp = dn; }
+    }
+    if(focus && inp){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
+      var now = body.querySelector('.ex-stage.now') || inp; if(now && c){ var top = now.offsetTop - 60; if(top > body.scrollTop || now.offsetTop < body.scrollTop) body.scrollTop = Math.max(0, top); } }
+  }
+  // ── Copy outline / Print: every tree, issue by issue (IRAC) ──
+  function outline(){
+    var L = [], H = [], n = 0;
+    function esc(s){ return String(s).replace(/[&<>]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[m]; }); }
+    S.claims.forEach(function(c){
+      var d = CL[c.c]; if(!d) return; n++;
+      L.push(n + '. ' + label(c)); H.push('<h2>' + n + '. ' + esc(label(c)) + '</h2>');
+      stages(c).forEach(function(s, i){
+        var o = outcome(c, i), path = c.picks.filter(function(p){ return p.s === i; }), L0 = String.fromCharCode(65 + i);
+        var concl = !o ? 'open' : o.k === 's' ? 'Not at issue' : o.k === 'c' ? ((card(o.id) || {}).title || '') : ((tnode(o.key, o.n) || {}).t || '');
+        var sd = pickSide(o);
+        L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' — ' + concl);
+        H.push('<h3 class="' + sd + '">' + L0 + '. ' + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + ' — ' + esc(concl) + '</h3>');
+        if(!o || o.k === 's'){ return; }
+        var rule = s.k === 'e' ? s.s.r : '', auth = [], app = [];
+        if(o.k === 'c'){ var k = card(o.id); if(k){ rule = rule || ''; if(k.desc) app.push(k.desc); cardChips(k).forEach(function(q){ if(q[0] !== 'char') auth.push(chipName(q)); }); } }
+        path.forEach(function(p){
+          if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
+            if(par) app.push(par.t + ' → ' + (tn.e || tn.t)); if(p.k === 't' && tn && tn.x) app.push(tn.x);
+            (tn && tn.q || []).forEach(function(q){ var nm = chipName(q); if(nm && auth.indexOf(nm) < 0) auth.push(nm); }); }
+          if(p.f) app.push('Facts: ' + p.f);
+        });
+        if(rule){ L.push('      Rule: ' + rule); H.push('<p><b>Rule.</b> ' + esc(rule) + '</p>'); }
+        app.forEach(function(a){ L.push('      ' + a); H.push('<p>' + esc(a) + '</p>'); });
+        if(auth.length){ L.push('      Authorities: ' + auth.join('; ')); H.push('<p><b>Authorities.</b> ' + esc(auth.join('; ')) + '</p>'); }
+        L.push('      Conclusion: ' + concl); H.push('<p class="' + sd + '"><b>Conclusion.</b> ' + esc(concl) + '</p>');
+      });
+      L.push('');
+    });
+    return {text:L.join('\n').trim() + '\n', html:H.join('')};
+  }
+  function copy(){
+    var t = outline().text; if(!S.claims.length){ toast('No claims yet'); return; }
+    function fallback(){ var a = el('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-9999px;top:0;'; document.body.appendChild(a); a.select();
+      var ok = false; try{ ok = document.execCommand('copy'); }catch(e){} a.remove(); toast(ok ? 'Outline copied' : 'Copy blocked: select and copy from Print'); }
+    try{ if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(function(){ toast('Outline copied'); }, fallback); else fallback(); }catch(e){ fallback(); }
+  }
+  function print(){
+    var p = document.getElementById('alto-exam-print'); if(!p){ p = el('div'); p.id = 'alto-exam-print'; document.body.appendChild(p); }
+    p.innerHTML = '<h1 style="font-size:15pt;margin:0 0 6pt;">Exam outline</h1>' + outline().html;
+    de.classList.add('ex-printing'); var done = function(){ de.classList.remove('ex-printing'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done); window.print(); setTimeout(done, 1500);
+  }
+  // ── the workspace ──
+  function dock(open){
+    var d = open && !mobile() && box ? box.offsetWidth : 0;
+    de.classList.toggle('np-docked', d > 0); de.style.setProperty('--np-dock', Math.round(d) + 'px');
+    if(window._altoAlignInfo) try{ window._altoAlignInfo(); }catch(e){}
+  }
+  function build(){
+    if(box) return;
+    box = el('aside'); box.id = 'alto-exam'; box.setAttribute('aria-label', 'Exam');
+    var hd = el('div', 'ex-head'); hd.appendChild(el('span', 'ex-h', 'Exam'));
+    var cp = el('button', 'ex-btn', 'Copy outline'); cp.type = 'button'; cp.onclick = copy; cp.title = 'Every claim’s tree as an issue-by-issue outline, to paste into your answer';
+    var pr = el('button', 'ex-btn', 'Print'); pr.type = 'button'; pr.onclick = print;
+    var x = el('button', 'ex-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close Exam'); x.onclick = function(){ setOpen(false); };
+    hd.appendChild(cp); hd.appendChild(pr); hd.appendChild(x);
+    tabsEl = el('div', 'ex-tabs'); tabsEl.setAttribute('role', 'tablist');
+    body = el('div', 'ex-body');
+    box.appendChild(hd); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast'));
+    box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]'); if(c && mobile()){ de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
+    box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
+    document.body.appendChild(box);
+    var pill = el('button', '', 'Exam'); pill.id = 'alto-exam-pill'; pill.type = 'button'; pill.onclick = function(){ setOpen(true); }; document.body.appendChild(pill);
+  }
+  function setOpen(on){
+    build(); load();
+    de.classList.toggle('alto-exam-open', !!on); de.classList.remove('alto-exam-min');
+    var t = document.getElementById('exam-toggle'); if(t) t.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if(on){ var np = document.getElementById('notes-panel'); if(np && np.classList.contains('open') && window.toggleNotes) try{ window.toggleNotes(); }catch(e){}
+      if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; draw(!mobile()); }
+    dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
+    try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
+  }
+  window._altoExam = {open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ load(); return outline().text; }};
+  function tab(){
+    if(document.getElementById('exam-toggle')) return;
+    var b = el('button', '', 'Exam'); b.id = 'exam-toggle'; b.type = 'button'; b.title = 'Exam: build a decision tree for each claim in a hypo';
+    b.setAttribute('aria-pressed', 'false'); b.onclick = function(){ setOpen(!de.classList.contains('alto-exam-open')); };
+    var r = document.getElementById('tab-rail');
+    if(r && !mobile()) r.appendChild(b);
+    // a phone: one more row in the MENU drawer, nothing taken away
+    var db = document.getElementById('nav-drawer-body');
+    if(db && !document.getElementById('drawer-exam-btn')){
+      var m = el('button', 'drawer-btn'); m.id = 'drawer-exam-btn'; m.type = 'button';
+      m.innerHTML = '<span class="drawer-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v5M12 8l-6 5M12 8l6 5"/><circle cx="12" cy="3" r="1.4"/><rect x="3" y="13" width="6" height="4" rx="1"/><rect x="15" y="13" width="6" height="4" rx="1"/><path d="M6 17v3M18 17v3"/></svg></span><span class="drawer-label">Exam</span>';
+      m.addEventListener('click', function(e){ e.stopPropagation(); if(window.closeNavDrawer) window.closeNavDrawer(); setTimeout(function(){ setOpen(true); }, 0); });
+      db.appendChild(m);
+    }
+  }
+  function start(){
+    tab(); setTimeout(tab, 900);
+    window.addEventListener('resize', function(){ if(de.classList.contains('alto-exam-open')) dock(true); });
+    // the Notes panel and Exam share the right edge: opening one closes the other
+    var np = document.getElementById('notes-panel');
+    if(np) new MutationObserver(function(){ if(np.classList.contains('open') && de.classList.contains('alto-exam-open')) setOpen(false); }).observe(np, {attributes:true, attributeFilter:['class']});
+    try{ if(sessionStorage.getItem(KEY + ':open')) setOpen(true); }catch(e){}
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(start, 0); }); else setTimeout(start, 0);
+  window.addEventListener('load', tab);
+})();
+</script>"""
