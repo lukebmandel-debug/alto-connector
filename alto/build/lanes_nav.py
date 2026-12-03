@@ -506,14 +506,39 @@ function lockEdges(){      /* the branch's top and bottom in scrollTop px (they 
   return (nk && isFinite(top)) ? [top, bot] : null; }
 function lockT(T, home){ var r=lockRange(); if(!r){ lockHome(); return T; } return Math.max(r[0], Math.min(r[1], T)); }
 var _lhA=0;
+/* a branch opened on a phone held sideways (Luke 2026-12-03, landscape navigation): the view eases up or down so the branch's first
+   children stand clear of the step bar (a branch below the line: its parent at the top of the room; above the line: at the foot).
+   Only when the dot you are on is the one opened and some of the branch is out of the room; nothing is written unless the view moves */
+var _lsA=0;
+function lockShow(root){
+  if(!LOCK || !phone() || window.innerWidth<=window.innerHeight || !on() || _ov || window._focusedNodeId) return;
+  if(!root || !root.classList.contains('ln-open') || lockWho()!==root.id.slice(5)) return;
+  if(!M.pth) resync(); var c=cv(), e=lockEdges(), r=lockRange(); if(!c || !e || !r) return;
+  var B=lockBand(c), st=M.vy!=null ? M.vy : c.scrollTop, X=window._altoLanesExtRoom && window._altoLanesExtRoom();
+  if(X){ var cr=c.getBoundingClientRect(), k=zk(c); B={t:Math.max(B.t, (X.t+8-cr.top)/k), b:Math.min(B.b, (X.b-8-cr.top)/k)}; }      /* (the phone's 44 pt header row and its step bar) */
+  if(e[0]>=st+B.t-1 && e[1]<=st+B.b+1) return;                         /* (the branch is all in view already) */
+  var up=root.classList.contains('ln-sd-1'), T=up ? e[1]-B.b : e[0]-B.t, rid=root.id.slice(5), cr2=c.getBoundingClientRect(), k2=zk(c), nk=null;
+  document.querySelectorAll('#world .node.ln-kid').forEach(function(n){ if(getComputedStyle(n).display==='none' || lockFamOf(n.id.slice(5))!==rid) return;
+    var q=(n.querySelector('.node-card')||n).getBoundingClientRect(), t=c.scrollTop+(q.top-cr2.top)/k2, b=c.scrollTop+(q.bottom-cr2.top)/k2;
+    if(!nk || (up ? b>nk[1] : t<nk[0])) nk=[t, b]; });
+  if(nk) T=up ? Math.min(T, nk[0]-B.t) : Math.max(T, nk[1]-B.b);      /* (the child next to its parent stands whole, even where the two do not both fit) */
+  T=Math.max(0, Math.min(M.pth.mt, T)); if(Math.abs(T-st)<2) return;
+  M.ask=T;      /* (lockRange keeps it in reach, as the step bar's way back does) */
+  cancelAnimationFrame(_lsA); M.vy=st;
+  if(reduced()){ M.vy=T; _drawn=null; draw(); return; }
+  (function fr(){ _lsA=0; if(M.vy==null || M.drag) return; var dv=T-M.vy; if(Math.abs(dv)<.75){ M.vy=T; _drawn=null; draw(); return; }
+    M.vy+=dv*.18; _drawn=null; draw(); _lsA=requestAnimationFrame(fr); })(); }
 function lockHome(force){ if(_lhA || M.vy==null) return;
   (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), g=M.gl, h=g ? pathAt(g.u1)[1]+g.oy1 : pathAt(M.u)[1]+M.oy, dv=h-M.vy;      /* (sliding: straight to where the slide ends, never over a rise of the path on the way and back) */
     if(g && !reduced() && Math.abs(dv)<.75){ M.vy=h; _lhA=requestAnimationFrame(fr); _drawn=null; draw(); return; }
     if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
     M.vy+=dv*.18; _drawn=null; draw(); _lhA=requestAnimationFrame(fr); })(); }
 if(LOCK){
-  var _lrW=function(){ _lr=undefined; hereSoon(); var w=document.getElementById('world'), n=w ? w.querySelectorAll('.node.ln-open').length : 0;
-    if(n!==_lrN){ _lrN=n; if(M.pth){ _drawn=null; if(!lockRange()) lockHome(); else draw(); } } };
+  var _lrOpen={};
+  var _lrW=function(){ _lr=undefined; hereSoon(); var w=document.getElementById('world'), os=w ? w.querySelectorAll('.node.ln-open') : [], n=os.length;
+    if(n!==_lrN){ var grew=n>_lrN, now={}, fresh=null; [].forEach.call(os, function(e){ now[e.id]=1; if(!_lrOpen[e.id]) fresh=e; }); _lrOpen=now; _lrN=n;
+      if(M.pth){ _drawn=null; if(!lockRange()) lockHome(); else draw(); }
+      if(grew && fresh) setTimeout(function(){ lockShow(fresh); }, 360); } };
   var _lrO=function(){ var w=document.getElementById('world'); if(!w || w._lnLock || !window.MutationObserver) return; w._lnLock=1;
     new MutationObserver(_lrW).observe(w, {attributes:true, attributeFilter:['class'], subtree:true, childList:true}); };
   _lrO(); setTimeout(_lrO, 600); window.addEventListener('resize', function(){ _lr=undefined; });
