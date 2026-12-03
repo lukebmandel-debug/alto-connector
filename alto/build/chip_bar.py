@@ -17,7 +17,7 @@ CSS = ("<style id=\"alto-chip-bar-css\">"
        "backdrop-filter:blur(10px) saturate(160%) !important;box-shadow:none !important;}"
        ".cb-arrow{position:fixed;z-index:121;width:22px;height:22px;margin-top:-11px;padding:0;border-radius:50%;display:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .15s;align-items:center;justify-content:center;"
        "font:600 15px/1 system-ui,sans-serif;cursor:pointer;color:var(--text);border:1px solid var(--card-glass-border,var(--border));"
-       "background:color-mix(in srgb,var(--surface,#fff) 55%,transparent);-webkit-backdrop-filter:blur(10px) saturate(160%);backdrop-filter:blur(10px) saturate(160%);}"
+       "background:var(--surface,#fff);}"   # (Holographic keeps it solid, for contrast; Classic makes it glass above, Retro in retro.py)
        "html.cb-over:not(.ct-chips-off) .cb-arrow{display:flex;}"   # both keep their place; at an end one only fades
        "html.cb-over.cb-l:not(.ct-chips-off) .cb-arrow.l,html.cb-over.cb-r:not(.ct-chips-off) .cb-arrow.r{opacity:1;visibility:visible;pointer-events:auto;}"
        "@media (prefers-reduced-motion:reduce){.cb-arrow{transition:none !important;}}"
@@ -77,7 +77,7 @@ JS = r"""(function(){
   function need(){   /* the line's own length against the room there is without the arrows' gutters */
     var w=0, n=0; [].forEach.call(nav.children, function(c){ if(c.offsetWidth){ var s=getComputedStyle(c); w+=c.offsetWidth+(parseFloat(s.marginLeft)||0)+(parseFloat(s.marginRight)||0); n++; } });
     var gap=parseFloat(getComputedStyle(nav).columnGap)||0;
-    return w+gap*Math.max(0,n-1)+100 > (nav.parentElement.clientWidth||innerWidth);
+    return w+gap*Math.max(0,n-1)+54 > (nav.parentElement.clientWidth||innerWidth);
   }
   function fit(){
     q=0;
