@@ -372,8 +372,9 @@ def test_reduced_motion_stands_still_and_the_hub_look_orbits_with_rings(browser,
 
 @pytest.mark.parametrize("shape", ["small", "torts"])
 def test_arrows_follow_the_outline_and_the_wheel_pans(browser, tmp_path, shape):
-    """The keys (solar_navopt.py): with a body enlarged the arrows go round what is beside it (its children, else its siblings: Luke, 2026-10-26), and
-    so does a flick of the wheel; with nothing enlarged the wheel pans."""
+    """The keys (solar_navopt.py), one outline model (Luke, 2026-11-01, L-1101-202924: "side to side are other children, down is further down
+    children, up is parent"): with a body enlarged Up is its parent (a sun lets go), Down its children, Left/Right round its parent's other children
+    (a sun: the other suns); a flick of the wheel is the same move (out = up); with nothing enlarged the wheel pans."""
     units = SMALL if shape == "small" else TORTS_SHAPE
     f = tmp_path / f"nav-{shape}.html"
     f.write_text(_page(units, links=() if shape == "torts" else SMALL_LINKS), encoding="utf-8")
@@ -387,29 +388,26 @@ def test_arrows_follow_the_outline_and_the_wheel_pans(browser, tmp_path, shape):
         A = pg.evaluate("h => { var A=window._altoSolarNavApi; return {up:A.up(h), kids:A.kids(h), sibs:A.sibs(h)}; }", start)
         sib, k = A["sibs"], A["sibs"].index(start)
         assert A["up"] == p and A["kids"] == [i for i in T if G[i][0] == start] and sorted(sib) == sorted(i for i in T if G[i][1] == role and G[i][0] == p)
-        sc = A["kids"] or sib                                                                    # (Luke, 2026-10-26: the arrows only go round what is beside it)
-        i = sc.index(start) if start in sc else -1
-        fw = sc[(i + 1) % len(sc)] if len(sc) > 1 or i < 0 else start
-        bw = (sc[(i - 1) % len(sc)] if i >= 0 else sc[-1]) if len(sc) > 1 or i < 0 else start
-        want = {"ArrowRight": fw, "ArrowDown": fw, "ArrowLeft": bw, "ArrowUp": bw}
+        kin = [i for i in T if G[i][0] == p] if p else sib                                       # side to side: the same parent's children
+        i = kin.index(start)
+        want = {"ArrowRight": kin[(i + 1) % len(kin)], "ArrowLeft": kin[(i - 1) % len(kin)],
+                "ArrowUp": p or None,                                                            # up: the parent; a sun lets go
+                "ArrowDown": A["kids"] or [start]}                                               # down: a child (the one it was left from); none: it stays
         for key, to in want.items():
             pg.evaluate("(i) => window.enterFocus(i)", start)
             pg.wait_for_timeout(450)
             pg.keyboard.press(key)
             pg.wait_for_timeout(450)
             got = pg.evaluate("() => window._focusedNodeId")
-            assert got == to, (start, key, got, to)
+            assert (got in to) if isinstance(to, list) else got == to, (start, key, got, to)
     pg.evaluate("() => window.enterFocus('u2-p2')")
-    pg.wait_for_timeout(600)
+    pg.wait_for_function("() => window._focusedNodeId==='u2-p2' && !window._altoSolarLock.riding() && !(window._altoSolarFlight && window._altoSolarFlight())", timeout=9000)
+    pg.wait_for_timeout(450)                                                                        # (landed: the flick is a move, not a pan)
     s0 = pg.evaluate("() => document.getElementById('canvas').scrollTop")
     pg.mouse.move(750, 520)
-    for _ in range(4):
-        pg.mouse.wheel(0, 40)
-        pg.wait_for_timeout(16)
+    pg.mouse.wheel(0, 120)                  # one flick, one event (Playwright's WebKit spaces a burst ~0.6 s apart: each a flick of its own)
     pg.wait_for_timeout(900)
-    sc = pg.evaluate("() => window._altoNavOpt.scope('u2-p2')")                                   # one flick: one step round what is beside it
-    want = sc[(sc.index("u2-p2") + 1) % len(sc)] if "u2-p2" in sc else sc[0]
-    assert pg.evaluate("() => window._focusedNodeId") == want, sc
+    assert pg.evaluate("() => window._focusedNodeId") == G["u2-p2"][0]                          # one flick out: one step up, to its parent (Luke, L-1101-203038)
     pg.evaluate("() => window.exitFocus()")
     pg.wait_for_timeout(700)
     pg.mouse.wheel(0, 160)                                                                         # nothing enlarged: the wheel pans
@@ -435,7 +433,7 @@ def test_a_phone_keeps_its_column_of_cards(browser, pages):
         solar:document.documentElement.classList.contains('alto-solar'), svg:!!document.getElementById('solar-svg'),
         circles:document.querySelectorAll('[data-solar]').length})""")
     assert st["mobile"] and not st["solar"] and not st["svg"] and st["circles"] == 0, st
-    assert not errs, errs
+    assert [e for e in errs if "access control" not in e] == [], errs        # (hosted /phone/ scripts cannot load from a file page: WebKit says so)
     ctx.close()
 
 
@@ -1014,7 +1012,7 @@ def test_the_look_switch_moves_nothing_and_keeps_the_focus_the_view_and_the_choi
     pg.mouse.move(2, 940)
     st = pg.evaluate(LOOKST)
     assert st["look"] == "hub" and st["hub"] and not st["stars"] and st["rings"] > 0 and st["tubes"] == 0 and st["mot"], st
-    assert st["seg"] == ["system:true", "chart:false", "retro:false", "3d:false"] and not st["orbitBtn"]["dis"]      # one style switch, Orbit works in all
+    assert st["seg"] == ["system:true", "chart:false", "retro:false", "3d:false", "holo:false"] and not st["orbitBtn"]["dis"]   # one style switch (Holographic since 1.9.199), Orbit works in all
     pg.evaluate("() => window.enterFocus('u1-p1')")
     pg.wait_for_timeout(900)
     g0 = pg.evaluate(BODIES)

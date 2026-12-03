@@ -8,7 +8,8 @@ While `#canvas.focus-mode` is on (an enlarged card, or a held branch), each line
 timeline's #lanes-svg, the System's #solar-svg — gets an SVG mask with a hole where every other card stands: the lines stay dimmed and
 stop at the card's edge, and the card keeps its faded glass look (an opaque base would turn every faded card into a bright tile).
 The holes follow the cards: the mask is redrawn on the next frame after focus starts or moves, a line layer is redrawn, or the
-window resizes; off focus (and on a phone's card layout) the layers are as before.
+window resizes; off focus (and on a phone's card layout) the layers are as before, and left untouched: a class write on a line
+layer with nothing to undo is still a mutation, and in WebKit it cost the System its way back from a detail page opened mid-flight.
 """
 
 CSS = (".af-holed>:not(defs):not(.af-holes){mask:var(--af-holes);}")
@@ -16,7 +17,7 @@ CSS = (".af-holed>:not(defs):not(.af-holes){mask:var(--af-holes);}")
 JS = r"""(function(){
   var cv = document.getElementById('canvas'), root = document.documentElement; if(!cv || window._altoFocusHoles) return;
   var IDS = ['river-svg', 'lanes-svg', 'solar-svg'], NS = 'http://www.w3.org/2000/svg', raf = 0, mine = false;
-  function clear(s){ var d = s.querySelector(':scope > defs.af-holes'); if(d) d.remove(); s.classList.remove('af-holed'); s.style.removeProperty('--af-holes'); }
+  function clear(s){ if(!s.classList.contains('af-holed')) return; var d = s.querySelector(':scope > defs.af-holes'); if(d) d.remove(); s.classList.remove('af-holed'); s.style.removeProperty('--af-holes'); }   /* (nothing to undo: no write) */
   function punch(){
     raf = 0; mine = true;
     var on = cv.classList.contains('focus-mode') && !root.classList.contains('mobile');
@@ -40,8 +41,7 @@ JS = r"""(function(){
         h.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + rad + '" fill="#000"/>');
       });
       mk.innerHTML = h.join('');
-      s.style.setProperty('--af-holes', 'url(#' + id + '-afh)');
-      s.classList.add('af-holed');
+      if(!s.classList.contains('af-holed')){ s.style.setProperty('--af-holes', 'url(#' + id + '-afh)'); s.classList.add('af-holed'); }   /* (once: a write the board would hear) */
     });
     setTimeout(function(){ mine = false; }, 0);
   }
