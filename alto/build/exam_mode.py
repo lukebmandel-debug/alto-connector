@@ -204,6 +204,9 @@ html.ex-full:not(.mobile) .ex-note{flex-basis:260px;}
 .ex-fs{display:inline-flex;align-items:center;gap:5px;}
 .ex-fs svg{width:13px;height:13px;flex:none;}
 html.mobile .ex-fs{display:none;}
+/* a phone has no tooltips: undo and redo say so */
+html.mobile .ex-ur[aria-label="Undo a step"]::after{content:" Undo";font-size:12.5px;}
+html.mobile .ex-ur[aria-label="Redo"]::after{content:" Redo";font-size:12.5px;}
 /* push, not overlay: the outline, its chip bar and title row end at the panel's edge, so every card can be brought beside it */
 html.ex-push:not(.mobile) #canvas{right:var(--ex-dock,0px) !important;width:auto !important;}
 html.ex-push:not(.mobile) :is(#nav,#title-bar){right:var(--ex-dock,0px) !important;width:auto !important;}
@@ -489,6 +492,11 @@ JS = r"""<script id="alto-exam-js">
   function tree(k){ return (window._ALTO_DT || {})[k] || null; }
   function tnode(k, id){ var t = tree(k); if(!t) return null; for(var i = 0; i < t.n.length; i++) if(t.n[i].i === id) return t.n[i]; return null; }
   function kidsOf(k, id){ var t = tree(k); return t ? t.n.filter(function(n){ return (n.p || null) === (id || null); }) : []; }
+  // a tree's first question(s): its main root, never D's counter questions (extra roots a step names in `cn`, subtree.py)
+  function cset(k){ var t = tree(k), o = {}; (t ? t.n : []).forEach(function(n){ (n.cn || []).forEach(function(id){ o[id] = 1; }); }); return o; }
+  function roots(k){ var cs = cset(k); return kidsOf(k, null).filter(function(n){ return !cs[n.i]; }); }
+  // the counter questions for a result: its own `cn`, else the nearest step above it that has one
+  function counterOf(k, id){ for(var n = tnode(k, id); n; n = n.p ? tnode(k, n.p) : null) if(n.cn && n.cn.length) return n.cn.filter(function(x){ return tnode(k, x); }); return []; }
   function reg(t){ try{ return t === 'char' ? CHARS : t === 'env' ? ENVS : THEMES; }catch(e){ return {}; } }
   function nodeSide(n){ var t = (n.t || '').toLowerCase();
     if(t.indexOf(CON.toLowerCase() + ':') === 0 || t === CON.toLowerCase()) return 'n';
@@ -625,8 +633,9 @@ JS = r"""<script id="alto-exam-js">
   function addCons(c, s){ REDO[c.u] = []; var b = {id:++c.n, s:s, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true); }
   function argue(c, m){
     var r = bres(m); if(!r) return;
-    var st = null; if(r.k === 't'){ var tn = tnode(r.key, r.n); if(tn && tn.p) st = {key:r.key, n:tn.p}; }
-    REDO[c.u] = []; var b = {id:++c.n, s:m.s, of:m.id, st:st, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true);
+    var st = null, cq = null; if(r.k === 't'){ var tn = tnode(r.key, r.n); if(tn && tn.p) st = {key:r.key, n:tn.p};
+      var cn = counterOf(r.key, r.n); if(cn.length) cq = {key:r.key, ids:cn, sib:tn && tn.p || null}; }   // D's own questions first (Luke 2026-12-03)
+    REDO[c.u] = []; var b = {id:++c.n, s:m.s, of:m.id, st:cq ? null : st, picks:[]}; if(cq) b.cq = cq; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true);
   }
   // Esc: a step back in the consideration you are in; an empty extra consideration is dropped; otherwise the last step taken anywhere
   function drop(c, b){ c.br = c.br.filter(function(x){ return x !== b && x.of !== b.id; }); c.cur = null; }
@@ -683,10 +692,19 @@ JS = r"""<script id="alto-exam-js">
         });
       }
     }
+    if(a.b && a.b.cq && !a.b.picks.length){   // the other side, where the tree gives D its own questions: those, then the same question's other answer as one option
+      var cq = a.b.cq;
+      cq.ids.forEach(function(id){ var n = tnode(cq.key, id); if(!n) return; var leaf = !kidsOf(cq.key, id).length;
+        out.push({g:'D\u2019s questions', lab:n.t, sub:'', side:leaf ? nodeSide(n) : '', q:n.q || [], txt:n.x || '', p:{k:leaf ? 't' : 'q', key:cq.key, n:id}});
+        if(query && !leaf) deeper(cq.key, id, n.t); });
+      var sq = cq.sib && tnode(cq.key, cq.sib);
+      if(sq) out.push({g:'The same question', lab:sq.t, sub:'its other answer', side:'', q:[], txt:sq.x || '', p:{k:'q', key:cq.key, n:cq.sib}});
+      return out;
+    }
     if(pos){ var pn = tnode(pos.key, pos.n); fromTree(pos.key, pos.n, pn ? pn.t : ''); if(query) deeper(pos.key, pos.n, pn ? pn.t : ''); }
     else {
       if(S0.k === 'e') (S0.s.tr || []).forEach(function(tr){
-        kidsOf(tr[0], null).forEach(function(r){ if(kidsOf(tr[0], r.i).length){ fromTree(tr[0], r.i, r.t); if(query) deeper(tr[0], r.i, r.t); }
+        roots(tr[0]).forEach(function(r){ if(kidsOf(tr[0], r.i).length){ fromTree(tr[0], r.i, r.t); if(query) deeper(tr[0], r.i, r.t); }
           else out.push({g:tr[1], lab:r.t, side:nodeSide(r), q:r.q || [], txt:r.x || '', p:{k:'t', key:tr[0], n:r.i}}); });
       });
       // his cards, under the sub-topic each sits in ("2.a.3 Affirmative Acts: …")
@@ -707,7 +725,7 @@ JS = r"""<script id="alto-exam-js">
     stages(c).forEach(function(S0, si){
       var stg = (S0.k === 'd' ? 'Defense: ' : '') + S0.s.t;
       (S0.k === 'e' ? S0.s.tr || [] : []).forEach(function(tr){
-        kidsOf(tr[0], null).forEach(function(r){
+        roots(tr[0]).forEach(function(r){
           var stack = kidsOf(tr[0], r.i).map(function(n){ return [n, []]; });
           while(stack.length){ var it = stack.shift(), n = it[0], via = it[1], kids = kidsOf(tr[0], n.i);
             out.push({g:stg, lab:n.t, sub:[r.t].concat(via.map(function(id){ return tnode(tr[0], id).t; })).join(' \u2192 ') + ' \u2192 ' + (n.e || ''), side:kids.length ? '' : nodeSide(n), q:n.q || [], txt:(n.x || ''), th:1, s:si,
