@@ -200,11 +200,13 @@ html.alto-exam-open #alto-exam{display:flex;}
    each Note sits under its step; the conclusion spans the width below */
 html.ex-full:not(.mobile) .ex-body{padding-left:24px !important;padding-right:24px !important;}
 html.ex-full:not(.mobile) .ex-tabs{padding-left:24px !important;}
-html.ex-full:not(.mobile) .ex-cols{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:2px 2px 12px;margin:0 0 6px;}
+html.ex-full:not(.mobile) .ex-cols.snap{scroll-snap-type:x proximity;}
+html.ex-full:not(.mobile) .ex-cols{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:2px 2px 12px;margin:0 0 6px;}
 html.ex-full:not(.mobile) .ex-cols>.ex-stage{flex:1 0 340px;min-width:0;scroll-snap-align:start;box-sizing:border-box;padding:12px 12px 14px 30px;
   border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);}
 html.ex-full:not(.mobile) .ex-cols>.ex-stage.now{flex:1.25 0 400px;border-color:var(--ecol,var(--muted));box-shadow:0 0 0 1px var(--ecol,var(--muted));}
 html.ex-full:not(.mobile) .ex-cols>.ex-stage::before{display:none;}
+html.ex-full:not(.mobile) .ex-cols>.ex-stage:last-child{scroll-snap-align:end;}   /* the row's end is a snap point too: the last columns can be brought in */
 html.ex-full:not(.mobile) .ex-cols .ex-dot{left:10px;top:15px;}
 html.ex-full:not(.mobile) .ex-cols .ex-row{flex-direction:column;gap:4px;}
 html.ex-full:not(.mobile) .ex-cols .ex-note{flex:none;width:100%;}
@@ -1020,6 +1022,8 @@ JS = r"""<script id="alto-exam-js">
         cols.appendChild(sec);
       });
       body.appendChild(cols);
+      // the row snaps only while he scrolls it himself (WebKit re-snaps a programmatic place back to the first column otherwise)
+      ['wheel', 'touchstart', 'pointerdown'].forEach(function(t){ cols.addEventListener(t, function(){ if(!cols.classList.contains('snap')) cols.classList.add('snap'); }, {passive:true}); });
       var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv'); cv.appendChild(el('b', '', 'Conclusion ')); cv.appendChild(document.createTextNode(verdict(c)));
       var cn = el('textarea', 'ex-note ex-cn'); cn.rows = 1; cn.placeholder = 'Your conclusion on this claim'; cn.value = c.cn || ''; cn.setAttribute('aria-label', 'Conclusion on this claim');
       function cgrow(){ cn.style.height = 'auto'; cn.style.height = Math.max(cn.scrollHeight + 2, 34) + 'px'; }
@@ -1029,7 +1033,7 @@ JS = r"""<script id="alto-exam-js">
       if(!a){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
         dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if((e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY')){ e.preventDefault(); redo(c); return; } if(e.key === 'Escape'){ e.preventDefault(); undo(c); } }; inp = dn; }
     }
-    colView();
+    colView(); if(full()) setTimeout(colView, 0);   // again after the notes grow (their layout made WebKit re-snap the row to its start)
     if(focus && inp){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
       var nw = (inp.closest && inp.closest('.ex-cons')) || body.querySelector('.ex-stage.now') || inp;
       if(nw && c){ var r = nw.getBoundingClientRect(), br = body.getBoundingClientRect(); if(r.top < br.top || r.top > br.bottom - 160) body.scrollTop += r.top - br.top - 60; } }
@@ -1039,7 +1043,7 @@ JS = r"""<script id="alto-exam-js">
     if(!full() || mobile()) return; var cs = body.querySelector('.ex-cols'), nw = cs && cs.querySelector('.ex-stage.now'); if(!nw) return;
     var l = nw.offsetLeft - cs.offsetLeft, r = l + nw.offsetWidth, x = cs.scrollLeft, w = cs.clientWidth, to = x;
     if(l < x || r > x + w) to = l - 2;   // its start, where the snap holds it (aligning its end let the snap pull it back, clipped)
-    to = Math.max(0, Math.round(to)); if(to !== x) cs.scrollLeft = to;
+    to = Math.max(0, Math.min(Math.round(to), cs.scrollWidth - cs.clientWidth)); if(to !== x) cs.scrollLeft = to;
   }
   // ── Copy outline / Print: every tree, issue by issue (IRAC); considerations in order, "Alternatively," / "On the other hand," ──
   function outline(){

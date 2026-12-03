@@ -845,7 +845,7 @@ def test_full_screen_and_back(webkit, page_file):
 
 def test_full_screen_columns(webkit, page_file):
     """Luke 2026-12-03 picked option (b): full screen lays the elements and defenses out as columns."""
-    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 1000, "height": 800})
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 820, "height": 800})     # three columns do not fit: the row scrolls
     pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
     pg.wait_for_selector("#alto-exam .ex-search")
     pg.keyboard.type("slight")
@@ -856,20 +856,22 @@ def test_full_screen_columns(webkit, page_file):
     side = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-stage')].map(e => Math.round(e.getBoundingClientRect().top))")
     assert len(set(side)) == 3                                          # the side panel: one under another, as before
     pg.click("#alto-exam .ex-fs")
-    g = "[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.width)]; })"
+    g = "[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), e.offsetWidth]; })"
     cols = pg.evaluate(g)
     assert len(cols) == 3 and len({c[0] for c in cols}) == 1 and min(c[1] for c in cols) >= 340   # side by side, defense too
-    now = pg.evaluate("document.querySelector('#alto-exam .ex-stage.now').getBoundingClientRect().width")
+    now = pg.evaluate("document.querySelector('#alto-exam .ex-stage.now').offsetWidth")       # (CSS px: the page may be zoomed)
     assert now > min(c[1] for c in cols)                               # the open one a little wider
     n = pg.evaluate("(() => { const a = document.querySelector('#alto-exam .ex-cols .ex-row'); const k = a.children; return k[1].getBoundingClientRect().top >= k[0].getBoundingClientRect().bottom - 1; })()")
     assert n                                                            # the Note sits under its step
     cw = pg.evaluate("[document.querySelector('#alto-exam .ex-concl').getBoundingClientRect().width, document.querySelector('#alto-exam .ex-cols').getBoundingClientRect().width]")
     assert abs(cw[0] - cw[1]) < 4                                       # the conclusion spans the row
     assert pg.evaluate("(() => { const c = document.querySelector('#alto-exam .ex-cols'); return c.scrollWidth > c.clientWidth; })()")
+    pg.click("#alto-exam .ex-search")
     pg.keyboard.press("Alt+Digit3")                                     # ⌥3: the Dodge column comes into view
     pg.wait_for_timeout(100)
-    vis = pg.evaluate("(() => { const c = document.querySelector('#alto-exam .ex-cols').getBoundingClientRect(), s = document.querySelector('#alto-exam .ex-stage.now').getBoundingClientRect(); return s.left >= c.left - 1 && s.right <= c.right + 1; })()")
-    assert vis and "dodge" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
+    vis = pg.evaluate("(() => { const c = document.querySelector('#alto-exam .ex-cols').getBoundingClientRect(), s = document.querySelector('#alto-exam .ex-stage.now').getBoundingClientRect(); window.__v = [c.left, c.right, s.left, s.right, document.querySelector('#alto-exam .ex-cols').scrollLeft]; return s.left >= c.left - 1 && (s.right <= c.right + 1 || s.left - c.left < 12); })()")   # in view (or its start at the left edge)
+    assert vis, pg.evaluate("window.__v")
+    assert "dodge" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
     pg.click("#alto-exam .ex-fs")                                       # back to the side panel: no columns
     assert pg.evaluate("getComputedStyle(document.querySelector('#alto-exam .ex-cols')).display") == "block"
     assert not errs, errs
