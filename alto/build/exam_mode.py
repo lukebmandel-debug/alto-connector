@@ -172,7 +172,7 @@ CSS = r"""<style id="alto-exam-css">
   border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;cursor:pointer;font-family:inherit;}
 #exam-toggle:hover,#exam-toggle[aria-pressed=true]{color:var(--text);border-color:var(--muted);}
 html.alto-exam-open:not(.mobile) #exam-toggle{opacity:0;pointer-events:none;}
-#alto-exam{position:fixed;z-index:9000;top:0;right:0;bottom:0;width:var(--ex-w,440px);box-sizing:border-box;display:none;flex-direction:column;
+#alto-exam{position:fixed;z-index:9000;top:0;right:0;bottom:0;width:var(--ex-w,560px);box-sizing:border-box;display:none;flex-direction:column;
   background:var(--surface,#fff);
   border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.14);color:var(--text);font:14px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
 html.alto-exam-open #alto-exam{display:flex;}
@@ -225,9 +225,14 @@ html.dark .ex-node.l .ex-t,html.dark .ex-tally .l{color:#5fd391;} html.dark .ex-
 .ex-chip{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;line-height:1.25;padding:2px 8px;border-radius:999px;border:1px solid;cursor:pointer;max-width:100%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .ex-chip svg{width:11px;height:11px;flex:none;}
-.ex-fact{display:block;width:100%;box-sizing:border-box;margin-top:6px;font:inherit;font-size:13px;color:inherit;padding:5px 8px;border-radius:8px;border:1px dashed var(--border);background:transparent;}
-html.mobile .ex-fact{font-size:16px;}
-.ex-fact:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
+.ex-row{display:flex;align-items:stretch;gap:8px;margin:0 0 6px;}
+.ex-row>.ex-node{flex:1 1 auto;min-width:0;margin:0;}
+.ex-note{flex:0 0 172px;box-sizing:border-box;min-height:34px;resize:none;overflow:hidden;font:inherit;font-size:12.5px;line-height:1.38;color:inherit;padding:6px 8px;border-radius:10px;
+  border:1px dashed var(--border);background:color-mix(in srgb,#ffd84d 9%,transparent);}
+html.dark .ex-note{background:color-mix(in srgb,#ffd84d 6%,transparent);}
+html.mobile .ex-row{flex-direction:column;gap:4px;}
+html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
+.ex-note:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
 .ex-pick{border:1px solid var(--muted);border-radius:14px;padding:8px;background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.08);}
 .ex-search{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:inherit;padding:8px 11px;border-radius:10px;border:1px solid var(--border);background:transparent;}
 html.mobile .ex-search{font-size:16px;}
@@ -255,7 +260,7 @@ html.dark .ex-o.l .ex-ot{color:#5fd391;} html.dark .ex-o.n .ex-ot{color:#ff8a7a;
 html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
-html.alto-retro :is(.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-fact,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
+html.alto-retro :is(.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* print: the outline of every claim, nothing else */
@@ -379,11 +384,13 @@ JS = r"""<script id="alto-exam-js">
       var r2 = chipsEl(cardChips(k)); if(r2) n.appendChild(r2);
     } else { n.appendChild(el('div', 'ex-t', 'Not at issue')); n.classList.add('q'); }
     if(side) n.classList.add(side);
-    var f = el('input', 'ex-fact'); f.type = 'text'; f.placeholder = 'Fact from the hypo'; f.value = p.f || ''; f.setAttribute('aria-label', 'Fact from the hypo');
-    f.oninput = function(){ p.f = f.value; save(); };
-    f.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); var s = box.querySelector('.ex-search'); if(s) s.focus(); } };
-    n.appendChild(f);
-    return n;
+    // the node's note box, beside it (Luke 2026-12-02: "each node in the tree to have a little note box next to it"): free text, grows as you write
+    var row = el('div', 'ex-row'), f = el('textarea', 'ex-note'); f.rows = 1; f.placeholder = 'Note'; f.value = p.f || ''; f.setAttribute('aria-label', 'Note on this step');
+    function grow(){ f.style.height = 'auto'; f.style.height = Math.max(f.scrollHeight + 2, 34) + 'px'; }
+    f.oninput = function(){ p.f = f.value; save(); grow(); };
+    f.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); var s = box.querySelector('.ex-search'); if(s) s.focus(); else f.blur(); } };
+    row.appendChild(n); row.appendChild(f); setTimeout(grow, 0);
+    return row;
   }
   function drawPicker(c, host, keep){
     var wrap = el('div', 'ex-pick'), inp = el('input', 'ex-search'), ul = el('ul', 'ex-opts');
@@ -492,7 +499,7 @@ JS = r"""<script id="alto-exam-js">
           if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
             if(par) app.push(par.t + ' → ' + (tn.e || tn.t)); if(p.k === 't' && tn && tn.x) app.push(tn.x);
             (tn && tn.q || []).forEach(function(q){ var nm = chipName(q); if(nm && auth.indexOf(nm) < 0) auth.push(nm); }); }
-          if(p.f) app.push('Facts: ' + p.f);
+          if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n            '));
         });
         if(rule){ L.push('      Rule: ' + rule); H.push('<p><b>Rule.</b> ' + esc(rule) + '</p>'); }
         app.forEach(function(a){ L.push('      ' + a); H.push('<p>' + esc(a) + '</p>'); });

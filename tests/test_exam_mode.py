@@ -204,7 +204,13 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     assert pg.evaluate(OPTS) == ["Liable: Dodge Fails", "Not Liable: Dodged", "Defense not raised"]
     pg.keyboard.press("Enter")
     assert pg.locator("#alto-exam .ex-done").count() == 1
-    pg.fill("#alto-exam .ex-fact >> nth=1", "the hypo's fact")
+    note = pg.locator("#alto-exam .ex-note").nth(1)
+    h0 = note.bounding_box()["height"]
+    note.fill("the hypo's fact\nand a second line\nand a third" + "\nmore" * 8)
+    assert note.bounding_box()["height"] > h0 + 40                    # the box grows with the note
+    note.fill("the hypo's fact\nand a second line\nand a third")
+    nb, cb = note.bounding_box(), pg.locator("#alto-exam .ex-row").nth(1).locator(".ex-node").bounding_box()
+    assert nb["x"] > cb["x"] + cb["width"] - 1 and abs(nb["y"] - cb["y"]) < 2   # beside its node, not under it
     # a second claim, kept beside the first
     pg.click("#alto-exam .ex-new")
     pg.keyboard.type("poke")
@@ -220,7 +226,7 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     pg.wait_for_timeout(900)
     out = pg.evaluate("window._altoExam.outline()")
     assert out.startswith("1. P v. D: Slight\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line.")
-    assert "Facts: the hypo's fact" in out and "C. Defense: Dodge — Liable: Dodge Fails" in out
+    assert "      Note: the hypo's fact\n            and a second line\n            and a third\n" in out, out and "C. Defense: Dodge — Liable: Dodge Fails" in out
     assert "2. P v. D: Poke\n   A. Alpha — Not Liable: Excused" in out and "Authorities: Cole v. Dunn" in out
     assert not errs, errs
     ctx.close()
@@ -238,5 +244,6 @@ def test_phone_gets_a_menu_row_and_a_full_sheet(webkit, page_file):
     assert box == [0, 390]
     assert pg.evaluate("document.documentElement.scrollWidth") == 390
     assert pg.evaluate("document.querySelectorAll('#nav-drawer-body .drawer-btn').length") == rows   # nothing taken away
+    pg.evaluate("window.__p = 1")
     assert not [e for e in errs if "phone/" not in e], errs                                      # (the hosted phone layer cannot load from a file)
     ctx.close()
