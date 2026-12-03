@@ -1020,6 +1020,7 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     pg.keyboard.press("Enter")                                           # Delta: Liable: Delta
     pg.keyboard.press("Alt+KeyO")
     assert pg.evaluate(OPTS) == ["D: was delta really shown?", "Delta root?"]   # D's question, then the same question's other answer
+    assert "D\u2019s questions" in pg.text_content("#alto-exam .ex-opts")                 # P's result was met: D argues
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
     assert pg.evaluate(OPTS) == ["Not Liable: Delta Doubted"]             # only what argues against P's result
@@ -1031,9 +1032,24 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     pg.keyboard.press("Enter")                                           # Not Liable: Delta Doubted
     out = pg.evaluate("window._altoExam.outline()")
     assert "On the other hand, Not Liable: Delta Doubted" in out and "D: was delta really shown?" in out
+    assert "(D\u2019s questions)" in out and "On the other hand \u00b7 D\u2019s questions" in pg.text_content("#alto-exam .ex-cons.alt .ex-lead")
     pg.evaluate("window.print = function(){}")
     pg.click("#alto-exam .ex-pdf")
     assert "D: was delta really shown?" in pg.inner_text("#alto-exam-print .xoth")
+    assert "D\u2019s questions" in pg.text_content("#alto-exam-print .xoth .xfrom")
+    # P replying to a result D won: the same questions, headed by the side arguing (ALLTHEORIES 2026-12-03)
+    pg.evaluate("document.documentElement.classList.remove('ex-printing'); localStorage.clear(); location.reload()")
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    pg.keyboard.type("not liable delta")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                           # Not Liable: Delta (D won)
+    pg.keyboard.press("Alt+KeyO")
+    assert "P\u2019s replies" in pg.text_content("#alto-exam .ex-opts") and "D\u2019s questions" not in pg.text_content("#alto-exam .ex-opts")
     assert not errs, errs
     ctx.close()
 
