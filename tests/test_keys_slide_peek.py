@@ -60,7 +60,7 @@ def test_horizontal_lines_are_solid_with_curves_and_a_ruler():
 def test_arrows_slide_instead_of_scrolling():
     js = lanes.LANES_JS
     # lanes_nav.py: arrows step event to event on the engine's glide (see test_lanes_nav.py)
-    assert "function glideTo(" in js and "window._altoLanesNav=function(id, dir)" in js and "window.enterFocus(cur)" in js
+    assert "function glideTo(" in js and "window._altoLanesNav=function(id, dir)" in js
 
 
 # ── in a browser ────────────────────────────────────────────────────────────
@@ -137,13 +137,14 @@ def test_an_arrow_slides_to_the_next_event_and_comes_to_rest_on_it(browser, lane
     assert not errs
 
 
-def test_enter_enlarges_the_event_the_arrows_reached(browser, lanes_page):
+def test_enter_does_not_enlarge_the_event_the_arrows_reached(browser, lanes_page):
+    # Luke, L-1114-focus: only the arrow keys act on the board, so Enter no longer enlarges (it did in 1.9.67; see test_lanes_gestures.py)
     pg, _ = _desk(browser, lanes_page)
     pg.keyboard.press("ArrowRight")
     pg.wait_for_timeout(1800)
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(600)
-    assert pg.evaluate("!!window._focusedNodeId")
+    assert not pg.evaluate("!!window._focusedNodeId")
 
 
 def test_the_swipe_preview_shows_the_scene_not_a_flat_page(browser, phone_page):

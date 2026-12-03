@@ -461,6 +461,9 @@ def test_a_phone_card_gets_the_button_and_walks_only_the_branch(browser, server)
 def test_a_phone_whole_view_holds_a_branch_too(browser, server):
     pg = _open(browser, server, "outline", phone=True, view="whole")
     try:
+        # the whole view opens on the unit index (phone_index.py), where enterFocus opens the card's unit; a branch is held on the board under it
+        pg.evaluate("window._altoPhoneIx && window._altoPhoneIx.hide()")
+        pg.wait_for_timeout(600)
         _hold(pg, "acceptance")
         rows = {r["id"]: r for r in _out(pg)}
         assert {i for i, r in rows.items() if not r["out"]} == ACCEPT

@@ -406,6 +406,9 @@ def test_a_phone_tap_enlarges_the_card_as_the_atlas_does(browser, site, style):
                 pill.tap()                                                               # a real tap
             else:
                 pill.dispatch_event("click")                                             # (crowded chips can overlap at the phone's fit)
+                if "bl-peek" in pill.get_attribute("class"):                             # a crowded room's tag is a dot: the first tap
+                    assert pg.evaluate("AltoBuilding.enlarged()") is None                # shows its number, the next opens the card
+                    pill.dispatch_event("click")
             pg.wait_for_timeout(900)
             m = pg.evaluate(CARD)
             assert m and m["id"] == nid, m
