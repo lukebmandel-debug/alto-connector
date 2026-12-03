@@ -39,8 +39,14 @@ JS = r"""(function(){
   }
   function pg(c){
     var P=window._ALTO_CHIPPG; if(!P) return '';
+    var has1=function(k){ return Object.prototype.hasOwnProperty.call(P,k); };
     var k=c.getAttribute('data-k'); if(!k){ var m=ref(c); k=m ? m[1]+':'+m[2] : ''; }
-    return Object.prototype.hasOwnProperty.call(P,k) ? P[k] : '';
+    if(k) return has1(k) ? P[k] : '';
+    /* a card's footer chip carries no id: its class gives the axis, its name the chip */
+    var cl=c.classList, kind=cl && cl.contains('esym-btn') ? 'env' : cl && cl.contains('tsym-btn') ? 'theme' : '';
+    if(!kind) return '';
+    try{ var R=kind==='env'?ENVS:THEMES, n=name(c); for(var id in R) if(R[id].name===n && has1(kind+':'+id)) return P[kind+':'+id]; }catch(e){}
+    return '';
   }
   function has(c){ return !!(c.getAttribute('data-lbl') || sum(c) || pg(c)); }
   /* a card's footer chip, a chip on a detail page, or anything that wears a label */

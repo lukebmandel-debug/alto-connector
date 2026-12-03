@@ -302,19 +302,18 @@ def test_a_chip_with_a_casebook_page_shows_it_on_the_ordinary_popup(tmp_path, lo
     assert '_ALTO_CHIPPG={"env:carbolic":"412"}' in html and "_ALTO_CHIPPG=" not in _page(False, "")
     with sync_api.sync_playwright() as p:
         b, pg, errs = _open(p, tmp_path, html, **({"has_touch": True} if look == "touch" else {}))
-        if look in ("retro", "holo"):
-            pg.context.add_init_script("try{localStorage.setItem('alto-bg-v1-style','\"%s\"')}catch(e){}" % look)
-            pg.reload()
-            pg.wait_for_timeout(2500)
-            assert pg.evaluate("l => document.documentElement.className.indexOf(l) >= 0", look), look
+        if look in ("retro", "holo"):               # the style's class on the page, as its hosted script sets it
+            pg.evaluate("l => document.documentElement.classList.add('alto-' + l)", look)
         if look == "dark":
             pg.evaluate("document.documentElement.classList.add('dark')")
         if look == "touch":
-            chip = pg.locator(".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[title*='Carbolic']").first
+            chip = pg.locator(".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[title*='Carbolic'], "
+                              ".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[data-tip*='Carbolic']").first
             chip.scroll_into_view_if_needed()
             pg.wait_for_timeout(500)
             chip.tap()
             pg.wait_for_timeout(700)
+            assert not pg.evaluate("!!document.querySelector('#detail-page.visible')")     # the first tap shows, it does not open
         else:
             chip = _hover(pg)
         t = chip.evaluate(TIP)
