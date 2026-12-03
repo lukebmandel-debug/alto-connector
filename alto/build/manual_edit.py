@@ -3639,8 +3639,9 @@ MANUAL_JS = r"""<script id="alto-manual">
       if(save && !same(v, c.orig)) change(c.k, v);
       return;
     }
-    // plain text, as the build makes it (sanitize.plain_text): no '<' at all
-    var v2 = String(c.el.textContent || '').replace(/</g, '').replace(/\s+/g, ' ').trim();
+    // plain text, as the build makes it (sanitize.plain_text): no '<' at all — but a decision
+    // tree's words keep a bare '<' ("Is B < PL?", sanitize.tree_text); they are drawn as text
+    var v2 = String(c.el.textContent || '').replace(c.k.indexOf('dt|') === 0 ? /<(?=[A-Za-z!?\/])/g : /</g, '').replace(/\s+/g, ' ').trim();
     var needs = /\|(title|name|label)$/.test(c.k) && c.k.indexOf('dt|') !== 0 || /^dt\|[^|]+\|[^|]+\|title$/.test(c.k);
     if(c.ph) c.el.classList.add('aed-ph');
     if(!save || (needs && !v2) || v2 === c.orig){

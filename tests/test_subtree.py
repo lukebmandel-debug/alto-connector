@@ -278,3 +278,145 @@ def test_list_view_starts_at_its_left_edge_and_never_scrolls_sideways(tmp_path, 
         assert not t["list"] and t["over"] > 100 and t["ox"] == "auto", t
         b.close()
         assert errs == []
+
+
+LT = "Is B < PL, with custom as evidence?"
+
+
+def _lt_tree():
+    t = copy.deepcopy(TREE)
+    t["label"] = "Breach: B < PL"
+    t["nodes"][0].update(title=LT, tag="B < PL", text="Hand formula: B < P × L, so x > y")
+    t["nodes"][1].update(edge="B < PL")
+    t["nodes"][2]["sections"][0]["h"] = "If B < PL"
+    t["nodes"][2]["text"] = "Kept: a < b, c > d. Gone: <b>bold</b>, <scr<b>ipt>alert(1)</scr<b>ipt> and a<b"
+    return t
+
+
+def test_a_bare_less_than_in_tree_words_is_kept_and_real_tags_are_not():
+    """Board 2026-12-02 (torts Breach): "Is B < PL, with custom as evidence?" was cut to "Is B " — the sanitizer took the bare '<' for
+    a tag. Tree words keep it; real tags still go."""
+    html, _ = _build(_d(_lt_tree()))
+    T = _data(html)["n-formation-1"]
+    steps = {n["i"]: n for n in T["n"]}
+    assert T["label"] == "Breach: B < PL"
+    assert steps["q"]["t"] == LT and steps["q"]["g"] == "B < PL" and steps["q"]["x"] == "Hand formula: B < P × L, so x > y"
+    assert steps["no"]["e"] == "B < PL" and steps["yes"]["s"][0]["h"] == "If B < PL"
+    assert steps["yes"]["x"] == "Kept: a < b, c > d. Gone: bold, alert(1) and ab"
+    assert "Is B &lt; PL, with custom as evidence?" in html          # the search slot: escaped, whole
+    assert "<script>alert" not in html and "<b>bold" not in html
+
+
+@pytest.mark.parametrize("view", ["tree", "list"])
+def test_a_less_than_in_a_step_shows_as_text_in_webkit(tmp_path, view):
+    pw = pytest.importorskip("playwright.sync_api")
+    t = _lt_tree()
+    t["nodes"][1]["text"] = 'B < PL <img src=x onerror="window.__x=1">'
+    html, _ = _build(_d(t))
+    f = tmp_path / "page.html"
+    f.write_text(html, encoding="utf-8")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no WebKit: {e}")
+        pg = b.new_page(viewport={"width": 1200, "height": 900})
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(f.as_uri())
+        pg.wait_for_timeout(1000)
+        pg.evaluate("showDetail('node','formation')")
+        pg.wait_for_timeout(600)
+        if view == "list":
+            pg.click("#detail-content .adt-bar .adt-btn:text-matches('List view')")
+            pg.wait_for_timeout(300)
+        got = pg.evaluate("""() => { const q = s => [...document.querySelectorAll('#detail-content ' + s)].map(e => e.textContent);
+          return {t: q('.adt-card[data-i="q"] .adt-t'), g: q('.adt-card[data-i="q"] .adt-tag'), e: q('.adt-edge span'), name: q('.adt-name'),
+                  no: q('.adt-card[data-i="no"] .adt-x'), img: document.querySelectorAll('#detail-content .adt img').length, x: window.__x || 0}; }""")
+        assert got["t"] == [LT] and got["g"] == ["B < PL"] and "B < PL" in got["e"], got
+        assert got["name"] == ["Breach: B < PL"], got
+        assert [x.strip() for x in got["no"]] == ["B < PL"] and got["img"] == 0 and got["x"] == 0, got
+        pg.click('#detail-content .adt-card[data-i="yes"] .adt-t')
+        pg.wait_for_timeout(300)
+        assert "If B < PL" in pg.evaluate("document.querySelector('#detail-content .adt-panel').textContent")
+        b.close()
+        assert errs == []
+
+
+_BAD = ['<script>window.__x=1</script>s', '<img src=x onerror="window.__x=2">i', '<svg onload="window.__x=3">v',
+        'B < PL <svg onload=window.__x=4', 'B < PL <img src=x onerror=window.__x=5 ', 'B < PL <img src=x onerror=window.__x=7 a<> tail']
+
+
+def _bad_tree(timeline=False):
+    if timeline:
+        t = {"label": _BAD[0] + _BAD[3], "layout": "timeline", "nodes": [
+            {"id": "a", "title": _BAD[1] + _BAD[3], "when": "1199", "text": _BAD[2] + _BAD[4], "tag": _BAD[0]},
+            {"id": "f", "kind": "flag", "title": _BAD[2] + _BAD[3], "when": "1199", "to": "1216"},
+            {"id": "b", "kind": "box", "title": _BAD[0] + _BAD[4], "when": "1215"},
+            {"id": "c", "title": _BAD[5], "when": "1216", "text": _BAD[5]}]}
+    else:
+        t = copy.deepcopy(TREE)
+        t["label"] = _BAD[0] + _BAD[3]
+        t["nodes"][0].update(title=_BAD[1] + _BAD[3], tag=_BAD[2], text=_BAD[0] + _BAD[4])
+        t["nodes"][1].update(edge=_BAD[2] + _BAD[3], title=_BAD[4], text=_BAD[1])
+        t["nodes"][2]["sections"][0]["h"] = _BAD[0] + _BAD[4]
+        t["nodes"][2]["title"] = _BAD[2] + _BAD[3]
+        t["nodes"][2]["text"] = _BAD[5]
+    return t
+
+
+def test_the_renderer_writes_tree_words_only_as_text():
+    """The second layer behind tree_text: every card word goes through el(), which sets textContent; no step field reaches innerHTML."""
+    src = (ROOT / "alto" / "build" / "subtree.py").read_text(encoding="utf-8")
+    assert "function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt;" in src
+    for m in re.finditer(r"innerHTML\s*=\s*([^;]+);", src):
+        assert not re.search(r"\bn\.(t|x|g|e|w|z)\b|T\.label|s\.h\b", m.group(1)), m.group(0)
+
+
+@pytest.mark.parametrize("view", ["tree", "list", "timeline"])
+def test_script_img_and_svg_in_tree_words_stay_inert_in_every_view(tmp_path, view):
+    """Board 2026-12-02 (1.9.439): tree words keep a bare '<' now, so prove a <script>, an <img onerror> and an <svg onload> — closed
+    or left open — never become elements or run, in the tree, the list, a step's panel, a mini timeline and the search slot."""
+    pw = pytest.importorskip("playwright.sync_api")
+    html, _ = _build(_d(_bad_tree(view == "timeline")))
+    T = _data(html)["n-formation-1"]
+    blob = json.dumps(T)
+    assert not re.search(r"<[A-Za-z!?/]", blob.replace("<em>definite</em>", "")), blob   # nothing in the words can open a tag
+    assert "B < PL" in blob and "img src=x onerror=window.__x=7 a<> tail" in blob    # left as words only
+    slot = re.search(r'class="adt-slot" data-adt="n-formation-1" hidden>(.*?)\\u003c/span>', html).group(1)
+    assert "<" not in slot                                                                  # the search slot is escaped
+    f = tmp_path / "page.html"
+    f.write_text(html, encoding="utf-8")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no WebKit: {e}")
+        pg = b.new_page(viewport={"width": 1200, "height": 900})
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(f.as_uri())
+        pg.wait_for_timeout(1000)
+        pg.evaluate("showDetail('node','formation')")
+        pg.wait_for_timeout(600)
+        if view == "list":
+            pg.click("#detail-content .adt-bar .adt-btn:text-matches('List view')")
+            pg.wait_for_timeout(300)
+        CHECK = """() => { const box = document.querySelector('#detail-content .adt, #detail-content .amt');
+          const bad = [...document.querySelectorAll('#detail-content script, #detail-content img, #detail-content [onload], #detail-content [onerror]')]
+            .concat([...document.querySelectorAll('#detail-content svg')].filter(s => !s.closest('.adt-lines, .amt-lines, button, .adt-btn') && s.parentElement && /adt-(t|x|tag|pt|name|edge)|amt-/.test(s.parentElement.className + ' ' + (s.closest('[class]') || {}).className)));
+          return {box: !!box, bad: bad.map(e => e.outerHTML.slice(0, 80)), x: window.__x || 0,
+                  words: box ? box.textContent : ''}; }"""
+        a = pg.evaluate(CHECK)
+        assert a["box"] and a["bad"] == [] and a["x"] == 0, a
+        assert "B < PL" in a["words"], a                                            # the open ones show as words
+        card = '#detail-content .amt-i[data-i="a"]' if view == "timeline" else '#detail-content .adt-card[data-i="yes"] .adt-t'
+        if pg.locator(card).count():
+            pg.click(card)
+            pg.wait_for_timeout(400)
+            c = pg.evaluate(CHECK)
+            assert c["bad"] == [] and c["x"] == 0, c
+        pg.wait_for_timeout(300)
+        assert pg.evaluate("window.__x || 0") == 0
+        b.close()
+        assert errs == []

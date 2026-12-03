@@ -378,6 +378,13 @@ def _dt_section(key, brief, by_id):
     return (secs[si], kind, oid, si) if si < len(secs) else None
 
 
+
+def _plain_of(key, v) -> str:
+    """A plain field's words as the page shows them: a decision-tree step's
+    keep a bare '<' (sanitize.tree_text), every other field's have none."""
+    from .build.sanitize import plain_text, tree_text
+    return (tree_text if key.startswith("dt|") else plain_text)(v or "")
+
 def _target(key, brief, by_id, conns):
     """(holder, field, kind) for a key, or None. kinds: plain, para, html, cx,
     ovhtml, shift, order, tree, newsec."""
@@ -1224,7 +1231,7 @@ def fold(store, uid, tid) -> "dict | None":
         holder, f, kind = t
         v, b = o.get("v"), o.get("b")
         if kind in ("plain", "para"):
-            cur = _tag_str(holder) if f == "label" and k.split("|")[0] in ("c", "env", "theme") else plain_text(holder.get(f) or "")
+            cur = _tag_str(holder) if f == "label" and k.split("|")[0] in ("c", "env", "theme") else _plain_of(k, holder.get(f))
             if cur == (v or ""):
                 already.append(k)
                 continue
@@ -1609,7 +1616,7 @@ def fold(store, uid, tid) -> "dict | None":
                         if st is not None:
                             val = (live[sk].get("v") or "").strip()
                             if val:
-                                st[fld] = plain_text(val)
+                                st[fld] = _plain_of(sk, val)
                             elif fld != "title":
                                 st.pop(fld, None)
                             mine.append(sk)
@@ -2047,7 +2054,7 @@ def published(store, uid, tid) -> int:
         if len(p) > 2 and p[2] == "s":
             pass                 # by its ORIGINAL place: a reorder moves it, so trust the fold
         elif t is not None and t[2] in ("plain", "para"):
-            carried = (_tag_str(t[0]) if t[1] == "label" and p[0] in ("c", "env", "theme") else plain_text(t[0].get(t[1]) or "")) == (o.get("v") or "")
+            carried = (_tag_str(t[0]) if t[1] == "label" and p[0] in ("c", "env", "theme") else _plain_of(k, t[0].get(t[1]))) == (o.get("v") or "")
         elif t is not None and t[2] in ("shift", "slide"):
             carried = _same((t[0].get(t[1]) or {}).get(t[2]), o.get("v"))
         elif t is not None and t[2] in ("lot", "fno", "out", "shape"):
