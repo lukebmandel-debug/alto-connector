@@ -248,6 +248,21 @@ html.mobile .ex-row{flex-direction:column;gap:4px;}
 html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
 .ex-note:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
 .ex-cons{position:relative;margin:0 0 8px;}
+.ex-grip{display:inline-block;width:14px;margin:0 3px 0 -2px;cursor:grab;color:var(--muted);font-size:13px;line-height:1;text-align:center;border-radius:4px;}
+.ex-grip:focus{outline:1px solid var(--accent,var(--muted));}
+.ex-lead{display:flex;align-items:center;}
+.ex-cons.ex-dragging,.ex-tab.ex-dragging{opacity:.45;}
+.ex-cons.ex-over{box-shadow:0 -3px 0 var(--accent,var(--muted));}
+.ex-tab.ex-over{box-shadow:-3px 0 0 var(--accent,var(--muted));}
+.ex-chip.ex-rep{opacity:.72;border-style:dashed !important;}
+.ex-chip .ex-up{font-weight:700;margin-left:2px;cursor:pointer;}
+.ex-chip .ex-times{font-weight:600;font-size:.9em;opacity:.75;margin-left:2px;}
+.ex-see{display:inline-block;margin-top:6px;font-size:11px !important;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);}
+.ex-see:hover{color:var(--text);border-color:var(--muted);}
+.ex-see-r{margin:0 0 0 6px;padding:1px 7px;font-size:10px !important;letter-spacing:0;text-transform:none;}
+.ex-here{margin-top:5px;font-size:11px;color:var(--muted);font-style:italic;}
+@keyframes exflash{0%{box-shadow:0 0 0 3px var(--accent,#f5c84c);}100%{box-shadow:0 0 0 0 transparent;}}
+.ex-node.ex-flash,.ex-stage.ex-flash>.ex-sh{animation:exflash 1.6s ease-out;}
 .ex-cons+.ex-cons{padding-top:4px;}
 .ex-cons.alt{margin-left:14px;padding-left:10px;border-left:2px dashed color-mix(in srgb,var(--text) 22%,transparent);}
 .ex-lead{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 0 5px;}
@@ -327,7 +342,7 @@ JS = r"""<script id="alto-exam-js">
     (c.chars || []).forEach(function(i){ q.push(['char', i]); }); (c.envs || []).forEach(function(i){ q.push(['env', i]); }); (c.themes || []).forEach(function(i){ q.push(['theme', i]); });
     return q; }
   function chipName(q){ var v = reg(q[0])[q[1]]; return v ? v.name : ''; }
-  function chipsEl(list){
+  function chipsEl(list, R, pk){
     var row = el('div', 'ex-chips');
     (list || []).forEach(function(q){
       var v = reg(q[0])[q[1]]; if(!v) return;
@@ -338,9 +353,49 @@ JS = r"""<script id="alto-exam-js">
       c.innerHTML = (q[0] === 'char' ? (v.symbol || '') : '') + '<span></span>'; c.lastChild.textContent = v.name;
       var L = window._altoChipLbl && window._altoChipLbl.get(q[0], q[1]);           // the chip's own badges (chip_labels.py): ★, A, R…
       if(L && L.length){ L.forEach(function(l){ var b = el('i', 'alto-lbl' + (l === '\u2605' ? ' star' : ''), l); b.setAttribute('aria-hidden', 'true'); c.appendChild(b); }); c.setAttribute('data-lbl', L.join(' ')); }
+      var ri = R && pk && q[0] !== 'char' ? R['q|' + pk + '|' + q[0] + ':' + q[1]] : null;     // cases and Restatements: explained once, then "see above"
+      if(ri && ri.rep){ c.classList.add('ex-rep'); var up = el('b', 'ex-up', '\u2191'); up.title = 'See above: ' + ri.rep.where; up.setAttribute('role', 'link');
+        up.onclick = function(e){ e.stopPropagation(); e.preventDefault(); jump(ri.rep); }; c.appendChild(up); c.title = v.name + ' \u2014 explained above (' + ri.rep.where + ')'; }
+      else if(ri && ri.n > 1){ var x = el('b', 'ex-times', '\u00d7' + ri.n); x.title = 'Explained here; used ' + ri.n + ' times'; c.appendChild(x); }
       row.appendChild(c);
     });
     return row.firstChild ? row : null;
+  }
+  // a node's chips: its elements first (the stage's own, then any other on the card or option), then cases and Restatements
+  function pickChips(c, p, si, withEl){
+    var st = stages(c)[si], q = [], seen = {};
+    function add(x){ var k = x[0] + ':' + x[1]; if(!seen[k]){ seen[k] = 1; q.push(x); } }
+    var src = p.k === 'c' ? cardChips(card(p.id)) : p.k === 't' || p.k === 'q' ? ((tnode(p.key, p.n) || {}).q || []) : [];
+    if(withEl){ if(st && st.k === 'e') add(['char', st.s.e]); src.forEach(function(x){ if(x[0] === 'char') add(x); }); }
+    src.forEach(function(x){ if(x[0] !== 'char') add(x); });
+    return q;
+  }
+  // the answer's order: claims as ordered, stages, considerations (each then its other side), steps. The first use of a rule
+  // (an outline card or tree option, or an element's rule line), a case or a Restatement section is where it is explained;
+  // every later use is "see above". Elements themselves never are.
+  function reuse(){
+    var first = {}, inst = {};
+    function hit(key, ik, ref){ var f = first[key]; if(!f){ first[key] = {ref:ref, n:1}; inst[ik] = {key:key}; } else { f.n++; inst[ik] = {key:key, rep:f.ref}; } }
+    S.claims.forEach(function(c){ if(!CL[c.c]) return; migrate(c);
+      stages(c).forEach(function(s, si){
+        var list = inStage(c, si).filter(function(b){ return b.picks.some(function(p){ return p.k !== 's'; }); });
+        if(!list.length) return;
+        var where = label(c) + ', ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t;
+        if(s.k === 'e' && s.s.r) hit('el:' + s.s.e, 'r|' + c.u + '|' + si, {u:c.u, pk:'s|' + c.u + '|' + si, where:where});
+        list.forEach(function(b){ b.picks.forEach(function(p, i){ if(p.k === 's') return;
+          var pk = c.u + '|' + b.id + '|' + i, ref = {u:c.u, pk:pk, where:where};
+          hit(p.k === 'c' ? 'card:' + p.id : 't:' + p.key + ':' + p.n, 'p|' + pk, ref);
+          pickChips(c, p, si, false).forEach(function(q){ hit(q[0] + ':' + q[1], 'q|' + pk + '|' + q[0] + ':' + q[1], ref); });
+        }); });
+      });
+    });
+    Object.keys(inst).forEach(function(ik){ var x = inst[ik]; if(!x.rep) x.n = first[x.key].n; });
+    return inst;
+  }
+  function jump(ref){
+    S.cur = ref.u; save(); draw(false);
+    var t = body.querySelector('[data-pk="' + ref.pk + '"]'); if(!t) return;
+    t.scrollIntoView({block:'center'}); t.classList.remove('ex-flash'); void t.offsetWidth; t.classList.add('ex-flash');
   }
   // ── a claim's stages; each stage holds considerations (branches), each a path through that stage's options ──
   // claim: {u, c, p, d, n: counter, cur: branch id or null, br: [{id, s: stage, of?: the consideration it argues against, st?: {key, n} where it starts, picks: [...]}]}
@@ -430,30 +485,52 @@ JS = r"""<script id="alto-exam-js">
   // ── drawing ──
   function toast(t){ var e = box.querySelector('.ex-toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ e.classList.remove('on'); }, 1600); }
   function label(c){ var d = CL[c.c]; return (c.p || 'P') + ' v. ' + (c.d || 'D') + ': ' + (d ? d.t : ''); }
+  function moveClaim(c, d){ var i = S.claims.indexOf(c), j = i + d; if(i < 0 || j < 0 || j >= S.claims.length) return;
+    S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
   function drawTabs(){
-    tabsEl.textContent = '';
+    tabsEl.textContent = ''; var dragU = null;
     S.claims.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', label(c)); b.type = 'button'; b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', c.u === S.cur ? 'true' : 'false'); if(d && d.c) b.style.setProperty('--exc', d.c);
-      b.onclick = function(){ S.cur = c.u; save(); draw(true); }; tabsEl.appendChild(b); });
+      b.title = 'Drag, or \u2325\u21e7\u2190 / \u2192, to reorder claims';
+      b.onclick = function(){ S.cur = c.u; save(); draw(true); };
+      b.onkeydown = function(e){ if(e.altKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); S.cur = c.u; moveClaim(c, e.key === 'ArrowLeft' ? -1 : 1); } };
+      b.draggable = true;
+      b.addEventListener('dragstart', function(e){ dragU = c.u; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', label(c)); }catch(x){} b.classList.add('ex-dragging'); });
+      b.addEventListener('dragend', function(){ b.classList.remove('ex-dragging'); });
+      b.addEventListener('dragover', function(e){ if(dragU && dragU !== c.u){ e.preventDefault(); b.classList.add('ex-over'); } });
+      b.addEventListener('dragleave', function(){ b.classList.remove('ex-over'); });
+      b.addEventListener('drop', function(e){ e.preventDefault(); b.classList.remove('ex-over'); var from = S.claims.filter(function(x){ return x.u === dragU; })[0];
+        if(from && from !== c){ var to = S.claims.indexOf(c); S.claims.splice(S.claims.indexOf(from), 1); S.claims.splice(to, 0, from); save(); draw(false); } dragU = null; });
+      tabsEl.appendChild(b); });
     var n = el('button', 'ex-tab ex-new', '+ New claim'); n.type = 'button'; n.setAttribute('aria-selected', S.cur ? 'false' : 'true');
     n.onclick = function(){ S.cur = null; save(); draw(true); }; tabsEl.appendChild(n);
     var a = tabsEl.querySelector('[aria-selected=true]'); if(a && a.scrollIntoView) try{ tabsEl.scrollLeft = a.offsetLeft - 16; }catch(e){}
   }
-  function nodeEl(c, p, si){
-    var n = el('div', 'ex-node'), side = pickSide(p);
+  // considerations within an element: mains move among themselves (each keeps its other side right after it)
+  function moveCons(c, b, d){
+    if(b.of) b = bById(c, b.of); if(!b) return;
+    var mains = c.br.filter(function(x){ return x.s === b.s && !x.of; }), i = mains.indexOf(b), j = i + d; if(i < 0 || j < 0 || j >= mains.length) return;
+    var other = mains[j], ia = c.br.indexOf(b), ib = c.br.indexOf(other); c.br[ia] = other; c.br[ib] = b; save(); draw(false);
+    var t = body.querySelector('.ex-cons[data-b="' + b.id + '"] .ex-grip'); if(t) t.focus();
+  }
+  function nodeEl(c, p, si, b, i, R){
+    var n = el('div', 'ex-node'), side = pickSide(p), pk = b ? c.u + '|' + b.id + '|' + i : '', ri = R && pk ? R['p|' + pk] : null, rep = ri && ri.rep;
     if(p.k === 'q' || p.k === 't'){
       var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
       if(par){ n.appendChild(el('div', 'ex-q', par.t)); if(tn.e) n.appendChild(el('span', 'ex-edge', tn.e)); }
       n.appendChild(el('div', 'ex-t', tn ? tn.t : '')); if(p.k === 'q') n.classList.add('q');
-      if(tn && tn.x && p.k === 't') n.appendChild(el('div', 'ex-x2', tn.x));
-      var r = tn && chipsEl(tn.q); if(r) n.appendChild(r);
+      if(tn && tn.x && p.k === 't' && !rep) n.appendChild(el('div', 'ex-x2', tn.x));
     } else if(p.k === 'c'){
       var k = card(p.id); n.appendChild(el('div', 'ex-t', k ? k.title : p.id));
       var ctx = ''; ((stages(c)[si] || {s:{}}).s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; });
       if(ctx) n.insertBefore(el('div', 'ex-q', ctx), n.firstChild);
-      if(k && k.desc) n.appendChild(el('div', 'ex-x2', k.desc));
-      var r2 = chipsEl(cardChips(k)); if(r2) n.appendChild(r2);
+      if(k && k.desc && !rep) n.appendChild(el('div', 'ex-x2', k.desc));
     } else { n.appendChild(el('div', 'ex-t', 'Not at issue')); n.classList.add('q'); }
+    if(p.k !== 's'){ var r = chipsEl(pickChips(c, p, si, true), R, pk); if(r) n.appendChild(r); }
+    if(rep){ var sa = el('button', 'ex-see', '\u2191 see above \u00b7 ' + rep.where); sa.type = 'button'; sa.title = 'Explained the first time it came up; jump there';
+      sa.onclick = function(){ jump(rep); }; n.appendChild(sa); n.classList.add('ex-repn'); }
+    else if(ri && ri.n > 1) n.appendChild(el('div', 'ex-here', 'explained here (used ' + ri.n + '\u00d7)'));
+    if(pk) n.setAttribute('data-pk', pk);
     if(side) n.classList.add(side);
     // the node's note box, beside it (Luke 2026-12-02: "each node in the tree to have a little note box next to it"): free text, grows as you write
     var row = el('div', 'ex-row'), f = el('textarea', 'ex-note'); f.rows = 1; f.placeholder = 'Note'; f.value = p.f || ''; f.setAttribute('aria-label', 'Note on this step');
@@ -469,6 +546,11 @@ JS = r"""<script id="alto-exam-js">
     if(e.code === 'KeyA'){ var b = latest(c), a = active(c); addCons(c, b ? b.s : a ? a.s : 0); return true; }
     if(e.code === 'KeyO'){ var m = latest(c); if(m && m.of) m = bById(c, m.of);
       if(m && bdone(m) && pickSide(bres(m)) && !c.br.some(function(x){ return x.of === m.id; })) argue(c, m); else toast('Nothing to argue the other way yet'); return true; }
+    if(e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ moveClaim(c, e.key === 'ArrowLeft' ? -1 : 1); return true; }
+    if(e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')){
+      var host = e.target.closest ? e.target.closest('.ex-cons[data-b]') : null, bb = host ? bById(c, +host.getAttribute('data-b')) : latest(c);
+      if(bb) moveCons(c, bb, e.key === 'ArrowUp' ? -1 : 1); return true;
+    }
     if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){
       var all = [].slice.call(body.querySelectorAll('.ex-cons')), at = e.target.closest ? e.target.closest('.ex-cons') : null, i = all.indexOf(at);
       var j = i < 0 ? (e.key === 'ArrowUp' ? all.length - 1 : 0) : i + (e.key === 'ArrowUp' ? -1 : 1);
@@ -536,7 +618,7 @@ JS = r"""<script id="alto-exam-js">
       var h = el('div', 'ex-empty', S.claims.length ? 'Add another claim you spot in the hypo.' : 'Spot a claim in the hypo, then pick it here. Each claim gets its own tree; you can add as many as you find, and none is lost.');
       body.appendChild(h); inp = drawPicker(null, body);
     } else {
-      var d = CL[c.c], st = stages(c), a = active(c);
+      var d = CL[c.c], st = stages(c), a = active(c), R = reuse();
       if(d.c) box.style.setProperty('--exc', d.c);
       var hd = el('div', 'ex-claim'), pi = el('input'), di = el('input');
       pi.value = c.p || 'P'; di.value = c.d || 'D'; pi.setAttribute('aria-label', 'Plaintiff'); di.setAttribute('aria-label', 'Defendant');
@@ -558,12 +640,30 @@ JS = r"""<script id="alto-exam-js">
         sec.appendChild(el('span', 'ex-dot'));
         var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.appendChild(el('span', '', s.k === 'e' ? s.s.t : 'Defense: ' + s.s.t));
         if(s.k === 'e') sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length));
+        var rr = R['r|' + c.u + '|' + i]; sec.setAttribute('data-pk', 's|' + c.u + '|' + i);
+        if(rr && rr.rep){ var rs = el('button', 'ex-see ex-see-r', 'rule \u2191 see above'); rs.type = 'button'; rs.title = 'This element\u2019s rule is set out at ' + rr.rep.where; rs.onclick = function(){ jump(rr.rep); }; sh.appendChild(rs); }
         sec.appendChild(sh);
         var list = inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;
         list.forEach(function(b){
           var lead = b.of ? 'On the other hand' : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
-          var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); if(lead) box2.appendChild(el('div', 'ex-lead', lead));
-          b.picks.forEach(function(p){ box2.appendChild(nodeEl(c, p, i)); });
+          var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); box2.setAttribute('data-b', b.id);
+          if(lead){ var ld = el('div', 'ex-lead');
+            if(!b.of && mains.length > 1){   // drag the grip, or ⌥⇧↑ / ↓, to put the considerations in the order you will argue them
+              var gr = el('span', 'ex-grip', '\u2807'); gr.tabIndex = 0; gr.setAttribute('role', 'button'); gr.title = 'Drag, or \u2325\u21e7\u2191 / \u2193, to reorder'; gr.setAttribute('aria-label', 'Reorder this consideration');
+              gr.onkeydown = function(e){ if(e.altKey && e.shiftKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')){ e.preventDefault(); e.stopPropagation(); moveCons(c, b, e.key === 'ArrowUp' ? -1 : 1); } };
+              gr.draggable = true;
+              gr.addEventListener('dragstart', function(e){ dragB = {c:c, b:b}; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', lead); }catch(x){} box2.classList.add('ex-dragging'); });
+              gr.addEventListener('dragend', function(){ box2.classList.remove('ex-dragging'); dragB = null; });
+              ld.appendChild(gr);
+              box2.addEventListener('dragover', function(e){ if(dragB && dragB.c === c && dragB.b !== b && dragB.b.s === b.s){ e.preventDefault(); box2.classList.add('ex-over'); } });
+              box2.addEventListener('dragleave', function(){ box2.classList.remove('ex-over'); });
+              box2.addEventListener('drop', function(e){ box2.classList.remove('ex-over'); if(!dragB || dragB.b === b || dragB.b.s !== b.s) return; e.preventDefault();
+                var m = c.br.filter(function(x){ return x.s === b.s && !x.of; }), from = m.indexOf(dragB.b), to = m.indexOf(b);
+                var keep = c.br.filter(function(x){ return !(x.s === b.s && !x.of); }); m.splice(from, 1); m.splice(to, 0, dragB.b);
+                c.br = m.concat(keep); dragB = null; save(); draw(false); });
+            }
+            ld.appendChild(el('span', '', lead)); box2.appendChild(ld); }
+          b.picks.forEach(function(p, pi3){ box2.appendChild(nodeEl(c, p, i, b, pi3, R)); });
           if(a && a.b === b) inp = drawPicker(c, box2);
           if(bdone(b) && !b.of && pickSide(bres(b)) && !c.br.some(function(x){ return x.of === b.id; })){
             var ar = el('button', 'ex-act', '⇄ Argue the other side'); ar.type = 'button'; ar.title = 'Add the opposing path for this consideration (⌥O)';
@@ -585,7 +685,7 @@ JS = r"""<script id="alto-exam-js">
   }
   // ── Copy outline / Print: every tree, issue by issue (IRAC); considerations in order, "Alternatively," / "On the other hand," ──
   function outline(){
-    var L = [], H = [], n = 0;
+    var L = [], H = [], n = 0, R = reuse();
     function esc(s){ return String(s).replace(/[&<>]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[m]; }); }
     S.claims.forEach(function(c){
       var d = CL[c.c]; if(!d) return; n++; migrate(c);
@@ -597,18 +697,23 @@ JS = r"""<script id="alto-exam-js">
         L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' — ' + concl + more);
         H.push('<h3 class="' + sd + '">' + L0 + '. ' + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + ' — ' + esc(concl + more) + '</h3>');
         if(!list.length || (list.length === 1 && first && first.k === 's')) return;
-        var rule = s.k === 'e' ? s.s.r : '';
+        var rule = s.k === 'e' ? s.s.r : '', rr = R['r|' + c.u + '|' + i];
+        if(rule && rr && rr.rep) rule = '(see above, ' + rr.rep.where + ')';
         if(rule){ L.push('      Rule: ' + rule); H.push('<p><b>Rule.</b> ' + esc(rule) + '</p>'); }
         var k = 0;
         list.forEach(function(b){
           var o = bres(b), lead = b.of ? 'On the other hand, ' : (k++ ? 'Alternatively, ' : ''), pad = lead ? '         ' : '      ', auth = [], app = [];
           if(o && o.k === 's' && !lead) return;
           if(lead){ L.push('      ' + lead + resTitle(o)); H.push('<p class="' + pickSide(o) + '"><i>' + esc(lead) + '</i>' + esc(resTitle(o)) + '</p>'); }
-          if(o && o.k === 'c'){ var kc = card(o.id); if(kc){ if(kc.desc) app.push(kc.desc); cardChips(kc).forEach(function(q){ if(q[0] !== 'char') auth.push(chipName(q)); }); } }
-          b.picks.forEach(function(p){
+          function cite(q, pk){ var nm = chipName(q), ri = R['q|' + pk + '|' + q[0] + ':' + q[1]]; if(!nm) return;
+            var t = nm + (ri && ri.rep ? ' (see above)' : ''); if(auth.indexOf(t) < 0 && auth.indexOf(nm) < 0) auth.push(t); }
+          b.picks.forEach(function(p, pi4){
+            var pk = c.u + '|' + b.id + '|' + pi4, rp = R['p|' + pk], rep = rp && rp.rep;
+            if(p.k === 'c'){ var kc = card(p.id); if(kc){ if(rep) app.push(kc.title + ' (see above)'); else if(kc.desc) app.push(kc.desc);
+              cardChips(kc).forEach(function(q){ if(q[0] !== 'char') cite(q, pk); }); } }
             if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
-              if(par) app.push(par.t + ' → ' + (tn.e || tn.t)); if(p.k === 't' && tn && tn.x) app.push(tn.x);
-              (tn && tn.q || []).forEach(function(q){ var nm = chipName(q); if(nm && auth.indexOf(nm) < 0) auth.push(nm); }); }
+              if(par) app.push(par.t + ' → ' + (tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
+              (tn && tn.q || []).forEach(function(q){ if(q[0] !== 'char') cite(q, pk); }); }
             if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n' + pad + '      '));
           });
           app.forEach(function(x){ L.push(pad + x); H.push('<p style="margin-left:' + (lead ? 28 : 14) + 'pt">' + esc(x) + '</p>'); });
@@ -646,7 +751,7 @@ JS = r"""<script id="alto-exam-js">
     if(was !== (d > 0) || settle){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} apply(); }
     settle = false;
   }
-  var settle = false, W0 = 560;
+  var settle = false, W0 = 560, dragB = null;
   function zk(){ var r = box && box.offsetWidth && box.getBoundingClientRect(); return r ? r.width / box.offsetWidth : (parseFloat(getComputedStyle(de).zoom) || 1); }   // visual px per CSS px (the page is zoomed)
   function maxW(){ return Math.max(360, Math.round(window.innerWidth / (zk() || 1) * 0.6)); }
   function setW(w, keep){
@@ -692,7 +797,7 @@ JS = r"""<script id="alto-exam-js">
     dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
     try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
   }
-  window._altoExam = {open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ load(); return outline().text; }};
+  window._altoExam = {open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ if(!S) load(); return outline().text; }};
   function tab(){
     if(document.getElementById('exam-toggle')) return;
     var b = el('button', '', 'Exam'); b.id = 'exam-toggle'; b.type = 'button'; b.title = 'Exam: build a decision tree for each claim in a hypo';

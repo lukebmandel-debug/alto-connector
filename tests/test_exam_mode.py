@@ -307,7 +307,7 @@ def test_several_considerations_and_the_other_side(webkit, page_file):
     pg.keyboard.press("Enter")
     tally = pg.inner_text("#alto-exam .ex-tally")
     assert "Beta ✓ 2" in tally and "Delta ✓" in tally
-    leads = pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-stage:nth-of-type(2) .ex-lead, #alto-exam .ex-lead')).map(e => e.textContent)")
+    leads = pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-lead > span:last-child')).map(e => e.textContent)")
     assert "Alternatively" in leads and "On the other hand" in leads
     # Esc steps back inside the other side, then drops it; the button brings it back
     pg.keyboard.press("Escape")
@@ -330,5 +330,64 @@ def test_several_considerations_and_the_other_side(webkit, page_file):
     pg.reload()
     pg.wait_for_timeout(900)
     assert pg.evaluate("window._altoExam.outline()") == out           # kept on the device
+    assert not errs, errs
+    ctx.close()
+
+
+def test_element_chips_see_above_and_reorder(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    def claim(p, d):
+        pg.click("#alto-exam .ex-new")
+        pg.keyboard.type("poke")
+        pg.keyboard.press("Enter")
+        pg.evaluate("([p, d]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input')); }", [p, d])
+        pg.click("#alto-exam .ex-search")
+        pg.keyboard.press("Enter")                              # Alpha: "Liable: Alpha" (tree leaf, case Able v. Baker)
+    claim("Ann", "Bo")
+    first = "#alto-exam .ex-node >> nth=0"
+    # every node leads with its element chip (the stage's), then its cases
+    assert "'char','alpha'" in pg.get_attribute(first + " >> .ex-chip >> nth=0", "onclick")
+    assert "'env','c1'" in pg.get_attribute(first + " >> .ex-chip >> nth=1", "onclick")
+    assert pg.locator("#alto-exam .ex-see").count() == 0
+    claim("Cy", "Bo")                                           # the same rule and case in a second claim: see above
+    see = pg.locator("#alto-exam .ex-node .ex-see")
+    assert see.count() == 1 and "see above · Ann v. Bo: Poke, Alpha" in see.inner_text()
+    assert pg.locator("#alto-exam .ex-chip.ex-rep").count() == 1
+    assert pg.locator("#alto-exam .ex-chip.ex-rep[onclick*=\"'char'\"]").count() == 0          # elements are never "see above"
+    assert pg.locator("#alto-exam .ex-see-r").count() == 1                                   # the element's rule too
+    see.click()                                                 # the jump: to the first claim, where it is explained
+    assert "Ann v. Bo: Poke" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
+    assert "explained here (used 2×)" in pg.inner_text("#alto-exam .ex-node >> nth=0")
+    out = pg.evaluate("window._altoExam.outline()")
+    a, b = out.split("2. ")
+    assert "Rule: Alpha rule in one line." in a and "Authorities: Able v. Baker\n" in a
+    assert "Rule: (see above, Ann v. Bo: Poke, Alpha)" in b and "Authorities: Able v. Baker (see above)" in b
+    # reorder the claims: Cy's claim first, and the marks follow the new order, live
+    pg.click("#alto-exam .ex-tab >> nth=1")
+    pg.keyboard.press("Alt+Shift+ArrowLeft")
+    assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("Cy v. Bo")
+    assert pg.locator("#alto-exam .ex-see").count() == 0 and "used 2×" in pg.inner_text("#alto-exam .ex-body")
+    assert pg.evaluate("window._altoExam.outline()").startswith("1. Cy v. Bo: Poke")
+    # a second consideration that reuses the case inside the same claim, then moved to the front
+    pg.click("#alto-exam .ex-search")
+    pg.keyboard.press("Alt+KeyA")
+    pg.keyboard.type("alpha shown")
+    pg.keyboard.press("Enter")                                  # the card "Liable: Alpha Shown" (Able v. Baker again)
+    assert pg.locator("#alto-exam .ex-cons[data-b] .ex-chip.ex-rep").count() == 1
+    grips = pg.locator("#alto-exam .ex-grip")
+    assert grips.count() == 2
+    grips.nth(1).focus()
+    pg.keyboard.press("Alt+Shift+ArrowUp")
+    leads = pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-lead > span:last-child')).map(e => e.textContent)")
+    assert leads[:2] == ["Consideration 1", "Alternatively"]
+    assert "Liable: Alpha Shown" in pg.inner_text("#alto-exam .ex-cons[data-b] >> nth=0")
+    assert pg.locator("#alto-exam .ex-cons[data-b] >> nth=0 >> .ex-chip.ex-rep").count() == 0   # now explained in the card that comes first
+    assert pg.locator("#alto-exam .ex-cons[data-b] >> nth=1 >> .ex-chip.ex-rep").count() == 1
+    pg.reload()
+    pg.wait_for_timeout(900)
+    out2 = pg.evaluate("window._altoExam.outline()")
+    assert out2.startswith("1. Cy v. Bo: Poke") and out2.index("Liable: Alpha Shown") < out2.index("Alternatively, Liable: Alpha")
     assert not errs, errs
     ctx.close()
