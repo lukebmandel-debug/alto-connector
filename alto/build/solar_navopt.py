@@ -314,12 +314,13 @@ function step(d){ var h=enl(); if(!h) return false; var to=round(h, d); if(to) g
 window.addEventListener('keydown', function(e){
   if(!live() || e.metaKey || e.ctrlKey || e.altKey) return;
   var ae=document.activeElement; if(ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;
-  if(document.querySelector('#summary-wrap.open,#sol-craft-pop')) return;
+  if(document.querySelector('#summary-wrap.open,#sol-craft-pop,#detail-page.visible')) return;
   var k=e.key, h=A.home(), f=window._focusedNodeId, ar=/^Arrow/.test(k);
   if(k==='?'){ help(!HP); } else if(k==='o' || k==='O'){ if(!e.repeat) A.step('ov'); }
   else if(k==='Escape' || k==='Backspace'){ if(HP && k==='Escape') help(false); else if(!e.repeat) climb(); }
   else if(ar || /^[1-9]$/.test(k)){
     if(e.repeat){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if(!ar && !busy() && !enl()) return;          /* (a number with nothing enlarged: unit_keys.py) */
     if(busy()) PD=k;                              /* (pressed on the way: it goes on from the landing) */
     else if(enl()) press(k);
     else if(A.ov()){ if(ar) A.step('ov'); }                           /* (the whole system: an arrow is back where you were) */

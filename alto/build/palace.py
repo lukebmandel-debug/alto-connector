@@ -2215,6 +2215,7 @@ function riseSoon(){ clearTimeout(riseSoon.t); riseSoon.t=setTimeout(riseFit, (w
 new MutationObserver(function(ms){ for(var i=0;i<ms.length;i++){ var n=ms[i].target; if(n.classList && n.classList.contains('focused') && n.classList.contains('node') && n._rise){ n._rise.rl=0; riseSoon(); return; } } })
   .observe(document.getElementById('world')||document.documentElement, {attributes:true, subtree:true, attributeFilter:['class']});
 window.addEventListener('resize', function(){ if(window._focusedNodeId){ var el=document.getElementById('node-'+window._focusedNodeId); if(el && el._rise){ el._rise.t=0; el._rise.rl=0; riseSoon(); } } });
+window._altoPalaceUnit=function(i){ var d=palaceOn() && (P.d||[]).filter(function(q){ return q.u===i; })[0]; if(!d) return false; if(focused() && window.exitFocus) window.exitFocus(); if(!mob()) openDock(i); flyToBox(d.box); return true; };
 function flyToBox(b){ var cv=document.getElementById('canvas'); if(!cv) return;
   var z=Math.min(1.3, Math.min(cv.clientWidth/((b[2]-b[0])+260), cv.clientHeight/((b[3]-b[1])+260)));
   flyMap((b[0]+b[2])/2, (b[1]+b[3])/2, Math.max(z, zmin())); }
