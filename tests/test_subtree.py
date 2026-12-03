@@ -230,3 +230,51 @@ def test_chips_must_be_a_list_of_ids_and_survive_a_hand_edit_round_trip():
         check_tree({"nodes": [{"id": "q", "title": "Q", "chips": "carbolic"}]}, "x")
     back = _tree_from_list([{"i": "q", "t": "Q", "q": [["char", "carbolic"]]}], {})
     assert back["nodes"][0]["chips"] == ["carbolic"]
+
+
+def _wide_tree():
+    nodes = [{"id": "q", "title": "Is there a duty of care?", "tag": "Question"}]
+    for i in range(8):
+        nodes.append({"id": f"a{i}", "parent": "q", "edge": f"Case {i + 1}", "title": f"A relationship of kind {i + 1} between the parties"})
+        for j in range(2):
+            nodes.append({"id": f"a{i}b{j}", "parent": f"a{i}", "edge": "Yes" if j else "No", "title": f"An outcome {j + 1} that the court reached"})
+    return {"label": "Duty", "layout": "tree", "nodes": nodes}
+
+
+@pytest.mark.parametrize("width", [900, 390])
+def test_list_view_starts_at_its_left_edge_and_never_scrolls_sideways(tmp_path, width):
+    """Board 2026-12-02 (torts Duty in WebKit): the wide tree scrolls sideways; switched to List view it kept that offset, so the list's
+    left was cut off. A list starts at 0 and wraps to the page's width; back in Tree view the tree is centred on its root again."""
+    pw = pytest.importorskip("playwright.sync_api")
+    html, _ = _build(_d(_wide_tree()))
+    f = tmp_path / "page.html"
+    f.write_text(html, encoding="utf-8")
+    with pw.sync_playwright() as p:
+        try:
+            b = p.webkit.launch()
+        except Exception as e:
+            pytest.skip(f"no WebKit: {e}")
+        pg = b.new_page(viewport={"width": width, "height": 900})
+        errs = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.goto(f.as_uri())
+        pg.wait_for_timeout(1000)
+        pg.evaluate("showDetail('node','formation')")
+        pg.wait_for_timeout(800)
+        S = "() => { const s = document.querySelector('#detail-content .adt-scroll'), b = document.querySelector('#detail-content .adt'); return {list: b.classList.contains('list'), sl: s.scrollLeft, over: s.scrollWidth - s.clientWidth, ox: getComputedStyle(s).overflowX, sx: s.getBoundingClientRect().left, cx: Math.min(...[...s.querySelectorAll('.adt-card')].map(c => c.getBoundingClientRect().left))}; }"
+        a = pg.evaluate(S)
+        assert not a["list"] and a["over"] > 100, a                      # a tree wider than the page
+        pg.evaluate("() => { const s = document.querySelector('#detail-content .adt-scroll'); s.scrollLeft = s.scrollWidth; }")
+        pg.wait_for_timeout(200)
+        assert pg.evaluate(S)["sl"] > 100
+        btn = "#detail-content .adt-bar .adt-btn:text-matches('List view')"
+        pg.click(btn)
+        pg.wait_for_timeout(400)
+        c = pg.evaluate(S)
+        assert c["list"] and c["sl"] == 0 and c["over"] <= 1 and c["ox"] == "hidden" and c["cx"] >= c["sx"], c
+        pg.click("#detail-content .adt-bar .adt-btn:text-matches('Tree view')")
+        pg.wait_for_timeout(400)
+        t = pg.evaluate(S)
+        assert not t["list"] and t["over"] > 100 and t["ox"] == "auto", t
+        b.close()
+        assert errs == []
