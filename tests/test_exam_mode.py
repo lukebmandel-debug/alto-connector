@@ -1001,3 +1001,54 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     assert "D: was delta really shown?" in pg.inner_text("#alto-exam-print .xoth")
     assert not errs, errs
     ctx.close()
+
+
+# ── a defense's own trees: "<Defense>: <topic>: how to decide" (express assumption of risk, §496B) ─────────────────────────────────
+
+def _deftree_payload():
+    d = payload()
+    t = _tree(("w", "Did P agree in advance?", None, None, None, None),
+              ("wy", "Not Liable: Express Waiver", "w", "Yes", "red", ["c2"]),
+              ("wn", "Liable: No Waiver", "w", "No", "green", None))
+    d["brief"]["entities"].append({"id": "waiver", "name": "Waiver", "summary": "Generic waiver summary.",
+                                   "sections": [{"h": "Dodge: express: how to decide", "t": "", "tree": t}]})
+    delta = next(e for e in d["brief"]["entities"] if e["id"] == "delta")["sections"][0]["tree"]["nodes"]
+    delta[1]["links"] = [{"to": "waiver", "step": "w", "label": "waiver test"}]      # Liable: Delta → the waiver question in Dodge
+    return d
+
+
+def test_a_defense_offers_its_own_trees():
+    b, nodes = load_brief(copy.deepcopy(_deftree_payload()))[:2]
+    t = exam_mode.table(b, nodes)
+    slight = next(c for c in t["claims"] if c["id"] == "slight")
+    df = slight["df"][0]
+    assert df["t"] == "Dodge" and df["tr"] == [[df["tr"][0][0], "express"]] and df["tr"][0][0].startswith("c-waiver-")
+    assert df["cd"]                                                     # the outcome cards stay
+    assert not any(s["tr"] and s["tr"][0][0].startswith("c-waiver-") for s in slight["st"])
+    poke = next(c for c in t["claims"] if c["id"] == "poke")
+    assert all("tr" not in x for x in poke["df"])                       # no defense of that name: nothing added
+    assert "tr" not in exam_mode.table(*load_brief(copy.deepcopy(payload()))[:2])["claims"][1]["df"][0]   # byte-for-byte as before
+
+
+def test_defense_tree_in_webkit_with_a_link_into_it(webkit, tmp_path):
+    f = tmp_path / "deftree.html"
+    b, nodes, conns = load_brief(copy.deepcopy(_deftree_payload()))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                          # Delta: Liable: Delta, which links to the waiver question
+    assert "waiver test" in pg.inner_text("#alto-exam .ex-stage >> nth=2 >> .ex-from")
+    pg.keyboard.press("Alt+Digit3")                                     # the Dodge defense
+    o = pg.evaluate(OPTS)
+    assert o[:2] == ["Not Liable: Express Waiver", "Liable: No Waiver"]   # the linked waiver question, answered here
+    pg.keyboard.type("express waiver")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert "Dodge" in pg.evaluate("window._altoExam.outline()") and "Not Liable: Express Waiver" in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()

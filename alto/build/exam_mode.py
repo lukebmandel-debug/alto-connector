@@ -108,6 +108,22 @@ def table(brief, nodes) -> dict | None:
                 # the element in one line FOR THAT TORT (the element page's "<Tort>: met or not" section): a claim's rule line
                 lead = re.sub(r'<span class="(?:amc|adt)-slot"[^>]*hidden>.*?</span>', '', s.t, flags=re.S)   # (not the hidden search words columns.py adds)
                 rules.setdefault(e.id, []).append((" ".join(plain_text(lead).split()), scope, _stems(scope)))
+    # a defense's trees: every entity section headed "<Defense>: <topic>: how to decide" whose first part is the defense
+    # group's title (case and punctuation aside), labelled by the rest ("express"); the outcome cards stay as they are
+    def _norm(t):
+        return " ".join(re.sub(r"[^a-z0-9§]+", " ", (t or "").lower()).split())
+
+    def deftrees(title):
+        want, out = _norm(title), []
+        if not want:
+            return out
+        for e in brief.entities:
+            for k, scope, _ in trees.get(e.id, []):
+                head, _, rest = scope.partition(":")
+                if _norm(head) == want:
+                    out.append([k, rest.strip() or scope])
+        return out
+
     # chips only one unit uses come first in a claim's checklist (Defect before Duty)
     units_of: dict = {}
     for n in nodes:
@@ -156,8 +172,9 @@ def table(brief, nodes) -> dict | None:
                     groups += kids.get(n.id, [])
         for gnode in groups:
             cards = [[n.id, ctx(n)] for n in ([gnode] + under(gnode)) if side(n)]
-            if cards:
-                dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards})
+            dtr = deftrees(gnode.title)
+            if cards or dtr:
+                dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards, **({"tr": dtr} if dtr else {})})
         act = brief.acts[card.act] if 0 <= card.act < len(brief.acts) else None
         claims.append({"id": card.id, "t": card.title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages, "df": dfs})
@@ -471,7 +488,9 @@ JS = r"""<script id="alto-exam-js">
     var want = {}, st = stages(c);
     c.br.forEach(function(b){ b.picks.forEach(function(p, pi){ if(pi < (b.k0 || 0) || (p.k !== 'q' && p.k !== 't')) return; var tn = tnode(p.key, p.n);
       (tn && tn.lk || []).forEach(function(L){
-        var si = -1, key = null; st.forEach(function(S0, i){ if(si < 0 && S0.k === 'e' && S0.s.e === L[0]) si = i; }); if(si < 0) return;
+        var si = -1, key = null; st.forEach(function(S0, i){ if(si < 0 && S0.k === 'e' && S0.s.e === L[0]) si = i; });
+        if(si < 0) st.forEach(function(S0, i){ if(si < 0 && S0.k === 'd' && (S0.s.tr || []).some(function(tr){ return tr[0].indexOf('c-' + L[0] + '-') === 0 && tnode(tr[0], L[1]); })) si = i; });
+        if(si < 0) return;
         (st[si].s.tr || []).forEach(function(tr){ if(!key && tnode(tr[0], L[1])) key = tr[0]; });
         if(!key) Object.keys(window._ALTO_DT || {}).forEach(function(k){ if(!key && k.indexOf('c-' + L[0] + '-') === 0 && tnode(k, L[1])) key = k; });
         var id = key && si + '|' + key + '|' + L[1]; if(key && !want[id]) want[id] = {s:si, key:key, n:L[1], fr:(L[2] || tn.e || tn.t) + (st[b.s] ? ' \u00b7 ' + st[b.s].s.t : '')}; }); }); });
@@ -703,7 +722,7 @@ JS = r"""<script id="alto-exam-js">
     }
     if(pos){ var pn = tnode(pos.key, pos.n); fromTree(pos.key, pos.n, pn ? pn.t : ''); if(query) deeper(pos.key, pos.n, pn ? pn.t : ''); }
     else {
-      if(S0.k === 'e') (S0.s.tr || []).forEach(function(tr){
+      (S0.s.tr || []).forEach(function(tr){   // an element's trees, and a defense's own ("Assumption of Risk: express: how to decide")
         roots(tr[0]).forEach(function(r){ if(kidsOf(tr[0], r.i).length){ fromTree(tr[0], r.i, r.t); if(query) deeper(tr[0], r.i, r.t); }
           else out.push({g:tr[1], lab:r.t, side:nodeSide(r), q:r.q || [], txt:r.x || '', p:{k:'t', key:tr[0], n:r.i}}); });
       });
@@ -724,7 +743,7 @@ JS = r"""<script id="alto-exam-js">
     var out = [];
     stages(c).forEach(function(S0, si){
       var stg = (S0.k === 'd' ? 'Defense: ' : '') + S0.s.t;
-      (S0.k === 'e' ? S0.s.tr || [] : []).forEach(function(tr){
+      (S0.s.tr || []).forEach(function(tr){
         roots(tr[0]).forEach(function(r){
           var stack = kidsOf(tr[0], r.i).map(function(n){ return [n, []]; });
           while(stack.length){ var it = stack.shift(), n = it[0], via = it[1], kids = kidsOf(tr[0], n.i);
