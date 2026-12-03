@@ -247,3 +247,43 @@ def test_phone_gets_a_menu_row_and_a_full_sheet(webkit, page_file):
     pg.evaluate("window.__p = 1")
     assert not [e for e in errs if "phone/" not in e], errs                                      # (the hosted phone layer cannot load from a file)
     ctx.close()
+
+
+def test_panel_pushes_the_outline_resizes_and_tucks(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file)
+    R = "(id) => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }"
+    full = pg.evaluate(R, "canvas")
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_timeout(300)
+    px = pg.evaluate(R, "alto-exam")
+    for el in ("canvas", "nav", "title-bar"):                      # push, not overlay: the outline ends where the panel starts
+        assert abs(pg.evaluate(R, el)[1] - px[0]) <= 1, el
+    cw = pg.evaluate("document.getElementById('canvas').clientWidth")
+    # drag the edge wider; it stops at 60% of the window and is remembered for this file
+    h = pg.locator("#alto-exam .ex-rz").bounding_box()
+    pg.mouse.move(h["x"] + 4, h["y"] + 300)
+    pg.mouse.down()
+    pg.mouse.move(40, h["y"] + 300, steps=6)
+    pg.mouse.up()
+    pg.wait_for_timeout(700)
+    px2 = pg.evaluate(R, "alto-exam")
+    assert px2[0] < px[0] and abs((px2[1] - px2[0]) - 0.6 * 1400) < 3
+    assert pg.evaluate("document.getElementById('canvas').clientWidth") < cw
+    assert abs(pg.evaluate(R, "canvas")[1] - px2[0]) <= 1
+    # tuck it away: the outline gets the whole window back, the trees stay
+    pg.click("#alto-exam .ex-new")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.click("#alto-exam .ex-tuck")
+    pg.wait_for_timeout(700)
+    assert not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')")
+    assert pg.evaluate(R, "canvas") == full
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.click("#tab-rail #exam-toggle")
+    pg.wait_for_timeout(300)
+    w = pg.evaluate(R, "alto-exam")
+    assert abs((w[1] - w[0]) - (px2[1] - px2[0])) <= 1                  # the width came back
+    assert "P v. D: Poke" in pg.inner_text("#alto-exam .ex-tabs")
+    assert not errs, errs
+    ctx.close()

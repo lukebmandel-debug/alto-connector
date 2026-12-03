@@ -176,6 +176,20 @@ html.alto-exam-open:not(.mobile) #exam-toggle{opacity:0;pointer-events:none;}
   background:var(--surface,#fff);
   border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.14);color:var(--text);font:14px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
 html.alto-exam-open #alto-exam{display:flex;}
+/* push, not overlay: the outline, its chip bar and title row end at the panel's edge, so every card can be brought beside it */
+html.ex-push:not(.mobile) #canvas{right:var(--ex-dock,0px) !important;width:auto !important;}
+html.ex-push:not(.mobile) :is(#nav,#title-bar){right:var(--ex-dock,0px) !important;width:auto !important;}
+html.ex-push:not(.mobile) #world::after{display:none;}
+.ex-rz{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:2;touch-action:none;}
+.ex-rz::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s;}
+.ex-rz:hover::after,html.ex-drag .ex-rz::after{background:var(--accent,var(--muted));}
+html.ex-drag:not(.mobile) :is(#canvas,#nav,#title-bar,#tab-rail){transition:none !important;}
+html.ex-drag,html.ex-drag *{cursor:col-resize !important;user-select:none !important;-webkit-user-select:none !important;}
+.ex-tuck{position:absolute;left:-23px;top:112px;width:23px;height:56px;padding:0;z-index:3;border:1px solid var(--border) !important;border-right:none !important;
+  border-radius:8px 0 0 8px;background:var(--surface,#fff);color:var(--muted);font-size:17px !important;line-height:1;box-shadow:-4px 0 10px rgba(0,0,0,.08);}
+.ex-tuck:hover{color:var(--text);}
+html.mobile :is(.ex-rz,.ex-tuck){display:none;}
+html.alto-retro .ex-tuck{border-radius:0 !important;}
 html.mobile #alto-exam{left:0;width:auto;border-left:0;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--bg,var(--surface));}
 #alto-exam button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .ex-head{display:flex;align-items:center;gap:6px;padding:12px 12px 8px 16px;}
@@ -524,9 +538,25 @@ JS = r"""<script id="alto-exam-js">
   }
   // ── the workspace ──
   function dock(open){
-    var d = open && !mobile() && box ? box.offsetWidth : 0;
-    de.classList.toggle('np-docked', d > 0); de.style.setProperty('--np-dock', Math.round(d) + 'px');
-    if(window._altoAlignInfo) try{ window._altoAlignInfo(); }catch(e){}
+    var d = open && !mobile() && box ? box.offsetWidth : 0, was = de.classList.contains('ex-push');
+    function apply(){
+      de.classList.toggle('np-docked', d > 0); de.classList.toggle('ex-push', d > 0);
+      de.style.setProperty('--np-dock', Math.round(d) + 'px'); de.style.setProperty('--ex-dock', Math.round(d) + 'px');
+      if(window._altoAlignInfo) try{ window._altoAlignInfo(); }catch(e){}
+    }
+    apply();
+    // the outline's own width changed: let the page re-measure (the chip bar's arrows, the fly-to and centring read #canvas); the Notes
+    // panel's own resize handler clears the shared dock, so it is set again after the page has had its turn
+    if(was !== (d > 0) || settle){ try{ window.dispatchEvent(new Event('resize')); }catch(e){} apply(); }
+    settle = false;
+  }
+  var settle = false, W0 = 560;
+  function zk(){ var r = box && box.offsetWidth && box.getBoundingClientRect(); return r ? r.width / box.offsetWidth : (parseFloat(getComputedStyle(de).zoom) || 1); }   // visual px per CSS px (the page is zoomed)
+  function maxW(){ return Math.max(360, Math.round(window.innerWidth / (zk() || 1) * 0.6)); }
+  function setW(w, keep){
+    w = Math.max(360, Math.min(maxW(), Math.round(w || W0)));
+    box.style.setProperty('--ex-w', w + 'px');
+    if(!keep) try{ localStorage.setItem(KEY + ':w', String(w)); }catch(e){}
   }
   function build(){
     if(box) return;
@@ -539,9 +569,21 @@ JS = r"""<script id="alto-exam-js">
     tabsEl = el('div', 'ex-tabs'); tabsEl.setAttribute('role', 'tablist');
     body = el('div', 'ex-body');
     box.appendChild(hd); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast'));
+    // desktop: drag the left edge to resize (360 px to 60% of the window, kept for this file); the tab on it tucks the panel away
+    var rz = el('div', 'ex-rz'); rz.setAttribute('role', 'separator'); rz.setAttribute('aria-orientation', 'vertical'); rz.title = 'Drag to resize';
+    var tuck = el('button', 'ex-tuck', '\u203a'); tuck.type = 'button'; tuck.title = 'Tuck Exam away (your trees stay)'; tuck.setAttribute('aria-label', 'Tuck Exam away');
+    tuck.onclick = function(){ setOpen(false); };
+    var drag = null;
+    rz.addEventListener('pointerdown', function(e){ drag = {x:e.clientX, w:box.offsetWidth, k:zk()}; try{ rz.setPointerCapture(e.pointerId); }catch(x){} de.classList.add('ex-drag'); e.preventDefault(); });
+    rz.addEventListener('pointermove', function(e){ if(!drag) return; setW(drag.w + (drag.x - e.clientX) / (drag.k || 1), true); dock(true); });
+    function end(){ if(!drag) return; drag = null; de.classList.remove('ex-drag'); setW(box.offsetWidth); settle = true; dock(true); }
+    rz.addEventListener('pointerup', end); rz.addEventListener('pointercancel', end);
+    rz.addEventListener('dblclick', function(){ setW(W0); settle = true; dock(true); });
+    box.appendChild(rz); box.appendChild(tuck);
+    var sw = 0; try{ sw = parseFloat(localStorage.getItem(KEY + ':w')) || 0; }catch(e){}
     box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]'); if(c && mobile()){ de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
     box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
-    document.body.appendChild(box);
+    document.body.appendChild(box); setW(sw || W0, true);
     var pill = el('button', '', 'Exam'); pill.id = 'alto-exam-pill'; pill.type = 'button'; pill.onclick = function(){ setOpen(true); }; document.body.appendChild(pill);
   }
   function setOpen(on){
@@ -571,7 +613,7 @@ JS = r"""<script id="alto-exam-js">
   }
   function start(){
     tab(); setTimeout(tab, 900);
-    window.addEventListener('resize', function(){ if(de.classList.contains('alto-exam-open')) dock(true); });
+    window.addEventListener('resize', function(e){ if(de.classList.contains('alto-exam-open') && e.isTrusted){ if(!mobile() && box.offsetWidth > maxW()) setW(maxW(), true); requestAnimationFrame(function(){ dock(true); }); } });
     // the Notes panel and Exam share the right edge: opening one closes the other
     var np = document.getElementById('notes-panel');
     if(np) new MutationObserver(function(){ if(np.classList.contains('open') && de.classList.contains('alto-exam-open')) setOpen(false); }).observe(np, {attributes:true, attributeFilter:['class']});
