@@ -213,6 +213,21 @@ CSS = r"""<style id="alto-exam-css">
 html.alto-exam-open #alto-exam{display:flex;}
 /* full screen: Exam over the whole page, one wide readable column; Side panel puts it back beside the outline. A phone's sheet already is
    the whole screen, so the toggle is desktop only */
+/* full screen as columns: one per element and defense, at least 340px; too many scroll sideways with snap, the open one a little wider;
+   each Note sits under its step; the conclusion spans the width below */
+html.ex-full:not(.mobile) .ex-body{padding-left:24px !important;padding-right:24px !important;}
+html.ex-full:not(.mobile) .ex-tabs{padding-left:24px !important;}
+html.ex-full:not(.mobile) .ex-cols.snap{scroll-snap-type:x proximity;}
+html.ex-full:not(.mobile) .ex-cols{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;padding:2px 2px 12px;margin:0 0 6px;}
+html.ex-full:not(.mobile) .ex-cols>.ex-stage{flex:1 0 340px;min-width:0;scroll-snap-align:start;box-sizing:border-box;padding:12px 12px 14px 30px;
+  border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);}
+html.ex-full:not(.mobile) .ex-cols>.ex-stage.now{flex:1.25 0 400px;border-color:var(--ecol,var(--muted));box-shadow:0 0 0 1px var(--ecol,var(--muted));}
+html.ex-full:not(.mobile) .ex-cols>.ex-stage::before{display:none;}
+html.ex-full:not(.mobile) .ex-cols>.ex-stage:last-child{scroll-snap-align:end;}   /* the row's end is a snap point too: the last columns can be brought in */
+html.ex-full:not(.mobile) .ex-cols .ex-dot{left:10px;top:15px;}
+html.ex-full:not(.mobile) .ex-cols .ex-row{flex-direction:column;gap:4px;}
+html.ex-full:not(.mobile) .ex-cols .ex-note{flex:none;width:100%;}
+html.ex-full:not(.mobile) .ex-concl{margin-left:0;}
 html.ex-full:not(.mobile) #alto-exam{left:0;width:auto;border-left:0;box-shadow:none;}
 html.ex-full:not(.mobile) :is(.ex-rz,.ex-tuck){display:none;}
 html.ex-full:not(.mobile) .ex-body{padding-left:max(16px,calc((100% - 980px) / 2));padding-right:max(14px,calc((100% - 980px) / 2));}
@@ -283,7 +298,7 @@ html.mobile .ex-del,html.mobile .ex-del-no{padding:9px 12px;font-size:13px !impo
 #alto-exam .ex-tally .cur{color:var(--text);border-color:var(--text);}
 .ex-stage{position:relative;padding:0 0 14px 22px;}
 .ex-stage::before{content:"";position:absolute;left:6px;top:20px;bottom:0;width:1.5px;background:color-mix(in srgb,var(--text) 22%,transparent);}
-.ex-stage:last-child::before{display:none;}
+.ex-stage:last-child::before{display:none;} .ex-cols>.ex-stage:last-child::before{display:block;}
 .ex-dot{position:absolute;left:0;top:4px;width:13px;height:13px;border-radius:50%;box-sizing:border-box;border:2px solid var(--ecol,var(--muted));background:var(--surface,#fff);}
 .ex-stage.done .ex-dot{background:var(--ecol,var(--muted));}
 .ex-stage.todo{opacity:.48;}
@@ -994,6 +1009,7 @@ JS = r"""<script id="alto-exam-js">
         t.type = 'button'; t.onclick = function(){ goStage(c, i); };
         t.title = (sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o ? 'Decided' : '') + (cnt ? ' · ' + md.length + ' considerations' : ''); ty.appendChild(t); });
       body.appendChild(ty);
+      var cols = el('div', 'ex-cols');   // the stages; full screen lays them out as columns (Luke 2026-12-03, option b)
       st.forEach(function(s, i){
         var done = stageDone(c, i), now = a && a.s === i;
         var sec = el('div', 'ex-stage' + (now ? ' now' : done ? ' done' : ' todo')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
@@ -1040,8 +1056,11 @@ JS = r"""<script id="alto-exam-js">
         if(thd && now && !a.b){ var nb = el('div', 'ex-cons' + (list.length ? '' : ' first')); if(list.length) nb.appendChild(el('div', 'ex-lead', 'Alternatively')); inp = drawPicker(c, nb); sec.appendChild(nb); }
         if(done && !(a && a.s === i)){ var add = el('button', 'ex-act ex-add', '+ Add consideration'); add.type = 'button'; add.title = 'Argue this element another way too (⌥A)';
           add.onclick = function(){ addCons(c, i); }; sec.appendChild(add); }
-        body.appendChild(sec);
+        cols.appendChild(sec);
       });
+      body.appendChild(cols);
+      // the row snaps only while he scrolls it himself (WebKit re-snaps a programmatic place back to the first column otherwise)
+      ['wheel', 'touchstart', 'pointerdown'].forEach(function(t){ cols.addEventListener(t, function(){ if(!cols.classList.contains('snap')) cols.classList.add('snap'); }, {passive:true}); });
       var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv'); cv.appendChild(el('b', '', 'Conclusion ')); cv.appendChild(document.createTextNode(verdict(c)));
       var cn = el('textarea', 'ex-note ex-cn'); cn.rows = 1; cn.placeholder = 'Your conclusion on this claim'; cn.value = c.cn || ''; cn.setAttribute('aria-label', 'Conclusion on this claim');
       function cgrow(){ cn.style.height = 'auto'; cn.style.height = Math.max(cn.scrollHeight + 2, 34) + 'px'; }
@@ -1051,9 +1070,17 @@ JS = r"""<script id="alto-exam-js">
       if(!a){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
         dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if((e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY')){ e.preventDefault(); redo(c); return; } if(e.key === 'Escape'){ e.preventDefault(); undo(c); } }; inp = dn; }
     }
+    colView(); if(full()) setTimeout(colView, 0);   // again after the notes grow (their layout made WebKit re-snap the row to its start)
     if(focus && inp){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
       var nw = (inp.closest && inp.closest('.ex-cons')) || body.querySelector('.ex-stage.now') || inp;
       if(nw && c){ var r = nw.getBoundingClientRect(), br = body.getBoundingClientRect(); if(r.top < br.top || r.top > br.bottom - 160) body.scrollTop += r.top - br.top - 60; } }
+  }
+  // full screen: the row of columns scrolls sideways; the open element's column is brought into view (written only when it moves)
+  function colView(){
+    if(!full() || mobile()) return; var cs = body.querySelector('.ex-cols'), nw = cs && cs.querySelector('.ex-stage.now'); if(!nw) return;
+    var l = nw.offsetLeft - cs.offsetLeft, r = l + nw.offsetWidth, x = cs.scrollLeft, w = cs.clientWidth, to = x;
+    if(l < x || r > x + w) to = l - 2;   // its start, where the snap holds it (aligning its end let the snap pull it back, clipped)
+    to = Math.max(0, Math.min(Math.round(to), cs.scrollWidth - cs.clientWidth)); if(to !== x) cs.scrollLeft = to;
   }
   // ── Copy outline / Print: every tree, issue by issue (IRAC); considerations in order, "Alternatively," / "On the other hand," ──
   function outline(){
@@ -1218,7 +1245,7 @@ JS = r"""<script id="alto-exam-js">
     if(fsb){ var h = (on ? FS_OUT : FS_IN) + '<span>' + (on ? 'Side panel' : 'Full screen') + '</span>'; if(fsb.innerHTML !== h) fsb.innerHTML = h;
       fsb.title = on ? 'Back to the side panel beside your outline' : 'Exam over the whole screen (your outline is a click away: Side panel)'; fsb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if(!keep) try{ if(on) localStorage.setItem(KEY + ':full', '1'); else localStorage.removeItem(KEY + ':full'); }catch(e){}
-    if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); }
+    if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); if(body) colView(); }
   }
   function setOpen(on){
     build(); if(!S) load();
