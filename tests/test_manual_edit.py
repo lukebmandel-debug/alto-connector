@@ -228,6 +228,20 @@ def test_a_tree_step_and_an_entity_page_fold():
     assert ent["sections"][j]["t"] == "By <b>mutual</b> assent." and ent["name"] == "Formation (renamed)"
 
 
+def test_a_tree_steps_bare_less_than_folds_and_a_second_edit_does_not_conflict():
+    """Board 2026-12-02: a tree step's words keep a bare '<' through an edit and its fold (sanitize.tree_text)."""
+    d = _d()
+    d["nodes"][0]["sections"].append({"h": "Tree", "t": "", "tree": {"nodes": [
+        {"id": "q", "title": "Is B < PL?"}, {"id": "y", "parent": "q", "edge": "Yes", "title": "Breach"}]}})
+    st = Store(d)
+    st.edits = {"v": 1, "ops": {"dt|n-formation-1|q|title": {"b": "Is B < PL?", "v": "Is B < PL, with custom as evidence?", "t": 1}}}
+    r = fold(st, "u", "t1")
+    assert r["folded"] == 1 and not r["conflicts"], r
+    assert _node(st, "formation")["sections"][1]["tree"]["nodes"][0]["title"] == "Is B < PL, with custom as evidence?"
+    from alto.build.manual_edit import MANUAL_JS
+    assert 'replace(c.k.indexOf(\'dt|\') === 0 ? /<(?=[A-Za-z!?\\/])/g' in MANUAL_JS
+
+
 def test_published_marks_carried_edits_done_and_keeps_the_rest():
     st = Store(_d())
     t0 = _node(st, "definiteness")["title"]

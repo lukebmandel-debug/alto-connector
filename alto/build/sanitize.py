@@ -220,6 +220,26 @@ def plain_text(s) -> str:
     return out
 
 
+_REAL_TAG = re.compile(r"</?[A-Za-z!?][^<>]*>")
+
+
+def tree_text(s) -> str:
+    """Entity-decoded text with real tags (`<b>`, `</i>`, `<!-- -->`) and any
+    '<' that could open one removed, but a bare '<' or '>' kept: "Is B < PL?"
+    stays whole. For a decision tree's
+    words, which every sink shows as text (textContent, or `esc()` first) and
+    never as HTML."""
+    out = unescape_text(s)
+    for _ in range(6):
+        nxt = _REAL_TAG.sub("", out)
+        if nxt == out:
+            break
+        out = nxt
+    # a '<' that could still open a tag ("<img src=x onerror=… a<>") goes too, so the
+    # words are safe even in a sink that parses HTML; "B < PL" (a space after) stays
+    return re.sub(r"<(?=[A-Za-z!?/])", "", out)
+
+
 def one_line(s) -> str:
     """`plain_text` collapsed to a single line — for a share sheet or a mailto
     subject, which display a string rather than parse it."""

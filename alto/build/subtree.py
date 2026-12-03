@@ -212,15 +212,17 @@ def sanitize_tree(tree, link_types: dict, sources, what: str,
     """Plain text for the card fields, allowlisted markup for a step's own
     sections, and each `link` resolved to the page it names. In place;
     returns warnings (an unknown link is dropped, the card stays)."""
-    from .sanitize import plain_text, clean_linked_markup
+    from .sanitize import tree_text, clean_linked_markup
     if not tree:
         return []
     warnings = []
-    tree["label"] = plain_text(tree.get("label") or "")
+    # tree_text, not plain_text: a bare '<' is the words ("Is B < PL?"); the
+    # page draws them with textContent, never as HTML.
+    tree["label"] = tree_text(tree.get("label") or "")
     for n in tree.get("nodes") or []:
         for k in ("title", "text", "tag", "edge", "when", "to"):
             if k in n:
-                n[k] = plain_text(n.get(k) or "")
+                n[k] = tree_text(n.get(k) or "")
         link = n.get("link") or ""
         if isinstance(link, list):          # already resolved: [type, id]
             link = link[-1] if link else ""
@@ -238,7 +240,7 @@ def sanitize_tree(tree, link_types: dict, sources, what: str,
                                           f"{what} tree step {n['id']}")
             warnings.extend(w)
         for i, s in enumerate(n.get("sections") or []):
-            s["h"] = plain_text(s.get("h") or "")
+            s["h"] = tree_text(s.get("h") or "")
             s["t"], w = clean_linked_markup(s.get("t") or "", link_types, sources)
             warnings.extend(f"{what} tree step {n['id']} section {i + 1}: {m}" for m in w)
     return warnings
