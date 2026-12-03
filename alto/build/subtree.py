@@ -159,8 +159,13 @@ def check_tree(tree, what: str) -> None:
         for t in cn:
             if t not in ids:
                 raise _err(f"{what} tree step {nid}: counter {t!r} is not a step of this tree")
-            if parent.get(t):
-                raise _err(f"{what} tree step {nid}: counter {t!r} must be a question with no parent (D's own question)")
+            # D's question: an extra root, or another branch of the main tree (never the step itself or one of its ancestors)
+            up, cur = set(), nid
+            while cur and cur not in up:
+                up.add(cur)
+                cur = parent.get(cur) or ""
+            if t in up:
+                raise _err(f"{what} tree step {nid}: counter {t!r} is this step or one of its ancestors")
     roots = [i for i, p in parent.items() if not p and i not in targets]
     if counter and next((i for i, p in parent.items() if not p), None) != (roots[0] if roots else None):
         raise _err(f"{what} tree: the first question must come before D's counter questions")

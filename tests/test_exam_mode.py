@@ -955,7 +955,10 @@ def test_counter_shapes_are_checked():
     from alto import edits
     c = subtree._compact({"nodes": [{"id": "r", "title": "R", "counter": ["dq"]}, {"id": "dq", "title": "D?"}]})["n"]
     assert c[0]["cn"] == ["dq"] and edits._tree_from_list(c, {})["nodes"][0]["counter"] == ["dq"]     # kept by a manual edit
-    bad = [{"r": {"counter": ["nope"]}}, {"r": {"counter": "dq"}}, {"r": {"counter": []}}, {"dq": {"parent": "r"}},
+    ok = _counter_payload(dqn={"counter": ["x"]})            # another branch of the main tree is a counter too
+    validate_brief(load_brief(ok)[0])
+    bad = [{"r": {"counter": ["nope"]}}, {"r": {"counter": "dq"}}, {"r": {"counter": []}}, {"r": {"counter": ["r"]}},
+           {"l": {"counter": ["r"]}},                       # its own ancestor
            {"r": {"counter": None}}]                       # an extra root nobody names is still a second root
     for o in bad:
         with pytest.raises(BriefError):
