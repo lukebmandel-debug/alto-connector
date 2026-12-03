@@ -2777,7 +2777,7 @@ window._altoLanesExtOn=function(){
 /* the room between the bars, in screen px: the top bar's foot and the rail's (or the phone's bottom row's) head */
 window._altoLanesExtRoom=function(){
   var ph=document.documentElement.classList.contains('phone-whole'), t=ph ? 44 : 104, b=window.innerHeight-(ph ? 68 : 62), q;
-  var nav=document.getElementById('lanes-nav'); if(nav && (q=nav.getBoundingClientRect()).height && q.top<window.innerHeight) b=Math.min(b, q.top-8);
+  var nav=document.getElementById('lanes-nav'); if(nav && (q=nav.getBoundingClientRect()).height && q.top<window.innerHeight) b=Math.min(b, q.top-8-(ph && window.innerWidth>window.innerHeight ? 28 : 0));      /* (a phone on its side: clear of the unit's label too, lanes_nav lnv-ulab) */
   return {t:t, b:b};
 };
 /* the room a board taller than the window keeps past its lowest card, in the canvas's px: from the line 20 px over the highest of the
