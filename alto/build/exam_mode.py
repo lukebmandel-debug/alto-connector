@@ -314,6 +314,7 @@ html.mobile .ex-mv{display:inline-flex;} html.mobile .ex-lead .ex-mvb{display:in
 .ex-node.ex-flash,.ex-stage.ex-flash>.ex-sh{animation:exflash 1.6s ease-out;}
 .ex-cons+.ex-cons{padding-top:4px;}
 .ex-cons.alt{margin-left:14px;padding-left:10px;border-left:2px dashed color-mix(in srgb,var(--text) 22%,transparent);}
+.ex-from{display:inline-block;margin:0 0 5px;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;border:1px dashed color-mix(in srgb,var(--text) 30%,transparent);color:var(--muted);}
 .ex-lead{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 0 5px;}
 .ex-cons.alt>.ex-lead{color:var(--text);}
 .ex-act{font-size:11.5px !important;padding:4px 10px;margin:0 0 4px;border-radius:999px;border:1px dashed var(--border);background:transparent;color:var(--muted);}
@@ -383,6 +384,7 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xel.xna{border-left-style:dashed;opacity:.6;} #alto-exam-print .xel.xna .xres{font-weight:400;font-style:italic;}
   #alto-exam-print .xrule{break-inside:avoid;font-size:9.5pt;color:#333a48;margin:0 0 4pt;} #alto-exam-print .xrule b{color:var(--ec);margin-right:3pt;}
   #alto-exam-print .xcons{margin:3pt 0 6pt;} #alto-exam-print .xcons.xoth{margin-left:14pt;}
+  #alto-exam-print .xfrom{display:inline-block;font-size:8.5pt;color:#5a6478;border:1px dashed #9aa3b2;border-radius:8pt;padding:0 5pt;margin-bottom:2pt;}
   #alto-exam-print .xlead{font-style:italic;color:#5a6478;font-size:9.5pt;margin-bottom:2pt;}
   #alto-exam-print ol.xtree{list-style:none;margin:0;padding:0 0 0 12pt;position:relative;}
   #alto-exam-print ol.xtree:before{content:"";position:absolute;left:4pt;top:2pt;bottom:10pt;border-left:1.5pt solid color-mix(in srgb,var(--ec) 55%,#fff);}
@@ -416,8 +418,31 @@ JS = r"""<script id="alto-exam-js">
   // ── saved on this device only ──
   function load(){ try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ S = null; }
     if(!S || !Array.isArray(S.claims)) S = {v:1, cur:null, claims:[]};
-    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); }
-  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); S.claims.forEach(links); }
+  function save(){ S.claims.forEach(links); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+  // a step whose Restatement test spans other elements (tree step `links`, subtree.py: res ipsa's (b) and (c)) opens that step in each
+  // linked element's stage, labelled "from …". Kept in step with the picks on every change: one per target however often it is picked,
+  // gone when no pick links to it any more (undo, un-pick); its seeded steps (k0) are not undone on their own.
+  function own(b){ return b.picks.length - (b.k0 || 0); }
+  function links(c){
+    var want = {}, st = stages(c);
+    c.br.forEach(function(b){ b.picks.forEach(function(p, pi){ if(pi < (b.k0 || 0) || (p.k !== 'q' && p.k !== 't')) return; var tn = tnode(p.key, p.n);
+      (tn && tn.lk || []).forEach(function(L){
+        var si = -1, key = null; st.forEach(function(S0, i){ if(si < 0 && S0.k === 'e' && S0.s.e === L[0]) si = i; }); if(si < 0) return;
+        (st[si].s.tr || []).forEach(function(tr){ if(!key && tnode(tr[0], L[1])) key = tr[0]; });
+        if(!key) Object.keys(window._ALTO_DT || {}).forEach(function(k){ if(!key && k.indexOf('c-' + L[0] + '-') === 0 && tnode(k, L[1])) key = k; });
+        var id = key && si + '|' + key + '|' + L[1]; if(key && !want[id]) want[id] = {s:si, key:key, n:L[1], fr:(L[2] || tn.e || tn.t) + (st[b.s] ? ' \u00b7 ' + st[b.s].s.t : '')}; }); }); });
+    var have = {};
+    c.br = c.br.filter(function(b){ if(!b.lk) return true; if(want[b.lk] && !have[b.lk]){ have[b.lk] = 1; b.fr = want[b.lk].fr; return true; } return false; });
+    var ids = {}; c.br.forEach(function(b){ ids[b.id] = 1; }); c.br = c.br.filter(function(b){ return !b.of || ids[b.of]; });
+    if(c.cur != null && !ids[c.cur]) c.cur = null;
+    Object.keys(want).forEach(function(id){ if(have[id]) return; var w = want[id], via = [];
+      for(var x = tnode(w.key, w.n); x && x.p; x = tnode(w.key, x.p)) via.unshift(x.i);
+      var b = {id:++c.n, s:w.s, lk:id, fr:w.fr, picks:[]};
+      via.forEach(function(nid){ b.picks.push({k:nid === w.n && !kidsOf(w.key, nid).length ? 't' : 'q', key:w.key, n:nid, f:'', t:++c.n}); });
+      if(!via.length) b.st = {key:w.key, n:w.n};
+      b.k0 = b.picks.length; c.br.push(b); });
+  }
   function cur(){ for(var i = 0; i < S.claims.length; i++) if(S.claims[i].u === S.cur) return S.claims[i]; return null; }
   // ── the page's own data ──
   function card(id){ try{ for(var i = 0; i < NODES_SRC.length; i++) if(NODES_SRC[i].id === id) return NODES_SRC[i]; }catch(e){} return null; }
@@ -546,14 +571,14 @@ JS = r"""<script id="alto-exam-js">
     if(b && !bdone(b)) return {s:b.s, b:b};
     var st = stages(c);
     if(c.at != null && st[c.at]){ var o2 = c.br.filter(function(x){ return x.s === c.at && !bdone(x); })[0]; return {s:c.at, b:o2 || null}; }   // the element he chose (Luke: skip around freely)
-    for(var i = 0; i < st.length; i++) if(!stageDone(c, i)){
+    for(var i = 0; i < st.length; i++) if(!stageDone(c, i) || c.br.some(function(x){ return x.s === i && x.lk && !bdone(x); })){
       var open = c.br.filter(function(x){ return x.s === i && !bdone(x); })[0];
       return {s:i, b:open || null};
     }
     return null;
   }
   function goStage(c, i){ var st = stages(c); if(!st[i]) return; c.at = i; c.cur = null; save(); sel = -1; draw(true); }
-  function latest(c){ var best = null, t = -1; c.br.forEach(function(b){ var l = last(b); if(l && l.t > t){ t = l.t; best = b; } }); return best; }
+  function latest(c){ var best = null, t = -1; c.br.forEach(function(b){ var l = last(b); if(l && own(b) > 0 && l.t > t){ t = l.t; best = b; } }); return best; }
   function addCons(c, s){ REDO[c.u] = []; var b = {id:++c.n, s:s, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true); }
   function argue(c, m){
     var r = bres(m); if(!r) return;
@@ -571,15 +596,16 @@ JS = r"""<script id="alto-exam-js">
   function undo(c){
     (REDO[c.u] = REDO[c.u] || []).push(snap(c));
     var a = active(c), b = a && a.b;
-    if(b && !b.picks.length){ drop(c, b); }
+    var wasLk = b && !own(b) && b.lk; if(wasLk) b = null;   // a linked step waiting for an answer: undo the last step taken instead
+    if(b && !own(b)){ drop(c, b); }
     else {
-      if(!b && a){ var inS = c.br.filter(function(x){ return x.s === a.s && x.picks.length; }), t0 = -1;
+      if(!b && a){ var inS = c.br.filter(function(x){ return x.s === a.s && own(x) > 0; }), t0 = -1;
         inS.forEach(function(x){ var l = last(x); if(l.t > t0){ t0 = l.t; b = x; } });
-        if(!b){ REDO[c.u].pop(); toast('Nothing to undo in ' + stages(c)[a.s].s.t); return; } }
+        if(!b && !wasLk){ REDO[c.u].pop(); toast('Nothing to undo in ' + stages(c)[a.s].s.t); return; } }
       if(!b) b = latest(c);
       if(!b){ REDO[c.u].pop(); return; }
       var gone = b.picks.pop(); if(gone && gone.f) STASH[pkey(c, b, gone)] = gone.f;
-      if(!b.picks.length && !b.of) drop(c, b); else c.cur = b.id;
+      if(!own(b) && !b.of && !b.lk) drop(c, b); else c.cur = b.id;
     }
     save(); sel = -1; draw(true);
   }
@@ -908,6 +934,7 @@ JS = r"""<script id="alto-exam-js">
                 c.br = m.concat(keep); dragB = null; save(); draw(false); });
             }
             ld.appendChild(el('span', '', lead)); box2.appendChild(ld); }
+          if(b.lk){ var fm = el('div', 'ex-from', 'From ' + b.fr); fm.title = 'Part of a test you chose in another element; undo that step there and this goes too'; box2.appendChild(fm); }
           b.picks.forEach(function(p, pi3){ box2.appendChild(nodeEl(c, p, i, b, pi3, R)); });
           if(thd && a && a.b === b) inp = drawPicker(c, box2);
           if(bdone(b) && !b.of && pickSide(bres(b)) && !c.br.some(function(x){ return x.of === b.id; })){
@@ -978,6 +1005,7 @@ JS = r"""<script id="alto-exam-js">
           var o = bres(b), lead = b.of ? 'On the other hand, ' : (k++ ? 'Alternatively, ' : ''), pad = lead ? '         ' : '      ', auth = [], app = [], nodes = [];
           if(o && o.k === 's'){ notes(b, '      '); return; }
           if(lead) L.push('      ' + lead + resTitle(o));
+          if(b.lk) L.push(pad + '(from ' + b.fr + ')');
           function cite(q, pk, p){ var nm = chipName(q), ri = R['q|' + pk + '|' + q[0] + ':' + q[1]]; if(!nm || off(p, q)) return;
             var pg = PG[q[0] + ':' + q[1]], t = nm + (ri && ri.rep ? ' (see above)' : pg ? ' (p. ' + pg + ')' : ''); if(!auth.some(function(x){ return x === nm || x.indexOf(nm + ' (') === 0; })) auth.push(t); }
           b.picks.forEach(function(p, pi4){
@@ -996,7 +1024,7 @@ JS = r"""<script id="alto-exam-js">
           app.forEach(function(x){ L.push(pad + x); });
           if(auth.length) L.push(pad + 'Authorities: ' + auth.join('; '));
           L.push(pad + 'Conclusion: ' + resTitle(o));
-          H.push('<div class="xcons' + (b.of ? ' xoth' : '') + '">' + (lead ? '<div class="xlead">' + esc(lead.replace(/, $/, '')) + '</div>' : '') + '<ol class="xtree">' + nodes.join('') + '</ol>'
+          H.push('<div class="xcons' + (b.of ? ' xoth' : '') + '">' + (lead ? '<div class="xlead">' + esc(lead.replace(/, $/, '')) + '</div>' : '') + (b.lk ? '<div class="xfrom">from ' + esc(b.fr) + '</div>' : '') + '<ol class="xtree">' + nodes.join('') + '</ol>'
             + '<div class="xconc' + sideCls(pickSide(o)) + '">→ ' + esc(resTitle(o)) + '</div></div>');
         });
         }
