@@ -1087,3 +1087,59 @@ def test_defense_tree_in_webkit_with_a_link_into_it(webkit, tmp_path):
     assert "Dodge" in pg.evaluate("window._altoExam.outline()") and "Not Liable: Express Waiver" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
+
+
+# ── guide: an option's guiding questions (Luke 2026-12-03: "a drop down menu with guiding questions for each option") ───────────────
+
+def _guide_payload(guide=None):
+    d = payload()
+    delta = next(e for e in d["brief"]["entities"] if e["id"] == "delta")["sections"][0]["tree"]["nodes"]
+    delta[1]["guide"] = guide if guide is not None else ["Was delta shown on these facts?", {"q": "Is it like Able?", "chips": ["c1"]}]
+    delta[1]["text"] = "Like Able v. Baker: the same slight."
+    return d
+
+
+def test_guide_shapes_are_checked_and_kept():
+    from alto.build import subtree
+    from alto import edits
+    validate_brief(load_brief(_guide_payload())[0])
+    validate_brief(load_brief(_guide_payload(["Is B < PL?"]))[0])                  # a bare '<' is words
+    for bad in ([], ["a"] * 5, [""], ["x" * 201], [{"q": "a", "x": 1}], [{"chips": ["c1"]}], "a", [3]):
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(_guide_payload(bad))[0])
+    b, nodes, conns = load_brief(copy.deepcopy(_guide_payload()))
+    html = build_timeline(b, nodes, conns)[0]
+    assert '"gd":[["Was delta shown on these facts?",[]],["Is it like Able?",[["env","c1"]]]]' in html
+    c = subtree._compact({"nodes": [{"id": "a", "title": "A", "guide": ["Q?", {"q": "R?", "chips": [["env", "c1"]]}]}]})["n"]
+    assert edits._tree_from_list(c, {})["nodes"][0]["guide"] == ["Q?", {"q": "R?", "chips": ["c1"]}]   # kept by a manual edit
+
+
+def test_guide_opens_in_place_and_goes_into_the_outline(webkit, tmp_path):
+    f = tmp_path / "guide.html"
+    b, nodes, conns = load_brief(copy.deepcopy(_guide_payload()))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    assert pg.locator("#alto-exam .ex-o.has-g").count() == 1 and pg.locator("#alto-exam .ex-guide").count() == 0   # closed: one line, as before
+    pg.keyboard.press("ArrowDown")                                       # Liable: Delta
+    pg.keyboard.press("ArrowRight")
+    g = pg.locator("#alto-exam .ex-guide")
+    assert g.count() == 1 and "Was delta shown on these facts?" in g.inner_text() and "Like Able v. Baker" in g.inner_text()
+    assert g.locator(".ex-chip[data-k='env:c1']").count() == 1
+    assert pg.locator("#alto-exam .ex-stage.now .ex-node").count() == 0  # opening never picks
+    pg.keyboard.press("ArrowLeft")
+    assert pg.locator("#alto-exam .ex-guide").count() == 0
+    pg.click("#alto-exam .ex-o.has-g .ex-gt")                            # the ▸ opens it too
+    assert pg.locator("#alto-exam .ex-guide").count() == 1 and pg.locator("#alto-exam .ex-stage.now .ex-node").count() == 0
+    pg.click("#alto-exam .ex-o.has-g .ex-ot")                            # the title picks it
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Considered: Was delta shown on these facts?; Is it like Able?" in out
+    pg.evaluate("window.print = function(){}")
+    pg.click("#alto-exam .ex-pdf")
+    assert "Considered: Was delta shown" in pg.inner_text("#alto-exam-print .xgd")
+    assert not errs, errs
+    ctx.close()

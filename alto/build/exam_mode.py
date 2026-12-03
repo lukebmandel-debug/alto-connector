@@ -413,6 +413,16 @@ html.dark .ex-o.l .ex-ot{color:#5fd391;} html.dark .ex-o.n .ex-ot{color:#ff8a7a;
 .ex-o .ex-os{font-size:12px;color:var(--muted);}
 .ex-o .ex-chips{margin-top:3px;pointer-events:none;}
 .ex-o .ex-chip{font-size:10.5px;padding:1px 6px;}
+/* an option's guiding questions: ▸ opens them in place (never picks); its text line (the analogies) follows */
+.ex-gt{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 4px 0 -2px;padding:0;border:0;border-radius:5px;background:transparent;
+  color:var(--muted);font-size:11px !important;line-height:1;vertical-align:1px;}
+.ex-gt:hover,.ex-o.on .ex-gt{background:color-mix(in srgb,var(--text) 10%,transparent);color:var(--text);}
+html.mobile .ex-gt{width:30px;height:30px;font-size:14px !important;}
+.ex-guide{margin:6px 0 2px 16px;padding:7px 10px;border-left:2px solid color-mix(in srgb,var(--text) 22%,transparent);background:color-mix(in srgb,var(--text) 4%,transparent);
+  border-radius:0 8px 8px 0;font-size:12.5px;color:var(--text);cursor:default;}
+.ex-gh{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 3px;}
+.ex-gq{margin:0 0 0 16px;padding:0;} .ex-gq li{margin:0 0 3px;} .ex-gq .ex-chips{margin-top:3px;pointer-events:auto;}
+.ex-gx{margin-top:5px;color:var(--muted);white-space:pre-line;}
 .ex-none{font-size:12.5px;color:var(--muted);padding:8px 6px;}
 .ex-done{font-size:13px;color:var(--muted);padding:6px 0 0;}
 .ex-empty{color:var(--muted);font-size:13.5px;padding:18px 4px;}
@@ -469,6 +479,7 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print li.xr{opacity:.55;background:#f6f6f6;border-style:dashed;}
   #alto-exam-print .xq{font-size:8.5pt;color:#5a6478;} #alto-exam-print .xt{font-weight:600;}
   #alto-exam-print .xedge{color:var(--ec);font-weight:700;} #alto-exam-print .xx{font-size:9.5pt;color:#333a48;margin-top:1pt;}
+  #alto-exam-print .xgd{font-size:9pt;color:#5a6478;margin-top:1pt;}
   #alto-exam-print .xsee{font-size:8.5pt;color:#7a808c;font-style:italic;}
   #alto-exam-print .xcs{display:flex;flex-wrap:wrap;gap:3pt;margin-top:3pt;}
   #alto-exam-print .xc{font-size:8.5pt;border-radius:999px;padding:0 6pt;border:1pt solid color-mix(in srgb,var(--cc) 45%,#fff);background:color-mix(in srgb,var(--cc) 12%,#fff);color:color-mix(in srgb,var(--cc) 70%,#000);}
@@ -882,6 +893,16 @@ JS = r"""<script id="alto-exam-js">
     }
     return false;
   }
+  var GOPEN = {};
+  function guideOf(o){ var p = o && o.p; if(!p || (p.k !== 't' && p.k !== 'q')) return null; var n = tnode(p.key, p.n);
+    return n && ((n.gd && n.gd.length) || n.x) ? {k:p.key + '|' + p.n, n:n} : null; }
+  function guideEl(n){
+    var g = el('div', 'ex-guide'); g.onclick = function(e){ e.stopPropagation(); }; g.onmousedown = function(e){ e.stopPropagation(); };
+    if(n.gd && n.gd.length){ g.appendChild(el('div', 'ex-gh', 'Guiding questions')); var ol = el('ol', 'ex-gq');
+      n.gd.forEach(function(x){ var li = el('li', '', x[0]); var r = x[1] && x[1].length && chipsEl(x[1]); if(r) li.appendChild(r); ol.appendChild(li); }); g.appendChild(ol); }
+    if(n.x) g.appendChild(el('div', 'ex-gx', n.x));
+    return g;
+  }
   function drawPicker(c, host, keep, mode){
     var wrap = el('div', 'ex-pick'), inp = el('input', 'ex-search'), ul = el('ul', 'ex-opts');
     inp.type = 'search'; inp.placeholder = c ? 'Search this step’s options…' : 'Which claim? Search…'; inp.setAttribute('aria-label', inp.placeholder);
@@ -910,13 +931,23 @@ JS = r"""<script id="alto-exam-js">
       opts.forEach(function(o, i){
         if(o.g !== g && o.g){ g = o.g; ul.appendChild(el('li', 'ex-g', g)); } else if(!o.g && g !== ''){ g = ''; }
         var li = el('li', 'ex-o' + (o.side ? ' ' + o.side : '') + (i === sel ? ' on' : '')); li.setAttribute('role', 'option');
-        li.appendChild(el('div', 'ex-ot', o.lab)); if(o.sub) li.appendChild(el('div', 'ex-os', o.sub));
+        var gk = guideOf(o), ot = el('div', 'ex-ot', o.lab);
+        if(gk){ var open = !!GOPEN[gk.k], gb = el('button', 'ex-gt', open ? '\u25be' : '\u25b8'); gb.type = 'button'; gb.tabIndex = -1;
+          gb.setAttribute('aria-expanded', open ? 'true' : 'false'); gb.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' guiding questions');
+          gb.title = 'Guiding questions (\u2192 / Space to open, \u2190 to close)';
+          gb.onmousedown = function(e){ e.preventDefault(); }; gb.onclick = function(e){ e.stopPropagation(); sel = i; guideToggle(gk.k); };
+          ot.insertBefore(gb, ot.firstChild); li.classList.add('has-g'); }
+        li.appendChild(ot); if(o.sub) li.appendChild(el('div', 'ex-os', o.sub));
         var r = o.q.length && chipsEl(o.q.slice(0, 6)); if(r){ r.querySelectorAll('[onclick]').forEach(function(x){ x.removeAttribute('onclick'); }); li.appendChild(r); }
+        if(gk && GOPEN[gk.k]) li.appendChild(guideEl(gk.n));
         li.onmousedown = function(e){ e.preventDefault(); };
         li.onclick = function(){ sel = i; choose(); };
         ul.appendChild(li);
       });
     }
+    // an option's guiding questions, then its own text (the "Like X: why" analogies), opened in place; opening never picks it
+    function guideToggle(k, to){ var was = !!GOPEN[k], now = to == null ? !was : !!to; if(now === was) return;
+      if(now) GOPEN[k] = 1; else delete GOPEN[k]; var y = ul.scrollTop; fill(); ul.scrollTop = y; mark(); }
     function mark(){ var on = ul.querySelectorAll('.ex-o'); for(var i = 0; i < on.length; i++) on[i].classList.toggle('on', i === sel);
       var s = on[sel]; if(s){ var a = s.offsetTop - ul.offsetTop, b = a + s.offsetHeight; if(a < ul.scrollTop) ul.scrollTop = a - 24; else if(b > ul.scrollTop + ul.clientHeight) ul.scrollTop = b - ul.clientHeight; } }
     function choose(){
@@ -935,6 +966,9 @@ JS = r"""<script id="alto-exam-js">
     inp.onkeydown = function(e){
       if(keys(e, c)){ e.preventDefault(); return; }
       if(c && (e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY') && !inp.value){ e.preventDefault(); redo(c); return; }
+      var gs = sel >= 0 && opts[sel] ? guideOf(opts[sel]) : null;
+      if(gs && ((e.key === 'ArrowRight' && inp.selectionStart === inp.value.length) || (e.key === ' ' && !inp.value))){ e.preventDefault(); guideToggle(gs.k, e.key === ' ' ? null : true); return; }
+      if(gs && e.key === 'ArrowLeft' && GOPEN[gs.k]){ e.preventDefault(); guideToggle(gs.k, false); return; }
       if(e.key === 'ArrowDown'){ e.preventDefault(); if(sel < opts.length - 1){ sel++; mark(); } }
       else if(e.key === 'ArrowUp'){ e.preventDefault(); if(sel > 0){ sel--; mark(); } else if(sel < 0 && opts.length){ sel = -1; mark(); } }
       else if(e.key === 'Enter'){ e.preventDefault(); choose(); }
@@ -1136,9 +1170,12 @@ JS = r"""<script id="alto-exam-js">
               ns = cardSide(kc); nh = '<div class="xt">' + esc(kc.title) + '</div>' + (rep ? '<div class="xsee">↑ see above · ' + esc(rep.where) + '</div>' : kc.desc ? '<div class="xx">' + esc(kc.desc) + '</div>' : ''); } }
             if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
               if(par) app.push(par.t + ' → ' + (tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
+              var cons = tn && tn.gd && tn.gd.length && !rep ? 'Considered: ' + tn.gd.map(function(x){ return x[0]; }).join('; ') : '';
+              if(cons) app.push(cons);
               (tn && tn.q || []).forEach(function(q){ if(q[0] !== 'char' && (p.k !== 'q' || q[0] === 'theme')) cite(q, pk, p); });
               if(tn){ ns = p.k === 't' ? nodeSide(tn) : ''; nh = (par ? '<div class="xq">' + esc(par.t) + '</div>' : '') + '<div class="xt">' + (par && tn.e ? '<span class="xedge">' + esc(tn.e) + '</span> ' : '') + esc(p.k === 't' || !par ? tn.t : (tn.e ? tn.t : tn.t)) + '</div>'
-                + (rep ? '<div class="xsee">↑ see above · ' + esc(rep.where) + '</div>' : p.k === 't' && tn.x ? '<div class="xx">' + esc(tn.x) + '</div>' : ''); } }
+                + (rep ? '<div class="xsee">↑ see above · ' + esc(rep.where) + '</div>' : p.k === 't' && tn.x ? '<div class="xx">' + esc(tn.x) + '</div>' : '')
+                + (cons ? '<div class="xgd">' + esc(cons) + '</div>' : ''); } }
             if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n' + pad + '      '));
             if(nh) nodes.push('<li class="xnd' + sideCls(ns) + (rep ? ' xr' : '') + '">' + nh + chipsH(c, p, i, pk) + noteH(p.f) + '</li>');
           });
