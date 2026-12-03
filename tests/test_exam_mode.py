@@ -933,3 +933,68 @@ def test_a_linked_step_opens_in_its_element_once_and_goes_with_undo(webkit, tmp_
     assert pg.evaluate(st) == ["0:b", "2L:q,qy", "1:s"]          # kept across a reload
     assert not errs, errs
     ctx.close()
+
+
+# ── counter: D's own questions for "On the other hand" (Luke 2026-12-03: it only mirrored the same question) ───────────────────────
+
+def _counter_payload(**over):
+    d = payload()
+    delta = next(e for e in d["brief"]["entities"] if e["id"] == "delta")["sections"][0]["tree"]["nodes"]
+    delta[0]["counter"] = ["dq"]
+    delta += [{"id": "dq", "title": "D: was delta really shown?"},
+              {"id": "dqn", "parent": "dq", "edge": "No", "title": "Not Liable: Delta Doubted", "tone": "red", "chips": ["c2"]},
+              {"id": "dqy", "parent": "dq", "edge": "Yes", "title": "Liable: Delta Stands", "tone": "green"}]
+    for k, v in over.items():
+        next(n for n in delta if n["id"] == k).update(v)
+    return d
+
+
+def test_counter_shapes_are_checked():
+    validate_brief(load_brief(_counter_payload())[0])
+    from alto.build import subtree
+    from alto import edits
+    c = subtree._compact({"nodes": [{"id": "r", "title": "R", "counter": ["dq"]}, {"id": "dq", "title": "D?"}]})["n"]
+    assert c[0]["cn"] == ["dq"] and edits._tree_from_list(c, {})["nodes"][0]["counter"] == ["dq"]     # kept by a manual edit
+    bad = [{"r": {"counter": ["nope"]}}, {"r": {"counter": "dq"}}, {"r": {"counter": []}}, {"dq": {"parent": "r"}},
+           {"r": {"counter": None}}]                       # an extra root nobody names is still a second root
+    for o in bad:
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(_counter_payload(**o))[0])
+    d = _counter_payload()                                  # D's question listed before the first question
+    nodes = next(e for e in d["brief"]["entities"] if e["id"] == "delta")["sections"][0]["tree"]["nodes"]
+    nodes.insert(0, nodes.pop(3))
+    with pytest.raises(BriefError):
+        validate_brief(load_brief(d)[0])
+
+
+def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
+    f = tmp_path / "counter.html"
+    b, nodes, conns = load_brief(copy.deepcopy(_counter_payload()))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    assert "D: was delta really shown?" not in pg.evaluate(OPTS)          # never one of P's options
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                           # Delta: Liable: Delta
+    pg.keyboard.press("Alt+KeyO")
+    assert pg.evaluate(OPTS) == ["D: was delta really shown?", "Delta root?"]   # D's question, then the same question's other answer
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert pg.evaluate(OPTS) == ["Not Liable: Delta Doubted"]             # only what argues against P's result
+    pg.keyboard.press("Escape")                                          # a step back: the two again
+    assert pg.evaluate(OPTS) == ["D: was delta really shown?", "Delta root?"]
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                           # Not Liable: Delta Doubted
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "On the other hand, Not Liable: Delta Doubted" in out and "D: was delta really shown?" in out
+    pg.evaluate("window.print = function(){}")
+    pg.click("#alto-exam .ex-pdf")
+    assert "D: was delta really shown?" in pg.inner_text("#alto-exam-print .xoth")
+    assert not errs, errs
+    ctx.close()

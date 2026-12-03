@@ -64,7 +64,7 @@ MAX_TL_ITEMS = 60
 TONES = ("", "green", "red", "amber", "blue", "violet", "gray")
 TREE_KEYS = {"nodes", "layout", "open", "fold_below", "label"}
 NODE_KEYS = {"id", "parent", "title", "text", "tag", "edge", "tone", "link",
-             "sections", "chips", "when", "to", "kind", "side", "links"}
+             "sections", "chips", "when", "to", "kind", "side", "links", "counter"}
 MAX_STEP_LINKS = 6
 TL_ONLY = ("when", "to", "kind", "side")
 _ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
@@ -106,7 +106,7 @@ def check_tree(tree, what: str) -> None:
     tl = tree.get("layout") == "timeline"
     if tl and len(nodes) > MAX_TL_ITEMS:
         raise _err(f"{what} timeline: {len(nodes)} items exceeds the {MAX_TL_ITEMS}-item limit")
-    ids, parent = set(), {}
+    ids, parent, counter = set(), {}, {}
     for i, n in enumerate(nodes):
         w = f"{what} tree step {i + 1}"
         if not isinstance(n, dict):
@@ -139,6 +139,12 @@ def check_tree(tree, what: str) -> None:
                 raise _err(f"{w} ({nid}) section {j + 1}: text is longer than 20000 characters")
         check_chips(n.get("chips"), f"{w} ({nid})")
         _check_links(n.get("links"), f"{w} ({nid})")
+        cn = n.get("counter")
+        if cn is not None and (not isinstance(cn, list) or not cn or len(cn) > MAX_STEP_LINKS
+                               or not all(isinstance(x, str) and _ID.match(x) for x in cn)):
+            raise _err(f"{w} ({nid}): counter must be a list of 1-{MAX_STEP_LINKS} step ids (D's own questions in this tree)")
+        if cn:
+            counter[nid] = cn
         parent[nid] = n.get("parent") or ""
         if tl:
             _check_tl_item(n, w, nid)
@@ -147,7 +153,17 @@ def check_tree(tree, what: str) -> None:
                        "(tree layout: \"timeline\")")
     if tl:
         return
-    roots = [i for i, p in parent.items() if not p]
+    # Exam Mode's "On the other hand": D's own questions are extra roots, each named in some step's `counter`
+    targets = {t for cn in counter.values() for t in cn}
+    for nid, cn in counter.items():
+        for t in cn:
+            if t not in ids:
+                raise _err(f"{what} tree step {nid}: counter {t!r} is not a step of this tree")
+            if parent.get(t):
+                raise _err(f"{what} tree step {nid}: counter {t!r} must be a question with no parent (D's own question)")
+    roots = [i for i, p in parent.items() if not p and i not in targets]
+    if counter and next((i for i, p in parent.items() if not p), None) != (roots[0] if roots else None):
+        raise _err(f"{what} tree: the first question must come before D's counter questions")
     if len(roots) != 1:
         raise _err(f"{what} tree: exactly one step must have no parent (the first "
                    f"question); found {len(roots)}" + (f": {', '.join(roots[:5])}" if roots else ""))
@@ -335,6 +351,8 @@ def _compact(tree) -> dict:
             c["q"] = n["chips"]
         if n.get("links"):
             c["lk"] = [[l["to"], l["step"], l.get("label") or ""] for l in n["links"]]
+        if n.get("counter"):
+            c["cn"] = list(n["counter"])
         secs = [{"h": s.get("h") or "", "t": s["t"]}
                 for s in n.get("sections") or [] if s.get("t")]
         if secs:
