@@ -7,8 +7,8 @@ from __future__ import annotations
 
 CSS = ("<style id=\"alto-chiptip-css\">"
        "#alto-lbl-tip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;display:none;box-sizing:border-box;width:max-content;"
-       "max-width:min(260px,calc(100vw - 16px));padding:7px 10px;border-radius:10px;text-align:left;background:var(--surface,#fff);color:var(--text,#222);"
-       "border:1px solid var(--border,rgba(0,0,0,.2));box-shadow:0 8px 22px rgba(0,0,0,.25);font:12px/1.35 system-ui,-apple-system,sans-serif;}"
+       "max-width:min(286px,calc(100vw - 16px));padding:8px 11px;border-radius:10px;text-align:left;background:var(--surface,#fff);color:var(--text,#222);"
+       "border:1px solid var(--border,rgba(0,0,0,.2));box-shadow:0 8px 22px rgba(0,0,0,.25);font:13.2px/1.35 system-ui,-apple-system,sans-serif;}"
        "html.dark #alto-lbl-tip{background:var(--surface,#1c1c22);}"
        "#alto-lbl-tip>i{position:absolute;left:var(--ax,50%);width:8px;height:8px;margin-left:-5px;background:inherit;border:solid var(--border,rgba(0,0,0,.2));transform:rotate(45deg);}"
        "#alto-lbl-tip.up>i{bottom:-5px;border-width:0 1px 1px 0;}#alto-lbl-tip.dn>i{top:-5px;border-width:1px 0 0 1px;}"

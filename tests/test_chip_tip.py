@@ -270,3 +270,16 @@ def test_on_a_detail_page_the_card_is_at_the_chip_with_the_summary_above_the_key
             pg.screenshot(path=str(tmp_path / f"detail-{style}-{int(scrolled)}.png"))
         assert not errs, errs
         b.close()
+
+
+def test_the_card_is_ten_percent_bigger_than_the_label_bubble_was(tmp_path):
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _page(True))
+        chip = _hover(pg)
+        t = chip.evaluate(GAP)
+        assert t and t["inside"] and 4 <= t["gap"] <= 12, t
+        css = pg.evaluate("(()=>{var s=getComputedStyle(document.getElementById('alto-lbl-tip'));return [s.fontSize,s.maxWidth,s.paddingLeft]})()")
+        assert css[0] == "13.2px" and css[2] == "11px", css
+        pg.screenshot(path=str(tmp_path / "card.png"))
+        assert not errs, errs
+        b.close()
