@@ -129,12 +129,26 @@ JS = r"""(function(){
 })();"""
 
 
-def block() -> str:
+# Exam Mode's lines on the card (exam_mode.py: a Restatement's page, where a chip is already used), and a chip with only those still gets one
+_EXAM = (("function has(c){ return !!(c.getAttribute('data-lbl') || sum(c)); }", "function has(c){ return !!(c.getAttribute('data-lbl') || sum(c) || (window._altoExamHas && window._altoExamHas(c))); }"),
+         ("return c && sum(c) ? c : null;", "return c && (sum(c) || (window._altoExamHas && window._altoExamHas(c))) ? c : null;"),
+         ("var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s));",
+          "var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s)); if(window._altoExamTip) window._altoExamTip(c, box);"))
+_DETAIL = """c=t.closest('#detail-page [onclick*="showDetail("]');"""
+
+
+def block(exam: bool = False) -> str:
+    """exam: the page has Exam Mode (exam_mode.py), whose steps' chips get the same popup as a detail page's."""
     import re
     js = re.sub(r"/\*.*?\*/", "", JS, flags=re.S)
+    if exam:
+        js = js.replace(_DETAIL, _DETAIL.replace("\"]'", "\"],#alto-exam [onclick*=\"showDetail(\"]'"))
+        for a, b in _EXAM:
+            js = js.replace(a, b, 1)
     return CSS + '<script id="alto-chiptip-js">' + "\n".join(x.strip() for x in js.splitlines() if x.strip()) + "</script>\n"
 
 
-def with_card(parts: str) -> str:
-    """The labels' and summaries' blocks, then the card they share; nothing on a page with neither."""
-    return parts + block() if parts else ""
+def with_card(parts: str, exam: bool = False) -> str:
+    """The labels' and summaries' blocks, then the card they share; nothing on a page with neither (an Exam page always has the card:
+    its chips show a Restatement's page and where a chip is already used)."""
+    return parts + block(exam) if parts or exam else ""
