@@ -375,7 +375,7 @@ function buildPath(){
   if(!ids.length){ ml=c.scrollWidth-c.clientWidth; mt=c.scrollHeight-c.clientHeight; }
   /* LOCKED: one height for the whole path, the spine's (the median of the main line's stops, flashbacks aside), so travel never drifts
      up or down; a picked character line keeps its own heights (it is the line being followed) */
-  if(LOCK && P.length && !S.ch){ var hs=P.filter(function(q, i){ var e=(L.ev||{})[ids[i]]; return !(e && e.flash); }).map(function(q){ return q[1]; }).sort(function(a, b){ return a-b; });
+  if(LOCK && P.length && !S.ch && !phone()){ var hs=P.filter(function(q, i){ var e=(L.ev||{})[ids[i]]; return !(e && e.flash); }).map(function(q){ return q[1]; }).sort(function(a, b){ return a-b; });
     if(hs.length){ var T0=hs[hs.length>>1]; P.forEach(function(q){ q[1]=T0; }); } }
   return M.pth={ids:ids, P:P, U:U, end:U.length ? U[U.length-1] : 0, ml:ml, mt:mt};
 }
