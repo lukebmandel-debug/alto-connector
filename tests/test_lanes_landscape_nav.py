@@ -34,7 +34,7 @@ UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.
 
 
 def test_the_flat_spine_is_kept_off_a_phone_only():
-    assert "if(LOCK && P.length && !S.ch && !phone()){ var hs=" in NAV_JS
+    assert "if(LOCK && P.length && !S.ch && !(phone() && window.innerWidth>window.innerHeight)){ var hs=" in NAV_JS
     assert "if(phone() && window.innerWidth>window.innerHeight) b-=28;" in NAV_JS
     assert "q.top-8-(ph && window.innerWidth>window.innerHeight ? 28 : 0)" in lanes_ext_js("x")
 
