@@ -151,7 +151,17 @@ def table(brief, nodes) -> dict | None:
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
-    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "claims": claims}
+    pages = {}
+    for ai, ax in enumerate((brief.axes or [])[:2]):
+        kind = ("env", "theme")[ai]
+        for v in ax.values:
+            p = str((getattr(v, "cite", None) or {}).get("p") or "").strip()
+            if not p:
+                m = re.search(r"casebookconnect\.com/[^\"'\s]*#page-(\d+)", " ".join((sec.t or "") for sec in v.sections or []))
+                p = m.group(1) if m else ""
+            if p:
+                pages[kind + ":" + v.id] = p
+    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "pg": pages, "claims": claims}
 
 
 def block(brief, nodes) -> str:
@@ -254,7 +264,20 @@ html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
 .ex-cons.ex-dragging,.ex-tab.ex-dragging{opacity:.45;}
 .ex-cons.ex-over{box-shadow:0 -3px 0 var(--accent,var(--muted));}
 .ex-tab.ex-over{box-shadow:-3px 0 0 var(--accent,var(--muted));}
-.ex-chip.ex-rep{opacity:.72;border-style:dashed !important;}
+.ex-chip.ex-rep{border-style:dashed !important;}
+.ex-chip.ex-off{opacity:.4;}
+.ex-ck{display:inline-flex;align-items:center;justify-content:center;flex:none;width:13px;height:13px;margin:0 1px 0 -4px;border-radius:50%;box-sizing:border-box;
+  border:1px solid currentColor;font:700 9px/1 system-ui,sans-serif;font-style:normal;cursor:pointer;opacity:.85;}
+.ex-ck.on{background:currentColor;-webkit-text-fill-color:#fff;}
+.ex-ck.used:not(.on){border-style:dashed;}
+.ex-o .ex-ck{width:11px;height:11px;font-size:8px;cursor:default;}
+html.mobile .ex-ck{width:17px;height:17px;font-size:11px;}
+.ex-mv{display:none;gap:4px;margin-left:6px;}
+.ex-lead .ex-mvb{display:none;}
+html.mobile .ex-grip{display:none;}
+html.mobile .ex-mv{display:inline-flex;} html.mobile .ex-lead .ex-mvb{display:inline-flex;}
+.ex-mvb{align-items:center;justify-content:center;min-width:30px;height:28px;padding:0 6px;border-radius:8px;border:1px solid var(--border);background:transparent;font-size:14px !important;}
+.ex-lead .ex-mvb{min-width:26px;height:24px;margin-left:4px;font-size:12px !important;}
 .ex-chip .ex-up{font-weight:700;margin-left:2px;cursor:pointer;}
 .ex-chip .ex-times{font-weight:600;font-size:.9em;opacity:.75;margin-left:2px;}
 .ex-see{display:inline-block;margin-top:6px;font-size:11px !important;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);}
@@ -342,7 +365,13 @@ JS = r"""<script id="alto-exam-js">
     (c.chars || []).forEach(function(i){ q.push(['char', i]); }); (c.envs || []).forEach(function(i){ q.push(['env', i]); }); (c.themes || []).forEach(function(i){ q.push(['theme', i]); });
     return q; }
   function chipName(q){ var v = reg(q[0])[q[1]]; return v ? v.name : ''; }
-  function chipsEl(list, R, pk){
+  var PG = X.pg || {}, USED = {};
+  function off(p, q){ return !!(p && p.x && p.x.indexOf(q[0] + ':' + q[1]) >= 0); }
+  // a case or Restatement in a step: in (the default, ✓) or faded out; Luke 2026-12-02
+  function toggle(p, k){ p.x = p.x || []; var i = p.x.indexOf(k); if(i >= 0) p.x.splice(i, 1); else p.x.push(k); if(!p.x.length) delete p.x;
+    save(); var y = body.scrollTop, f = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-ck'); draw(false); body.scrollTop = y;
+    if(f){ var e = body.querySelector('[data-ck="' + f + '"]'); if(e) e.focus({preventScroll:true}); } }
+  function chipsEl(list, R, pk, p){
     var row = el('div', 'ex-chips');
     (list || []).forEach(function(q){
       var v = reg(q[0])[q[1]]; if(!v) return;
@@ -353,6 +382,17 @@ JS = r"""<script id="alto-exam-js">
       c.innerHTML = (q[0] === 'char' ? (v.symbol || '') : '') + '<span></span>'; c.lastChild.textContent = v.name;
       var L = window._altoChipLbl && window._altoChipLbl.get(q[0], q[1]);           // the chip's own badges (chip_labels.py): ★, A, R…
       if(L && L.length){ L.forEach(function(l){ var b = el('i', 'alto-lbl' + (l === '\u2605' ? ' star' : ''), l); b.setAttribute('aria-hidden', 'true'); c.appendChild(b); }); c.setAttribute('data-lbl', L.join(' ')); }
+      var ck = q[0] + ':' + q[1]; c.setAttribute('data-k', ck);
+      if(q[0] !== 'char' && USED[ck] && !(p && !off(p, q) && USED[ck].length === 1 && USED[ck][0].pk === pk)) c.setAttribute('data-used', USED[ck].map(function(u){ return u.where; }).filter(function(w, i, a){ return a.indexOf(w) === i; }).join('; '));
+      if(p && q[0] !== 'char'){
+        var on = !off(p, q), bb = el('i', 'ex-ck' + (on ? ' on' : USED[ck] ? ' used' : ''), on ? '\u2713' : USED[ck] ? '\u2713' : '');
+        bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
+        bb.title = on ? 'Using it here: click to leave it out' : 'Left out here: click to use it' + (USED[ck] ? ' (used in ' + c.getAttribute('data-used') + ')' : '');
+        bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); toggle(p, ck); };
+        c.insertBefore(bb, c.firstChild); c.setAttribute('data-ck', pk + '|' + ck);
+        if(!on) c.classList.add('ex-off');
+        c.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); toggle(p, ck); } else if(e.key === 'Enter'){ e.preventDefault(); c.click(); } });
+      } else if(!p && q[0] !== 'char' && USED[ck]){ var ub = el('i', 'ex-ck used', '\u2713'); ub.title = 'Used in ' + USED[ck][0].where; c.insertBefore(ub, c.firstChild); }
       var ri = R && pk && q[0] !== 'char' ? R['q|' + pk + '|' + q[0] + ':' + q[1]] : null;     // cases and Restatements: explained once, then "see above"
       if(ri && ri.rep){ c.classList.add('ex-rep'); var up = el('b', 'ex-up', '\u2191'); up.title = 'See above: ' + ri.rep.where; up.setAttribute('role', 'link');
         up.onclick = function(e){ e.stopPropagation(); e.preventDefault(); jump(ri.rep); }; c.appendChild(up); c.title = v.name + ' \u2014 explained above (' + ri.rep.where + ')'; }
@@ -374,7 +414,7 @@ JS = r"""<script id="alto-exam-js">
   // (an outline card or tree option, or an element's rule line), a case or a Restatement section is where it is explained;
   // every later use is "see above". Elements themselves never are.
   function reuse(){
-    var first = {}, inst = {};
+    var first = {}, inst = {}; USED = {};
     function hit(key, ik, ref){ var f = first[key]; if(!f){ first[key] = {ref:ref, n:1}; inst[ik] = {key:key}; } else { f.n++; inst[ik] = {key:key, rep:f.ref}; } }
     S.claims.forEach(function(c){ if(!CL[c.c]) return; migrate(c);
       stages(c).forEach(function(s, si){
@@ -385,7 +425,8 @@ JS = r"""<script id="alto-exam-js">
         list.forEach(function(b){ b.picks.forEach(function(p, i){ if(p.k === 's') return;
           var pk = c.u + '|' + b.id + '|' + i, ref = {u:c.u, pk:pk, where:where};
           hit(p.k === 'c' ? 'card:' + p.id : 't:' + p.key + ':' + p.n, 'p|' + pk, ref);
-          pickChips(c, p, si, false).forEach(function(q){ hit(q[0] + ':' + q[1], 'q|' + pk + '|' + q[0] + ':' + q[1], ref); });
+          pickChips(c, p, si, false).forEach(function(q){ if(off(p, q)) return; var k = q[0] + ':' + q[1];
+            (USED[k] = USED[k] || []).push(ref); hit(k, 'q|' + pk + '|' + k, ref); });
         }); });
       });
     });
@@ -526,7 +567,7 @@ JS = r"""<script id="alto-exam-js">
       if(ctx) n.insertBefore(el('div', 'ex-q', ctx), n.firstChild);
       if(k && k.desc && !rep) n.appendChild(el('div', 'ex-x2', k.desc));
     } else { n.appendChild(el('div', 'ex-t', 'Not at issue')); n.classList.add('q'); }
-    if(p.k !== 's'){ var r = chipsEl(pickChips(c, p, si, true), R, pk); if(r) n.appendChild(r); }
+    if(p.k !== 's'){ var r = chipsEl(pickChips(c, p, si, true), R, pk, pk ? p : null); if(r) n.appendChild(r); }
     if(rep){ var sa = el('button', 'ex-see', '\u2191 see above \u00b7 ' + rep.where); sa.type = 'button'; sa.title = 'Explained the first time it came up; jump there';
       sa.onclick = function(){ jump(rep); }; n.appendChild(sa); n.classList.add('ex-repn'); }
     else if(ri && ri.n > 1) n.appendChild(el('div', 'ex-here', 'explained here (used ' + ri.n + '\u00d7)'));
@@ -627,6 +668,9 @@ JS = r"""<script id="alto-exam-js">
       var del = el('button', 'ex-del', 'Delete'); del.type = 'button';
       del.onclick = function(){ if(!del.classList.contains('sure')){ del.classList.add('sure'); del.textContent = 'Delete this tree?'; return; }
         S.claims = S.claims.filter(function(x){ return x !== c; }); S.cur = S.claims.length ? S.claims[S.claims.length - 1].u : null; save(); draw(true); };
+      if(S.claims.length > 1){ var mv = el('span', 'ex-mv');   // a phone: no keys to reorder with, so buttons
+        [['\u2190', -1, 'Move this claim left'], ['\u2192', 1, 'Move this claim right']].forEach(function(x){ var bt = el('button', 'ex-mvb', x[0]); bt.type = 'button'; bt.setAttribute('aria-label', x[2]); bt.onclick = function(){ moveClaim(c, x[1]); }; mv.appendChild(bt); });
+        hd.appendChild(mv); }
       hd.appendChild(del); body.appendChild(hd);
       var ty = el('div', 'ex-tally');
       st.forEach(function(s, i){ var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null, sd = pickSide(o), cnt = md.length > 1 ? ' ' + md.length : '';
@@ -655,6 +699,7 @@ JS = r"""<script id="alto-exam-js">
               gr.addEventListener('dragstart', function(e){ dragB = {c:c, b:b}; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', lead); }catch(x){} box2.classList.add('ex-dragging'); });
               gr.addEventListener('dragend', function(){ box2.classList.remove('ex-dragging'); dragB = null; });
               ld.appendChild(gr);
+              [['\u2191', -1, 'Move this consideration up'], ['\u2193', 1, 'Move this consideration down']].forEach(function(x){ var bt = el('button', 'ex-mvb', x[0]); bt.type = 'button'; bt.setAttribute('aria-label', x[2]); bt.onclick = function(){ moveCons(c, b, x[1]); }; ld.appendChild(bt); });
               box2.addEventListener('dragover', function(e){ if(dragB && dragB.c === c && dragB.b !== b && dragB.b.s === b.s){ e.preventDefault(); box2.classList.add('ex-over'); } });
               box2.addEventListener('dragleave', function(){ box2.classList.remove('ex-over'); });
               box2.addEventListener('drop', function(e){ box2.classList.remove('ex-over'); if(!dragB || dragB.b === b || dragB.b.s !== b.s) return; e.preventDefault();
@@ -705,15 +750,15 @@ JS = r"""<script id="alto-exam-js">
           var o = bres(b), lead = b.of ? 'On the other hand, ' : (k++ ? 'Alternatively, ' : ''), pad = lead ? '         ' : '      ', auth = [], app = [];
           if(o && o.k === 's' && !lead) return;
           if(lead){ L.push('      ' + lead + resTitle(o)); H.push('<p class="' + pickSide(o) + '"><i>' + esc(lead) + '</i>' + esc(resTitle(o)) + '</p>'); }
-          function cite(q, pk){ var nm = chipName(q), ri = R['q|' + pk + '|' + q[0] + ':' + q[1]]; if(!nm) return;
-            var t = nm + (ri && ri.rep ? ' (see above)' : ''); if(auth.indexOf(t) < 0 && auth.indexOf(nm) < 0) auth.push(t); }
+          function cite(q, pk, p){ var nm = chipName(q), ri = R['q|' + pk + '|' + q[0] + ':' + q[1]]; if(!nm || off(p, q)) return;
+            var pg = PG[q[0] + ':' + q[1]], t = nm + (ri && ri.rep ? ' (see above)' : pg ? ' (p. ' + pg + ')' : ''); if(!auth.some(function(x){ return x === nm || x.indexOf(nm + ' (') === 0; })) auth.push(t); }
           b.picks.forEach(function(p, pi4){
             var pk = c.u + '|' + b.id + '|' + pi4, rp = R['p|' + pk], rep = rp && rp.rep;
             if(p.k === 'c'){ var kc = card(p.id); if(kc){ if(rep) app.push(kc.title + ' (see above)'); else if(kc.desc) app.push(kc.desc);
-              cardChips(kc).forEach(function(q){ if(q[0] !== 'char') cite(q, pk); }); } }
+              cardChips(kc).forEach(function(q){ if(q[0] !== 'char') cite(q, pk, p); }); } }
             if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
               if(par) app.push(par.t + ' → ' + (tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
-              (tn && tn.q || []).forEach(function(q){ if(q[0] !== 'char') cite(q, pk); }); }
+              (tn && tn.q || []).forEach(function(q){ if(q[0] !== 'char') cite(q, pk, p); }); }
             if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n' + pad + '      '));
           });
           app.forEach(function(x){ L.push(pad + x); H.push('<p style="margin-left:' + (lead ? 28 : 14) + 'pt">' + esc(x) + '</p>'); });
@@ -797,6 +842,13 @@ JS = r"""<script id="alto-exam-js">
     dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
     try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
   }
+  function tipLines(c){ var k = c.getAttribute && c.getAttribute('data-k'), out = [];
+    if(!k || !(c.closest && c.closest('#alto-exam'))) return out;
+    if(PG[k]) out.push('p. ' + PG[k]);
+    var u = c.getAttribute('data-used'); if(u) out.push('\u2713 used in ' + u);
+    return out; }
+  window._altoExamHas = function(c){ return tipLines(c).length > 0; };
+  window._altoExamTip = function(c, b){ tipLines(c).forEach(function(t, i){ var d = document.createElement('div'); d.className = 'alto-sum-t ex-tipl'; d.textContent = t; b.appendChild(d); }); };   // right after the name and summary (chip_card's fill adds the key and the pointer after)
   window._altoExam = {open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ if(!S) load(); return outline().text; }};
   function tab(){
     if(document.getElementById('exam-toggle')) return;

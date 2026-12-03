@@ -42,7 +42,7 @@ def payload(exam=True):
         "entities": [ent("alpha", [("Poke: how to decide", tree_alpha)]),
                      ent("beta", [("Slight: how to decide", tree_one("Slight beta")), ("Poke and Prod: how to decide", tree_one("Poke beta"))]),
                      ent("gamma"), ent("delta", [("Slight: how to decide", tree_one("Delta"))])],
-        "axes": [{"label": "Cases", "singular": "Case", "values": [{"id": "c1", "name": "Able v. Baker"}, {"id": "c2", "name": "Cole v. Dunn"}]}],
+        "axes": [{"label": "Cases", "singular": "Case", "values": [{"id": "c1", "name": "Able v. Baker"}, {"id": "c2", "name": "Cole v. Dunn", "cite": {"p": "412"}}]}],
         "relations": [{"key": "spine", "label": "Contains"}],
         "filters": [{"id": "out", "label": "Outcome", "source": "custom", "values": [{"id": "yes", "name": "Liable"}, {"id": "no", "name": "Not Liable"}]}],
     }
@@ -110,10 +110,15 @@ def test_a_page_without_exam_is_byte_identical():
     assert "alto-exam" not in plain and "_ALTO_EXAM" not in plain and "exam-toggle" not in plain
     _, _, on = built()
     assert "window._ALTO_EXAM=" in on and 'id="alto-exam-js"' in on
-    # the only differences: the Exam block, and the chip popup also serving the Exam's chips (chip_card.block(exam=True))
+    # the only differences: the Exam block, and the chip popup serving the Exam's chips (chip_card.block(exam=True))
     i = on.index("<script>window._ALTO_EXAM=")
     j = on.index("</script>", on.index('id="alto-exam-js"')) + len("</script>\n")
     rest = (on[:i] + on[j:]).replace(',#alto-exam [onclick*="showDetail("]', "")
+    from alto.build import chip_card
+    if chip_card.block() not in plain:                         # a page with no chip labels or summaries: the popup comes with Exam
+        rest = rest.replace(chip_card.block(True), "", 1)
+    for old, new in chip_card._EXAM:                           # and the popup's two Exam lines (exam pages only)
+        rest = rest.replace(new, old, 1)
     assert rest == plain
 
 
@@ -390,4 +395,65 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
     out2 = pg.evaluate("window._altoExam.outline()")
     assert out2.startswith("1. Cy v. Bo: Poke") and out2.index("Liable: Alpha Shown") < out2.index("Alternatively, Liable: Alpha")
     assert not errs, errs
+    ctx.close()
+
+
+def test_chips_in_use_fade_out_and_pages(webkit, page_file):
+    b, nodes = load_brief(copy.deepcopy(payload()))[:2]
+    assert exam_mode.table(b, nodes)["pg"] == {"env:c2": "412"}          # only the page his data gives
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("not liable: no alpha")
+    pg.keyboard.press("Enter")                                  # card with Cole v. Dunn (p. 412)
+    chip = "#alto-exam .ex-node .ex-chip[data-k='env:c2']"
+    assert pg.locator(chip + " .ex-ck.on").count() == 1 and pg.locator(chip + ".ex-off").count() == 0   # starts in use, ✓
+    assert pg.locator("#alto-exam .ex-node .ex-chip[data-k='char:alpha'] .ex-ck").count() == 0          # elements are not toggled
+    assert "Authorities: Cole v. Dunn (p. 412)" in pg.evaluate("window._altoExam.outline()")
+    pg.click(chip + " .ex-ck")                                  # leave it out here: it fades, stays, loses its ✓
+    assert pg.locator(chip + ".ex-off").count() == 1 and pg.locator(chip + " .ex-ck.on").count() == 0
+    assert "Cole v. Dunn" not in pg.evaluate("window._altoExam.outline()")
+    pg.focus(chip)
+    pg.keyboard.press("Space")                                  # and back
+    assert pg.locator(chip + " .ex-ck.on").count() == 1
+    # a second claim: the case already in use shows ✓ in the options and on its hover card
+    pg.click("#alto-exam .ex-new")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    assert pg.locator("#alto-exam .ex-o .ex-chip .ex-ck.used").count() >= 1
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")                                  # Not Liable: Excused (Cole v. Dunn again)
+    second = "#alto-exam .ex-node .ex-chip[data-k='env:c2']"
+    assert "Poke, Alpha" in pg.get_attribute(second, "data-used")
+    pg.hover(second + " > span")
+    pg.wait_for_timeout(500)
+    tip = pg.inner_text("#alto-lbl-tip") if pg.locator("#alto-lbl-tip").count() else ""
+    assert "p. 412" in tip and "used in P v. D: Poke, Alpha" in tip, tip
+    out = pg.evaluate("window._altoExam.outline()")
+    assert out.count("Cole v. Dunn (p. 412)") == 1 and "Cole v. Dunn (see above)" in out
+    pg.click(second + " .ex-ck")                                # left out in the second: no "see above" for it any more
+    assert "Cole v. Dunn (see above)" not in pg.evaluate("window._altoExam.outline()")
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    assert pg.locator("#alto-exam .ex-node .ex-chip.ex-off").count() == 1          # kept
+    assert not errs, errs
+    ctx.close()
+
+
+def test_phone_reorder_buttons(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    for name in ("poke", "slight"):
+        pg.click("#alto-exam .ex-new")
+        pg.fill("#alto-exam .ex-search", name)
+        pg.press("#alto-exam .ex-search", "Enter")
+    assert pg.inner_text("#alto-exam .ex-tab >> nth=1").startswith("P v. D: Slight")
+    pg.click("#alto-exam .ex-mv .ex-mvb >> nth=0")              # ← moves the open claim left
+    assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("P v. D: Slight")
+    assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
