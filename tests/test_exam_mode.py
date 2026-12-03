@@ -185,7 +185,8 @@ def _open(webkit, f, **kw):
     ctx = webkit.new_context(**({"viewport": {"width": 1400, "height": 900}} | kw))
     pg = ctx.new_page()
     errs = []
-    pg.on("pageerror", lambda e: errs.append(str(e)))
+    # WebKit's benign "ResizeObserver loop completed" notice comes from the outline engine's own observers (as in test_solar_ui)
+    pg.on("pageerror", lambda e: None if "ResizeObserver loop" in str(e) else errs.append(str(e)))
     pg.goto(f.as_uri())
     pg.wait_for_timeout(900)
     return ctx, pg, errs
@@ -1287,5 +1288,49 @@ def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
     pg.click("#alto-exam .ex-pick .ex-o:has-text('Any excuse?')")
     h = pg.evaluate("Math.min(...[...document.querySelectorAll('#alto-exam .ex-abx')].map(b => b.offsetHeight))")
     assert h >= 34, h
+    assert not [e for e in errs if "phone/" not in e], errs
+    ctx.close()
+
+
+def test_not_in_dispute(webkit, tmp_path):
+    """Luke 2026-12-03: "if not all elements are in dispute, you can still get an answer … damages … just need to mention it"."""
+    assert exam_mode._DAMAGES.match("damages") and exam_mode._DAMAGES.match("damage-proof") and not exam_mode._DAMAGES.match("damagesque")
+    d = payload()
+    d["brief"]["exam"] = {"claims": [{"card": "poke", "undisputed": ["gamma"]}, {"card": "slight"}]}
+    b, nodes, conns = load_brief(copy.deepcopy(d))
+    t = exam_mode.table(b, nodes)
+    assert [s.get("nd") for s in t["claims"][0]["st"]] == [None, 1, None] and not any(s.get("nd") for s in t["claims"][1]["st"])
+    bad = copy.deepcopy(d)
+    bad["brief"]["exam"]["claims"][0]["undisputed"] = "gamma"
+    with pytest.raises(BriefError):
+        validate_brief(load_brief(bad)[0])
+    f = tmp_path / "nd.html"
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    sec = lambda i: f"#alto-exam .ex-stage[data-pk$='|{i}']"
+    assert pg.is_checked(sec(1) + " .ex-nd input") and pg.locator(sec(1) + ".nd .ex-cons").count() == 0   # Gamma starts not in dispute, folded
+    assert pg.text_content(sec(1) + " .ex-ecs") == "Not in dispute (met)"
+    pg.click("#alto-exam .ex-pick .ex-o:has-text('Liable: Alpha')")      # Alpha met; Gamma is skipped over: Beta opens next
+    assert pg.locator(sec(2) + ".now").count() == 1
+    cb = lambda: pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true] .ex-cb').title")
+    assert cb() == "2 of 3 decided"
+    pg.click(sec(2) + " .ex-nd input")                                    # Beta not in dispute too: the outcome reads from Alpha alone
+    assert cb() == "Complete" and pg.locator(sec(2) + " .ex-pick").count() == 0
+    v = pg.evaluate("document.querySelector('#alto-exam .ex-cv').textContent")
+    assert "Liable: every element met (not in dispute: Gamma, Beta)" in v, v
+    pg.fill(sec(1) + " .ex-en", "damages-style: plainly shown, one line")
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "   B. Gamma — Not in dispute\n      Note: damages-style: plainly shown, one line\n" in out, out
+    pg.click(sec(1) + " .ex-nd input")                                    # untick: Gamma is open again
+    assert cb() == "2 of 3 decided" and pg.text_content(sec(1) + " .ex-ecs") == "Open"
+    pg.reload()
+    pg.wait_for_timeout(700)
+    pg.evaluate("window._altoExam.open()")
+    assert not pg.is_checked(sec(1) + " .ex-nd input") and pg.is_checked(sec(2) + " .ex-nd input")   # kept across a reload
     assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
