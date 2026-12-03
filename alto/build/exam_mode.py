@@ -268,6 +268,12 @@ html.mobile .ex-x{width:38px;height:38px;}
 .ex-tab{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px !important;padding:6px 11px;border-radius:10px;
   border:1px solid var(--border);background:transparent;border-left:3px solid var(--exc,var(--border));}
 .ex-tab[aria-selected=true]{background:var(--surface);font-weight:600;border-color:var(--muted);border-left-color:var(--exc,var(--muted));}
+/* the claim's check bubble: a ring, a part-filled ring (n of N decided), a green ✓ when every stage is decided */
+.ex-cb{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;margin:0 5px -1px 0;border-radius:50%;box-sizing:border-box;
+  border:1.5px solid color-mix(in srgb,var(--text) 40%,transparent);vertical-align:-1px;font:700 8px/1 system-ui,sans-serif;color:#fff;flex:none;}
+.ex-cb.part{border-color:#1e8e4e;background:conic-gradient(#1e8e4e var(--p,0%),transparent 0);}
+.ex-cb.ok{border-color:#1e8e4e;background:#1e8e4e;}
+html.mobile .ex-cb{width:13px;height:13px;}
 .ex-tab.ex-new{border-style:dashed;border-left-width:1px;color:var(--muted);}
 .ex-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px 40px 16px;}
 .ex-claim{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:2px 0 6px;font-size:16px;font-weight:600;}
@@ -480,6 +486,7 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xq{font-size:8.5pt;color:#5a6478;} #alto-exam-print .xt{font-weight:600;}
   #alto-exam-print .xedge{color:var(--ec);font-weight:700;} #alto-exam-print .xx{font-size:9.5pt;color:#333a48;margin-top:1pt;}
   #alto-exam-print .xgd{font-size:9pt;color:#5a6478;margin-top:1pt;}
+  #alto-exam-print .xok{color:#fff;background:#1e8e4e;border-radius:50%;width:15pt;height:15pt;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:9pt;}
   #alto-exam-print .xsee{font-size:8.5pt;color:#7a808c;font-style:italic;}
   #alto-exam-print .xcs{display:flex;flex-wrap:wrap;gap:3pt;margin-top:3pt;}
   #alto-exam-print .xc{font-size:8.5pt;border-radius:999px;padding:0 6pt;border:1pt solid color-mix(in srgb,var(--cc) 45%,#fff);background:color-mix(in srgb,var(--cc) 12%,#fff);color:color-mix(in srgb,var(--cc) 70%,#000);}
@@ -816,9 +823,15 @@ JS = r"""<script id="alto-exam-js">
   function label(c){ var d = CL[c.c]; return ((c.p || '').trim() || 'P') + ' v. ' + ((c.d || '').trim() || 'D') + ': ' + (d ? d.t : ''); }
   function moveClaim(c, d){ var i = S.claims.indexOf(c), j = i + d; if(i < 0 || j < 0 || j >= S.claims.length) return;
     S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
+  // a claim's progress (Luke 2026-12-03: "a check bubble to each claim so user knows when they have completed it"): every element and
+  // defense with a result or marked not at issue is complete
+  function prog(c){ var st = stages(c), n = 0; st.forEach(function(s, i){ if(mainsDone(c, i).length) n++; }); return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }
+  function bubble(c){ var g = prog(c), b = el('span', 'ex-cb' + (g.ok ? ' ok' : g.n ? ' part' : ''), g.ok ? '\u2713' : '');
+    var t = g.ok ? 'Complete' : g.n ? g.n + ' of ' + g.t + ' decided' : 'Not started'; b.title = t; b.setAttribute('role', 'img'); b.setAttribute('aria-label', t);
+    if(!g.ok && g.n) b.style.setProperty('--p', Math.round(g.n / g.t * 100) + '%'); return b; }
   function drawTabs(){
     tabsEl.textContent = ''; var dragU = null;
-    S.claims.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', label(c)); b.type = 'button'; b.setAttribute('role', 'tab');
+    S.claims.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', label(c)); b.type = 'button'; b.setAttribute('role', 'tab'); migrate(c); b.insertBefore(bubble(c), b.firstChild);
       b.setAttribute('aria-selected', c.u === S.cur ? 'true' : 'false'); if(d && d.c) b.style.setProperty('--exc', d.c);
       b.title = 'Drag, or \u2325\u21e7\u2190 / \u2192, to reorder claims';
       b.onclick = function(){ S.cur = c.u; save(); draw(true); };
@@ -1133,9 +1146,10 @@ JS = r"""<script id="alto-exam-js">
     function noteH(t){ return t && t.trim() ? '<div class="xnote">' + esc(t.trim()).replace(/\n/g, '<br>') + '</div>' : ''; }
     S.claims.forEach(function(c){
       var d = CL[c.c]; if(!d) return; n++; migrate(c);
-      L.push(n + '. ' + label(c));
+      var okc = prog(c).ok; L.push(n + '. ' + label(c) + (okc ? ' \u2713' : ''));
       H.push('<section class="xcl"><header class="xh"><span class="xnum">' + n + '</span><span class="xpd"><b>' + esc((c.p || '').trim() || 'Plaintiff') + '</b> v. <b>' + esc((c.d || '').trim() || 'Defendant') + '</b></span>'
-        + '<span class="xct" style="--uc:' + esc(d.c || '#5a6478') + '">' + esc(d.t) + (d.u && d.u !== d.t ? ' <small>' + esc(d.u) + '</small>' : '') + '</span>');
+        + '<span class="xct" style="--uc:' + esc(d.c || '#5a6478') + '">' + esc(d.t) + (d.u && d.u !== d.t ? ' <small>' + esc(d.u) + '</small>' : '') + '</span>'
+        + (okc ? '<span class="xok" title="Complete">\u2713</span>' : ''));
       if((c.th || []).length){ var tl = 'Theory: ' + c.th.map(function(t){ return t.lab + ' — ' + ((stages(c)[t.s] || {s:{}}).s.t || ''); }).join('; ');
         L.push('   ' + tl); H.push('<div class="xth"><b>Theory</b> ' + c.th.map(function(t){ return esc(t.lab) + ' <small>— ' + esc((stages(c)[t.s] || {s:{}}).s.t || '') + '</small>'; }).join('<br>') + '</div>'); }
       H.push('</header>');
