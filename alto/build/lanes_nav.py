@@ -1625,19 +1625,27 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
    card or its words; quiet at rest, drawn full while one of its cards is hovered or enlarged; the other end's title and the material's note
    as its tooltip. Compact and phones are as they were (a tucked card has no line). */
 (function(){
-  var de=document.documentElement, NS='http://www.w3.org/2000/svg', CELL=8, PAD=6, T=0, HOT='';      /* (PAD: a line keeps 6 px off every card and tab, so it never reads as a frame: Board 2026-11-27) */
+  var de=document.documentElement, NS='http://www.w3.org/2000/svg', CELL=8, PAD=6, T=0, HOT='', RIDE=400;      /* (PAD: a line keeps 6 px off every card and tab, so it never reads as a frame: Board 2026-11-27) */
   function on(){ var K=window._altoLanesKids; return !!(K && K.view && K.view()==='expanded') && !de.classList.contains('mobile') && !de.classList.contains('phone-whole')
     && !de.classList.contains('printing') && typeof CONNECTIONS!=='undefined'; }
   function shown(n){ if(!n || n.classList.contains('ln-kid-shut') || n.classList.contains('ln-hid')) return null; var c=n.querySelector('.node-card'); if(!c) return null;
     var s=getComputedStyle(n); if(s.display==='none' || s.visibility==='hidden') return null; var r=c.getBoundingClientRect(); return (r.width>2 && r.height>2) ? r : null; }
   function title(id){ var t=document.querySelector('#node-'+id+' .node-title'); return t ? t.textContent.trim() : id; }
   /* A* on a grid in the board's own px, 4 ways, a turn costs extra (clean right angles) */
-  function route(a, b, boxes, X0, Y0, W, H){
-    var CS=Math.max(CELL, Math.ceil(Math.sqrt(W*H/300000))), cw=Math.ceil(W/CS), ch=Math.ceil(H/CS), N=cw*ch; if(cw<2 || ch<2) return null;      /* (a finer grid where the stretch is short) */
+  /* tracks: runs [x0,y0,x1,y1] a line may cross but never run along (the branch connectors, and the cross-references already drawn): a step
+     along one, within 6 px of it, costs as much as a long detour, so every cross-reference keeps a track of its own (Board 2026-12-02: with
+     the tree outline (1.9.434) 6 of civ-pro's lay on a branch line again) */
+  function route(a, b, boxes, X0, Y0, W, H, tracks, fine){
+    var CS=fine ? CELL/2 : Math.max(CELL, Math.ceil(Math.sqrt(W*H/300000))),      /* (fine: half a cell, so it finds the 6 px lane between a card and a branch line) */ cw=Math.ceil(W/CS), ch=Math.ceil(H/CS), N=cw*ch; if(cw<2 || ch<2) return null;      /* (a finer grid where the stretch is short) */
     var blk=new Uint8Array(N);
     boxes.forEach(function(r){ var x0=Math.max(0, Math.floor((r[0]-PAD-X0)/CS)), x1=Math.min(cw-1, Math.floor((r[2]+PAD-X0)/CS)),
       y0=Math.max(0, Math.floor((r[1]-PAD-Y0)/CS)), y1=Math.min(ch-1, Math.floor((r[3]+PAD-Y0)/CS));
       for(var y=y0;y<=y1;y++) for(var x=x0;x<=x1;x++) blk[y*cw+x]=1; });
+    var alongV=new Uint8Array(N), alongH=new Uint8Array(N), TW=PAD+.5;      /* (alongV: a grid point within 6 px of a vertical track; a step up or down onto it rides. A line runs through the grid's points) */
+    (tracks||[]).forEach(function(t){ var v=Math.abs(t[0]-t[2])<.01, hz=Math.abs(t[1]-t[3])<.01; if(!v && !hz) return;
+      var lx=Math.min(t[0], t[2])-(v ? TW : 0), hx=Math.max(t[0], t[2])+(v ? TW : 0), ly=Math.min(t[1], t[3])-(hz ? TW : 0), hy=Math.max(t[1], t[3])+(hz ? TW : 0);
+      var x0=Math.max(0, Math.ceil((lx-X0)/CS)), x1=Math.min(cw-1, Math.floor((hx-X0)/CS)), y0=Math.max(0, Math.ceil((ly-Y0)/CS)), y1=Math.min(ch-1, Math.floor((hy-Y0)/CS));
+      for(var y=y0;y<=y1;y++) for(var x=x0;x<=x1;x++) (v ? alongV : alongH)[y*cw+x]=1; });
     function cell(p){ return [Math.max(0, Math.min(cw-1, Math.round((p[0]-X0)/CS))), Math.max(0, Math.min(ch-1, Math.round((p[1]-Y0)/CS)))]; }
     var s=cell(a), e=cell(b), si=s[1]*cw+s[0], ei=e[1]*cw+e[0]; blk[si]=0; blk[ei]=0;
     var g=new Float32Array(N*4).fill(1e9), from=new Int32Array(N*4).fill(-1), heap=[], DX=[1,-1,0,0], DY=[0,0,1,-1];
@@ -1646,20 +1654,20 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
     function pop(){ var top=heap[0], last=heap.pop(); if(heap.length){ heap[0]=last; var i=0; for(;;){ var l=2*i+1, r=l+1, m=i; if(l<heap.length && heap[l][0]<heap[m][0]) m=l; if(r<heap.length && heap[r][0]<heap[m][0]) m=r; if(m===i) break; var t=heap[m]; heap[m]=heap[i]; heap[i]=t; i=m; } } return top; }
     for(var d=0;d<4;d++){ g[si*4+d]=0; push(si*4+d, h(si)); }
     var end=-1, steps=0;
-    while(heap.length && steps++<300000){ var it=pop(), k=it[1], i=k>>2, dd=k&3; if(it[0]-h(i)>g[k]+1e-6) continue; if(i===ei){ end=k; break; }
+    while(heap.length && steps++<(fine ? 3000000 : 300000)){ var it=pop(), k=it[1], i=k>>2, dd=k&3; if(it[0]-h(i)>g[k]+1e-6) continue; if(i===ei){ end=k; break; }
       var x=i%cw, y=(i/cw)|0;
       for(var nd=0;nd<4;nd++){ var nx=x+DX[nd], ny=y+DY[nd]; if(nx<0||ny<0||nx>=cw||ny>=ch) continue; var j=ny*cw+nx; if(blk[j]) continue;
-        var c=g[k]+1+(nd!==dd ? 4 : 0), kk=j*4+nd; if(c<g[kk]){ g[kk]=c; from[kk]=k; push(kk, c+h(j)); } } }
+        var c=g[k]+1+(nd!==dd ? 4 : 0)+((nd<2 ? alongH[j] : alongV[j]) ? RIDE : 0), kk=j*4+nd; if(c<g[kk]){ g[kk]=c; from[kk]=k; push(kk, c+h(j)); } } }
     if(end<0) return null;
-    var pts=[]; for(var k2=end;k2>=0;k2=from[k2]){ var i2=k2>>2; pts.push([X0+(i2%cw)*CS, Y0+((i2/cw)|0)*CS]); }
+    var rode=0, pts=[]; for(var k2=end;k2>=0;k2=from[k2]){ var i2=k2>>2, d2=k2&3; if(from[k2]>=0 && (d2<2 ? alongH[i2] : alongV[i2])) rode++; pts.push([X0+(i2%cw)*CS, Y0+((i2/cw)|0)*CS]); }
     pts.reverse(); var q0=pts[0], qN=pts[pts.length-1]; pts.unshift([a[0], q0[1]]); pts.unshift(a.slice()); pts.push([b[0], qN[1]]); pts.push(b.slice());      /* (the ends joined square to the grid: a slanted end could clip a card's corner) */
     var out=[pts[0]]; for(var q=1;q<pts.length-1;q++){ var p0=out[out.length-1], p1=pts[q], p2=pts[q+1]; if((p0[0]===p1[0] && p1[0]===p2[0]) || (p0[1]===p1[1] && p1[1]===p2[1])) continue; out.push(p1); }
-    out.push(pts[pts.length-1]); return out;
+    out.push(pts[pts.length-1]); out.rode=rode; return out;
   }
   /* where a line leaves a card: the middle of the side facing the other card, just outside it */
   /* where a line leaves a card: the middle of a side, just outside it, the side facing the other card first, else the next clear one
      (a card in a stacked column has only a few px of gap above and below it) */
-  function port(r, o, others, rails, beside){ var cx=(r[0]+r[2])/2, cy=(r[1]+r[3])/2, ox=(o[0]+o[2])/2, oy=(o[1]+o[3])/2, dx=ox-cx, dy=oy-cy, D=PAD+CELL+2;
+  function port(r, o, others, rails, beside, all){ var cx=(r[0]+r[2])/2, cy=(r[1]+r[3])/2, ox=(o[0]+o[2])/2, oy=(o[1]+o[3])/2, dx=ox-cx, dy=oy-cy, D=PAD+CELL+2;
     var S={r:[[r[2], cy],[r[2]+D, cy]], l:[[r[0], cy],[r[0]-D, cy]], b:[[cx, r[3]],[cx, r[3]+D]], t:[[cx, r[1]],[cx, r[1]-D]]};
     var h=dx>0 ? ['r','l'] : ['l','r'], v=dy>0 ? ['b','t'] : ['t','b'], order=Math.abs(dx)*(r[3]-r[1])>Math.abs(dy)*(r[2]-r[0]) ? [h[0], v[0], v[1], h[1]] : [v[0], h[0], h[1], v[1]];
     function free(q){ return !others.some(function(b){ return q[0]>b[0]-PAD-1 && q[0]<b[2]+PAD+1 && q[1]>b[1]-PAD-1 && q[1]<b[3]+PAD+1; }); }
@@ -1669,6 +1677,14 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
     /* (first the middle of each side; then, on each side, 14 px to either side of the middle: beside its branch line, not on it) */
     var alt=function(sd, f){ var q=S[sd], v=(sd==='r' || sd==='l') ? 1 : 0, lim=(v ? r[3]-r[1] : r[2]-r[0])/2-8, d=f*Math.min(14, lim); if(lim<8) return null;
       return [[q[0][0]+(v ? 0 : d), q[0][1]+(v ? d : 0)], [q[1][0]+(v ? 0 : d), q[1][1]+(v ? d : 0)]]; };
+    /* nor where it would set out inside a branch line's 6 px (a side facing the gutter its branch's trunk runs down): it could only ride it */
+    function inTrack(q){ return (rails||[]).some(function(t){ var v=Math.abs(t[0]-t[2])<.01, hz=Math.abs(t[1]-t[3])<.01;
+      return (v && Math.abs(q[0]-t[0])<PAD+1 && q[1]>Math.min(t[1], t[3])-PAD && q[1]<Math.max(t[1], t[3])+PAD) || (hz && Math.abs(q[1]-t[1])<PAD+1 && q[0]>Math.min(t[0], t[2])-PAD && q[0]<Math.max(t[0], t[2])+PAD); }); }
+    function roomy(q){ return !others.some(function(b){ return q[0]>b[0]-PAD-CELL && q[0]<b[2]+PAD+CELL && q[1]>b[1]-PAD-CELL && q[1]<b[3]+PAD+CELL; }); }      /* (a cell clear: the grid can leave from it) */
+    if(all){ var L=[], d2=PAD+4-D, sh=function(q, sd){ return q && [q[0], [q[1][0]+(sd==='r' ? d2 : sd==='l' ? -d2 : 0), q[1][1]+(sd==='b' ? d2 : sd==='t' ? -d2 : 0)]]; };      /* (and each a short step out: into the 6 px lane between a card and a branch line passing close by) */
+      order.forEach(function(sd){ [S[sd], alt(sd, -1), alt(sd, 1)].forEach(function(q){ [q, sh(q, sd)].forEach(function(q2){ if(q2 && free(q2[1]) && !rides(q2) && !inTrack(q2[1])) L.push(q2); }); }); }); return L; }
+    if(!beside) for(var k0=0;k0<4;k0++) if(roomy(S[order[k0]][1]) && !rides(S[order[k0]]) && !inTrack(S[order[k0]][1])) return S[order[k0]];
+    if(rails) for(var k4=0;k4<4;k4++) for(var f4=-1;f4<=1;f4+=2){ var q4=alt(order[k4], f4); if(q4 && roomy(q4[1]) && !rides(q4) && !inTrack(q4[1])) return q4; }
     if(!beside) for(var k=0;k<4;k++) if(free(S[order[k]][1]) && !rides(S[order[k]])) return S[order[k]];
     if(rails) for(var k3=0;k3<4;k3++) for(var f=-1;f<=1;f+=2){ var q3=alt(order[k3], f); if(q3 && free(q3[1]) && !rides(q3)) return q3; }
     for(var k2=0;k2<4;k2++) if(free(S[order[k2]][1])) return S[order[k2]];
@@ -1692,10 +1708,11 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
     if(!list.length) return;
     var g=document.createElementNS(NS,'g'); g.setAttribute('class','ln-xrefs'); svg.appendChild(g);
     var rails=[]; [].forEach.call(svg.querySelectorAll('.ln-kids path.ln-kidline'), function(p){ (p._seg||[]).forEach(function(q){ rails.push(q); }); });
+    var drawn=[];      /* (the cross-references drawn so far: a later one keeps off them as it keeps off a connector) */
     list.forEach(function(c){
       var A=rects[c[0]], B=rects[c[1]], X0=Math.min(A[0], B[0])-240, X1=Math.max(A[2], B[2])+240, Y0=Math.min(A[1], B[1])-320, Y1=Math.max(A[3], B[3])+320;
       var near=boxes.concat(tabs).filter(function(r){ return r!==A && r!==B && r[2]>X0 && r[0]<X1 && r[3]>Y0 && r[1]<Y1; }), pa=port(A, B, near, rails), pb=port(B, A, near, rails);
-      var R=route;
+      var R=function(a, b, bx, x, y, w, h, fine){ return route(a, b, bx, x, y, w, h, rails.concat(drawn), fine); };
       /* two cards facing each other with nothing between: a short straight line from edge to edge, no detour */
       var clear=function(q){ return !near.some(function(r){ return Math.max(q[0][0], q[1][0])>r[0]-PAD && Math.min(q[0][0], q[1][0])<r[2]+PAD && Math.max(q[0][1], q[1][1])>r[1]-PAD && Math.min(q[0][1], q[1][1])<r[3]+PAD; }); }, direct=null;
       var ox=Math.max(A[0], B[0]), oxe=Math.min(A[2], B[2]), oy=Math.max(A[1], B[1]), oye=Math.min(A[3], B[3]);
@@ -1711,6 +1728,15 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
             if(ride(q) || !clear(q)) return false; got=q; return true; });
           direct=got; } }
       var pts=direct ? null : R(pa[1], pb[1], near.concat([A, B]), X0, Y0, X1-X0, Y1-Y0);      /* (its own two cards are in the way too: it leaves and enters by their ports) */
+      /* (still along a track: its ports may be boxed in, as under a tree's root where its branch line runs just below it, or the way round is
+         outside the branch: a tree's gutters each hold a branch line. Every other clear side of each card, at the fine grid; then wider) */
+      if(pts && pts.rode){ var ca=port(A, B, near, rails, 0, 1), cb=port(B, A, near, rails, 0, 1), best=[pts, pa, pb];
+        ca.some(function(qa){ return cb.some(function(qb){ var tp=R(qa[1], qb[1], near.concat([A, B]), X0, Y0, X1-X0, Y1-Y0, 1);
+          if(tp && tp.rode<best[0].rode) best=[tp, qa, qb]; return !best[0].rode; }); });
+        if(best[0].rode){ var gx=600, wX0=X0-gx, wY0=Y0-gx, wX1=X1+gx, wY1=Y1+gx;
+          var wn=boxes.concat(tabs).filter(function(r){ return r!==A && r!==B && r[2]>wX0 && r[0]<wX1 && r[3]>wY0 && r[1]<wY1; }), wp=R(best[1][1], best[2][1], wn.concat([A, B]), wX0, wY0, wX1-wX0, wY1-wY0, 1);
+          if(wp && wp.rode<best[0].rode) best=[wp, best[1], best[2]]; }
+        pts=best[0]; pa=best[1]; pb=best[2]; }
       if(!pts && !direct){ var Yt=Math.min.apply(null, boxes.map(function(r){ return r[1]; }))-60, Yb=Math.max.apply(null, boxes.map(function(r){ return r[3]; }))+60;
         pts=R(pa[1], pb[1], near.concat(boxes.filter(function(r){ return near.indexOf(r)<0 && r!==A && r!==B; }), tabs.filter(function(r){ return near.indexOf(r)<0; }), [A, B]), X0, Yt, X1-X0, Yb-Yt); }
       if(!pts && !direct){ pa=port(A, B, near, rails, 1); pb=port(B, A, near, rails, 1); pts=R(pa[1], pb[1], near.concat([A, B]), X0, Y0, X1-X0, Y1-Y0); }      /* (no way from a free side: from beside its branch line) */
@@ -1719,6 +1745,7 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
       else { if(!pts) return;      /* (no clear way round: better no line than one through a card) */
         pts=[pa[0]].concat(pts, [pb[0]]); }
       if(!direct) offRails(pts, near.concat([A, B]), rails);
+      for(var di=1;di<pts.length;di++) drawn.push([pts[di-1][0], pts[di-1][1], pts[di][0], pts[di][1]]);
       var d='M'+pts.map(function(p){ return p[0].toFixed(1)+' '+p[1].toFixed(1); }).join(' L');
       var col=(typeof COLOR_MAP!=='undefined' && COLOR_MAP[c[2]]) ? COLOR_MAP[c[2]] : 'var(--accent)';
       var w=document.createElementNS(NS,'g'); w.setAttribute('class','ln-xref'); w.setAttribute('data-a', c[0]); w.setAttribute('data-b', c[1]); g.appendChild(w);
