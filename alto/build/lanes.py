@@ -1084,7 +1084,7 @@ window._altoLanesGeo=null;
    its parent ("▾ n inside"; the chip, or Down, opens it); in the Expanded view it is always shown, outline-style from the
    parent on the far side of the line. It is never an event of the line (no dot, no stem, no step of the ← → path). ── */
 var KIDW=220, KIDH=60, KIDLY=70, KIDGAP=28, KIDIND=26;
-var OPEN={}, OUTL={}, EXPD=false, PRINTX=false, KG=null, KC='', KSHOW=false;
+var OPEN={}, OUTL={}, EXPD=false, PRINTX=false, KG=null, KC='', KSHOW=false, SL='';      /* SL: the branch Enter holds the scroll in (its root) */
 var VK='alto-lanes-view-'+String(window._ALTO_LANES_PICK||'').replace(/^alto-lanes-pick-/,'');
 try{ EXPD=localStorage.getItem(VK)==='expanded'; }catch(e){}
 /* Luke 2026-11-27: "please add the ability when extend mode is on for all in horizontal timeline, to also turn all the nested branches into outline
@@ -1849,7 +1849,7 @@ function setOutAll(on){        /* every branch of the Expanded view as an outlin
 }
 function setView(x){
   EXPD=!!x; try{ if(EXPD) localStorage.setItem(VK, 'expanded'); else localStorage.removeItem(VK); }catch(e){}
-  OPEN={}; clearKC(); relayoutNow();
+  OPEN={}; setSL(''); clearKC(); relayoutNow();
   if(window._altoLanesRestV) window._altoLanesRestV();
   if(window._altoLanesCueLook) window._altoLanesCueLook();      // (Extend: the view stays on the main line as the board grows or shrinks)
 }
@@ -1864,6 +1864,7 @@ function setOutline(root, on){        /* an opened branch as a list (one column)
 function openFam(root, on){
   if(!on) delete OUTL[root];
   if(!on && KC && rootOf(KC)===root) clearKC();
+  if(!on && SL===root) setSL('');
   var cv=document.getElementById('canvas'), n=document.getElementById('node-'+root), t0=n ? n.getBoundingClientRect().top : 0;
   if(on) OPEN[root]=1; else delete OPEN[root];
   relayoutNow();
@@ -1873,13 +1874,15 @@ function openFam(root, on){
   if(window._altoLanesCueLook) window._altoLanesCueLook();
 }
 window._altoLanesKids={open:function(id, on){ openFam(rootOf(id), on!==false); }, outline:function(id, on){ var r=rootOf(id); if(arguments.length>1) setOutline(r, on!==false); return outWant(r); }, outlineAll:function(on){ if(arguments.length) setOutAll(on!==false); return OUTALL; }, view:function(x){ if(arguments.length) setView(x==='expanded' || x===true); return EXPD ? 'expanded' : 'compact'; },
-  cursor:function(){ return KC; }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); }, home:function(){ return kidHome(); },
+  cursor:function(){ return KC; }, locked:function(){ return SL; }, lock:function(r){ setSL(r||''); }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); }, home:function(){ return kidHome(); },
   grown:function(){ return EXPD || Object.keys(OPEN).length>0; }};      /* (Extend's on while the board holds more than its main line: lanes_ext_js) */
+function setSL(r){ if(r===SL) return; SL=r; de.classList.toggle('ln-slock', !!r); }
 function clearKC(){ if(!KC) return; var n=document.getElementById('node-'+KC); if(n) n.classList.remove('ln-kc'); KC=''; }
 function setKC(id){
   clearKC(); var n=document.getElementById('node-'+id); if(!n) return;
   KC=id; n.classList.add('ln-kc'); var c=n.querySelector('.node-card');
   if(c){ if(!c.hasAttribute('tabindex')) c.setAttribute('tabindex','0'); try{ c.focus({preventScroll:true}); }catch(e){} }
+  if(window._altoLanesShow && window._altoLanesShow(id)) return;      /* (the camera brings it into view inside its branch: lanes_nav.py) */
   try{ n.scrollIntoView({block:'nearest', inline:'nearest', behavior:(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth'}); }catch(e){}
 }
 
@@ -2591,21 +2594,22 @@ function beside(root, id, dir){ var dd=depth(id), x=cx(id), best='', bd=1e9;
 var CAP=null;      /* kidNav: where an enlarged card would go, asked instead of done */
 function goKid(id, enlarged){ if(!id) return; if(CAP){ CAP.t=id; return; } if(enlarged && window.enterFocus){ window.enterFocus(id); setKC(id); return; } setKC(id); }
 function backToLine(root, enlarged){
-  clearKC(); if(CAP){ CAP.t=root; return; } if(enlarged){ if(window.enterFocus) window.enterFocus(root); return; }
+  if(!CAP) setSL(''); clearKC(); if(CAP){ CAP.t=root; return; } if(enlarged){ if(window.enterFocus) window.enterFocus(root); return; }
   var c=document.getElementById('canvas'); if(c) try{ c.scrollTo({left:c.scrollLeft, top:c.scrollTop, behavior:'instant'}); }catch(er){}   /* (a branch card's own smooth scroll into view stops: the glide owns the camera) */
+  if(window._altoLanesHome) window._altoLanesHome();
   if(window._altoLanesStep) window._altoLanesStep(root); }
 /* one arrow inside or toward a branch: what it does, or false (the line's own) */
 function kidKey(k, cur, enlarged){
   var fams=(window._altoLanesGeo||{}).fams||{}, inK=cur && isKid(cur) && !kidShut(cur);
   if(!inK){                                                  // on the line: the key toward this event's branch steps into it
     var mine=fams[cur]||[]; if(!mine.length || (k!=='ArrowDown' && k!=='ArrowUp')) return false;
-    var toward=sdOf(cur)<0 ? 'ArrowUp' : 'ArrowDown'; if(k!==toward) return false;
+    var toward=sdOf(cur)<0 ? 'ArrowUp' : 'ArrowDown'; if(k!==toward) return openNow(cur) && !enlarged;      /* (a dot with its branch open: ↑ ↓ are the branch's, never a hop to another line) */
     if(!openNow(cur)) openFam(cur, true);
     goKid(kidsOfIn(cur, cur)[0] || famIds(cur)[0], enlarged); return true;
   }
   var root=rootOf(cur), sd=sdOf(root), deeper=sd<0 ? 'ArrowUp' : 'ArrowDown', ol=!!outRoot(cur);
   if(k==='ArrowLeft' || k==='ArrowRight'){
-    if(!ol){ clearKC(); return false; }                      // a column: carry on along the line
+    if(!ol){ if(SL===root) return true; clearKC(); return false; }      // a column: carry on along the line (held by Enter: stays)
     var b=beside(root, cur, k==='ArrowRight' ? 1 : -1); if(b) goKid(b, enlarged); return true;   // an outline holds the arrows (at its edge: stays)
   }
   if(k===deeper){
@@ -2613,8 +2617,9 @@ function kidKey(k, cur, enlarged){
     var f=famIds(root), i=f.indexOf(cur); if(f[i+1]) goKid(f[i+1], enlarged); return true;
   }
   /* back toward the line */
-  if(ol){ var pa=nestOf(cur); if(pa && pa!==root) goKid(pa, enlarged); else backToLine(root, enlarged); return true; }
-  var f2=famIds(root), j=f2.indexOf(cur); if(j>0) goKid(f2[j-1], enlarged); else backToLine(root, enlarged); return true;
+  var held=SL===root;                                        // Enter holds the scroll in this branch: never past its first card (Esc lets go)
+  if(ol){ var pa=nestOf(cur); if(pa && pa!==root) goKid(pa, enlarged); else if(!held) backToLine(root, enlarged); return true; }
+  var f2=famIds(root), j=f2.indexOf(cur); if(j>0) goKid(f2[j-1], enlarged); else if(!held) backToLine(root, enlarged); return true;
 }
 document.addEventListener('keydown', function(e){
   if(!KG || !kidsOn() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || de.classList.contains('alto-editing') || de.classList.contains('printing')) return;
@@ -2622,7 +2627,13 @@ document.addEventListener('keydown', function(e){
   var ae=document.activeElement, tg=ae && ae.tagName; if(tg==='INPUT' || tg==='TEXTAREA' || tg==='SELECT' || (ae && ae.isContentEditable)) return;
   var k=e.key, stop=function(){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   var fid=window._focusedNodeId;
-  if(k==='Escape' && KC && !fid){ stop(); backToLine(rootOf(KC), false); return; }
+  if(k==='Escape' && (KC || SL) && !fid){ stop(); backToLine(SL || rootOf(KC), false); return; }
+  /* Enter (Luke 2026-12-02: "press enter to switch over to scrolling on the list/outline only and not beyond it. Press escape or go back
+     to the main line to scroll normal on timeline again"): on a dot with its branch open, or on a card of the branch */
+  if(k==='Enter' && !fid && (!ae || ae===document.body || (ae.classList && ae.classList.contains('node-card')))){
+    var c0=KC || (window._altoLanesCurrent && window._altoLanesCurrent()), r0=c0 ? rootOf(c0) : '';
+    if(r0 && SL!==r0 && famIds(r0).length && openNow(r0)){ stop(); setSL(r0); if(!KC || rootOf(KC)!==r0) goKid(kidsOfIn(r0, r0)[0] || famIds(r0)[0], false); else if(window._altoLanesShow) window._altoLanesShow(KC); return; }
+  }
   if(k!=='ArrowDown' && k!=='ArrowUp' && k!=='ArrowLeft' && k!=='ArrowRight') return;
   if(fid) return;                                           // an enlarged card: the engine's own arrows ask kidNav (below) where to go
   var cur=KC || (window._altoLanesCurrent && window._altoLanesCurrent()); if(!cur) return;
@@ -2744,7 +2755,7 @@ _EXT_SWAPS = (
     ("window._altoLanesCurrent=function(){ return current(); };",
      "window._altoLanesCurrent=function(){ return current(); };\n"
      "window._altoLanesVy=function(d){ var c=cv(); if(!c) return; var mt=c.scrollHeight-c.clientHeight; if(mt<1) return;\n"
-     "  M.vy=Math.max(0,Math.min(mt,(M.vy!=null ? M.vy : c.scrollTop)+d)); if(!M.pth) resync(); M.input=performance.now(); wake(); };\n"
+     "  M.vy=M.ask=Math.max(0,Math.min(mt,(M.vy!=null ? M.vy : c.scrollTop)+d)); if(!M.pth) resync(); M.input=performance.now(); wake(); };\n"
      # a board that opens (or turns Expanded) taller than the window rests on its main line, not on its top edge: when the
      # line at this event stands outside the room between the bars, the view comes to the event's resting height at once
      "window._altoLanesRestV=function(){ var c=cv(); if(!c || !geo() || !window._altoLanesExtOn() || M.raf) return; var id=current()||stops().ids[0]; if(!id) return;\n"
