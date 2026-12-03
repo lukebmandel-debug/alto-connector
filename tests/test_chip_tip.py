@@ -77,11 +77,11 @@ def _hover(pg):
     return chip
 
 
-TIP = """c => { var t=document.getElementById('alto-sumtip'); if(!t || t.hidden) return null;
+TIP = """c => { var t=document.getElementById('alto-lbl-tip'); if(!t || t.style.display!=='block') return null;
   var r=t.getBoundingClientRect(), a=c.getBoundingClientRect(), s=t.querySelector('.alto-sum-t');
-  return {text:t.textContent, sum:s?s.textContent:'', n:document.querySelectorAll('#alto-sumtip').length, pe:getComputedStyle(t).pointerEvents,
+  return {text:t.textContent, sum:s?s.textContent:'', n:document.querySelectorAll('#alto-lbl-tip').length, pe:getComputedStyle(t).pointerEvents,
           w:r.width, l:r.left, r:r.right, top:r.top, b:r.bottom, above:r.bottom<=a.top+1}; }"""
-SHOWN = "() => { var t=document.getElementById('alto-sumtip'); return !!t && !t.hidden; }"
+SHOWN = "() => { var t=document.getElementById('alto-lbl-tip'); return !!t && t.style.display==='block'; }"
 
 
 @pytest.mark.parametrize("on", [True, False])
@@ -155,7 +155,6 @@ def test_a_badged_chip_shows_its_summary_with_the_legend_below_in_one_popup(tmp_
             pg.wait_for_timeout(900)
         text = chip.evaluate(TIP)["text"]
         assert text.index(SUM) < text.index("states the rule"), text
-        assert not pg.evaluate("(() => { var t=document.getElementById('alto-lbl-tip'); return !!t && t.style.display==='block'; })()")
         assert not errs, errs
         b.close()
 
@@ -174,7 +173,7 @@ def _system_page():
 
 
 @pytest.mark.parametrize("style", ["classic", "retro"])
-def test_in_a_system_the_popup_is_beside_the_body_and_on_screen(tmp_path, style):
+def test_in_a_system_the_popup_is_at_the_chip_and_on_screen(tmp_path, style):
     with sync_api.sync_playwright() as p:
         b, pg, errs = _open(p, tmp_path, _system_page())
         pg.evaluate("s => window._altoStyle && window._altoStyle.set(s)", style)
@@ -190,9 +189,8 @@ def test_in_a_system_the_popup_is_beside_the_body_and_on_screen(tmp_path, style)
         pg.wait_for_timeout(900)
         pg.screenshot(path=str(tmp_path / f"system-{style}.png"))
         t = chip.evaluate(TIP)
-        c = pg.locator("#" + first + " .node-card").evaluate("c => { var r=c.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; }")
-        assert t and t["l"] >= 0 and t["r"] <= 1440 and t["top"] >= 0 and t["b"] <= 900, t
-        assert t["l"] >= c[1] or t["r"] <= c[0] or t["top"] >= c[3] or t["b"] <= c[2], (t, c)     # clear of the circle
+        g = chip.evaluate(GAP)
+        assert g and 4 <= g["gap"] <= 12 and g["cls"] in ("up", "dn"), g
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
         assert not pg.evaluate(SHOWN)
@@ -233,5 +231,42 @@ def test_an_element_chip_shows_its_summary_too(tmp_path, tid):
             chip.hover()
             pg.wait_for_timeout(900)
         assert chip.evaluate(TIP)["sum"] == SUM
+        assert not errs, errs
+        b.close()
+
+
+GAP = """c => { var t=document.getElementById('alto-lbl-tip'); if(!t || t.style.display!=='block') return null;
+  var r=t.getBoundingClientRect(), a=c.getBoundingClientRect();
+  return {gap: r.bottom<=a.top ? a.top-r.bottom : r.top-a.bottom, off: Math.abs((r.left+r.right)/2-(a.left+a.right)/2), cls:t.className,
+          inside: r.left>=0 && r.right<=innerWidth && r.top>=0 && r.bottom<=innerHeight, text:t.textContent}; }"""
+
+
+@pytest.mark.parametrize("style", ["classic", "retro"])
+def test_on_a_detail_page_the_card_is_at_the_chip_with_the_summary_above_the_key(tmp_path, style):
+    d = _both_kinds()
+    for v in d["brief"]["axes"][0]["values"]:
+        v["summary"], v["labels"] = SUM, ["R"]
+    d["brief"]["chip_legend"] = [{"label": "R", "meaning": "states the rule"}]
+    d["brief"]["chip_tip_summaries"] = True
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, _build(d)[0])
+        pg.set_viewport_size({"width": 1280, "height": 520})
+        pg.evaluate("s => window._altoStyle && window._altoStyle.set(s)", style)
+        nid = pg.evaluate("NODES.find(n => (n.envs||[]).length).id")
+        pg.evaluate("id => showDetail('node', id)", nid)
+        pg.wait_for_timeout(1500)
+        chip = pg.locator("#detail-page [onclick*=\"showDetail('env'\"]").last
+        for scrolled in (False, True):
+            if scrolled:
+                pg.mouse.move(2, 500)
+                pg.evaluate("document.querySelectorAll('#detail-page, #detail-page *').forEach(e => { e.scrollTop += 60; })")
+            chip.scroll_into_view_if_needed()
+            pg.wait_for_timeout(500)
+            chip.hover()
+            pg.wait_for_timeout(700)
+            t = chip.evaluate(GAP)
+            assert t and 4 <= t["gap"] <= 12 and t["inside"] and t["cls"] in ("up", "dn"), (scrolled, t)
+            assert t["text"].index(SUM) < t["text"].index("states the rule"), t
+            pg.screenshot(path=str(tmp_path / f"detail-{style}-{int(scrolled)}.png"))
         assert not errs, errs
         b.close()
