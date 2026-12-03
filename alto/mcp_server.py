@@ -1497,6 +1497,65 @@ def set_chip_labels(timeline_id: str, labels: dict) -> dict:
     return {"labelled": sum(1 for t in clean.values() if t), "cleared": sum(1 for t in clean.values() if not t), "warnings": warnings}
 
 
+@mcp.tool(title="Set Exam Mode", annotations=RW)
+@accounted
+def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool = False) -> dict:
+    """Exam Mode on an outline, ONLY when the user asks: an Exam tab beside the
+    outline (a row in a phone's MENU) where, while reading an exam hypo, the
+    reader builds one decision tree per claim they spot ("P v. D: Negligence"),
+    stage by stage, picking at each stage only from the options their own
+    outline holds; many claims, kept on that device, never sent anywhere; a
+    Copy outline button turns every tree into an issue-by-issue outline. Works
+    offline in a downloaded page.
+
+    claims: the CLAIM cards — [{card: node id}], e.g. each tort's top card
+    (Battery, Negligence, Manufacturing Defects…), replacing the stored list.
+    Everything else is read off the outline (never authored here, §0): a
+    claim's stages are its card's element chips (plus its parent's when the
+    parent is not a unit's top card), then the children of a "Defenses" card
+    under it; a stage's options are the element pages' decision trees whose
+    heading names the claim and the outcome cards (the page's two-value
+    filter, e.g. Liable / Not Liable) under the claim carrying that chip.
+    Override only what the user says: elements: [chip ids] in their order,
+    defenses: [node ids]. off=true removes Exam Mode. Rebuild and publish
+    afterwards."""
+    doc, err = _timeline_or_error(timeline_id)
+    if err:
+        return err
+    if not _consent_ok(doc):
+        return CONSENT_ERROR
+    brief = copy.deepcopy(doc["brief"])
+    if off:
+        brief.pop("exam", None)
+    else:
+        if not isinstance(claims, list) or not claims:
+            return {"error": "invalid_exam", "message": "claims: [{card: node id, elements?, defenses?}] — at least one"}
+        known = {n["id"] for n in get_store().list_nodes(uid(), timeline_id)}
+        chips = {e.get("id") for e in brief.get("entities") or []}
+        bad = [c.get("card") for c in claims if not isinstance(c, dict) or c.get("card") not in known]
+        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("defenses") or []) if x not in known]
+        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("elements") or []) if x not in chips]
+        if bad:
+            return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "elements", "defenses") if k in c} for c in claims]}
+    try:
+        b, nodes, _ = load_brief({"brief": _checked(doc, brief), "nodes": [{k: v for k, v in n.items() if not k.startswith("_")}
+                                                                       for n in get_store().list_nodes(uid(), timeline_id)]})
+        from .build.brief import validate_brief
+        from .build.exam_mode import table
+        warnings = validate_brief(b)
+        t = table(b, nodes) if not off else None
+    except BriefError as e:
+        return {"error": "invalid_exam", "message": str(e)}
+    doc["brief"] = brief
+    get_store().put_timeline(uid(), timeline_id, doc)
+    if off:
+        return {"exam": False, "warnings": warnings}
+    return {"exam": True, "warnings": warnings,
+            "claims": [{"card": c["id"], "stages": [s["t"] for s in c["st"]] + ["Defense: " + d["t"] for d in c["df"]],
+                        "empty_stages": [s["t"] for s in c["st"] if not s["tr"] and not s["cd"]]} for c in (t or {}).get("claims", [])]}
+
+
 @mcp.tool(title="Set chip summaries", annotations=RW)
 @accounted
 def set_chip_summaries(timeline_id: str, summaries: dict,

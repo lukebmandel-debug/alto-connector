@@ -102,7 +102,7 @@ def test_the_real_registry_marks_the_write_tools_and_not_the_reads():
         assert getattr(tools[n].fn, "_update_noted", False), n
     for n in ("list_projects", "update_alto", "sign_in", "connect_account", "set_up_site", "run_layout_preview"):
         assert not getattr(tools[n].fn, "_update_noted", False), n
-    assert len(tools) == 39   # (36 + set_chip_legend 47e1e73d, set_chip_labels cefcc9bf, set_chip_summaries aa6982ae, 2026-11-28)
+    assert len(tools) == 40   # (36 + set_chip_legend 47e1e73d, set_chip_labels cefcc9bf, set_chip_summaries aa6982ae, 2026-11-28; set_exam_mode 2026-12-02)
 
 
 @pytest.fixture
