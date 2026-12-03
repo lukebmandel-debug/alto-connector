@@ -595,6 +595,8 @@ def _tree_from_list(v, old):
             n["chips"] = [q[-1] if isinstance(q, list) else q for q in c["q"]]
         if c.get("l"):
             n["link"] = c["l"][-1] if isinstance(c["l"], list) else c["l"]
+        if c.get("lk"):
+            n["links"] = [dict({"to": l[0], "step": l[1]}, **({"label": l[2]} if len(l) > 2 and l[2] else {})) for l in c["lk"]]
         if c.get("s"):
             was = (steps_old.get(c["i"]) or {}).get("sections") or []
             secs = []
