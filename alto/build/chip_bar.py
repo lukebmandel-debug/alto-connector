@@ -16,11 +16,12 @@ CSS = ("<style id=\"alto-chip-bar-css\">"
        "background:color-mix(in srgb,var(--surface,#fff) 55%,transparent) !important;-webkit-backdrop-filter:blur(10px) saturate(160%) !important;"
        "backdrop-filter:blur(10px) saturate(160%) !important;box-shadow:none !important;}"
        ".cb-arrow{position:fixed;z-index:121;width:22px;height:22px;margin-top:-11px;padding:0;border-radius:50%;display:none;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .15s,visibility .15s;align-items:center;justify-content:center;"
-       "font:600 15px/1 system-ui,sans-serif;cursor:pointer;color:var(--text);border:1px solid var(--card-glass-border,var(--border));"
+       "line-height:0;cursor:pointer;color:var(--text);border:1px solid var(--card-glass-border,var(--border));"
        "background:var(--surface,#fff);}"   # (Holographic keeps it solid, for contrast; Classic makes it glass above, Retro in retro.py)
        "html.cb-over:not(.ct-chips-off) .cb-arrow{display:flex;}"   # both keep their place; at an end one only fades
        "html.cb-over.cb-l:not(.ct-chips-off) .cb-arrow.l,html.cb-over.cb-r:not(.ct-chips-off) .cb-arrow.r{opacity:1;visibility:visible;pointer-events:auto;}"
        "@media (prefers-reduced-motion:reduce){.cb-arrow{transition:none !important;}}"
+       ".cb-arrow svg{display:block;flex:none;width:12px;height:12px;margin:0;pointer-events:none;}"   # drawn, not typed: a glyph sat low and left of centre in Safari
        "html.mobile .cb-arrow{display:none !important;}@media print{.cb-arrow{display:none !important;}}"
        "</style>")
 
@@ -29,8 +30,9 @@ JS = r"""(function(){
   if(de.classList.contains('mobile') || !nav || !nav.querySelector('button')) return;
   de.classList.add('chipline');
   function z(){ var w=nav.offsetWidth; return w ? (nav.getBoundingClientRect().width/w || 1) : 1; }
-  function arrow(side, ch, name){
-    var b=document.createElement('button'); b.type='button'; b.className='cb-arrow '+side; b.textContent=ch; b.title=name; b.setAttribute('aria-label', name);
+  function arrow(side, name){
+    var b=document.createElement('button'); b.type='button'; b.className='cb-arrow '+side;
+    b.innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="'+(side==='l'?'M10.25 3.5 5.75 8l4.5 4.5':'M5.75 3.5 10.25 8l-4.5 4.5')+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; b.title=name; b.setAttribute('aria-label', name);
     b.addEventListener('click', function(e){ e.stopPropagation(); glide((side==='l'?-1:1)*nav.clientWidth*0.7); });
     document.body.appendChild(b); return b;
   }
@@ -50,7 +52,7 @@ JS = r"""(function(){
       nav.scrollLeft=at; gid=requestAnimationFrame(step); }
     if(!gid) gid=requestAnimationFrame(step);
   }
-  var L=arrow('l','‹','Earlier chips'), R=arrow('r','›','More chips'), q=0;
+  var L=arrow('l','Earlier chips'), R=arrow('r','More chips'), q=0;
   function edges(){
     var max=nav.scrollWidth-nav.clientWidth, l=nav.scrollLeft>1, r=nav.scrollLeft<max-1;
     de.classList.toggle('cb-l', l); de.classList.toggle('cb-r', r);

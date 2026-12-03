@@ -146,3 +146,38 @@ def test_the_x_and_the_arrows_stay_put_while_the_line_scrolls(style, width, tmp_
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.mark.parametrize("style,scale", [("classic", 1), ("classic", 2), ("retro", 1), ("retro", 2)])
+def test_the_chevrons_sit_in_the_middle_of_their_buttons(style, scale, tmp_path):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from alto.build import retro
+    name, text = retro.retro_asset()
+    (tmp_path / "retro").mkdir()
+    (tmp_path / "retro" / name).write_text(text, encoding="utf-8")
+    (tmp_path / "t.html").write_text(_page(32), encoding="utf-8")
+    srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(tmp_path)))
+    srv.daemon_threads = True
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with sync_api.sync_playwright() as p:
+            b = p.webkit.launch()
+            pg = b.new_context(viewport={"width": 1440, "height": 800}, device_scale_factor=scale).new_page()
+            pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/t.html")
+            pg.wait_for_timeout(1200)
+            pg.evaluate("s=>window._altoStyle&&window._altoStyle.set(s)", style)
+            pg.wait_for_timeout(1500)
+            for page, js in (("main", "0"), ("file", "showDetail('node', NODES[0].id)"), ("detail", "showDetail('char', 'el1')")):
+                pg.evaluate(js)
+                pg.wait_for_timeout(1500)
+                pg.evaluate("document.getElementById('nav').scrollLeft=420")
+                pg.wait_for_timeout(500)
+                for side in "lr":
+                    d = pg.evaluate("""s=>{var a=document.querySelector('.cb-arrow.'+s), r=a.getBoundingClientRect(), g=a.querySelector('path').getBoundingClientRect();
+                      return [(g.left+g.right-r.left-r.right)/2, (g.top+g.bottom-r.top-r.bottom)/2, a.textContent]}""", side)
+                    assert abs(d[0]) <= .6 and abs(d[1]) <= .6 and d[2] == "", (page, side, d)
+                    pg.locator(".cb-arrow." + side).screenshot(path=str(tmp_path / f"{page}-{side}-{style}-{scale}x.png"))
+            b.close()
+    finally:
+        srv.shutdown()
+        srv.server_close()
