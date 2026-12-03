@@ -457,3 +457,60 @@ def test_phone_reorder_buttons(webkit, page_file):
     assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("P v. D: Slight")
     assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
+
+
+def test_a_chips_page_keeps_the_panel_as_it_was(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 1400, "height": 600})
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.type("not liable: no alpha")
+    pg.keyboard.press("Enter")                                  # a card with Cole v. Dunn
+    pg.keyboard.press("Alt+KeyA")
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")                                  # a second consideration, so the panel scrolls
+    pg.click("#alto-exam .ex-node .ex-chip[data-k='env:c2'] .ex-ck >> nth=1")       # leave one case out
+    note = pg.locator("#alto-exam .ex-note").nth(0)
+    note.click()
+    pg.keyboard.type("typed, never blurred")
+    pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollTop = 140")
+    before = pg.evaluate("[document.querySelector('#alto-exam .ex-body').scrollTop, document.querySelectorAll('#alto-exam .ex-chip.ex-off').length, document.getElementById('alto-exam').offsetWidth]")
+    # the case's name opens its page; the bubble is the only switch
+    pg.click("#alto-exam .ex-node .ex-chip[data-k='env:c2'] >> nth=0 >> span:not(.ex-ck)")
+    pg.wait_for_timeout(700)
+    dp = pg.evaluate("(() => { const d = document.getElementById('detail-page'); return [getComputedStyle(d).display, Math.round(d.getBoundingClientRect().right), Math.round(document.getElementById('alto-exam').getBoundingClientRect().left)]; })()")
+    assert dp[0] != "none" and abs(dp[1] - dp[2]) <= 1          # the page sits beside the panel, not under it
+    assert "Cole v. Dunn" in pg.inner_text("#detail-page")
+    assert pg.evaluate("document.querySelectorAll('#alto-exam .ex-chip.ex-off').length") == before[1]   # opening did not toggle
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("getComputedStyle(document.getElementById('detail-page')).display") == "none"
+    after = pg.evaluate("[document.querySelector('#alto-exam .ex-body').scrollTop, document.querySelectorAll('#alto-exam .ex-chip.ex-off').length, document.getElementById('alto-exam').offsetWidth]")
+    assert after == before
+    assert note.input_value() == "typed, never blurred"
+    assert pg.evaluate("document.documentElement.classList.contains('alto-exam-open')")
+    assert not errs, errs
+    ctx.close()
+    # a phone: the sheet tucks to its pill while the page shows, and comes back as it was
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    pg.evaluate("window._altoExam.open()")
+    pg.fill("#alto-exam .ex-search", "poke")
+    pg.press("#alto-exam .ex-search", "Enter")
+    pg.fill("#alto-exam .ex-search", "not liable: no alpha")
+    pg.press("#alto-exam .ex-search", "Enter")
+    pg.wait_for_timeout(300)
+    pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollTop = 200")
+    y = pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollTop")
+    pg.evaluate("document.querySelector(\"#alto-exam .ex-node .ex-chip[data-k='env:c2'] > span:not(.ex-ck)\").click()")
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("document.documentElement.classList.contains('alto-exam-min')")
+    assert pg.evaluate("getComputedStyle(document.getElementById('alto-exam-pill')).display") == "block"
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(900)
+    assert pg.evaluate("document.documentElement.classList.contains('alto-exam-open')")
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollTop") == y
+    assert not [e for e in errs if "phone/" not in e], errs
+    ctx.close()

@@ -190,6 +190,7 @@ html.alto-exam-open #alto-exam{display:flex;}
 html.ex-push:not(.mobile) #canvas{right:var(--ex-dock,0px) !important;width:auto !important;}
 html.ex-push:not(.mobile) :is(#nav,#title-bar){right:var(--ex-dock,0px) !important;width:auto !important;}
 html.ex-push:not(.mobile) #world::after{display:none;}
+html.ex-push:not(.mobile) #detail-page{right:var(--ex-dock,0px) !important;width:auto !important;max-width:none !important;}
 .ex-rz{position:absolute;left:-4px;top:0;bottom:0;width:9px;cursor:col-resize;z-index:2;touch-action:none;}
 .ex-rz::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s;}
 .ex-rz:hover::after,html.ex-drag .ex-rz::after{background:var(--accent,var(--muted));}
@@ -827,18 +828,25 @@ JS = r"""<script id="alto-exam-js">
     rz.addEventListener('dblclick', function(){ setW(W0); settle = true; dock(true); });
     box.appendChild(rz); box.appendChild(tuck);
     var sw = 0; try{ sw = parseFloat(localStorage.getItem(KEY + ':w')) || 0; }catch(e){}
-    box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]'); if(c && mobile()){ de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
+    // a phone: a chip's page needs the whole screen, so the sheet tucks to its pill and comes back, as it was, when the page closes
+    box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]');
+      if(c && mobile() && !(e.target.closest && e.target.closest('.ex-ck,.ex-up'))){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
     box.addEventListener('keydown', function(e){ if(!(e.target.closest && e.target.closest('.ex-search,.ex-done')) && keys(e, cur())){ e.preventDefault(); return; } });
     box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
     document.body.appendChild(box); setW(sw || W0, true);
     var pill = el('button', '', 'Exam'); pill.id = 'alto-exam-pill'; pill.type = 'button'; pill.onclick = function(){ setOpen(true); }; document.body.appendChild(pill);
   }
+  // Reopening (the rail tab, the pill, coming back from a chip's page) shows the panel exactly as it was: same claim, scroll, focus,
+  // notes, width; only the first opening of the page draws it.
+  var drawn = false, keepY = 0, keepF = null;
   function setOpen(on){
-    build(); load();
+    build(); if(!S) load();
+    var wasMin = de.classList.contains('alto-exam-min');
     de.classList.toggle('alto-exam-open', !!on); de.classList.remove('alto-exam-min');
     var t = document.getElementById('exam-toggle'); if(t) t.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(on){ var np = document.getElementById('notes-panel'); if(np && np.classList.contains('open') && window.toggleNotes) try{ window.toggleNotes(); }catch(e){}
-      if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; draw(!mobile()); }
+      if(!drawn){ drawn = true; if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; draw(!mobile()); }
+      else if(wasMin){ body.scrollTop = keepY; if(keepF && keepF.isConnected) try{ keepF.focus({preventScroll:true}); }catch(e){} } }
     dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
     try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
   }
@@ -869,6 +877,9 @@ JS = r"""<script id="alto-exam-js">
     tab(); setTimeout(tab, 900);
     window.addEventListener('resize', function(e){ if(de.classList.contains('alto-exam-open') && e.isTrusted){ if(!mobile() && box.offsetWidth > maxW()) setW(maxW(), true); requestAnimationFrame(function(){ dock(true); }); } });
     // the Notes panel and Exam share the right edge: opening one closes the other
+    var dp = document.getElementById('detail-page');
+    if(dp) new MutationObserver(function(){ if(de.classList.contains('alto-exam-min') && getComputedStyle(dp).display === 'none') setOpen(true); })
+      .observe(dp, {attributes:true, attributeFilter:['class', 'style']});
     var np = document.getElementById('notes-panel');
     if(np) new MutationObserver(function(){ if(np.classList.contains('open') && de.classList.contains('alto-exam-open')) setOpen(false); }).observe(np, {attributes:true, attributeFilter:['class']});
     try{ if(sessionStorage.getItem(KEY + ':open')) setOpen(true); }catch(e){}
