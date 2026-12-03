@@ -133,7 +133,10 @@ JS = r"""(function(){
 _EXAM = (("function has(c){ return !!(c.getAttribute('data-lbl') || sum(c)); }", "function has(c){ return !!(c.getAttribute('data-lbl') || sum(c) || (window._altoExamHas && window._altoExamHas(c))); }"),
          ("return c && sum(c) ? c : null;", "return c && (sum(c) || (window._altoExamHas && window._altoExamHas(c))) ? c : null;"),
          ("var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s));",
-          "var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s)); if(window._altoExamTip) window._altoExamTip(c, box);"))
+          "var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s)); if(window._altoExamTip) window._altoExamTip(c, box);"),
+         # a tap on an Exam chip's ✓ bubble is the switch, never the popup's first tap
+         ("var c=chipOf(e.target);\n    if(touch && c && sum(c)",
+          "var c=chipOf(e.target); if(c && e.target.closest && e.target.closest('.ex-ck')){ hide(); return; }\n    if(touch && c && sum(c)"))
 _DETAIL = """c=t.closest('#detail-page [onclick*="showDetail("]');"""
 
 
