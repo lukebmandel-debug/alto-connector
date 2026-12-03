@@ -548,6 +548,55 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xverd{break-inside:avoid;margin:6pt 0 0;padding:6pt 10pt;border:1.5pt solid #1d2230;border-radius:6pt;font-size:10.5pt;}
   #alto-exam-print .xverd>b{text-transform:uppercase;font-size:8.5pt;letter-spacing:.06em;color:#5a6478;margin-right:4pt;}
 }
+
+/* ── the chain (Luke 2026-12-03, CHAINREAD): numbered steps, Q then A, one outcome banner, one colour code ── */
+.ex-legend{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:11px;color:var(--muted);margin:2px 0 8px 22px;}
+.ex-lg{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:var(--text);}
+.ex-lg.l{background:#1e8e4e;} .ex-lg.n{background:#c0392b;} .ex-lg.j{background:#d08a00;}
+.ex-row.ex-step{display:flex;gap:9px;align-items:flex-start;margin:0;position:relative;padding:0 0 10px;}
+.ex-row.ex-step::after{content:"";position:absolute;left:10.5px;top:24px;bottom:2px;width:1px;background:color-mix(in srgb,var(--text) 18%,transparent);}
+.ex-sn{flex:none;width:22px;height:22px;border-radius:50%;background:var(--text);color:var(--surface,#fff);font:700 11.5px/22px system-ui,sans-serif;text-align:center;position:relative;z-index:1;}
+.ex-step.via .ex-sn{background:var(--surface,#fff);color:var(--muted);border:1px solid color-mix(in srgb,var(--text) 25%,transparent);width:20px;height:20px;line-height:20px;}
+.ex-step>.ex-node{flex:1 1 auto;min-width:0;margin:0;padding:1px 0 0;border:0 !important;background:none;border-radius:0;}
+.ex-step .ex-q{font-size:13px;color:var(--text);font-weight:600;line-height:1.35;}
+.ex-ql{font:700 10.5px system-ui,sans-serif;letter-spacing:.06em;color:var(--muted);margin-right:6px;}
+.ex-step .ex-a{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;margin-top:4px;}
+.ex-pill{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:7px;background:var(--text);color:var(--surface,#fff) !important;font-weight:600;margin:0;line-height:1.35;}
+.ex-pill.l{background:#1e8e4e;} .ex-pill.n{background:#c0392b;} .ex-pill.j{background:#d08a00;} .ex-pill.s{background:color-mix(in srgb,var(--text) 45%,transparent);}
+.ex-tick{font-size:11px;}
+.ex-why{color:var(--muted);font-size:12px;}
+.ex-way{font-size:10.5px;color:var(--muted);border:1px dashed color-mix(in srgb,var(--text) 25%,transparent);border-radius:999px;padding:0 6px;}
+.ex-chg{margin-left:auto;font:inherit;font-size:11.5px;color:#4a5ad0;background:none;border:0;padding:0 2px;cursor:pointer;text-decoration:underline;text-underline-offset:2px;} html.dark .ex-chg{color:#9aa6ff;}
+.ex-step .ex-ab{margin:6px 0 2px;}
+.ex-auth{margin-top:4px;font-size:11.5px;color:var(--muted);line-height:1.5;}
+.ex-auth .ex-chips{display:inline;margin:0;}
+.ex-auth .ex-chip{display:inline-block;max-width:100%;border:0 !important;background:none !important;padding:0;margin:0;font-size:11.5px;color:var(--text) !important;text-decoration:underline dotted color-mix(in srgb,var(--text) 45%,transparent);text-underline-offset:2px;border-radius:0;}
+.ex-auth .ex-chip+.ex-chip::before{content:" · ";color:var(--muted);text-decoration:none;display:inline-block;margin:0 3px;}
+.ex-auth .ex-chip .alto-lbl:not(#_):not(#_),.ex-auth .ex-chip .ex-times{display:none;}
+.ex-auth .ex-chip:not(#_){white-space:normal;overflow:visible;text-overflow:clip;max-width:none;height:auto;} .ex-auth .ex-chip>span:not(#_){white-space:normal;overflow:visible;text-overflow:clip;max-width:none;} .ex-auth .ex-ck:not(#_){margin-left:0;flex:none;}
+.ex-auth .ex-chip.ex-off{opacity:.5;text-decoration:line-through;}
+.ex-auth .ex-ck{width:10px;height:10px;font-size:7px;margin-right:3px;vertical-align:1px;}
+.ex-auth .ex-up{font-weight:500;color:var(--muted);margin-left:3px;cursor:pointer;} .ex-auth .ex-up::before{content:"(cited above)";} .ex-auth .ex-up{font-size:0;} .ex-auth .ex-up::before{font-size:11px;}
+.ex-step .ex-see{display:inline-block;margin-top:3px;font-size:11px;}
+.ex-step .ex-note{display:block;flex:none;width:100%;margin-top:3px;min-height:26px;padding:3px 7px;border:1px solid transparent;background:none;color:var(--text);font-size:12px;}
+.ex-step .ex-note:not(.has):not(:focus){color:var(--muted);padding-left:0;}
+.ex-step .ex-note::placeholder{color:#8a7a2a;opacity:.85;}
+.ex-step .ex-note.has,.ex-step .ex-note:focus{border:1px dashed var(--border);background:color-mix(in srgb,#ffd84d 9%,transparent);border-radius:8px;padding-left:7px;}
+.ex-out{margin:0 0 10px 31px;border-radius:10px;padding:7px 11px;color:#fff;background:#1e8e4e;}
+.ex-out.n{background:#c0392b;} .ex-out.j{background:#d08a00;} .ex-out.s,.ex-out.gap{background:color-mix(in srgb,var(--text) 55%,transparent);}
+.ex-ok{font:700 10.5px system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.88;}
+.ex-ot2{font-weight:700;font-size:14px;line-height:1.3;} .ex-os2{font-size:12px;opacity:.93;margin-top:1px;}
+.ex-out.oth{padding:5px 10px;} .ex-out.oth .ex-ot2{font-size:13px;}
+.ex-cons.alt{margin-left:31px;padding-left:12px;border-left:3px solid #c0392b;}
+.ex-cons.alt:has(.ex-out.l),.ex-cons.alt.pside{border-left-color:#1e8e4e;}
+.ex-cons.alt .ex-sn{background:#c0392b;} .ex-cons.alt:has(.ex-out.l) .ex-sn{background:#1e8e4e;}
+.ex-cons.alt>.ex-lead{color:#c0392b;}
+.ex-ec.slim{border:0;padding:2px 0;margin:2px 0 0;align-items:center;}
+.ex-ec.slim .ex-ecv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;} .ex-ec.slim .ex-nd{margin:0;}
+.ex-ec.slim .ex-en:not(:focus):placeholder-shown{border-color:transparent;background:none;min-height:24px;}
+html.ex-full:not(.mobile) .ex-cols .ex-row.ex-step{flex-direction:row;gap:9px;}
+html.mobile .ex-row.ex-step{flex-direction:row;}
+html.mobile .ex-step .ex-q{font-size:15px;} html.mobile .ex-pill{font-size:15px;padding:4px 11px;} html.mobile .ex-chg{font-size:14px;padding:6px 4px;}
 </style>
 """
 
@@ -690,7 +739,7 @@ JS = r"""<script id="alto-exam-js">
         if(s.k === 'e' && s.s.r) hit('rule:' + s.s.r, 'r|' + c.u + '|' + si, {u:c.u, pk:'s|' + c.u + '|' + si, where:where});
         list.forEach(function(b){ b.picks.forEach(function(p, i){ if(p.k === 's') return;
           var pk = c.u + '|' + b.id + '|' + i, ref = {u:c.u, pk:pk, where:where};
-          hit(c.c + '|' + (p.k === 'c' ? 'card:' + p.id : 't:' + p.key + ':' + p.n), 'p|' + pk, ref);
+          hit(c.c + '|' + (p.k === 'c' ? 'card:' + p.id : (p.k === 'j' ? 'j:' : 't:') + p.key + ':' + p.n), 'p|' + pk, ref);
           citeable(c, p, si).forEach(function(q){ if(off(p, q)) return; var k = q[0] + ':' + q[1];
             (USED[k] = USED[k] || []).push(ref); hit(k, 'q|' + pk + '|' + k, ref); });
         }); });
@@ -804,6 +853,7 @@ JS = r"""<script id="alto-exam-js">
     var was = snap(c), old = b.picks[i];
     b.picks.slice(i).forEach(function(x){ if(x.f) STASH[pkey(c, b, x)] = x.f; });
     b.picks.splice(i); var p = {}; for(var k in np) p[k] = np[k]; p.f = old && old.f || ''; p.t = ++c.n; b.picks.push(p);
+    delete CHG[c.u + '|' + b.id + '|' + i];   // the new answer shows as decided; "change" opens the boxes again
     c.cur = p.k === 'q' ? b.id : null; if(p.k === 'q') c.at = b.s; REDO[c.u] = []; save(); sel = -1; draw(true);
     toast('Answer changed', 'Undo', function(){ var x = JSON.parse(was); c.br = x.br; c.cur = x.cur; c.n = x.n; save(); draw(true); });
   }
@@ -907,7 +957,7 @@ JS = r"""<script id="alto-exam-js">
   // a theory starts that element's consideration (and nothing else: no other element is preloaded or suggested)
   function addTheory(c, o){
     var b = {id:++c.n, s:o.s, picks:[]}; c.br.push(b);
-    (o.p.via || []).forEach(function(id){ b.picks.push({k:'q', key:o.p.key, n:id, f:'', t:++c.n}); });
+    (o.p.via || []).forEach(function(id){ b.picks.push({k:'q', key:o.p.key, n:id, f:'', t:++c.n, w:1}); });
     var p = {}; for(var k in o.p) if(k !== 'via') p[k] = o.p[k]; p.f = ''; p.t = ++c.n; b.picks.push(p);
     // its label says what it is: a card with its sub-topic, a tree answer with its question
     var ctx = o.p.k === 'c' && o.g.indexOf(' \u00b7 ') > 0 ? o.g.split(' \u00b7 ').slice(1).join(' \u00b7 ') : '';
@@ -969,35 +1019,90 @@ JS = r"""<script id="alto-exam-js">
     var other = mains[j], ia = c.br.indexOf(b), ib = c.br.indexOf(other); c.br[ia] = other; c.br[ib] = b; save(); draw(false);
     var t = body.querySelector('.ex-cons[data-b="' + b.id + '"] .ex-grip'); if(t) t.focus();
   }
-  function nodeEl(c, p, si, b, i, R){
-    var n = el('div', 'ex-node'), side = pickSide(p), pk = b ? c.u + '|' + b.id + '|' + i : '', ri = R && pk ? R['p|' + pk] : null, rep = ri && ri.rep;
-    if(p.k === 'j'){   // left to the jury: the question, its answer boxes with Jury question ticked, and the lean
-      var jq = tnode(p.key, p.n); n.appendChild(el('div', 'ex-q', jq ? jq.t : '')); if(jq && b) n.appendChild(boxRow(c, b, i, p.key, p.n, p));
-      n.appendChild(el('div', 'ex-t', 'Jury question · ' + (p.ln ? leanTxt(p.ln) : 'no lean'))); n.classList.add('jy');
-    } else if(p.k === 'q' || p.k === 't'){
-      var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
-      if(par){ n.appendChild(el('div', 'ex-q', par.t)); if(b) n.appendChild(boxRow(c, b, i, p.key, par.i, p)); else if(tn.e) n.appendChild(el('span', 'ex-edge', tn.e)); }
-      n.appendChild(el('div', 'ex-t', tn ? tn.t : '')); if(p.k === 'q') n.classList.add('q');
-      if(tn && tn.x && p.k === 't' && !rep) n.appendChild(el('div', 'ex-x2', tn.x));
-    } else if(p.k === 'c'){
-      var k = card(p.id); n.appendChild(el('div', 'ex-t', k ? k.title : p.id));
-      var ctx = ''; ((stages(c)[si] || {s:{}}).s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; });
-      if(ctx) n.insertBefore(el('div', 'ex-q', ctx), n.firstChild);
-      if(k && k.desc && !rep) n.appendChild(el('div', 'ex-x2', k.desc));
-    } else { n.appendChild(el('div', 'ex-t', 'Not at issue')); n.classList.add('q'); }
-    if(p.k !== 's'){ var r = chipsEl(pickChips(c, p, si, true), R, pk, pk ? p : null); if(r) n.appendChild(r); }
-    if(rep){ var sa = el('button', 'ex-see', '\u2191 see above \u00b7 ' + rep.where); sa.type = 'button'; sa.title = 'Explained the first time it came up; jump there';
-      sa.onclick = function(){ jump(rep); }; n.appendChild(sa); n.classList.add('ex-repn'); }
-    else if(ri && ri.n > 1) n.appendChild(el('div', 'ex-here', 'explained here (used ' + ri.n + '\u00d7)'));
-    if(pk) n.setAttribute('data-pk', pk);
-    if(side) n.classList.add(side);
-    // the node's note box, beside it (Luke 2026-12-02: "each node in the tree to have a little note box next to it"): free text, grows as you write
-    var row = el('div', 'ex-row'), f = el('textarea', 'ex-note'); f.rows = 1; f.placeholder = 'Note'; f.value = p.f || ''; f.setAttribute('aria-label', 'Note on this step');
-    function grow(){ f.style.height = 'auto'; f.style.height = Math.max(f.scrollHeight + 2, 34) + 'px'; }
-    f.oninput = function(){ p.f = f.value; save(); grow(); };
+  // ── the chain (Luke 2026-12-03: "i don't really understand what i'm looking at"): numbered steps, each a Q and an A, then one outcome banner ──
+  var CHG = {};
+  function isQ(t){ return /\?\s*(\([^)]*\))?\s*$/.test(t || ''); }
+  function passEdge(e){ return /^(then|weigh,? then)$/i.test((e || '').trim()); }
+  // what a pick says: the question it answers, the answer in a word or the branch's own name, the edge's rule text as a reason
+  function stepInfo(c, p, si){
+    if(p.k === 'j'){ var jq = tnode(p.key, p.n); return {q:jq ? jq.t : '', a:'Jury question · ' + (p.ln ? leanTxt(p.ln) : 'no lean'), side:'j', key:p.key, qid:p.n}; }
+    if(p.k === 'c'){ var k = card(p.id), ctx = ''; ((stages(c)[si] || {s:{}}).s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; });
+      return {q:ctx ? 'From your outline: ' + ctx : 'From your outline', a:k ? k.title : p.id, side:cardSide(k), card:k}; }
+    if(p.k === 's') return {q:'', a:'Not at issue', side:'s'};
+    var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null; if(!tn) return {q:'', a:'', side:''};
+    var leaf = !kidsOf(p.key, tn.i).length, e = tn.e || '', a, why = '';
+    if(par && passEdge(e)) return {pass:1, q:par.t, qq:isQ(par.t), key:p.key, qid:par.i};
+    if(p.k === 'q' && (!par || p.open)) return {pass:1, q:tn.t, qq:false, open:1};
+    if(isQ(tn.t)) a = e || tn.t;
+    else if(leaf && /^(yes|no)\b/i.test(e)) a = e;
+    else { a = tn.t; why = e; }
+    return {q:par ? par.t : '', a:a, why:why, side:leaf ? nodeSide(tn) : '', key:p.key, qid:par ? par.i : null, tn:tn, leaf:leaf};
+  }
+  function noteEl(p, lab){   // a step's note: a quiet "✎ note" line until written; a written note shows in full
+    var f = el('textarea', 'ex-note' + (p.f ? ' has' : '')); f.rows = 1; f.placeholder = '✎ note'; f.value = p.f || ''; f.setAttribute('aria-label', lab || 'Note on this step');
+    function grow(){ f.style.height = 'auto'; f.style.height = Math.max(f.scrollHeight + 2, 26) + 'px'; }
+    f.oninput = function(){ p.f = f.value; f.classList.toggle('has', !!f.value); save(); grow(); };
     f.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); home(); } };
-    row.appendChild(n); row.appendChild(f); setTimeout(grow, 0);
+    setTimeout(grow, 0); return f;
+  }
+  function stepEl(c, p, si, b, i, R, num, info){
+    var row = el('div', 'ex-row ex-step'), sn = el('span', 'ex-sn', String(num)), n = el('div', 'ex-node'), pk = c.u + '|' + b.id + '|' + i, ri = R ? R['p|' + pk] : null, rep = ri && ri.rep;
+    row.appendChild(sn);
+    if(info.q){ var q = el('div', 'ex-q'); q.appendChild(el('b', 'ex-ql', 'Q')); q.appendChild(el('span', 'ex-qt', info.q)); n.appendChild(q); }
+    var a = el('div', 'ex-a'); a.appendChild(el('b', 'ex-ql', 'A'));
+    var pill = el('span', 'ex-t ex-pill' + (info.side ? ' ' + info.side : '')); pill.appendChild(el('span', 'ex-tick', '✓')); pill.appendChild(document.createTextNode(info.a)); a.appendChild(pill);
+    if(info.why) a.appendChild(el('span', 'ex-why', info.why));
+    if(p.w) a.appendChild(el('span', 'ex-way', 'added on the way'));
+    var live = i >= (b.k0 || 0);
+    if(info.qid != null && info.key && live){ var ch = el('button', 'ex-chg', CHG[pk] ? 'done' : 'change'); ch.type = 'button'; ch.setAttribute('aria-expanded', CHG[pk] ? 'true' : 'false');
+      ch.title = 'See every answer to this question and pick another (what came after it closes; Undo brings it back)';
+      ch.onclick = function(){ if(CHG[pk]) delete CHG[pk]; else CHG[pk] = 1; var y = body.scrollTop; draw(false); body.scrollTop = y; }; a.appendChild(ch); }
+    n.appendChild(a);
+    if(CHG[pk] && info.qid != null) n.appendChild(boxRow(c, b, i, info.key, info.qid, p));
+    if(p.k === 'c' && info.card && info.card.desc && !rep) n.appendChild(el('div', 'ex-x2', info.card.desc));
+    if(p.k !== 's'){ var r = chipsEl(pickChips(c, p, si, false), R, pk, p); if(r){ var au = el('div', 'ex-auth'); au.appendChild(el('span', 'ex-al', 'Authorities: ')); au.appendChild(r); n.appendChild(au); } }
+    if(rep){ var sa = el('button', 'ex-see', 'explained above · ' + rep.where); sa.type = 'button'; sa.title = 'Explained the first time it came up; jump there';
+      sa.onclick = function(){ jump(rep); }; n.appendChild(sa); n.classList.add('ex-repn'); }
+    n.setAttribute('data-pk', pk);
+    if(info.side) n.classList.add(info.side === 's' ? 'q' : info.side); if(p.k === 'q') n.classList.add('q'); if(p.k === 'j') n.classList.add('jy');
+    n.appendChild(noteEl(p)); row.appendChild(n);
     return row;
+  }
+  // a run of steps the tree only passes through ("Then", "Weigh, then"): after a named branch it folds away; factors to weigh become one hollow step
+  function viaEl(num, qq){ var row = el('div', 'ex-row ex-step via'), n = el('div', 'ex-node q'); row.appendChild(el('span', 'ex-sn', String(num)));
+    var q = el('div', 'ex-q'); q.appendChild(el('b', 'ex-ql', 'Q')); var qt = el('span', 'ex-qt'); q.appendChild(qt); n.appendChild(q);
+    var a = el('div', 'ex-a'); a.appendChild(el('b', 'ex-ql', 'A')); a.appendChild(el('span', 'ex-why', qq ? 'Factors to weigh: no single answer. Noted, go on.' : 'Then, on to the next question')); n.appendChild(a); row.appendChild(n);
+    return {row:row, n:n, qt:qt, qs:[]}; }
+  // the other side, said plainly: whose reply, to which step of which consideration
+  function replyLab(c, b){ var m = bById(c, b.of), r = m && bres(m), n = m ? chainCount(c, m) : 0;
+    var who = sideLab(c, b) ? (pickSide(r) === 'n' ? 'P' : 'D') : (pickSide(r) === 'n' ? 'P' : 'D');
+    return who + '\u2019s reply' + (n ? ' to step ' + n : '') + (r ? ' (' + resTitle(r) + ')' : ''); }
+  function chainCount(c, b){ var n = 0, via = false; b.picks.forEach(function(p){ var info = stepInfo(c, p, b.s); if(info.pass){ if(!info.qq && !p.f) return; if(!via || p.f || !info.qq) n++; via = info.qq; return; } via = false; n++; }); return n; }
+  function legendEl(){ var g = el('div', 'ex-legend');
+    [['', 'Q question \u00b7 A your answer'], ['l', 'helps P'], ['n', 'helps D'], ['j', 'jury question']].forEach(function(x){ var s = el('span', ''); s.appendChild(el('i', 'ex-lg ' + x[0])); s.appendChild(document.createTextNode(x[1])); g.appendChild(s); });
+    return g; }
+  function chainEl(c, b, si, R, host){
+    var num = 0, via = null;
+    b.picks.forEach(function(p, i){
+      var info = stepInfo(c, p, si);
+      if(info.pass){
+        if(!info.qq && !p.f) return;                       // a question opened, or "→ Then" after a named branch: the next step asks it                       // "Express consent → Then": nothing was answered here
+        if(!via || p.f || !info.qq){ via = viaEl(++num, info.qq); host.appendChild(via.row); via.n.setAttribute('data-pk', c.u + '|' + b.id + '|' + i); via.n.appendChild(noteEl(p)); }
+        via.qs.push(info.q); via.qt.textContent = via.qs.join(' · '); if(!info.qq) via = null; return;
+      }
+      via = null; host.appendChild(stepEl(c, p, si, b, i, R, ++num, info));
+    });
+    var o = bres(b);
+    if(o){ var info = stepInfo(c, o, si), sd = o.k === 'j' ? 'j' : o.k === 's' ? 's' : pickSide(o), oth = !!b.of;
+      var bn = el('div', 'ex-out ' + (sd || 'gap') + (oth ? ' oth' : ''));
+      var who = oth ? (sideLab(c, b) ? sideLab(c, b).replace(/ (questions|replies)$/, '') : (sd === 'n' ? 'D’s' : sd === 'l' ? 'P’s' : 'This side’s')) : '';
+      bn.appendChild(el('div', 'ex-ok', (oth ? who + ' outcome' : 'Outcome') + ' · ' + (o.k === 'j' ? 'left to the jury at step ' : 'reached at step ') + num));
+      bn.appendChild(el('div', 'ex-ot2', o.k === 'j' ? 'Jury question, ' + (o.ln ? leanTxt(o.ln) : 'no lean') : resTitle(o)));
+      var tn = o.k === 't' ? tnode(o.key, o.n) : null, sub = sd === 'l' ? 'Helps P' : sd === 'n' ? 'Helps D' : o.k === 'j' ? 'A question of fact: the steps after it are not reached' : o.k === 's' ? '' : 'Your tree gives this answer no side';
+      if(tn && tn.x) sub += (sub ? ' · ' : '') + tn.x;
+      if(sub) bn.appendChild(el('div', 'ex-os2', sub));
+      host.appendChild(bn); }
+    return num;
   }
   // ⌥A another consideration for the element you just worked on, ⌥O argue the other side of it, ⌥↑ / ⌥↓ move between considerations
   function home(){ var t = box.querySelector('.ex-search') || box.querySelector('.ex-done'); if(t) try{ t.focus({preventScroll:true}); }catch(x){ t.focus(); } }
@@ -1090,8 +1195,9 @@ JS = r"""<script id="alto-exam-js">
       if(o.jy){ var jo = !JOPEN[o.jy]; if(jo) JOPEN[o.jy] = 1; else delete JOPEN[o.jy]; var y = ul.scrollTop; fill(); ul.scrollTop = y; if(jo){ sel = Math.min(sel + 1, opts.length - 1); } mark(); return; }   // the lean picker, in place
       var a = active(c); if(!a) return;
       var b = a.b; if(!b){ b = {id:++c.n, s:a.s, picks:[]}; c.br.push(b); }
-      (o.p.via || []).forEach(function(id){ b.picks.push({k:'q', key:o.p.key, n:id, f:restore(c, b, {k:'q', key:o.p.key, n:id}), t:++c.n}); });   // the questions on the way
+      (o.p.via || []).forEach(function(id){ b.picks.push({k:'q', key:o.p.key, n:id, f:restore(c, b, {k:'q', key:o.p.key, n:id}), t:++c.n, w:1}); });   // the questions on the way (marked: he did not answer them one by one)
       var p = {}; for(var k in o.p) if(k !== 'via') p[k] = o.p[k]; p.f = restore(c, b, p); p.t = ++c.n;
+      if(b.cq && !b.picks.length && p.k === 'q') p.open = 1;   // D's question opened: it is the next step's Q
       b.picks.push(p); c.cur = p.k === 'q' ? b.id : null; if(p.k !== 'q' && c.at === b.s) c.at = null; REDO[c.u] = []; save(); sel = -1; draw(true);
     }
     inp.oninput = function(){ sel = c ? -1 : 0; fill(); };
@@ -1189,10 +1295,11 @@ JS = r"""<script id="alto-exam-js">
         var rr = R['r|' + c.u + '|' + i]; sec.setAttribute('data-pk', 's|' + c.u + '|' + i);
         if(rr && rr.rep){ var rs = el('button', 'ex-see ex-see-r', 'rule \u2191 see above'); rs.type = 'button'; rs.title = 'This element\u2019s rule is set out at ' + rr.rep.where; rs.onclick = function(){ jump(rr.rep); }; sh.appendChild(rs); }
         sec.appendChild(sh);
-        var ndi = ndOf(c, i), list = ndi ? [] : inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;   // not in dispute: its questions fold away
+        var ndi = ndOf(c, i), list = ndi ? [] : inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0, NUM = {};   // not in dispute: its questions fold away
+        if(list.some(function(b){ return b.picks.length; })) sec.appendChild(legendEl());
         if(ndi){ sec.classList.add('nd'); var fh = el('div', 'ex-ndh', 'Not in dispute: its questions are folded away. Mention it in a line below.'); sec.appendChild(fh); }
         list.forEach(function(b){
-          var lead = b.of ? 'On the other hand' + (sideLab(c, b) ? ' \u00b7 ' + sideLab(c, b) : '') : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
+          var lead = b.of ? replyLab(c, b) : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
           var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); box2.setAttribute('data-b', b.id);
           if(lead){ var ld = el('div', 'ex-lead');
             if(!b.of && mains.length > 1){   // drag the grip, or ⌥⇧↑ / ↓, to put the considerations in the order you will argue them
@@ -1212,7 +1319,7 @@ JS = r"""<script id="alto-exam-js">
             }
             ld.appendChild(el('span', '', lead)); box2.appendChild(ld); }
           if(b.lk){ var fm = el('div', 'ex-from', 'From ' + b.fr); fm.title = 'Part of a test you chose in another element; undo that step there and this goes too'; box2.appendChild(fm); }
-          b.picks.forEach(function(p, pi3){ box2.appendChild(nodeEl(c, p, i, b, pi3, R)); });
+          NUM[b.id] = chainEl(c, b, i, R, box2);
           if(thd && a && a.b === b) inp = drawPicker(c, box2);
           if(bdone(b) && !b.of && pickSide(bres(b)) && !c.br.some(function(x){ return x.of === b.id; })){
             var ar = el('button', 'ex-act', '⇄ Argue the other side'); ar.type = 'button'; ar.title = 'Add the opposing path for this consideration (⌥O)';
@@ -1223,12 +1330,12 @@ JS = r"""<script id="alto-exam-js">
         if(thd && now && !a.b){ var nb = el('div', 'ex-cons' + (list.length ? '' : ' first')); if(list.length) nb.appendChild(el('div', 'ex-lead', 'Alternatively')); inp = drawPicker(c, nb); sec.appendChild(nb); }
         var oc = outcome(c, i), en = (c.en || {})[i] || '';
         if(list.length || en || s.k === 'e'){   // the element's own conclusion, worked out from the answers, with a note beside it
-          var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+          var ec = el('div', 'ex-ec k-' + oc.k + (!list.length && !en && !ndi ? ' slim' : '')), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
           if(s.k === 'e'){ var ndl = el('label', 'ex-nd'), ndc = el('input'); ndc.type = 'checkbox'; ndc.checked = ndi; ndc.setAttribute('aria-label', s.s.t + ' not in dispute');
             (function(i){ ndc.onchange = function(){ setNd(c, i, ndc.checked); }; })(i);
             ndl.appendChild(ndc); ndl.appendChild(el('span', '', 'Not in dispute')); ndl.title = 'Met without working through its questions; say so in the note'; ecv.appendChild(ndl); }
           ecv.appendChild(el('span', 'ex-ecs', ocTxt(s, oc))); var dc = decider(oc); if(dc) ecv.appendChild(el('div', 'ex-ecd', (oc.o ? 'Deciding answer: ' : 'Open: ') + dc));
-          var ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = 'Note on this conclusion'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
+          var ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = !list.length && !en && !ndi ? '\u270e note' : 'Note on this conclusion'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
           (function(ef, i){ function g(){ ef.style.height = 'auto'; ef.style.height = Math.max(ef.scrollHeight + 2, 34) + 'px'; }
             ef.oninput = function(){ c.en = c.en || {}; if(ef.value) c.en[i] = ef.value; else delete c.en[i]; save(); g(); };
             ef.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); home(); } }; setTimeout(g, 0); })(ef, i);
@@ -1323,7 +1430,7 @@ JS = r"""<script id="alto-exam-js">
             if(p.k === 'j'){ var jq = tnode(p.key, p.n); if(jq){ app.push(jq.t + ' → ' + resTitle(p) + (rep ? ' (see above)' : ''));
               nh = '<div class="xq">' + esc(jq.t) + '</div><div class="xt"><span class="xedge">Jury</span> ' + esc(p.ln ? leanTxt(p.ln) : 'no lean') + '</div>'; } }
             if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
-              if(par) app.push(par.t + ' → ' + (tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
+              if(par && !(passEdge(tn.e) && !isQ(par.t))) app.push(par.t + ' → ' + (passEdge(tn.e) ? 'weighed' : tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
               var cons = tn && tn.gd && tn.gd.length && !rep ? 'Considered: ' + tn.gd.map(function(x){ return x[0]; }).join('; ') : '';
               if(cons) app.push(cons);
               (tn && tn.q || []).forEach(function(q){ if(q[0] !== 'char' && (p.k !== 'q' || q[0] === 'theme')) cite(q, pk, p); });
