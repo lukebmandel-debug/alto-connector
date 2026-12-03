@@ -1156,3 +1156,38 @@ def test_every_open_outline_is_a_tree_on_the_page_and_a_list_is_still_a_list(bro
     t = pg.evaluate(_THROUGH)
     assert t["through"] == 0 and t["off"] == 0, t
     assert not errs
+
+
+# the cross-references' own tracks, in svg px: no run lies along a branch line (within 6 px, side by side 12 px or more), none along another
+# cross-reference that joins neither of its cards (within 3 px), none through a card
+_TRACKS = r"""() => { const svg = document.getElementById('lanes-svg'), inv = svg.getScreenCTM().inverse(), pt = svg.createSVGPoint();
+  const loc = r => { pt.x = r.left; pt.y = r.top; const a = pt.matrixTransform(inv); pt.x = r.right; pt.y = r.bottom; const b = pt.matrixTransform(inv); return [a.x, a.y, b.x, b.y]; };
+  const cards = {}; document.querySelectorAll('#world .node[id^="node-"]').forEach(n => { if (n.classList.contains('ln-kid-shut') || getComputedStyle(n).display === 'none') return;
+    const c = n.querySelector('.node-card'), r = c && c.getBoundingClientRect(); if (r && r.width > 2) cards[n.id.slice(5)] = loc(r); });
+  const rails = []; svg.querySelectorAll('.ln-kids path.ln-kidline').forEach(p => (p._seg || []).forEach(q => rails.push(q)));
+  const par = (a, b, tol, min) => [0, 1].some(c => { if (Math.abs(a[c] - a[c+2]) > .01 || Math.abs(b[c] - b[c+2]) > .01 || Math.abs(a[c] - b[c]) >= tol) return false;
+    const o = 1 - c; return Math.min(Math.max(a[o], a[o+2]), Math.max(b[o], b[o+2])) - Math.max(Math.min(a[o], a[o+2]), Math.min(b[o], b[o+2])) >= min; });
+  const xs = [...svg.querySelectorAll('g.ln-xref')].map(w => { const p = w.querySelector('.ln-xline').getAttribute('d').replace(/^M/, '').split(' L').map(t => t.trim().split(/\s+/).map(Number)), s = [];
+    for (let i = 1; i < p.length; i++) s.push([p[i-1][0], p[i-1][1], p[i][0], p[i][1]]); return {a: w.getAttribute('data-a'), b: w.getAttribute('data-b'), s}; });
+  const ride = xs.filter(x => x.s.some(q => rails.some(t => par(q, t, 6, 12)))).map(x => x.a + '|' + x.b);
+  const through = xs.filter(x => x.s.some(q => Object.entries(cards).some(([id, r]) => id !== x.a && id !== x.b && Math.max(q[0], q[2]) > r[0] + 2 && Math.min(q[0], q[2]) < r[2] - 2
+    && Math.max(q[1], q[3]) > r[1] + 2 && Math.min(q[1], q[3]) < r[3] - 2))).length;
+  let shared = 0; for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) if (![xs[j].a, xs[j].b].some(z => z === xs[i].a || z === xs[i].b)
+    && xs[i].s.some(q => xs[j].s.some(t => par(q, t, 3, 12)))) shared++;
+  return {drawn: xs.length, ride, through, shared}; }"""
+
+
+@pytest.mark.parametrize("state", ["expanded", "outline"])
+def test_a_cross_reference_keeps_a_track_of_its_own_never_along_a_branch_line(browser, tmp_path, state):
+    """Board 2026-12-02: with every branch a tree (1.9.434) six of civ-pro's cross-references lay along a branch line in Outline all: in a
+    tree each gutter holds a branch line, so a line routed through one rode it. Routed off every branch line and every cross-reference already
+    drawn, from whichever side of its cards leaves it a clear way."""
+    pg, errs = _open(browser, _xref_brief(), tmp_path)
+    pg.evaluate("() => { const K = window._altoLanesKids; K.view('expanded'); Object.keys(window._altoLanesGeo.fams || {}).forEach(r => K.open(r, true)); }")
+    pg.wait_for_timeout(1500)
+    if state == "outline":
+        pg.evaluate("() => window._altoLanesKids.outlineAll(true)")
+        pg.wait_for_timeout(1800)
+    x = pg.evaluate(_TRACKS)
+    assert x["drawn"] >= 6 and x["ride"] == [] and x["through"] == 0 and x["shared"] == 0, (state, x)
+    assert not errs
