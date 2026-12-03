@@ -377,6 +377,9 @@ TREE_CSS = r"""<style id="alto-dt-css">
   .adt.tracing .adt-edge.on span{color:var(--text);border-color:var(--accent,#7c6cf0);}
   /* list view: indented, for narrow pages */
   .adt.list .adt-tree{display:block;}
+  .adt.list .adt-scroll{overflow-x:hidden;}      /* (a list wraps to the page's width: it never scrolls sideways) */
+  .adt.list .adt-stage{width:auto !important;}
+  .adt.list .adt-card{min-width:0;overflow-wrap:anywhere;}
   .adt.list .adt-sub{display:block;padding:0;}
   .adt.list .adt-kids{display:block;margin:10px 0 0 28px;}
   .adt.list .adt-kids>.adt-sub+.adt-sub{margin-top:10px;}
@@ -821,11 +824,14 @@ TREE_JS = r"""<script id="alto-dt">
     }
     function setMode(m){
       mode = m; box.classList.toggle('list', m === 'list');
+      // a list starts at its left edge: the tree's sideways scroll does not carry over (Board 2026-12-02, torts Duty: its left was clipped)
+      if(m === 'list'){ scroll.scrollLeft = 0; scroll._c = 0; }
       bView.textContent = m === 'list' ? 'Tree view' : 'List view';
     }
     function pos(e){ var x = 0, y = 0; while(e && e !== stage){ x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return [x, y]; }
     function draw(){
       if(box.classList.contains('shut') || !stage.offsetParent) return;
+      svg.setAttribute('width', 0); svg.setAttribute('height', 0);      // (measured without the lines' own last size: a list kept the tree's width)
       svg.setAttribute('width', stage.scrollWidth); svg.setAttribute('height', stage.scrollHeight);
       while(svg.firstChild) svg.removeChild(svg.firstChild);
       T.n.forEach(function(n){
