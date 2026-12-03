@@ -245,7 +245,7 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     pg.reload()
     pg.wait_for_timeout(900)
     out = pg.evaluate("window._altoExam.outline()")
-    assert out.startswith("1. P v. D: Slight\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line.")
+    assert out.startswith("1. P v. D: Slight \u2713\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line.")   # every stage decided: ✓
     assert "      Note: the hypo's fact\n            and a second line\n            and a third\n" in out, out and "C. Defense: Dodge — Liable: Dodge Fails" in out
     assert "2. P v. D: Poke\n   A. Alpha — Not Liable: Excused" in out and "Authorities: Cole v. Dunn" in out
     assert not errs, errs
@@ -1142,4 +1142,49 @@ def test_guide_opens_in_place_and_goes_into_the_outline(webkit, tmp_path):
     pg.click("#alto-exam .ex-pdf")
     assert "Considered: Was delta shown" in pg.inner_text("#alto-exam-print .xgd")
     assert not errs, errs
+    ctx.close()
+
+
+def test_claim_check_bubble(webkit, page_file):
+    """Luke 2026-12-03: "a check bubble to each claim so user knows when they have completed it"."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    cb = "#alto-exam .ex-tab[aria-selected=true] .ex-cb"
+    st = lambda: pg.evaluate(f"(() => {{ const b = document.querySelector('{cb}'); return [b.className, b.title]; }})()")
+    assert st() == ["ex-cb", "Not started"]
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                          # Delta decided
+    assert st() == ["ex-cb part", "1 of 3 decided"]
+    pg.keyboard.press("Alt+Digit1")
+    pg.keyboard.press("Escape")                                         # undo (in Delta) moves it back
+    assert st() == ["ex-cb", "Not started"]
+    pg.keyboard.press("Meta+Shift+KeyZ")                                # and redo forward
+    assert st() == ["ex-cb part", "1 of 3 decided"]
+    pg.keyboard.press("Alt+Digit2")
+    pg.keyboard.type("beta met")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert st()[1] == "2 of 3 decided"
+    pg.keyboard.type("not raised")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                          # Defense not raised: decided too
+    assert st() == ["ex-cb ok", "Complete"]
+    assert pg.evaluate("window._altoExam.outline()").startswith("1. P v. D: Slight ✓\n")
+    pg.evaluate("window.print = function(){}")
+    pg.click("#alto-exam .ex-pdf")
+    assert pg.locator("#alto-exam-print .xh .xok").count() == 1
+    assert not errs, errs
+    ctx.close()
+    # a phone: the bubble fits in the claim chip without making it taller
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.fill("#alto-exam .ex-search", "slight")
+    pg.press("#alto-exam .ex-search", "Enter")
+    h = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-tab')].map(t => t.offsetHeight)")
+    assert len(set(h)) == 1, h
     ctx.close()
