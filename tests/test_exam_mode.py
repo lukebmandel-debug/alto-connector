@@ -689,7 +689,7 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     pg.keyboard.type("beta met")
     pg.keyboard.press("Enter")                                  # a card of Beta (element 2)
     assert "Theory: Liable: Beta Met (2 Slight) · Beta" in " ".join(pg.inner_text("#alto-exam .ex-th").split())   # with its sub-topic
-    pg.click("#alto-exam .ex-theory .ex-act")                   # Done: go to the elements
+    pg.click("#alto-exam .ex-theory .ex-next")                  # Next: work through the elements
     # Beta's consideration was started by the theory; Delta comes first, nothing is preloaded there
     assert "delta" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
     assert pg.locator("#alto-exam .ex-stage.now .ex-node").count() == 0
@@ -733,6 +733,113 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     assert not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')")
     assert "Ann v. Bo: Slight" in pg.evaluate("window._altoExam.outline()")        # claims kept
     assert not errs, errs
+    ctx.close()
+
+
+def test_elements_open_directly_and_clear_controls(webkit, page_file):
+    """Luke 2026-12-03: elements opened only from a hidden "Done" pill while the Theory step was up; Delete was bare text; P/D faint."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear()")
+    pg.click("#notes-toggle")
+    pg.click("#fw-seg [data-m=ex]")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    # P and D: captioned, solid fill-in boxes, on the new-claim screen and on the claim
+    assert pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-pdc')).map(e => e.textContent)") == ["Plaintiff", "Defendant"]
+    assert pg.evaluate("getComputedStyle(document.querySelector('#alto-exam .ex-claim input')).borderTopStyle") == "solid"
+    pg.click("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    assert pg.locator("#alto-exam .ex-pd input").count() == 2
+    # the Theory step: its Esc hint goes on (never "undo"), the way on is a button in view
+    assert "go to the elements" in pg.inner_text("#alto-exam .ex-theory .ex-hint")
+    assert "Skip theory" in pg.inner_text("#alto-exam .ex-next") and pg.locator("#alto-exam .ex-next.go").count() == 0
+    pg.keyboard.type("beta met")
+    pg.keyboard.press("Enter")
+    nx = pg.locator("#alto-exam .ex-next.go")
+    assert nx.count() == 1 and nx.is_visible()
+    assert pg.evaluate("(() => { const r = document.querySelector('#alto-exam .ex-next').getBoundingClientRect(); return r.bottom <= innerHeight; })()")
+    # a heading opens its element straight from the Theory step (it used to do nothing)
+    pg.click("#alto-exam .ex-stage >> nth=2 >> .ex-sh")
+    assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 0
+    assert "dodge" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
+    # every other element has an Open button; it, the progress row and the keyboard all open it
+    assert pg.locator("#alto-exam .ex-stage.now .ex-open").count() == 0 and pg.locator("#alto-exam .ex-open").count() == 2
+    pg.click("#alto-exam .ex-stage >> nth=0 >> .ex-open")
+    assert "delta" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
+    pg.click("#alto-exam .ex-th-add, #alto-exam .ex-theory .ex-act")          # + Theory: the step comes back
+    assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 1
+    pg.click("#alto-exam .ex-tally button >> nth=2")
+    assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 0 and "dodge" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
+    pg.click("#alto-exam .ex-theory .ex-act")
+    pg.click("#alto-exam .ex-theory .ex-search")
+    pg.keyboard.press("Enter")                                  # a theory is in: Enter on an empty search goes on
+    assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 0
+    pg.locator("#alto-exam .ex-stage >> nth=1 >> .ex-sh").focus()
+    pg.keyboard.press("Enter")
+    assert "beta" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
+    # Delete claim: a real button; it asks, Cancel keeps the claim, a second click deletes, Undo brings it back
+    d = pg.locator("#alto-exam .ex-del")
+    assert "Delete claim" in d.inner_text() and d.locator("svg").count() == 1
+    d.click()
+    assert "Delete this claim?" in d.inner_text()
+    pg.click("#alto-exam .ex-del-no")
+    assert "Delete claim" in d.inner_text() and pg.locator("#alto-exam .ex-del-no").count() == 0
+    d.click()
+    d.click()
+    assert pg.locator("#alto-exam .ex-tab:not(.ex-new)").count() == 0
+    pg.click("#alto-exam .ex-tact")
+    assert "Slight" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_full_screen_and_back(webkit, page_file):
+    """Luke 2026-12-03: "allow exam mode to take over the entire screen" — a header toggle, kept per viewer; a chip's page still opens."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    pg.keyboard.type("not liable: no alpha")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    fs = pg.locator("#alto-exam .ex-fs")
+    assert fs.inner_text().strip() == "Full screen"
+    fs.click()
+    r = pg.evaluate("(() => { const r = document.getElementById('alto-exam').getBoundingClientRect(); return [r.left, r.width, innerWidth]; })()")
+    assert r[0] == 0 and r[1] == r[2]
+    assert not pg.evaluate("document.documentElement.classList.contains('ex-push')")
+    assert fs.inner_text().strip() == "Side panel"
+    # a chip's page shows over it, and closing it brings Exam back full screen
+    pg.click("#alto-exam .ex-node .ex-chip[data-k='env:c2'] >> nth=0 >> span:not(.ex-ck)")
+    pg.wait_for_timeout(700)
+    assert "Cole v. Dunn" in pg.inner_text("#detail-page")
+    assert pg.evaluate("getComputedStyle(document.getElementById('alto-exam')).display") == "none"
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("document.documentElement.classList.contains('alto-exam-open') && document.documentElement.classList.contains('ex-full')")
+    # undo and Copy outline work in full screen
+    pg.click("#alto-exam .ex-ur >> nth=0")
+    assert "[not analysed]" in pg.evaluate("window._altoExam.outline()")
+    # kept for this viewer across a reload
+    pg.reload()
+    pg.wait_for_timeout(900)
+    if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
+        pg.evaluate("window._altoExam.open()")
+    assert pg.evaluate("document.documentElement.classList.contains('ex-full')")
+    pg.click("#alto-exam .ex-fs")                               # back to the side panel: the outline is pushed again
+    assert pg.evaluate("document.documentElement.classList.contains('ex-push')") and not pg.evaluate("localStorage.getItem('alto-exam:wrongs:full')")
+    assert pg.evaluate("document.getElementById('alto-exam').getBoundingClientRect().left") > 0
+    assert not errs, errs
+    ctx.close()
+    # a phone: the sheet is already the whole screen, so no toggle (and nothing taken away)
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    assert not pg.locator("#alto-exam .ex-fs").is_visible()
+    assert pg.locator("#alto-exam .ex-pdf").is_visible() and pg.locator("#alto-exam .ex-ur").count() == 2
     ctx.close()
 
 

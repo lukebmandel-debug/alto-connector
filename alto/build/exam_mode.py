@@ -194,6 +194,16 @@ CSS = r"""<style id="alto-exam-css">
   background:var(--surface,#fff);
   border-left:1px solid var(--border);box-shadow:-12px 0 32px rgba(0,0,0,.14);color:var(--text);font:14px/1.42 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
 html.alto-exam-open #alto-exam{display:flex;}
+/* full screen: Exam over the whole page, one wide readable column; Side panel puts it back beside the outline. A phone's sheet already is
+   the whole screen, so the toggle is desktop only */
+html.ex-full:not(.mobile) #alto-exam{left:0;width:auto;border-left:0;box-shadow:none;}
+html.ex-full:not(.mobile) :is(.ex-rz,.ex-tuck){display:none;}
+html.ex-full:not(.mobile) .ex-body{padding-left:max(16px,calc((100% - 980px) / 2));padding-right:max(14px,calc((100% - 980px) / 2));}
+html.ex-full:not(.mobile) .ex-tabs{padding-left:max(16px,calc((100% - 980px) / 2));}
+html.ex-full:not(.mobile) .ex-note{flex-basis:260px;}
+.ex-fs{display:inline-flex;align-items:center;gap:5px;}
+.ex-fs svg{width:13px;height:13px;flex:none;}
+html.mobile .ex-fs{display:none;}
 /* push, not overlay: the outline, its chip bar and title row end at the panel's edge, so every card can be brought beside it */
 html.ex-push:not(.mobile) #canvas{right:var(--ex-dock,0px) !important;width:auto !important;}
 html.ex-push:not(.mobile) :is(#nav,#title-bar){right:var(--ex-dock,0px) !important;width:auto !important;}
@@ -226,10 +236,26 @@ html.mobile .ex-x{width:38px;height:38px;}
 .ex-tab.ex-new{border-style:dashed;border-left-width:1px;color:var(--muted);}
 .ex-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 14px 40px 16px;}
 .ex-claim{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:2px 0 6px;font-size:16px;font-weight:600;}
-.ex-claim input{font:inherit;color:inherit;width:6.5em;min-width:3em;padding:1px 5px;border:1px dashed var(--border);border-radius:6px;background:transparent;}
+.ex-claim{align-items:flex-end;}
+/* P and D: captioned fill-in boxes, solid and tinted so they read as fields (Luke 2026-12-03) */
+.ex-pd{display:inline-flex;flex-direction:column;gap:2px;cursor:text;}
+.ex-pdc{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-left:2px;}
+.ex-claim input{font:inherit;color:inherit;width:6.5em;min-width:3em;padding:4px 8px;border:1.5px solid color-mix(in srgb,var(--text) 32%,transparent);border-radius:8px;
+  background:color-mix(in srgb,var(--text) 6%,var(--surface,#fff));box-shadow:inset 0 1px 2px rgba(0,0,0,.06);}
+.ex-claim input::placeholder{color:color-mix(in srgb,var(--text) 45%,transparent);font-weight:500;}
+.ex-claim input:hover{border-color:color-mix(in srgb,var(--text) 50%,transparent);}
+.ex-v{padding-bottom:5px;}
+.ex-claim .ex-ct{padding-bottom:5px;}
 .ex-claim .ex-ct{color:var(--exc,var(--text));}
-.ex-del{margin-left:auto;font-size:11.5px !important;border:0;background:none;color:var(--muted);padding:2px 4px;}
-.ex-del.sure{color:#c0392b;font-weight:600;}
+/* Delete claim: a bordered button with a bin; red once it asks, with Cancel beside it */
+.ex-del{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:5px;font-size:12px !important;font-weight:600;line-height:1;padding:6px 10px;border-radius:999px;
+  border:1px solid color-mix(in srgb,#c0392b 40%,var(--border));background:transparent;color:#c0392b;}
+.ex-del svg{width:14px;height:14px;flex:none;}
+.ex-del:hover,.ex-del:focus-visible{background:color-mix(in srgb,#c0392b 10%,transparent);border-color:#c0392b;}
+.ex-del.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+.ex-del-no{align-self:center;font-size:12px !important;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;}
+html.dark .ex-del:not(.sure){color:#ff8a7a;border-color:color-mix(in srgb,#ff8a7a 45%,transparent);}
+html.mobile .ex-del,html.mobile .ex-del-no{padding:9px 12px;font-size:13px !important;}
 .ex-tally{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 12px;}
 .ex-tally span{font-size:11px;padding:2px 7px;border-radius:999px;border:1px solid var(--border);color:var(--muted);}
 #alto-exam .ex-tally .l{color:#1e8e4e;border-color:color-mix(in srgb,#1e8e4e 45%,transparent);}
@@ -286,8 +312,22 @@ html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
 #alto-exam .ex-tally .todo{border-style:dashed;}
 #alto-exam .ex-tally .cur{color:var(--text);border-color:var(--text);border-style:solid;font-weight:600;}
 html.mobile .ex-tally button{font-size:12.5px !important;padding:6px 10px;}
-.ex-sh{cursor:pointer;}
-.ex-stage.todo{opacity:.62;}
+.ex-sh{cursor:pointer;border-radius:6px;}
+.ex-sh:focus-visible{outline:2px solid var(--accent,var(--muted));outline-offset:2px;}
+.ex-stage.todo{opacity:.8;}
+/* every element but the one open says it opens: an Open pill on its heading */
+.ex-open{margin-left:auto;font-size:11px !important;font-weight:700;letter-spacing:.02em;text-transform:none;line-height:1;padding:4px 10px;border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--ecol,var(--muted)) 55%,transparent);background:color-mix(in srgb,var(--ecol,var(--muted)) 10%,transparent);color:var(--ecol,var(--text));}
+.ex-sh:hover .ex-open,.ex-open:hover{background:var(--ecol,var(--muted));color:#fff;border-color:var(--ecol,var(--muted));}
+html.mobile .ex-open{padding:8px 12px;font-size:12.5px !important;}
+/* the Theory step: its list stays short so the way on is always in view, and the way on is one solid button */
+.ex-theory.open .ex-opts{max-height:min(340px,42vh);}
+html.mobile .ex-theory.open .ex-opts{max-height:34vh;}
+.ex-next{display:block;width:100%;margin:10px 0 2px;font-size:13.5px !important;font-weight:700;padding:10px 14px;border-radius:12px;border:1.5px solid var(--border);background:var(--surface,#fff);text-align:center;}
+.ex-next:hover{border-color:var(--muted);}
+.ex-next.go{background:var(--exc,var(--accent,#3b82c4));border-color:var(--exc,var(--accent,#3b82c4));color:#fff !important;box-shadow:0 3px 10px rgba(0,0,0,.14);}
+.ex-next.go:hover{filter:brightness(1.07);}
+html.mobile .ex-next{font-size:15px !important;padding:13px 14px;}
 .ex-exit{color:var(--muted) !important;}
 html.mobile .ex-head{flex-wrap:wrap;row-gap:8px;} html.mobile .ex-head .ex-x{order:1;} html.mobile .ex-head .ex-btn{order:2;}
 .ex-concl{margin:6px 0 10px 22px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
@@ -351,7 +391,7 @@ html.dark .ex-o.l .ex-ot{color:#5fd391;} html.dark .ex-o.n .ex-ot{color:#ff8a7a;
 html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
-html.alto-retro :is(.ex-act,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
+html.alto-retro :is(.ex-next,.ex-open,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* Download PDF: the completed trees as a colour document (Luke 2026-12-02) */
@@ -577,7 +617,10 @@ JS = r"""<script id="alto-exam-js">
     }
     return null;
   }
-  function goStage(c, i){ var st = stages(c); if(!st[i]) return; c.at = i; c.cur = null; save(); sel = -1; draw(true); }
+  // an element tab, heading, Open button, ⌥1-9 or a theory's → opens that element straight away, closing the Theory step if it is open
+  // (Luke 2026-12-03: elements only opened from the "Done" pill)
+  function goStage(c, i){ var st = stages(c); if(!st[i]) return; c.at = i; c.cur = null; c.thd = true; save(); sel = -1; draw(true); }
+  function toElements(c){ c.thd = true; save(); sel = -1; draw(true); }
   function latest(c){ var best = null, t = -1; c.br.forEach(function(b){ var l = last(b); if(l && own(b) > 0 && l.t > t){ t = l.t; best = b; } }); return best; }
   function addCons(c, s){ REDO[c.u] = []; var b = {id:++c.n, s:s, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true); }
   function argue(c, m){
@@ -704,6 +747,9 @@ JS = r"""<script id="alto-exam-js">
   function toast(t, act, fn){ var e = box.querySelector('.ex-toast'); e.textContent = t; e.classList.toggle('act', !!act);
     if(act){ var b = el('button', 'ex-tact', act); b.type = 'button'; b.onclick = function(){ e.classList.remove('on'); fn(); }; e.appendChild(document.createTextNode(' ')); e.appendChild(b); }
     e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function(){ e.classList.remove('on'); }, act ? 9000 : 1600); }
+  // P and D read as fill-in fields: a small caption over a solid box (Luke 2026-12-03: "P/D boxes don't stand out enough")
+  function pdField(inp, cap){ var w = el('label', 'ex-pd'); w.appendChild(el('span', 'ex-pdc', cap)); inp.type = 'text'; inp.setAttribute('autocomplete', 'off'); w.appendChild(inp); return w; }
+  var BIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function label(c){ var d = CL[c.c]; return ((c.p || '').trim() || 'P') + ' v. ' + ((c.d || '').trim() || 'D') + ': ' + (d ? d.t : ''); }
   function moveClaim(c, d){ var i = S.claims.indexOf(c), j = i + d; if(i < 0 || j < 0 || j >= S.claims.length) return;
     S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
@@ -789,7 +835,10 @@ JS = r"""<script id="alto-exam-js">
     inp.type = 'search'; inp.placeholder = c ? 'Search this step’s options…' : 'Which claim? Search…'; inp.setAttribute('aria-label', inp.placeholder);
     inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false');
     if(keep) inp.value = keep;
-    var hint = el('div', 'ex-hint'); hint.innerHTML = '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>'
+    // only the keys that work at this step (the Theory step's Esc goes on to the elements; it never undoes)
+    var hint = el('div', 'ex-hint'); hint.innerHTML = mode === 'th'
+      ? '<span><b>↑↓</b> choose</span><span><b>Enter</b> add a theory</span><span><b>Esc</b> go to the elements</span><span><b>⌥1–9</b> open an element</span>'
+      : '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>'
       + (c ? '<span><b>⌘⇧Z</b> redo</span><span><b>⌥A</b> another consideration</span><span><b>⌥O</b> other side</span>' : '') + '<span><b>⌥N</b> new claim</span>';
     wrap.appendChild(inp); if(!mobile()) wrap.appendChild(hint); wrap.appendChild(ul); host.appendChild(wrap);
     function fill(){
@@ -820,6 +869,7 @@ JS = r"""<script id="alto-exam-js">
       var s = on[sel]; if(s){ var a = s.offsetTop - ul.offsetTop, b = a + s.offsetHeight; if(a < ul.scrollTop) ul.scrollTop = a - 24; else if(b > ul.scrollTop + ul.clientHeight) ul.scrollTop = b - ul.clientHeight; } }
     function choose(){
       var o = opts[sel];
+      if(!o && mode === 'th' && !inp.value.trim() && (c.th || []).length){ toElements(c); return; }   // a theory is in: Enter on an empty search goes on
       if(!o){ toast(opts.length ? '↑↓ to choose, then Enter' : 'Nothing matches here: Esc clears the search'); return; }
       if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:NP.p || '', d:NP.d || '', n:0, cur:null, br:[], th:[], thd:false}); NP = {}; S.cur = u; save(); sel = -1; draw(true); return; }
       if(o.th){ addTheory(c, o); return; }
@@ -858,7 +908,7 @@ JS = r"""<script id="alto-exam-js">
       np.placeholder = 'Plaintiff'; nd.placeholder = 'Defendant'; np.value = NP.p || ''; nd.value = NP.d || ''; np.setAttribute('aria-label', 'Plaintiff'); nd.setAttribute('aria-label', 'Defendant');
       np.oninput = function(){ NP.p = np.value; }; nd.oninput = function(){ NP.d = nd.value; };
       np.onkeydown = nd.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); var t = body.querySelector('.ex-search'); if(t) t.focus(); } };
-      nh.appendChild(np); nh.appendChild(el('span', '', 'v.')); nh.appendChild(nd); body.appendChild(nh);
+      nh.appendChild(pdField(np, 'Plaintiff')); nh.appendChild(el('span', 'ex-v', 'v.')); nh.appendChild(pdField(nd, 'Defendant')); body.appendChild(nh);
       inp = drawPicker(null, body);
     } else {
       var d = CL[c.c], st = stages(c), a = active(c), R = reuse();
@@ -867,9 +917,11 @@ JS = r"""<script id="alto-exam-js">
       pi.value = c.p || ''; di.value = c.d || ''; pi.placeholder = 'Plaintiff'; di.placeholder = 'Defendant'; pi.setAttribute('aria-label', 'Plaintiff'); di.setAttribute('aria-label', 'Defendant');
       pi.oninput = function(){ c.p = pi.value; save(); drawTabs(); }; di.oninput = function(){ c.d = di.value; save(); drawTabs(); };
       pi.onkeydown = di.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); home(); } };
-      hd.appendChild(pi); hd.appendChild(el('span', '', 'v.')); hd.appendChild(di); hd.appendChild(el('span', 'ex-ct', ': ' + d.t));
-      var del = el('button', 'ex-del', 'Delete'); del.type = 'button';
-      del.onclick = function(){ if(!del.classList.contains('sure')){ del.classList.add('sure'); del.textContent = 'Delete this tree?'; return; }
+      hd.appendChild(pdField(pi, 'Plaintiff')); hd.appendChild(el('span', 'ex-v', 'v.')); hd.appendChild(pdField(di, 'Defendant')); hd.appendChild(el('span', 'ex-ct', ': ' + d.t));
+      // Delete claim: a real button (bin + words); the first click asks, Cancel or a second click deletes, and Undo brings it back
+      var del = el('button', 'ex-del'); del.type = 'button'; del.innerHTML = BIN + '<span>Delete claim</span>'; del.title = 'Delete this claim and its tree (you can undo)';
+      var no = el('button', 'ex-del-no', 'Cancel'); no.type = 'button'; no.onclick = function(){ del.classList.remove('sure'); del.lastChild.textContent = 'Delete claim'; no.remove(); };
+      del.onclick = function(){ if(!del.classList.contains('sure')){ del.classList.add('sure'); del.lastChild.textContent = 'Delete this claim?'; del.parentNode.insertBefore(no, del.nextSibling); try{ no.focus({preventScroll:true}); }catch(e){} return; }
         TRASH = {c:c, i:S.claims.indexOf(c)}; S.claims = S.claims.filter(function(x){ return x !== c; }); S.cur = S.claims.length ? S.claims[S.claims.length - 1].u : null; save(); draw(true);
         toast('Deleted ' + label(c), 'Undo', function(){ if(!TRASH) return; S.claims.splice(Math.min(TRASH.i, S.claims.length), 0, TRASH.c); S.cur = TRASH.c.u; TRASH = null; save(); draw(true); }); };
       if(S.claims.length > 1){ var mv = el('span', 'ex-mv');   // a phone: no keys to reorder with, so buttons
@@ -890,9 +942,11 @@ JS = r"""<script id="alto-exam-js">
         if(!thd){
           tw.appendChild(el('div', 'ex-lead', 'Theory of the claim'));
           tw.appendChild(el('div', 'ex-x2', 'Search every element of this claim for the theory you will argue (res ipsa, Hand formula, negligence per se…). Add one or more, or skip.'));
-          inp = drawPicker(c, tw, '', 'th');
-          var go = el('button', 'ex-act', (c.th || []).length ? 'Done: go to the elements \u2192' : 'Skip: go to the elements \u2192'); go.type = 'button';
-          go.onclick = function(){ c.thd = true; save(); sel = -1; draw(true); }; tw.appendChild(go);
+          inp = drawPicker(c, tw, '', 'th'); tw.classList.add('open');
+          // the way on is one solid button right under the list (the list is kept short so it is always in view); a picked theory makes it the main one
+          var has = (c.th || []).length, go = el('button', 'ex-next' + (has ? ' go' : ''), has ? 'Next: work through the elements \u2192' : 'Skip theory: go to the elements \u2192'); go.type = 'button';
+          go.title = (has ? 'Enter on an empty search, or Esc' : 'Esc') + ' also goes on; any element below opens it too';
+          go.onclick = function(){ toElements(c); }; tw.appendChild(go);
         } else { var at2 = el('button', 'ex-act', '+ Theory'); at2.type = 'button'; at2.onclick = function(){ c.thd = false; save(); sel = -1; draw(true); }; tw.appendChild(at2); }
         body.appendChild(tw);
       } else { var at3 = el('button', 'ex-act ex-th-add', '+ Theory'); at3.type = 'button'; at3.title = 'Add a theory of the claim (searches every element)';   // skipped earlier: add one later
@@ -910,6 +964,9 @@ JS = r"""<script id="alto-exam-js">
         sec.appendChild(el('span', 'ex-dot'));
         var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.onclick = function(e){ if(!(e.target.closest && e.target.closest('button'))) goStage(c, i); }; sh.title = 'Work on this one (\u2325' + (i + 1) + ')'; sh.appendChild(el('span', '', s.k === 'e' ? s.s.t : 'Defense: ' + s.s.t));
         if(s.k === 'e') sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length));
+        sh.setAttribute('role', 'button'); sh.tabIndex = 0; sh.onkeydown = function(e){ if((e.key === 'Enter' || e.key === ' ') && e.target === sh){ e.preventDefault(); goStage(c, i); } };
+        if(!(thd && now)){ var op = el('button', 'ex-open', 'Open \u203a'); op.type = 'button'; op.setAttribute('aria-label', 'Open ' + s.s.t);
+          op.onclick = function(){ goStage(c, i); }; sh.appendChild(op); }
         var rr = R['r|' + c.u + '|' + i]; sec.setAttribute('data-pk', 's|' + c.u + '|' + i);
         if(rr && rr.rep){ var rs = el('button', 'ex-see ex-see-r', 'rule \u2191 see above'); rs.type = 'button'; rs.title = 'This element\u2019s rule is set out at ' + rr.rep.where; rs.onclick = function(){ jump(rr.rep); }; sh.appendChild(rs); }
         sec.appendChild(sh);
@@ -1055,7 +1112,7 @@ JS = r"""<script id="alto-exam-js">
   }
   // ── the workspace ──
   function dock(open){
-    var d = open && !mobile() && box ? box.offsetWidth : 0, was = de.classList.contains('ex-push');
+    var d = open && !mobile() && !full() && box ? box.offsetWidth : 0, was = de.classList.contains('ex-push');
     function apply(){
       de.classList.toggle('np-docked', d > 0); de.classList.toggle('ex-push', d > 0);
       de.style.setProperty('--np-dock', Math.round(d) + 'px'); de.style.setProperty('--ex-dock', Math.round(d) + 'px');
@@ -1087,7 +1144,9 @@ JS = r"""<script id="alto-exam-js">
     var re = el('button', 'ex-btn ex-ur', '\u21b7'); re.type = 'button'; re.title = 'Redo (\u2318\u21e7Z in the search)'; re.setAttribute('aria-label', 'Redo');
     re.onclick = function(){ var c = cur(); if(c) redo(c); };
     var ex = el('button', 'ex-btn ex-exit', 'Exit exam'); ex.type = 'button'; ex.title = 'Leave Exam Mode: the Notes toggle comes back (your claims are kept)'; ex.onclick = exitExam;
-    hd.appendChild(un); hd.appendChild(re); hd.appendChild(cp); hd.appendChild(pr); hd.appendChild(ex); hd.appendChild(x);
+    // full screen (Luke 2026-12-03: "allow exam mode to take over the entire screen"): one toggle, its words say where it goes; kept per viewer
+    fsb = el('button', 'ex-btn ex-fs'); fsb.type = 'button'; fsb.onclick = function(){ setFull(!full()); };
+    hd.appendChild(un); hd.appendChild(re); hd.appendChild(fsb); hd.appendChild(cp); hd.appendChild(pr); hd.appendChild(ex); hd.appendChild(x);
     tabsEl = el('div', 'ex-tabs'); tabsEl.setAttribute('role', 'tablist');
     body = el('div', 'ex-body');
     box.appendChild(hd); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast'));
@@ -1105,7 +1164,7 @@ JS = r"""<script id="alto-exam-js">
     var sw = 0; try{ sw = parseFloat(localStorage.getItem(KEY + ':w')) || 0; }catch(e){}
     // a phone: a chip's page needs the whole screen, so the sheet tucks to its pill and comes back, as it was, when the page closes
     box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]');
-      if(c && mobile() && !(e.target.closest && e.target.closest('.ex-ck,.ex-up'))){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
+      if(c && (mobile() || full()) && !(e.target.closest && e.target.closest('.ex-ck,.ex-up'))){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
     box.addEventListener('keydown', function(e){ if(!(e.target.closest && e.target.closest('.ex-search,.ex-done')) && keys(e, cur())){ e.preventDefault(); return; } });
     box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
     document.body.appendChild(box); setW(sw || W0, true);
@@ -1113,9 +1172,20 @@ JS = r"""<script id="alto-exam-js">
   }
   // Reopening (the rail tab, the pill, coming back from a chip's page) shows the panel exactly as it was: same claim, scroll, focus,
   // notes, width; only the first opening of the page draws it.
-  var drawn = false, keepY = 0, keepF = null;
+  var drawn = false, keepY = 0, keepF = null, fsb = null;
+  var FS_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var FS_OUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function full(){ return de.classList.contains('ex-full'); }
+  function setFull(on, keep){
+    if(full() !== !!on) de.classList.toggle('ex-full', !!on);
+    if(fsb){ var h = (on ? FS_OUT : FS_IN) + '<span>' + (on ? 'Side panel' : 'Full screen') + '</span>'; if(fsb.innerHTML !== h) fsb.innerHTML = h;
+      fsb.title = on ? 'Back to the side panel beside your outline' : 'Exam over the whole screen (your outline is a click away: Side panel)'; fsb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if(!keep) try{ if(on) localStorage.setItem(KEY + ':full', '1'); else localStorage.removeItem(KEY + ':full'); }catch(e){}
+    if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); }
+  }
   function setOpen(on){
     build(); if(!S) load();
+    if(on){ var wf = false; try{ wf = localStorage.getItem(KEY + ':full') === '1'; }catch(e){} setFull(wf, true); }
     var wasMin = de.classList.contains('alto-exam-min');
     de.classList.toggle('alto-exam-open', !!on); de.classList.remove('alto-exam-min');
     var t = document.getElementById('exam-toggle'); if(t) t.setAttribute('aria-pressed', on ? 'true' : 'false');
