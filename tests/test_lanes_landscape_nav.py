@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 from alto.build.builder import build_timeline, load_brief  # noqa: E402
+from alto.build.lanes import lanes_ext_js  # noqa: E402
 from alto.build.lanes_nav import NAV_JS  # noqa: E402
 
 try:
@@ -34,6 +35,8 @@ UA = ("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.
 
 def test_the_flat_spine_is_kept_off_a_phone_only():
     assert "if(LOCK && P.length && !S.ch && !phone()){ var hs=" in NAV_JS
+    assert "if(phone() && window.innerWidth>window.innerHeight) b-=28;" in NAV_JS
+    assert "q.top-8-(ph && window.innerWidth>window.innerHeight ? 28 : 0)" in lanes_ext_js("x")
 
 
 @pytest.fixture(scope="module")
@@ -78,7 +81,7 @@ def _whole(s, h):
     """the card you are on stands whole between the 44 pt header row and the step bar"""
     c = s["cur"]
     assert c, s
-    assert c[1] >= 44 and c[3] <= s["nav"][1] - 4 and c[3] <= h, s
+    assert c[1] >= 44 and c[3] <= s["nav"][1] - 36 and c[3] <= h, s      # (36: the unit label that shows over the bar for a moment)
 
 
 @pytest.mark.parametrize("w,h", [(844, 390), (932, 430)])

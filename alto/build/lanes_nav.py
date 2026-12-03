@@ -308,6 +308,7 @@ function band(c){
   var r=c.getBoundingClientRect(), k=zk(c), ch=c.clientHeight, t=16, b=ch-16, q;
   if((q=shown(document.getElementById('key-toggle'))) && q.bottom>r.top && q.top<r.top+ch/2) t=Math.max(t,(q.bottom-r.top)/k+12);
   if((q=shown(document.getElementById('lanes-nav'))) && q.top<r.bottom) b=Math.min(b,(q.top-r.top)/k-14);
+  if(phone() && window.innerWidth>window.innerHeight) b-=28;      /* (a phone on its side: the unit's label stands over the bar for a moment, lnv-ulab; the card stays clear of it) */
   if(b-t<160){ t=16; b=ch-16; }
   return {t:t, b:b};
 }
