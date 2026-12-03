@@ -656,6 +656,8 @@ JS = r"""<script id="alto-exam-js">
       var q = {}; for(var k in p) if(k !== 's') q[k] = p[k]; q.t = ++c.n; b.picks.push(q); });
     delete c.picks; c.cur = null;
   }
+  // who argues an other side that opened on the tree's counter questions: D against a result P won, P replying to one D won (ALLTHEORIES)
+  function sideLab(c, b){ if(!b || !b.cq) return ''; var m = bById(c, b.of); return pickSide(m && bres(m)) === 'n' ? 'P\u2019s replies' : 'D\u2019s questions'; }
   function bById(c, id){ for(var i = 0; i < c.br.length; i++) if(c.br[i].id === id) return c.br[i]; return null; }
   function last(b){ return b && b.picks.length ? b.picks[b.picks.length - 1] : null; }
   function bdone(b){ var l = last(b); return !!l && l.k !== 'q'; }
@@ -747,7 +749,7 @@ JS = r"""<script id="alto-exam-js">
     if(a.b && a.b.cq && !a.b.picks.length){   // the other side, where the tree gives D its own questions: those, then the same question's other answer as one option
       var cq = a.b.cq;
       cq.ids.forEach(function(id){ var n = tnode(cq.key, id); if(!n) return; var leaf = !kidsOf(cq.key, id).length;
-        out.push({g:'D\u2019s questions', lab:n.t, sub:'', side:leaf ? nodeSide(n) : '', q:n.q || [], txt:n.x || '', p:{k:leaf ? 't' : 'q', key:cq.key, n:id}});
+        out.push({g:sideLab(c, a.b), lab:n.t, sub:'', side:leaf ? nodeSide(n) : '', q:n.q || [], txt:n.x || '', p:{k:leaf ? 't' : 'q', key:cq.key, n:id}});
         if(query && !leaf) deeper(cq.key, id, n.t); });
       var sq = cq.sib && tnode(cq.key, cq.sib);
       if(sq) out.push({g:'The same question', lab:sq.t, sub:'its other answer', side:'', q:[], txt:sq.x || '', p:{k:'q', key:cq.key, n:cq.sib}});
@@ -1072,7 +1074,7 @@ JS = r"""<script id="alto-exam-js">
         sec.appendChild(sh);
         var list = inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;
         list.forEach(function(b){
-          var lead = b.of ? 'On the other hand' : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
+          var lead = b.of ? 'On the other hand' + (sideLab(c, b) ? ' \u00b7 ' + sideLab(c, b) : '') : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
           var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); box2.setAttribute('data-b', b.id);
           if(lead){ var ld = el('div', 'ex-lead');
             if(!b.of && mains.length > 1){   // drag the grip, or ⌥⇧↑ / ↓, to put the considerations in the order you will argue them
@@ -1175,6 +1177,7 @@ JS = r"""<script id="alto-exam-js">
           if(o && o.k === 's'){ notes(b, '      '); return; }
           if(lead) L.push('      ' + lead + resTitle(o));
           if(b.lk) L.push(pad + '(from ' + b.fr + ')');
+          if(sideLab(c, b)) L.push(pad + '(' + sideLab(c, b) + ')');
           function cite(q, pk, p){ var nm = chipName(q), ri = R['q|' + pk + '|' + q[0] + ':' + q[1]]; if(!nm || off(p, q)) return;
             var pg = PG[q[0] + ':' + q[1]], t = nm + (ri && ri.rep ? ' (see above)' : pg ? ' (p. ' + pg + ')' : ''); if(!auth.some(function(x){ return x === nm || x.indexOf(nm + ' (') === 0; })) auth.push(t); }
           b.picks.forEach(function(p, pi4){
@@ -1196,7 +1199,7 @@ JS = r"""<script id="alto-exam-js">
           app.forEach(function(x){ L.push(pad + x); });
           if(auth.length) L.push(pad + 'Authorities: ' + auth.join('; '));
           L.push(pad + 'Conclusion: ' + resTitle(o));
-          H.push('<div class="xcons' + (b.of ? ' xoth' : '') + '">' + (lead ? '<div class="xlead">' + esc(lead.replace(/, $/, '')) + '</div>' : '') + (b.lk ? '<div class="xfrom">from ' + esc(b.fr) + '</div>' : '') + '<ol class="xtree">' + nodes.join('') + '</ol>'
+          H.push('<div class="xcons' + (b.of ? ' xoth' : '') + '">' + (lead ? '<div class="xlead">' + esc(lead.replace(/, $/, '')) + '</div>' : '') + (b.lk ? '<div class="xfrom">from ' + esc(b.fr) + '</div>' : '') + (sideLab(c, b) ? '<div class="xfrom">' + esc(sideLab(c, b)) + '</div>' : '') + '<ol class="xtree">' + nodes.join('') + '</ol>'
             + '<div class="xconc' + sideCls(pickSide(o)) + '">→ ' + esc(resTitle(o)) + '</div></div>');
         });
         }
