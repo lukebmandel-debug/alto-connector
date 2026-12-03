@@ -708,7 +708,7 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     assert pg.evaluate("window.__printed").endswith("\u2013 Exam trees")
     assert pg.evaluate("document.documentElement.classList.contains('ex-printing')")
     doc = pg.locator("#alto-exam-print")
-    assert "Ann v. Bo" in doc.inner_text(".xh") and "Theory" in doc.inner_text(".xth")
+    assert "Ann v. Bo" in doc.locator(".xh").inner_text() and "Theory" in doc.locator(".xth").inner_text()
     assert doc.locator(".xel").count() >= 2 and doc.locator(".xel.xna").count() >= 1      # Delta: [not analysed], muted
     assert doc.locator("li.xnd.xl").count() >= 1                                         # Beta's leaf, green
     assert pg.evaluate("getComputedStyle(document.querySelector('#alto-exam-print .xc')).getPropertyValue('--cc')") != ""
