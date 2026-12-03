@@ -178,7 +178,7 @@ def webkit():
         b.close()
 
 
-OPTS = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o .ex-ot')).map(e => e.textContent)"
+OPTS = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o:not(.jy):not(.lean) .ex-ot')).map(e => e.textContent)"
 
 
 def _open(webkit, f, **kw):
@@ -221,7 +221,7 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")
     assert pg.locator("#alto-exam .ex-done").count() == 1
-    note = pg.locator("#alto-exam .ex-note").nth(1)
+    note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1)
     h0 = note.bounding_box()["height"]
     note.fill("the hypo's fact\nand a second line\nand a third" + "\nmore" * 8)
     assert note.bounding_box()["height"] > h0 + 40                    # the box grows with the note
@@ -511,7 +511,7 @@ def test_a_chips_page_keeps_the_panel_as_it_was(webkit, page_file):
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # a second consideration, so the panel scrolls
     pg.click("#alto-exam .ex-node .ex-chip[data-k='env:c2'] .ex-ck >> nth=1")       # leave one case out
-    note = pg.locator("#alto-exam .ex-note").nth(0)
+    note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(0)
     note.click()
     pg.keyboard.type("typed, never blurred")
     pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollTop = 140")
@@ -571,8 +571,8 @@ def test_mock_exam_fixes(webkit, page_file):
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
     assert [x.strip() for x in pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-node .ex-t").all_inner_texts()] == ["Any excuse?", "Liable: No Excuse"]
-    pg.locator("#alto-exam .ex-note").nth(1).fill("my alpha note")
-    pg.locator("#alto-exam .ex-note").nth(1).press("Escape")           # Esc in a note: back to the search
+    pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).fill("my alpha note")
+    pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).press("Escape")           # Esc in a note: back to the search
     assert pg.evaluate("document.activeElement.className") == "ex-search"
     # Backspace in an empty search never undoes; Esc does, ⌘⇧Z redoes, and the note comes back
     pg.keyboard.type("x")
@@ -585,12 +585,12 @@ def test_mock_exam_fixes(webkit, page_file):
     pg.keyboard.press("Escape")
     assert pg.locator("#alto-exam .ex-node").count() == 1
     pg.keyboard.press("Meta+Shift+KeyZ")
-    assert pg.locator("#alto-exam .ex-node").count() == 2 and pg.locator("#alto-exam .ex-note").nth(1).input_value() == "my alpha note"
+    assert pg.locator("#alto-exam .ex-node").count() == 2 and pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).input_value() == "my alpha note"
     pg.keyboard.press("Escape")                                           # undo again, then pick it again by hand: the note is restored
     pg.keyboard.type("no excuse")
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
-    assert pg.locator("#alto-exam .ex-note").nth(1).input_value() == "my alpha note"
+    assert pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).input_value() == "my alpha note"
     # Enter with nothing highlighted takes nothing; with nothing matching it says so
     pg.keyboard.press("Enter")
     assert pg.locator("#alto-exam .ex-stage.now .ex-node").count() == 0
@@ -601,7 +601,7 @@ def test_mock_exam_fixes(webkit, page_file):
     # a stage with no options: its note still prints
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")                                            # Gamma: Not at issue
-    pg.locator("#alto-exam .ex-stage >> nth=1 >> .ex-note").fill("gamma worked out by hand")
+    pg.locator("#alto-exam .ex-stage >> nth=1 >> .ex-note:not(.ex-en)").fill("gamma worked out by hand")
     out = pg.evaluate("window._altoExam.outline()")
     assert "   B. Gamma — Not at issue\n      Note: gamma worked out by hand\n" in out, out
     # the claim's rule lines are its own ("Beta rule when poking."), and a claim-level conclusion closes it
@@ -1203,4 +1203,89 @@ def test_claim_check_bubble(webkit, page_file):
     pg.press("#alto-exam .ex-search", "Enter")
     h = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-tab')].map(t => t.offsetHeight)")
     assert len(set(h)) == 1, h
+    ctx.close()
+
+
+def _gap_payload():
+    d = payload()
+    alpha = next(e for e in d["brief"]["entities"] if e["id"] == "alpha")["sections"][0]["tree"]["nodes"]
+    alpha[1]["title"], alpha[1]["tone"] = "Alpha seen", None          # a branch the tree gives no outcome
+    return d
+
+
+def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
+    """Luke 2026-12-03: "check boxes the user can select to answer the question … The conclusion should track the answers … a question
+    of fact for the jury, but it also leans in one direction or no direction"."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")                                          # Alpha: "Was there alpha?"
+    ans = lambda: pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-pick .ex-o')].map(l => (l.querySelector('.ex-ans') || {}).textContent || '')")
+    assert ans()[:3] == ["Yes", "No", ""] and pg.locator("#alto-exam .ex-pick .ex-o.bx").count() >= 3
+    assert pg.locator("#alto-exam .ex-pick .ex-o.jy").count() == 1 and pg.locator("#alto-exam .ex-o.lean").count() == 0
+    pg.click("#alto-exam .ex-pick .ex-o:has-text('Any excuse?')")          # No → the next question opens
+    assert pg.locator("#alto-exam .ex-stage.now .ex-abx.on").inner_text() == "No"
+    pg.click("#alto-exam .ex-pick .ex-o.jy")                               # Jury question: the lean picker, nothing picked yet
+    assert pg.locator("#alto-exam .ex-o.lean").count() == 3 and pg.locator("#alto-exam .ex-stage.now .ex-node.jy").count() == 0
+    pg.click("#alto-exam .ex-o.lean:has-text('Leans D')")
+    ec = lambda: pg.evaluate("(() => { const e = document.querySelector('#alto-exam .ex-stage[data-pk$=\"|0\"] .ex-ec'); return e ? [e.className, e.querySelector('.ex-ecs').textContent, (e.querySelector('.ex-ecd') || {}).textContent || ''] : null; })()")
+    assert ec() == ["ex-ec k-j", "Jury question · leans D", "Deciding answer: Any excuse? → Jury question"]
+    pg.click("#alto-exam .ex-node.jy .ex-ln:has-text('P')")                 # the lean changes in place
+    assert ec()[1] == "Jury question · leans P"
+    pg.click("#alto-exam .ex-node.jy .ex-abx:has-text('Yes')")             # a different answer: the tree's own outcome
+    assert ec()[:2] == ["ex-ec k-n", "Not met"] and "Any excuse? → Yes" in ec()[2]
+    pg.click("#alto-exam .ex-toast .ex-tact")                              # Undo brings the jury question back
+    assert ec()[1] == "Jury question · leans P"
+    pg.fill("#alto-exam .ex-ec .ex-en", "close call on the facts")
+    cb = lambda: pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true] .ex-cb').title")
+    assert cb() == "1 of 3 decided"
+    v = lambda: pg.evaluate("document.querySelector('#alto-exam .ex-cv').textContent")
+    assert "Open: Gamma, Beta still to decide" in v()
+    for k in ("Alt+Digit2", "Alt+Digit3"):                                  # the rest not at issue
+        pg.keyboard.press(k)
+        pg.fill("#alto-exam .ex-stage.now .ex-search", "not at issue")
+        pg.press("#alto-exam .ex-stage.now .ex-search", "ArrowDown")
+        pg.press("#alto-exam .ex-stage.now .ex-search", "Enter")
+    assert cb() == "Complete" and "Jury question: Alpha (leans P); leans Liable" in v()
+    pg.reload()
+    pg.wait_for_timeout(700)
+    pg.evaluate("window._altoExam.open()")
+    assert ec()[1] == "Jury question · leans P" and pg.input_value("#alto-exam .ex-ec .ex-en") == "close call on the facts"
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Any excuse? → Jury question (leans P)" in out and "      Element conclusion: Jury question · leans P (Any excuse? → Jury question)\n      Note: close call on the facts\n" in out, out
+    assert "   A. Alpha — Jury question (leans P)" in out
+    pg.evaluate("window.print = function(){}")
+    pg.click("#alto-exam .ex-pdf")
+    assert "Jury question" in pg.inner_text("#alto-exam-print .xec.k-j")
+    assert not errs, errs
+    ctx.close()
+    # a branch with no outcome in the tree: a gap, never counted as met
+    f = tmp_path / "gap.html"
+    b, nodes, conns = load_brief(copy.deepcopy(_gap_payload()))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    pg.click("#alto-exam .ex-pick .ex-o:has-text('Alpha seen')")
+    assert ec()[:2] == ["ex-ec k-gap", "Gap: your tree gives no outcome for this answer"]
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true] .ex-cb').title") == "Not started"
+    assert "no outcome in your tree for Alpha" in pg.evaluate("document.querySelector('#alto-exam .ex-cv').textContent")
+    assert not errs, errs
+    ctx.close()
+    # a phone: the same boxes, big enough to tap
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                          user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.fill("#alto-exam .ex-search", "poke")
+    pg.press("#alto-exam .ex-search", "Enter")
+    pg.press("#alto-exam .ex-search", "Escape")
+    pg.click("#alto-exam .ex-pick .ex-o:has-text('Any excuse?')")
+    h = pg.evaluate("Math.min(...[...document.querySelectorAll('#alto-exam .ex-abx')].map(b => b.offsetHeight))")
+    assert h >= 34, h
+    assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
