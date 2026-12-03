@@ -5,6 +5,8 @@ simply has none. Only one exists, it never takes the pointer, it is never clippe
 anywhere, wheel / scroll / resize, or the chip moving away. A page with neither labels nor summaries carries none of this."""
 from __future__ import annotations
 
+import json
+
 CSS = ("<style id=\"alto-chiptip-css\">"
        "#alto-lbl-tip{position:fixed;left:0;top:0;z-index:2147483000;pointer-events:none;display:none;box-sizing:border-box;width:max-content;"
        "max-width:min(286px,calc(100vw - 16px));padding:8px 11px;border-radius:10px;text-align:left;background:var(--surface,#fff);color:var(--text,#222);"
@@ -35,14 +37,19 @@ JS = r"""(function(){
     var S=window._ALTO_CHIPSUM||{}, n=name(c);
     return window._ALTO_CHIPTIP && Object.prototype.hasOwnProperty.call(S,n) ? S[n] : '';
   }
-  function has(c){ return !!(c.getAttribute('data-lbl') || sum(c)); }
+  function pg(c){
+    var P=window._ALTO_CHIPPG; if(!P) return '';
+    var k=c.getAttribute('data-k'); if(!k){ var m=ref(c); k=m ? m[1]+':'+m[2] : ''; }
+    return Object.prototype.hasOwnProperty.call(P,k) ? P[k] : '';
+  }
+  function has(c){ return !!(c.getAttribute('data-lbl') || sum(c) || pg(c)); }
   /* a card's footer chip, a chip on a detail page, or anything that wears a label */
   function chipOf(t){
     if(!t || !t.closest) return null;
     var c=t.closest('[data-lbl]'); if(c) return c;
     c=t.closest(FOOT); if(c && !c.closest('.node-card .node-footer')) c=null;
     if(!c){ c=t.closest('#detail-page [onclick*="showDetail("]'); if(c && !ref(c)) c=null; }
-    return c && sum(c) ? c : null;
+    return c && (sum(c) || pg(c)) ? c : null;
   }
   var noTip=window._altoChipNoTip;
   if(noTip) window._altoChipNoTip=function(c){ return has(c) ? true : noTip.apply(this,arguments); };
@@ -56,7 +63,7 @@ JS = r"""(function(){
     if(!box){ box=el('div'); box.id='alto-lbl-tip'; box.setAttribute('role','tooltip'); document.body.appendChild(box); }
     box.textContent='';
     box.appendChild(el('div','alto-tip-n',name(c)));
-    var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s));
+    var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s)); var q=pg(c); if(q) box.appendChild(el('div','alto-sum-t','p. '+q));
     if(window._altoLblRows){ var k=el('div','alto-sum-k'); window._altoLblRows(c,k); if(k.firstChild) box.appendChild(k); }
     box.appendChild(el('i'));
     box.style.display='block'; last=''; place();
@@ -116,7 +123,7 @@ JS = r"""(function(){
   addEventListener('click', function(e){
     if(held){ held=false; e.preventDefault(); e.stopImmediatePropagation(); return; }
     var c=chipOf(e.target);
-    if(touch && c && sum(c) && !(chip===c && shown())){
+    if(touch && c && (sum(c) || pg(c)) && !(chip===c && shown())){
       e.preventDefault(); e.stopImmediatePropagation(); show(c,false,0); return;
     }
     hide();
@@ -129,14 +136,14 @@ JS = r"""(function(){
 })();"""
 
 
-# Exam Mode's lines on the card (exam_mode.py: a Restatement's page, where a chip is already used), and a chip with only those still gets one
-_EXAM = (("function has(c){ return !!(c.getAttribute('data-lbl') || sum(c)); }", "function has(c){ return !!(c.getAttribute('data-lbl') || sum(c) || (window._altoExamHas && window._altoExamHas(c))); }"),
-         ("return c && sum(c) ? c : null;", "return c && (sum(c) || (window._altoExamHas && window._altoExamHas(c))) ? c : null;"),
-         ("var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s));",
-          "var s=sum(c); if(s) box.appendChild(el('div','alto-sum-t',s)); if(window._altoExamTip) window._altoExamTip(c, box);"),
+# Exam Mode's lines on the card (exam_mode.py: where a chip is already used), and a chip with only those still gets one
+_PG = "var q=pg(c); if(q) box.appendChild(el('div','alto-sum-t','p. '+q));"
+_EXAM = (("sum(c) || pg(c)); }", "sum(c) || pg(c) || (window._altoExamHas && window._altoExamHas(c))); }"),
+         ("return c && (sum(c) || pg(c)) ? c : null;", "return c && (sum(c) || pg(c) || (window._altoExamHas && window._altoExamHas(c))) ? c : null;"),
+         (_PG, _PG + " if(window._altoExamTip) window._altoExamTip(c, box);"),
          # a tap on an Exam chip's ✓ bubble is the switch, never the popup's first tap
-         ("var c=chipOf(e.target);\n    if(touch && c && sum(c)",
-          "var c=chipOf(e.target); if(c && e.target.closest && e.target.closest('.ex-ck')){ hide(); return; }\n    if(touch && c && sum(c)"))
+         ("var c=chipOf(e.target);\n    if(touch && c && (sum(c)",
+          "var c=chipOf(e.target); if(c && e.target.closest && e.target.closest('.ex-ck')){ hide(); return; }\n    if(touch && c && (sum(c)"))
 _DETAIL = """c=t.closest('#detail-page [onclick*="showDetail("]');"""
 
 
@@ -151,7 +158,32 @@ def block(exam: bool = False) -> str:
     return CSS + '<script id="alto-chiptip-js">' + "\n".join(x.strip() for x in js.splitlines() if x.strip()) + "</script>\n"
 
 
-def with_card(parts: str, exam: bool = False) -> str:
-    """The labels' and summaries' blocks, then the card they share; nothing on a page with neither (an Exam page always has the card:
-    its chips show a Restatement's page and where a chip is already used)."""
-    return parts + block(exam) if parts or exam else ""
+_CASEBOOK = r"casebookconnect\.com/[^\"'\s]*#page-(\d+)"
+
+
+def chip_pages(brief) -> dict:
+    """{"env:id"|"theme:id": casebook page} for each chip whose own data gives one: its casebook cite's page (the #page-N its Casebook
+    link jumps to), else a casebook #page-N link in its notes. Never invented. Shared by the popup and Exam's Copy outline."""
+    import re
+    pages = {}
+    for ai, ax in enumerate((getattr(brief, "axes", None) or [])[:2]):
+        kind = ("env", "theme")[ai]
+        for v in ax.values:
+            p = str((getattr(v, "cite", None) or {}).get("p") or "").strip()
+            if not p:
+                m = re.search(_CASEBOOK, " ".join((sec.t or "") for sec in v.sections or []))
+                p = m.group(1) if m else ""
+            if p:
+                pages[kind + ":" + v.id] = p
+    return pages
+
+
+def with_card(parts: str, exam: bool = False, brief=None) -> str:
+    """The labels' and summaries' blocks, then the card they share; nothing on a page with none of those and no chip with a casebook page
+    (an Exam page always has the card: its chips show where a chip is already used)."""
+    pages = chip_pages(brief)
+    if not (parts or exam or pages):
+        return ""
+    data = ("<script>window._ALTO_CHIPPG=" + json.dumps(pages, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+            + ";</script>\n") if pages else ""
+    return parts + data + block(exam)

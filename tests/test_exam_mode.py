@@ -14,6 +14,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from alto.build import exam_mode  # noqa: E402
+from alto.build import chip_card  # noqa: E402
 from alto.build.brief import BriefError, validate_brief  # noqa: E402
 from alto.build.builder import build_timeline, load_brief  # noqa: E402
 
@@ -429,7 +430,7 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
 
 def test_chips_in_use_fade_out_and_pages(webkit, page_file):
     b, nodes = load_brief(copy.deepcopy(payload()))[:2]
-    assert exam_mode.table(b, nodes)["pg"] == {"env:c2": "412"}          # only the page his data gives
+    assert chip_card.chip_pages(b) == {"env:c2": "412"}                 # only the page his data gives
     ctx, pg, errs = _open(webkit, page_file)
     pg.evaluate("localStorage.clear(); window._altoExam.open()")
     pg.wait_for_selector("#alto-exam .ex-search")
