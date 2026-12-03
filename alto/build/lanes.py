@@ -1093,7 +1093,7 @@ try{ EXPD=localStorage.getItem(VK)==='expanded'; }catch(e){}
 var OK_=VK+'-outline', OUTALL=false, OUTE={};
 try{ OUTALL=localStorage.getItem(OK_)==='1'; }catch(e){}
 function outWant(root){ return expandedNow() ? (root in OUTE ? !!OUTE[root] : OUTALL) : !!OUTL[root]; }
-function kidsOn(){ return !de.classList.contains('mobile') && !de.classList.contains('phone-whole'); }
+function kidsOn(){ return !de.classList.contains('mobile'); }      /* (a phone's whole view nests as the desktop does; the card-by-card view has no board) */
 function nestOf(id){ var e=L.ev[id], p=e && e.p, q=p && L.ev[p]; return (kidsOn() && q && (q.l||'main')===(e.l||'main') && p!==id) ? p : ''; }
 function rootOf(id){ var g=0; while(nestOf(id) && g++<40) id=nestOf(id); return id; }
 function isKid(id){ return !!nestOf(id) && rootOf(id)!==id; }
@@ -2749,6 +2749,9 @@ _EXT_SWAPS = (
     ("  var tt=mainAt(id)+P+off.y-lineHome(c,B);      // the main line stays where it rests, whatever this event's card or line does\n",
      "  var tt=mainAt(id)+P+off.y-lineHome(c,B);      // the main line stays where it rests, whatever this event's card or line does\n"
      "  if(window._altoLanesExtOn() && G.y && G.y[id]!=null){ var eh=(G.h&&G.h[id])||120, et=G.y[id]-eh/2+P+off.y, X=window._altoLanesExtRoom(), cr=c.getBoundingClientRect(), zz=zk(c),\n"
+     "      nk=document.getElementById('node-'+id), kx=(nk && nk.classList.contains('ln-has-kids') && !nk.classList.contains('ln-open')) ? 22 : 0;      // (its 'n inside' chip stands past the card's far edge)\n"
+     "    eh+=kx; if(kx && nk.classList.contains('ln-sd-1')) et-=kx;\n"
+     "    var"
      "      xt=Math.max(B.t,(X.t+8-cr.top)/zz), xb=Math.min(B.b,(X.b-8-cr.top)/zz);      // (clear of the bars)\n"
      "    if(et-tt<xt) tt=et-xt; else if(et+eh-tt>xb) tt=Math.min(et-xt, et+eh-xb); }\n"),
     # the cues' way up and down: a height the hand chose, as a trackpad's up and down sets it

@@ -85,8 +85,8 @@ def test_a_loop_or_a_cross_line_nest_draws_as_an_event_of_its_own():
 def test_the_page_never_puts_a_child_on_the_line():
     assert "function placeKids" in LANES_JS and "isKid(id)" in LANES_JS
     assert ".ln-kid-shut{display:none" in LANES_CSS
-    # phones keep the engine's card view: nothing of this runs there
-    assert "function kidsOn(){ return !de.classList.contains('mobile') && !de.classList.contains('phone-whole'); }" in LANES_JS
+    # the one-card phone page keeps the engine's card view: nothing of this runs there; a phone's whole view nests (test_lanes_phone_nest)
+    assert "function kidsOn(){ return !de.classList.contains('mobile'); }" in LANES_JS
 
 
 # ── manual edit mode: n|id|nest folds into the brief ─────────────────────────

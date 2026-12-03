@@ -470,7 +470,7 @@ var _at=null;
 function lockAt(){ if(M.gl) return _at=M.gl.id; if(!M.raf || !_at) _at=current(); return _at; }      /* the dot the view last came to rest on: while it moves, that one still, until it lands on another */
 function lockWho(){ var K=window._altoLanesKids, a=[K && K.locked && K.locked(), K && K.cursor && K.cursor(), window._focusedNodeId, lockAt()].filter(Boolean); return a.length ? lockFamOf(a[0]) : null; }
 function lockRange(){
-  if(!LOCK || phone() || !M.pth) return null;
+  if(!LOCK || !M.pth) return null;
   var who=lockWho(); if(who!==_lrK){ _lrK=who; _lr=undefined; M.ask=null; }
   if(_lr===undefined) _lr=lockEdges();
   if(!_lr) return null;
@@ -912,6 +912,7 @@ window.addEventListener('pointermove', function(e){
   if(!DR.moved){ if(Math.abs(tx)+Math.abs(ty)<5) return; DR.moved=true; DR.ax=Math.abs(tx)>=.7*Math.abs(ty) ? 'x' : 'y'; cv().classList.add('ln-drag'); }
   var LR=LOCK ? lockRange() : null, d, free=!phone() && M.pth && M.pth.mt>0 && (!LOCK || LR);
   if(free){ d=-(e.clientX-DR.lx)/k; var dv=-(e.clientY-DR.ly)/k; if(dv){ M.vy=Math.max(0,Math.min(M.pth.mt,(M.vy!=null ? M.vy : cv().scrollTop)+dv)); if(LR) M.vy=Math.max(LR[0], Math.min(LR[1], M.vy)); } }   // free: across along the line, up and down as far as the lanes go
+  else if(phone() && LR && LR[1]-LR[0]>8 && DR.ax==='y'){ d=0; M.vy=Math.max(LR[0], Math.min(LR[1], (M.vy!=null ? M.vy : cv().scrollTop)-(e.clientY-DR.ly)/k)); }   /* a phone, the dot you are on has its branch open: up and down reads the branch (desktop: lockRange), across still travels */
   else d=DR.ax==='x' ? -(e.clientX-DR.lx)/k : -(e.clientY-DR.ly)/k;
   DR.lx=e.clientX; DR.ly=e.clientY;
   if(d){ M.dir=d>0?1:-1; setU(M.u+d); }
