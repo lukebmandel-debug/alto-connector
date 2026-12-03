@@ -139,7 +139,9 @@ JS = r"""(function(){
   function label(){ bt.setAttribute('aria-pressed', off ? 'true' : 'false'); bt.title=off ? 'Show the chips' : 'Hide the chips'; bt.setAttribute('aria-label', bt.title); }
   function place(){ var f=nav.querySelector('button.nav-btn') || items()[0], g=items()[0]; if(!f) return; var gl=g ? g.getBoundingClientRect().left : 0; var r=f.getBoundingClientRect();     /* in line with the chips: just before the first (hidden ones keep their place) */
     if(!r.width) return; var cw=parseFloat(getComputedStyle(bt).width) || bt.offsetWidth, z=cw ? (bt.getBoundingClientRect().width/cw || 1) : 1;      /* (the page's own zoom, .8: screen px -> css px; the css width, not offsetWidth, which WebKit rounds up) */
-    bt.style.top=Math.round((r.top+r.height/2)/z)+'px'; bt.style.left=Math.max(6, Math.round(Math.min(r.left, gl || r.left)/z-22-8/z))+'px'; }   /* (centred on a chip, 8 screen px before the row's first item) */
+    var x=Math.min(r.left, gl || r.left)/z-22-8/z;
+    if(de.classList.contains('cb-over')){ var n=nav.getBoundingClientRect(), k=n.width/(nav.offsetWidth||n.width) || 1; x=n.left/k+12; }   /* (a line that scrolls: the x has its own slot, left of the ‹ arrow, and never follows the chips: Luke, 2026-12-02) */
+    bt.style.top=Math.round((r.top+r.height/2)/z)+'px'; bt.style.left=Math.max(6, Math.round(x))+'px'; }   /* (centred on a chip, 8 screen px before the row's first item) */
   function items(){ return [].filter.call(nav.querySelectorAll('button,.nav-group-label'), function(e){ return e.offsetWidth && !(e.parentElement && e.parentElement.closest('#nav button')); }); }
   function quiet(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
   function turn(){
