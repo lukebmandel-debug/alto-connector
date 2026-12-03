@@ -466,7 +466,9 @@ function lockFamOf(id){ var K=window._altoLanesKids, r=id, n=0; while(K && K.nes
    navigated to"): the branch Enter locked, else the one the cursor or the enlarged card is in, else the dot you are on. Open branches of
    other dots hold nothing: there the scroll is the main line's. */
 var _lrK=null;
-function lockWho(){ var K=window._altoLanesKids, a=[K && K.locked && K.locked(), K && K.cursor && K.cursor(), window._focusedNodeId, current()].filter(Boolean); return a.length ? lockFamOf(a[0]) : null; }
+var _at=null;
+function lockAt(){ if(M.gl) return _at=M.gl.id; if(!M.raf || !_at) _at=current(); return _at; }      /* the dot the view last came to rest on: while it moves, that one still, until it lands on another */
+function lockWho(){ var K=window._altoLanesKids, a=[K && K.locked && K.locked(), K && K.cursor && K.cursor(), window._focusedNodeId, lockAt()].filter(Boolean); return a.length ? lockFamOf(a[0]) : null; }
 function lockRange(){
   if(!LOCK || phone() || !M.pth) return null;
   var who=lockWho(); if(who!==_lrK){ _lrK=who; _lr=undefined; }
@@ -504,7 +506,8 @@ function lockEdges(){      /* the branch's top and bottom in scrollTop px (they 
 function lockT(T, home){ var r=lockRange(); if(!r){ lockHome(); return T; } return Math.max(r[0], Math.min(r[1], T)); }
 var _lhA=0;
 function lockHome(force){ if(_lhA || M.vy==null) return;
-  (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), h=pathAt(M.u)[1]+M.oy, dv=h-M.vy;
+  (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), g=M.gl, h=g ? pathAt(g.u1)[1]+g.oy1 : pathAt(M.u)[1]+M.oy, dv=h-M.vy;      /* (sliding: straight to where the slide ends, never over a rise of the path on the way and back) */
+    if(g && !reduced() && Math.abs(dv)<.75){ M.vy=h; _lhA=requestAnimationFrame(fr); _drawn=null; draw(); return; }
     if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
     M.vy+=dv*.18; _drawn=null; draw(); _lhA=requestAnimationFrame(fr); })(); }
 if(LOCK){
@@ -629,7 +632,7 @@ function setCur(id){
    the event you are on (inside a branch: its parent's dot), filled while Enter holds the scroll in that branch */
 function here(){
   var svg=document.getElementById('lanes-svg'); if(!svg) return;
-  var h=svg.querySelector('circle.ln-here'), K=window._altoLanesKids, kc=K && K.cursor && K.cursor(), id=(on() && !_ov && !phone()) ? (kc ? lockFamOf(kc) : current()) : null;      /* (phones keep their own view as it is) */
+  var h=svg.querySelector('circle.ln-here'), K=window._altoLanesKids, kc=K && K.cursor && K.cursor(), id=(on() && !_ov && !phone()) ? (kc ? lockFamOf(kc) : lockAt()) : null;      /* (phones keep their own view as it is) */
   var d=id && svg.querySelector('.ln-dothit[data-id="'+id+'"]');
   if(!d){ if(h) h.parentNode.removeChild(h); return; }
   if(!h){ h=document.createElementNS('http://www.w3.org/2000/svg','circle'); h.setAttribute('class','ln-here'); h.setAttribute('aria-hidden','true'); h.setAttribute('r','12'); }
@@ -839,6 +842,7 @@ function onWheel(e, forced){
   /* a trackpad's up and down moves the view up and down when the lanes do not all fit; a mouse's notch, or lanes that all fit, go along the line */
   var big=Math.max(Math.abs(dx),Math.abs(dy)), mouse=!!e.deltaMode || sfNotch(big) || (gap>=LONE && big>=40 && big===Math.round(big) && !(dx && dy));
   var mt0=cv().scrollHeight-cv().clientHeight;
+  if(LOCK && !M.pth && !phone() && dy && !mouse) resync();      /* (the first move after the board changed: the branch's range is known before it is spent along the line) */
   var LR=LOCK ? lockRange() : null;
   var SLK=LOCK && window._altoLanesKids && window._altoLanesKids.locked && window._altoLanesKids.locked();      /* (Enter: the scroll is this list / outline only) */
   if(!phone() && (!mouse || (SLK && LR)) && dy && mt0>1 && (!LOCK || LR)){

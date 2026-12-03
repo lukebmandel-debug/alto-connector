@@ -187,8 +187,10 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
         const q = n.querySelector('.node-card').getBoundingClientRect(); t = Math.min(t, c.scrollTop + q.top - cr.top); b = Math.max(b, c.scrollTop + q.bottom - cr.top); });
       return [t, b, c.clientHeight]; }""", root)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    # (two fingers on a trackpad: a stream of small moves. A mouse wheel's notch is the line's: 2026-12-02, the scroll is the main line's
+    # but on the dot you are on, and a notch travels off it)
     for _ in range(120):                                                       # far down: it stops at the branch's foot
-        pg.evaluate(WHEEL, [c[0], c[1], 40, False])
+        pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     b = pg.evaluate(ST)
@@ -196,7 +198,7 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
     assert b["top"] <= max(a["top"], ext[1] - 16) + 2, (a, b, ext)               # but not past its last card into empty board
     assert b["top"] < b["mt"] - 2 or ext[1] >= b["mt"] + ext[2] - 40, (b, ext)
     for _ in range(160):                                                       # far up: it stops at the branch's (or the spine's) top
-        pg.evaluate(WHEEL, [c[0], c[1], -40, False])
+        pg.evaluate(WHEEL, [c[0], c[1], -39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     u = pg.evaluate(ST)
@@ -281,7 +283,7 @@ def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     pg.wait_for_timeout(1800)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
     for _ in range(60):
-        pg.evaluate(WHEEL, [c[0], c[1], 40, False])
+        pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1000)
     deep = pg.evaluate(ST)
@@ -384,8 +386,7 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
     pg.wait_for_timeout(1600)
     a = pg.evaluate(BR)
     assert a["cur"] == bare and a["here"] == bare, a                              # the tracker is on the dot you are on
-    pg.evaluate(WHEEL, [c[0], c[1], 30, False])
-    pg.wait_for_timeout(1300)
+    wheel(9.5, 12)
     assert abs(pg.evaluate(BR)["top"] - a["top"]) < 1.5                            # no up and down
     pg.evaluate("(i) => window._altoLanesStep(i)", root)                            # the dot with a branch
     pg.wait_for_timeout(1600)
@@ -393,7 +394,7 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
     assert b["cur"] == root and b["here"] == root and not b["held"], b
     side = pg.evaluate("(r) => document.getElementById('node-' + r).classList.contains('ln-sd-1') ? -1 : 1", root)
     into, back = ("ArrowDown", "ArrowUp") if side > 0 else ("ArrowUp", "ArrowDown")
-    wheel(40 * side)
+    wheel(39.5 * side)                                                            # (a trackpad's stream; a mouse's notch travels the line)
     assert abs(pg.evaluate(BR)["top"] - b["top"]) > 20                             # its branch scrolls
     pg.keyboard.press(back)                                                       # the key away from the branch: never a hop to another line
     pg.wait_for_timeout(700)
