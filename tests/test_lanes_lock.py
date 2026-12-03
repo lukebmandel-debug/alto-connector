@@ -427,6 +427,8 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
     pg.wait_for_timeout(1800)
     e = pg.evaluate(BR)
     assert not e["held"] and not e["locked"] and not e["kc"] and e["cur"] == root, e
+    sp = pg.evaluate(SPINE)
+    assert 0.15 * sp[1] < sp[0] < 0.85 * sp[1], sp                                  # back on the main line: the line is in view again
     for _ in range(12):
         pg.evaluate(HWHEEL, [c[0], c[1], 60])
         pg.wait_for_timeout(8)

@@ -471,11 +471,12 @@ function lockAt(){ if(M.gl) return _at=M.gl.id; if(!M.raf || !_at) _at=current()
 function lockWho(){ var K=window._altoLanesKids, a=[K && K.locked && K.locked(), K && K.cursor && K.cursor(), window._focusedNodeId, lockAt()].filter(Boolean); return a.length ? lockFamOf(a[0]) : null; }
 function lockRange(){
   if(!LOCK || phone() || !M.pth) return null;
-  var who=lockWho(); if(who!==_lrK){ _lrK=who; _lr=undefined; }
+  var who=lockWho(); if(who!==_lrK){ _lrK=who; _lr=undefined; M.ask=null; }
   if(_lr===undefined) _lr=lockEdges();
   if(!_lr) return null;
   var B=lockBand(cv()), home=pathAt(M.u)[1]+M.oy, mt=M.pth.mt;
   var lo=Math.max(0, Math.min(home, _lr[0]-B.t)), hi=Math.min(mt, Math.max(home, _lr[1]-B.b));
+  if(M.ask!=null){ lo=Math.min(lo, M.ask); hi=Math.max(hi, M.ask); }      /* (the way back to the line, from the step bar: the height it asked for is within reach while you stay on this dot) */
   return [lo, Math.max(lo, hi)]; }
 /* the room a branch's cards may scroll to (Luke 2026-12-02, Civil Procedure's lanes, a tall branch: "I can't scroll any higher ... can't fully
    see the top node"): the board runs under the bars, so its top card stops 20 px under the lowest of the top bar, the title and the chip
@@ -687,6 +688,8 @@ function run(dir, src){
   glideTo(nx, {step:true}, function(){ _busy=false; var q=_q.shift(); if(q) run(q[0], q[1]); });
   if(src==='key') focusCard(nx);
 }
+/* back on the main line from a branch (the key toward the line, Esc): the view eases to the line's own height at that dot */
+window._altoLanesHome=function(){ if(LOCK && on() && !_ov && !phone()) lockHome(true); };
 window._altoLanesStep=function(d){            // (the keys that used to do these, Home and End, are gone: the arrows only)
   if(d==='first'){ lnReset(); step(stops().ids[0],'api'); return; }
   if(d==='last'){ lnReset(); var S=stops().ids; step(S[S.length-1],'api'); return; }

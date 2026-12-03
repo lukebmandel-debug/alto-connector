@@ -2596,6 +2596,7 @@ function goKid(id, enlarged){ if(!id) return; if(CAP){ CAP.t=id; return; } if(en
 function backToLine(root, enlarged){
   if(!CAP) setSL(''); clearKC(); if(CAP){ CAP.t=root; return; } if(enlarged){ if(window.enterFocus) window.enterFocus(root); return; }
   var c=document.getElementById('canvas'); if(c) try{ c.scrollTo({left:c.scrollLeft, top:c.scrollTop, behavior:'instant'}); }catch(er){}   /* (a branch card's own smooth scroll into view stops: the glide owns the camera) */
+  if(window._altoLanesHome) window._altoLanesHome();
   if(window._altoLanesStep) window._altoLanesStep(root); }
 /* one arrow inside or toward a branch: what it does, or false (the line's own) */
 function kidKey(k, cur, enlarged){
@@ -2754,7 +2755,7 @@ _EXT_SWAPS = (
     ("window._altoLanesCurrent=function(){ return current(); };",
      "window._altoLanesCurrent=function(){ return current(); };\n"
      "window._altoLanesVy=function(d){ var c=cv(); if(!c) return; var mt=c.scrollHeight-c.clientHeight; if(mt<1) return;\n"
-     "  M.vy=Math.max(0,Math.min(mt,(M.vy!=null ? M.vy : c.scrollTop)+d)); if(!M.pth) resync(); M.input=performance.now(); wake(); };\n"
+     "  M.vy=M.ask=Math.max(0,Math.min(mt,(M.vy!=null ? M.vy : c.scrollTop)+d)); if(!M.pth) resync(); M.input=performance.now(); wake(); };\n"
      # a board that opens (or turns Expanded) taller than the window rests on its main line, not on its top edge: when the
      # line at this event stands outside the room between the bars, the view comes to the event's resting height at once
      "window._altoLanesRestV=function(){ var c=cv(); if(!c || !geo() || !window._altoLanesExtOn() || M.raf) return; var id=current()||stops().ids[0]; if(!id) return;\n"
