@@ -151,7 +151,7 @@ def table(brief, nodes) -> dict | None:
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
-    return {"tl": brief.timeline_id, "sides": names[:2], "claims": claims}
+    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "claims": claims}
 
 
 def block(brief, nodes) -> str:
@@ -247,6 +247,15 @@ html.dark .ex-note{background:color-mix(in srgb,#ffd84d 6%,transparent);}
 html.mobile .ex-row{flex-direction:column;gap:4px;}
 html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
 .ex-note:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
+.ex-cons{position:relative;margin:0 0 8px;}
+.ex-cons+.ex-cons{padding-top:4px;}
+.ex-cons.alt{margin-left:14px;padding-left:10px;border-left:2px dashed color-mix(in srgb,var(--text) 22%,transparent);}
+.ex-lead{font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 0 5px;}
+.ex-cons.alt>.ex-lead{color:var(--text);}
+.ex-act{font-size:11.5px !important;padding:4px 10px;margin:0 0 4px;border-radius:999px;border:1px dashed var(--border);background:transparent;color:var(--muted);}
+.ex-act:hover{color:var(--text);border-color:var(--muted);}
+.ex-add{margin-top:2px;}
+html.mobile .ex-act{font-size:13px !important;padding:8px 12px;}
 .ex-pick{border:1px solid var(--muted);border-radius:14px;padding:8px;background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.08);}
 .ex-search{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:14px;color:inherit;padding:8px 11px;border-radius:10px;border:1px solid var(--border);background:transparent;}
 html.mobile .ex-search{font-size:16px;}
@@ -274,7 +283,7 @@ html.dark .ex-o.l .ex-ot{color:#5fd391;} html.dark .ex-o.n .ex-ot{color:#ff8a7a;
 html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
-html.alto-retro :is(.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
+html.alto-retro :is(.ex-act,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* print: the outline of every claim, nothing else */
@@ -299,7 +308,7 @@ JS = r"""<script id="alto-exam-js">
   // ── saved on this device only ──
   function load(){ try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ S = null; }
     if(!S || !Array.isArray(S.claims)) S = {v:1, cur:null, claims:[]};
-    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); }
+    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); }
   function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
   function cur(){ for(var i = 0; i < S.claims.length; i++) if(S.claims[i].u === S.cur) return S.claims[i]; return null; }
   // ── the page's own data ──
@@ -312,7 +321,8 @@ JS = r"""<script id="alto-exam-js">
     if(t.indexOf(CON.toLowerCase() + ':') === 0 || t === CON.toLowerCase()) return 'n';
     if(t.indexOf(PRO.toLowerCase() + ':') === 0 || t === PRO.toLowerCase()) return 'l';
     return n.c === 'green' ? 'l' : n.c === 'red' ? 'n' : ''; }
-  function cardSide(c){ return c && c.era === 'liable' ? 'l' : c && c.era === 'not-liable' ? 'n' : ''; }
+  var FV = X.fv || ['liable', 'not-liable'];
+  function cardSide(c){ return c && c.era && c.era === FV[0] ? 'l' : c && c.era && c.era === FV[1] ? 'n' : ''; }
   function cardChips(c){ var q = []; if(!c) return q;
     (c.chars || []).forEach(function(i){ q.push(['char', i]); }); (c.envs || []).forEach(function(i){ q.push(['env', i]); }); (c.themes || []).forEach(function(i){ q.push(['theme', i]); });
     return q; }
@@ -332,37 +342,84 @@ JS = r"""<script id="alto-exam-js">
     });
     return row.firstChild ? row : null;
   }
-  // ── a claim's stages and where it stands ──
+  // ── a claim's stages; each stage holds considerations (branches), each a path through that stage's options ──
+  // claim: {u, c, p, d, n: counter, cur: branch id or null, br: [{id, s: stage, of?: the consideration it argues against, st?: {key, n} where it starts, picks: [...]}]}
   function stages(c){ var d = CL[c.c]; if(!d) return [];
     return d.st.map(function(s){ return {k:'e', s:s}; }).concat(d.df.map(function(s){ return {k:'d', s:s}; })); }
-  function where(c){ var at = 0, pos = null;
-    c.picks.forEach(function(p){ if(p.k === 'q') pos = {key:p.key, n:p.n}; else { at = p.s + 1; pos = null; } });
-    return {at:at, pos:pos}; }
-  function outcome(c, si){ var o = null; c.picks.forEach(function(p){ if(p.s === si && p.k !== 'q') o = p; }); return o; }
+  function migrate(c){
+    if(Array.isArray(c.br)) return;
+    c.br = []; c.n = 0; var by = {};
+    (c.picks || []).forEach(function(p){ var b = by[p.s]; if(!b){ b = by[p.s] = {id:++c.n, s:p.s, picks:[]}; c.br.push(b); }
+      var q = {}; for(var k in p) if(k !== 's') q[k] = p[k]; q.t = ++c.n; b.picks.push(q); });
+    delete c.picks; c.cur = null;
+  }
+  function bById(c, id){ for(var i = 0; i < c.br.length; i++) if(c.br[i].id === id) return c.br[i]; return null; }
+  function last(b){ return b && b.picks.length ? b.picks[b.picks.length - 1] : null; }
+  function bdone(b){ var l = last(b); return !!l && l.k !== 'q'; }
+  function bres(b){ return bdone(b) ? last(b) : null; }
+  function bpos(b){ var l = last(b); return l ? (l.k === 'q' ? {key:l.key, n:l.n} : null) : (b.st || null); }
+  // a stage's considerations in reading order: each one, then the other side argued against it
+  function inStage(c, i){ var mains = c.br.filter(function(b){ return b.s === i && !b.of; }), out = [];
+    mains.forEach(function(m){ out.push(m); c.br.forEach(function(b){ if(b.of === m.id) out.push(b); }); }); return out; }
+  function mainsDone(c, i){ return c.br.filter(function(b){ return b.s === i && !b.of && bdone(b); }); }
+  function stageDone(c, i){ return c.br.some(function(b){ return b.s === i && bdone(b); }); }
+  function active(c){
+    var b = c.cur != null ? bById(c, c.cur) : null;
+    if(b && !bdone(b)) return {s:b.s, b:b};
+    var st = stages(c);
+    for(var i = 0; i < st.length; i++) if(!stageDone(c, i)){
+      var open = c.br.filter(function(x){ return x.s === i && !bdone(x); })[0];
+      return {s:i, b:open || null};
+    }
+    return null;
+  }
+  function latest(c){ var best = null, t = -1; c.br.forEach(function(b){ var l = last(b); if(l && l.t > t){ t = l.t; best = b; } }); return best; }
+  function addCons(c, s){ var b = {id:++c.n, s:s, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = 0; draw(true); }
+  function argue(c, m){
+    var r = bres(m); if(!r) return;
+    var st = null; if(r.k === 't'){ var tn = tnode(r.key, r.n); if(tn && tn.p) st = {key:r.key, n:tn.p}; }
+    var b = {id:++c.n, s:m.s, of:m.id, st:st, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = 0; draw(true);
+  }
+  // Esc: a step back in the consideration you are in; an empty extra consideration is dropped; otherwise the last step taken anywhere
+  function drop(c, b){ c.br = c.br.filter(function(x){ return x !== b && x.of !== b.id; }); c.cur = null; }
+  function undo(c){
+    var a = active(c), b = a && a.b;
+    if(b && !b.picks.length){ drop(c, b); }
+    else {
+      if(!b) b = latest(c);
+      if(!b) return;
+      b.picks.pop();
+      if(!b.picks.length && !b.of) drop(c, b); else c.cur = b.id;
+    }
+    save(); sel = 0; draw(true);
+  }
   function pickSide(p){ if(!p) return ''; if(p.k === 'c') return cardSide(card(p.id)); if(p.k === 't'){ var n = tnode(p.key, p.n); return n ? nodeSide(n) : ''; } return ''; }
-  // ── the options at the stage you are at ──
+  function resTitle(p){ return !p ? 'open' : p.k === 's' ? 'Not at issue' : p.k === 'c' ? ((card(p.id) || {}).title || '') : ((tnode(p.key, p.n) || {}).t || ''); }
+  // ── the options at the step you are at ──
   function options(c){
-    var st = stages(c), w = where(c), out = [];
-    if(w.at >= st.length) return out;
-    var S0 = st[w.at];
+    var a = active(c), out = []; if(!a) return out;
+    var S0 = stages(c)[a.s], pos = a.b ? bpos(a.b) : null, main = a.b && a.b.of ? bById(c, a.b.of) : null, mr = main && bres(main), ms = pickSide(mr);
     function fromTree(key, parentId, group){
       var par = parentId ? tnode(key, parentId) : null;
       kidsOf(key, parentId).forEach(function(n){
         var leaf = !kidsOf(key, n.i).length;
         out.push({g:group, lab:n.t, sub:(n.e ? n.e : ''), side:leaf ? nodeSide(n) : '', q:n.q || [], txt:(n.x || '') + ' ' + (par ? par.t : ''),
-          p:{s:w.at, k:leaf ? 't' : 'q', key:key, n:n.i}});
+          p:{k:leaf ? 't' : 'q', key:key, n:n.i}});
       });
     }
-    if(w.pos){ var pn = tnode(w.pos.key, w.pos.n); fromTree(w.pos.key, w.pos.n, pn ? pn.t : ''); }
+    if(pos){ var pn = tnode(pos.key, pos.n); fromTree(pos.key, pos.n, pn ? pn.t : ''); }
     else {
       if(S0.k === 'e') (S0.s.tr || []).forEach(function(tr){
-        var roots = kidsOf(tr[0], null);
-        roots.forEach(function(r){ if(kidsOf(tr[0], r.i).length) fromTree(tr[0], r.i, r.t); else out.push({g:tr[1], lab:r.t, side:nodeSide(r), q:r.q || [], txt:r.x || '', p:{s:w.at, k:'t', key:tr[0], n:r.i}}); });
+        kidsOf(tr[0], null).forEach(function(r){ if(kidsOf(tr[0], r.i).length) fromTree(tr[0], r.i, r.t); else out.push({g:tr[1], lab:r.t, side:nodeSide(r), q:r.q || [], txt:r.x || '', p:{k:'t', key:tr[0], n:r.i}}); });
       });
       (S0.s.cd || []).forEach(function(x){ var k = card(x[0]); if(!k) return;
-        out.push({g:'Your cards', lab:k.title, sub:x[1], side:cardSide(k), q:cardChips(k).filter(function(q){ return q[0] !== 'char'; }), txt:k.desc || '', p:{s:w.at, k:'c', id:x[0]}}); });
+        out.push({g:'Your cards', lab:k.title, sub:x[1], side:cardSide(k), q:cardChips(k).filter(function(q){ return q[0] !== 'char'; }), txt:k.desc || '', p:{k:'c', id:x[0]}}); });
     }
-    out.push({g:'', lab:w.pos ? 'Not at issue here' : (S0.k === 'd' ? 'Defense not raised' : 'Not at issue'), sub:'skip to the next stage', side:'', q:[], txt:'', p:{s:w.at, k:'s'}, skip:1});
+    if(main){   // the other side: only what argues against the consideration's result
+      out = out.filter(function(o){ return !(ms && o.side === ms) && !(mr && o.p.k === mr.k && o.p.id === mr.id && o.p.n === mr.n && o.p.key === mr.key); });
+    } else if(!stageDone(c, a.s)){
+      out.push({g:'', lab:pos ? 'Not at issue here' : (S0.k === 'd' ? 'Defense not raised' : 'Not at issue'), sub:'skip to the next stage', side:'', q:[], txt:'', p:{k:'s'}, skip:1});
+    }
     return out;
   }
   function match(o, q){
@@ -382,7 +439,7 @@ JS = r"""<script id="alto-exam-js">
     n.onclick = function(){ S.cur = null; save(); draw(true); }; tabsEl.appendChild(n);
     var a = tabsEl.querySelector('[aria-selected=true]'); if(a && a.scrollIntoView) try{ tabsEl.scrollLeft = a.offsetLeft - 16; }catch(e){}
   }
-  function nodeEl(c, p, idx){
+  function nodeEl(c, p, si){
     var n = el('div', 'ex-node'), side = pickSide(p);
     if(p.k === 'q' || p.k === 't'){
       var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
@@ -392,7 +449,7 @@ JS = r"""<script id="alto-exam-js">
       var r = tn && chipsEl(tn.q); if(r) n.appendChild(r);
     } else if(p.k === 'c'){
       var k = card(p.id); n.appendChild(el('div', 'ex-t', k ? k.title : p.id));
-      var d0 = CL[c.c], ctx = ''; stages(c).forEach(function(s, i){ if(i === p.s) (s.s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; }); });
+      var ctx = ''; ((stages(c)[si] || {s:{}}).s.cd || []).forEach(function(x){ if(x[0] === p.id) ctx = x[1]; });
       if(ctx) n.insertBefore(el('div', 'ex-q', ctx), n.firstChild);
       if(k && k.desc) n.appendChild(el('div', 'ex-x2', k.desc));
       var r2 = chipsEl(cardChips(k)); if(r2) n.appendChild(r2);
@@ -406,19 +463,34 @@ JS = r"""<script id="alto-exam-js">
     row.appendChild(n); row.appendChild(f); setTimeout(grow, 0);
     return row;
   }
+  // ⌥A another consideration for the element you just worked on, ⌥O argue the other side of it, ⌥↑ / ⌥↓ move between considerations
+  function keys(e, c){
+    if(!c || !e.altKey) return false;
+    if(e.code === 'KeyA'){ var b = latest(c), a = active(c); addCons(c, b ? b.s : a ? a.s : 0); return true; }
+    if(e.code === 'KeyO'){ var m = latest(c); if(m && m.of) m = bById(c, m.of);
+      if(m && bdone(m) && pickSide(bres(m)) && !c.br.some(function(x){ return x.of === m.id; })) argue(c, m); else toast('Nothing to argue the other way yet'); return true; }
+    if(e.key === 'ArrowUp' || e.key === 'ArrowDown'){
+      var all = [].slice.call(body.querySelectorAll('.ex-cons')), at = e.target.closest ? e.target.closest('.ex-cons') : null, i = all.indexOf(at);
+      var j = i < 0 ? (e.key === 'ArrowUp' ? all.length - 1 : 0) : i + (e.key === 'ArrowUp' ? -1 : 1);
+      var t = all[Math.max(0, Math.min(all.length - 1, j))]; if(t){ var f = t.querySelector('.ex-search') || t.querySelector('.ex-note'); if(f){ f.focus({preventScroll:true}); t.scrollIntoView({block:'nearest'}); } }
+      return true;
+    }
+    return false;
+  }
   function drawPicker(c, host, keep){
     var wrap = el('div', 'ex-pick'), inp = el('input', 'ex-search'), ul = el('ul', 'ex-opts');
     inp.type = 'search'; inp.placeholder = c ? 'Search this step’s options…' : 'Which claim? Search…'; inp.setAttribute('aria-label', inp.placeholder);
     inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('spellcheck', 'false');
     if(keep) inp.value = keep;
-    var hint = el('div', 'ex-hint'); hint.innerHTML = '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>';
+    var hint = el('div', 'ex-hint'); hint.innerHTML = '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>'
+      + (c ? '<span><b>⌥A</b> another consideration</span><span><b>⌥O</b> other side</span>' : '');
     wrap.appendChild(inp); if(!mobile()) wrap.appendChild(hint); wrap.appendChild(ul); host.appendChild(wrap);
     function fill(){
       var all = c ? options(c) : X.claims.map(function(d){ return {g:d.u, lab:d.t, sub:d.st.map(function(s){ return s.t; }).join(' · '), side:'', q:[], txt:'', claim:d.id}; });
       opts = all.filter(function(o){ return match(o, inp.value.trim()); });
       sel = Math.min(sel, Math.max(0, opts.length - 1));
       ul.textContent = ''; var g = null;
-      if(!opts.length) ul.appendChild(el('li', 'ex-none', 'Nothing at this step matches. Esc clears.'));
+      if(!opts.length) ul.appendChild(el('li', 'ex-none', inp.value ? 'Nothing at this step matches. Esc clears.' : 'Your outline has nothing more for this step. Esc drops it.'));
       else if(c && !inp.value && opts.length === 1 && opts[0].skip) ul.appendChild(el('li', 'ex-none', 'Your outline has no options for this step. Note the facts and move on.'));
       opts.forEach(function(o, i){
         if(o.g !== g && o.g){ g = o.g; ul.appendChild(el('li', 'ex-g', g)); } else if(!o.g && g !== ''){ g = ''; }
@@ -434,19 +506,22 @@ JS = r"""<script id="alto-exam-js">
       var s = on[sel]; if(s){ var a = s.offsetTop - ul.offsetTop, b = a + s.offsetHeight; if(a < ul.scrollTop) ul.scrollTop = a - 24; else if(b > ul.scrollTop + ul.clientHeight) ul.scrollTop = b - ul.clientHeight; } }
     function choose(){
       var o = opts[sel]; if(!o) return;
-      if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:'P', d:'D', picks:[]}); S.cur = u; save(); sel = 0; draw(true); return; }
-      var p = {}; for(var k in o.p) p[k] = o.p[k]; p.f = '';
-      c.picks.push(p); save(); sel = 0; draw(true);
+      if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:'P', d:'D', n:0, cur:null, br:[]}); S.cur = u; save(); sel = 0; draw(true); return; }
+      var a = active(c); if(!a) return;
+      var b = a.b; if(!b){ b = {id:++c.n, s:a.s, picks:[]}; c.br.push(b); }
+      var p = {}; for(var k in o.p) p[k] = o.p[k]; p.f = ''; p.t = ++c.n;
+      b.picks.push(p); c.cur = p.k === 'q' ? b.id : null; save(); sel = 0; draw(true);
     }
     inp.oninput = function(){ sel = 0; fill(); };
     inp.onkeydown = function(e){
+      if(keys(e, c)){ e.preventDefault(); return; }
       if(e.key === 'ArrowDown'){ e.preventDefault(); if(sel < opts.length - 1){ sel++; mark(); } }
       else if(e.key === 'ArrowUp'){ e.preventDefault(); if(sel > 0){ sel--; mark(); } }
       else if(e.key === 'Enter'){ e.preventDefault(); choose(); }
       else if(e.key === 'Escape' || (e.key === 'Backspace' && !inp.value)){
         e.preventDefault(); e.stopPropagation();
         if(inp.value){ inp.value = ''; sel = 0; fill(); }
-        else if(c && c.picks.length){ c.picks.pop(); save(); sel = 0; draw(true); }
+        else if(c && c.br.length){ undo(c); }
         else if(e.key === 'Escape' && !c && S.claims.length){ S.cur = S.claims[S.claims.length - 1].u; save(); draw(true); }
       }
     };
@@ -461,7 +536,7 @@ JS = r"""<script id="alto-exam-js">
       var h = el('div', 'ex-empty', S.claims.length ? 'Add another claim you spot in the hypo.' : 'Spot a claim in the hypo, then pick it here. Each claim gets its own tree; you can add as many as you find, and none is lost.');
       body.appendChild(h); inp = drawPicker(null, body);
     } else {
-      var d = CL[c.c], st = stages(c), w = where(c);
+      var d = CL[c.c], st = stages(c), a = active(c);
       if(d.c) box.style.setProperty('--exc', d.c);
       var hd = el('div', 'ex-claim'), pi = el('input'), di = el('input');
       pi.value = c.p || 'P'; di.value = c.d || 'D'; pi.setAttribute('aria-label', 'Plaintiff'); di.setAttribute('aria-label', 'Defendant');
@@ -472,53 +547,74 @@ JS = r"""<script id="alto-exam-js">
         S.claims = S.claims.filter(function(x){ return x !== c; }); S.cur = S.claims.length ? S.claims[S.claims.length - 1].u : null; save(); draw(true); };
       hd.appendChild(del); body.appendChild(hd);
       var ty = el('div', 'ex-tally');
-      st.forEach(function(s, i){ var o = outcome(c, i), sd = pickSide(o), t = el('span', sd || (i === w.at ? 'cur' : ''), s.s.t + (sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o ? ' •' : ''));
-        t.title = sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o ? 'Decided' : ''; ty.appendChild(t); });
+      st.forEach(function(s, i){ var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null, sd = pickSide(o), cnt = md.length > 1 ? ' ' + md.length : '';
+        var t = el('span', sd || (a && i === a.s ? 'cur' : ''), s.s.t + (sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o ? ' •' : '') + cnt);
+        t.title = (sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o ? 'Decided' : '') + (cnt ? ' · ' + md.length + ' considerations' : ''); ty.appendChild(t); });
       body.appendChild(ty);
       st.forEach(function(s, i){
-        var sec = el('div', 'ex-stage' + (i < w.at ? ' done' : i > w.at ? ' todo' : ' now')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
+        var done = stageDone(c, i), now = a && a.s === i;
+        var sec = el('div', 'ex-stage' + (now ? ' now' : done ? ' done' : ' todo')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
         if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
         sec.appendChild(el('span', 'ex-dot'));
         var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.appendChild(el('span', '', s.k === 'e' ? s.s.t : 'Defense: ' + s.s.t));
-        if(s.k === 'e' && i === 0) sh.appendChild(el('span', 'ex-k', '· element ' + (i + 1) + ' of ' + d.st.length));
-        else if(s.k === 'e') sh.appendChild(el('span', 'ex-k', '· ' + (i + 1) + ' of ' + d.st.length));
+        if(s.k === 'e') sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length));
         sec.appendChild(sh);
-        c.picks.forEach(function(p, pi2){ if(p.s === i) sec.appendChild(nodeEl(c, p, pi2)); });
-        if(i === w.at) inp = drawPicker(c, sec);
+        var list = inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;
+        list.forEach(function(b){
+          var lead = b.of ? 'On the other hand' : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
+          var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); if(lead) box2.appendChild(el('div', 'ex-lead', lead));
+          b.picks.forEach(function(p){ box2.appendChild(nodeEl(c, p, i)); });
+          if(a && a.b === b) inp = drawPicker(c, box2);
+          if(bdone(b) && !b.of && pickSide(bres(b)) && !c.br.some(function(x){ return x.of === b.id; })){
+            var ar = el('button', 'ex-act', '⇄ Argue the other side'); ar.type = 'button'; ar.title = 'Add the opposing path for this consideration (⌥O)';
+            ar.onclick = function(){ argue(c, b); }; box2.appendChild(ar);
+          }
+          sec.appendChild(box2);
+        });
+        if(now && !a.b){ var nb = el('div', 'ex-cons' + (list.length ? '' : ' first')); if(list.length) nb.appendChild(el('div', 'ex-lead', 'Alternatively')); inp = drawPicker(c, nb); sec.appendChild(nb); }
+        if(done && !(a && a.s === i)){ var add = el('button', 'ex-act ex-add', '+ Add consideration'); add.type = 'button'; add.title = 'Argue this element another way too (⌥A)';
+          add.onclick = function(){ addCons(c, i); }; sec.appendChild(add); }
         body.appendChild(sec);
       });
-      if(w.at >= st.length){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step.'); body.appendChild(dn);
-        dn.tabIndex = -1; dn.onkeydown = function(e){ if(e.key === 'Escape' || e.key === 'Backspace'){ e.preventDefault(); c.picks.pop(); save(); draw(true); } }; inp = dn; }
+      if(!a){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
+        dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if(e.key === 'Escape' || e.key === 'Backspace'){ e.preventDefault(); undo(c); } }; inp = dn; }
     }
     if(focus && inp){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
-      var now = body.querySelector('.ex-stage.now') || inp; if(now && c){ var top = now.offsetTop - 60; if(top > body.scrollTop || now.offsetTop < body.scrollTop) body.scrollTop = Math.max(0, top); } }
+      var nw = (inp.closest && inp.closest('.ex-cons')) || body.querySelector('.ex-stage.now') || inp;
+      if(nw && c){ var r = nw.getBoundingClientRect(), br = body.getBoundingClientRect(); if(r.top < br.top || r.top > br.bottom - 160) body.scrollTop += r.top - br.top - 60; } }
   }
-  // ── Copy outline / Print: every tree, issue by issue (IRAC) ──
+  // ── Copy outline / Print: every tree, issue by issue (IRAC); considerations in order, "Alternatively," / "On the other hand," ──
   function outline(){
     var L = [], H = [], n = 0;
     function esc(s){ return String(s).replace(/[&<>]/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[m]; }); }
     S.claims.forEach(function(c){
-      var d = CL[c.c]; if(!d) return; n++;
+      var d = CL[c.c]; if(!d) return; n++; migrate(c);
       L.push(n + '. ' + label(c)); H.push('<h2>' + n + '. ' + esc(label(c)) + '</h2>');
       stages(c).forEach(function(s, i){
-        var o = outcome(c, i), path = c.picks.filter(function(p){ return p.s === i; }), L0 = String.fromCharCode(65 + i);
-        var concl = !o ? 'open' : o.k === 's' ? 'Not at issue' : o.k === 'c' ? ((card(o.id) || {}).title || '') : ((tnode(o.key, o.n) || {}).t || '');
-        var sd = pickSide(o);
-        L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' — ' + concl);
-        H.push('<h3 class="' + sd + '">' + L0 + '. ' + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + ' — ' + esc(concl) + '</h3>');
-        if(!o || o.k === 's'){ return; }
-        var rule = s.k === 'e' ? s.s.r : '', auth = [], app = [];
-        if(o.k === 'c'){ var k = card(o.id); if(k){ rule = rule || ''; if(k.desc) app.push(k.desc); cardChips(k).forEach(function(q){ if(q[0] !== 'char') auth.push(chipName(q)); }); } }
-        path.forEach(function(p){
-          if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
-            if(par) app.push(par.t + ' → ' + (tn.e || tn.t)); if(p.k === 't' && tn && tn.x) app.push(tn.x);
-            (tn && tn.q || []).forEach(function(q){ var nm = chipName(q); if(nm && auth.indexOf(nm) < 0) auth.push(nm); }); }
-          if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n            '));
-        });
+        var list = inStage(c, i).filter(function(b){ return b.picks.length; }), md = mainsDone(c, i), L0 = String.fromCharCode(65 + i);
+        var first = md.length ? bres(md[0]) : (list[0] ? bres(list[0]) : null), concl = resTitle(first), sd = pickSide(first);
+        var more = md.length > 1 ? ' (+' + (md.length - 1) + ' more)' : '';
+        L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' — ' + concl + more);
+        H.push('<h3 class="' + sd + '">' + L0 + '. ' + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + ' — ' + esc(concl + more) + '</h3>');
+        if(!list.length || (list.length === 1 && first && first.k === 's')) return;
+        var rule = s.k === 'e' ? s.s.r : '';
         if(rule){ L.push('      Rule: ' + rule); H.push('<p><b>Rule.</b> ' + esc(rule) + '</p>'); }
-        app.forEach(function(a){ L.push('      ' + a); H.push('<p>' + esc(a) + '</p>'); });
-        if(auth.length){ L.push('      Authorities: ' + auth.join('; ')); H.push('<p><b>Authorities.</b> ' + esc(auth.join('; ')) + '</p>'); }
-        L.push('      Conclusion: ' + concl); H.push('<p class="' + sd + '"><b>Conclusion.</b> ' + esc(concl) + '</p>');
+        var k = 0;
+        list.forEach(function(b){
+          var o = bres(b), lead = b.of ? 'On the other hand, ' : (k++ ? 'Alternatively, ' : ''), pad = lead ? '         ' : '      ', auth = [], app = [];
+          if(o && o.k === 's' && !lead) return;
+          if(lead){ L.push('      ' + lead + resTitle(o)); H.push('<p class="' + pickSide(o) + '"><i>' + esc(lead) + '</i>' + esc(resTitle(o)) + '</p>'); }
+          if(o && o.k === 'c'){ var kc = card(o.id); if(kc){ if(kc.desc) app.push(kc.desc); cardChips(kc).forEach(function(q){ if(q[0] !== 'char') auth.push(chipName(q)); }); } }
+          b.picks.forEach(function(p){
+            if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
+              if(par) app.push(par.t + ' → ' + (tn.e || tn.t)); if(p.k === 't' && tn && tn.x) app.push(tn.x);
+              (tn && tn.q || []).forEach(function(q){ var nm = chipName(q); if(nm && auth.indexOf(nm) < 0) auth.push(nm); }); }
+            if(p.f && p.f.trim()) app.push('Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n' + pad + '      '));
+          });
+          app.forEach(function(x){ L.push(pad + x); H.push('<p style="margin-left:' + (lead ? 28 : 14) + 'pt">' + esc(x) + '</p>'); });
+          if(auth.length){ L.push(pad + 'Authorities: ' + auth.join('; ')); H.push('<p style="margin-left:' + (lead ? 28 : 14) + 'pt"><b>Authorities.</b> ' + esc(auth.join('; ')) + '</p>'); }
+          L.push(pad + 'Conclusion: ' + resTitle(o)); H.push('<p class="' + pickSide(o) + '" style="margin-left:' + (lead ? 28 : 14) + 'pt"><b>Conclusion.</b> ' + esc(resTitle(o)) + '</p>');
+        });
       });
       L.push('');
     });
@@ -582,6 +678,7 @@ JS = r"""<script id="alto-exam-js">
     box.appendChild(rz); box.appendChild(tuck);
     var sw = 0; try{ sw = parseFloat(localStorage.getItem(KEY + ':w')) || 0; }catch(e){}
     box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]'); if(c && mobile()){ de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
+    box.addEventListener('keydown', function(e){ if(!(e.target.closest && e.target.closest('.ex-search,.ex-done')) && keys(e, cur())){ e.preventDefault(); return; } });
     box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
     document.body.appendChild(box); setW(sw || W0, true);
     var pill = el('button', '', 'Exam'); pill.id = 'alto-exam-pill'; pill.type = 'button'; pill.onclick = function(){ setOpen(true); }; document.body.appendChild(pill);

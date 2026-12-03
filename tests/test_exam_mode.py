@@ -287,3 +287,48 @@ def test_panel_pushes_the_outline_resizes_and_tucks(webkit, page_file):
     assert "P v. D: Poke" in pg.inner_text("#alto-exam .ex-tabs")
     assert not errs, errs
     ctx.close()
+
+
+def test_several_considerations_and_the_other_side(webkit, page_file):
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Enter")                                  # Delta: Liable: Delta
+    pg.keyboard.type("beta met")
+    pg.keyboard.press("Enter")                                  # Beta, first consideration: the card; on to the Dodge defense
+    assert "Defense not raised" in pg.evaluate(OPTS)
+    pg.keyboard.press("Alt+KeyA")                               # another consideration for Beta, the element just worked on
+    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta", "Liable: Beta Met"]   # its options again, no skip
+    pg.keyboard.press("Enter")                                  # Liable: Slight beta
+    pg.keyboard.press("Alt+KeyO")                               # argue the other side of it
+    assert pg.evaluate(OPTS) == ["Not Liable: Slight beta"]     # only what argues against it
+    pg.keyboard.press("Enter")
+    tally = pg.inner_text("#alto-exam .ex-tally")
+    assert "Beta ✓ 2" in tally and "Delta ✓" in tally
+    leads = pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-stage:nth-of-type(2) .ex-lead, #alto-exam .ex-lead')).map(e => e.textContent)")
+    assert "Alternatively" in leads and "On the other hand" in leads
+    # Esc steps back inside the other side, then drops it; the button brings it back
+    pg.keyboard.press("Escape")
+    assert pg.locator("#alto-exam .ex-cons.alt").count() == 1 and pg.evaluate(OPTS) == ["Not Liable: Slight beta"]
+    pg.keyboard.press("Escape")
+    assert pg.locator("#alto-exam .ex-cons.alt").count() == 0
+    pg.click("#alto-exam .ex-act:has-text('Argue the other side') >> nth=-1")
+    pg.keyboard.press("Enter")
+    pg.locator("#alto-exam .ex-cons.alt .ex-note").fill("but the facts cut the other way")
+    pg.click("#alto-exam .ex-stage >> nth=2 >> .ex-search")
+    pg.keyboard.press("Enter")                                  # Dodge: Liable: Dodge Fails
+    # ⌥↑ walks back through the considerations
+    pg.keyboard.press("Alt+ArrowUp")
+    assert pg.evaluate("!!document.activeElement.closest('.ex-cons')")
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "   B. Beta — Liable: Beta Met (+1 more)\n      Rule: Beta rule in one line.\n" in out, out
+    assert "      Alternatively, Liable: Slight beta\n" in out
+    assert "      On the other hand, Not Liable: Slight beta\n         Slight beta root? → No\n         Note: but the facts cut the other way\n" in out, out
+    assert out.index("Alternatively") < out.index("On the other hand") < out.index("C. Defense: Dodge")
+    pg.reload()
+    pg.wait_for_timeout(900)
+    assert pg.evaluate("window._altoExam.outline()") == out           # kept on the device
+    assert not errs, errs
+    ctx.close()
