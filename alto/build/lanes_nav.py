@@ -1540,6 +1540,7 @@ function unitGo(ch){
   if(LOCK) lockHome(true);      /* (locked, a branch open: the view eases out of the branch's height, back to the spine, as it slides) */
   step(id, 'api');
 }
+window._altoLaneUnit=function(i){ var ch=on() && document.querySelector('#lanes-ulabels .lu-chip[data-unit="'+i+'"]'); if(ch) unitGo(ch); return !!ch; };
 /* a dot on the line is a button (Luke, 2026-11-30): the same glide, to that event, locked or free, a character's or a flashback's too */
 function dotGo(d){
   var id=d && d.getAttribute('data-id'); if(!on() || !id || !geo() || geo().x[id]==null) return;
