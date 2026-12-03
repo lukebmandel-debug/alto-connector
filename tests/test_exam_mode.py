@@ -734,3 +734,95 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     assert "Ann v. Bo: Slight" in pg.evaluate("window._altoExam.outline()")        # claims kept
     assert not errs, errs
     ctx.close()
+
+
+# ── links: a step whose test spans other elements (res ipsa's (b) and (c)) opens that step in each linked element ─────────────────
+
+def _linked_payload():
+    d = payload()
+    ents = {e["id"]: e for e in d["brief"]["entities"]}
+    alpha = ents["alpha"]["sections"][0]["tree"]["nodes"]
+    next(n for n in alpha if n["id"] == "b")["links"] = [{"to": "beta", "step": "q", "label": "excuse test"}]
+    ents["beta"]["sections"][1]["tree"] = _tree(("r", "Beta for poking?", None, None, None, None),
+                                                ("q", "Beta part of the excuse?", "r", "Part", None, ["c2"]),
+                                                ("qy", "Liable: Beta Part Met", "q", "Yes", "green", None),
+                                                ("qn", "Not Liable: Beta Part Fails", "q", "No", "red", None))
+    return d
+
+
+def test_links_are_checked_carried_and_kept_by_edits():
+    from alto.build import subtree
+    from alto import edits
+    b, nodes, conns = load_brief(copy.deepcopy(_linked_payload()))
+    html = build_timeline(b, nodes, conns)[0]
+    assert '"lk":[["beta","q","excuse test"]]' in html
+    for bad in ([{"to": "Beta!", "step": "q"}], [{"to": "beta"}], [{"to": "beta", "step": "q", "x": 1}], "beta", [{"to": "beta", "step": "q"}] * 7):
+        d = _linked_payload()
+        d["brief"]["entities"][0]["sections"][0]["tree"]["nodes"][2]["links"] = bad
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(d)[0])
+    d = _linked_payload()                                         # a link to something that is not an element chip: dropped, with a warning
+    d["brief"]["entities"][0]["sections"][0]["tree"]["nodes"][2]["links"] = [{"to": "c1", "step": "q"}]
+    b, nodes, conns = load_brief(d)
+    assert '"lk"' not in build_timeline(b, nodes, conns)[0]
+    c = subtree._compact({"nodes": [{"id": "a", "title": "A", "links": [{"to": "beta", "step": "q"}]}]})["n"][0]
+    assert c["lk"] == [["beta", "q", ""]]
+    assert edits._tree_from_list([c], {})["nodes"][0]["links"] == [{"to": "beta", "step": "q"}]
+
+
+def test_a_linked_step_opens_in_its_element_once_and_goes_with_undo(webkit, tmp_path):
+    b, nodes, conns = load_brief(copy.deepcopy(_linked_payload()))
+    f = tmp_path / "linked.html"
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    st = ("() => JSON.parse(localStorage.getItem('alto-exam:wrongs')).claims[0].br.map(b => b.s + (b.lk ? 'L' : '') + ':'"
+          " + b.picks.map(p => p.n || p.id || p.k).join(','))")
+    pg.evaluate("window._altoExam.enter()")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")                                   # skip the Theory step
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                    # Alpha: "Any excuse?" carries the link to Beta's step
+    assert pg.evaluate(st) == ["0:b", "2L:q"]
+    beta = pg.locator("#alto-exam .ex-stage", has=pg.locator(".ex-sh", has_text="Beta"))
+    assert beta.locator(".ex-from").inner_text() == "From excuse test · Alpha"
+    assert beta.locator(".ex-node .ex-chip", has_text="Cole v. Dunn").count() >= 1 and "p. 412" in pg.content()
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                    # Alpha: Not Liable: Excused
+    assert "gamma" in pg.inner_text("#alto-exam .ex-stage.now").lower()   # the elements still come in order
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")                                    # Gamma: Not at issue
+    assert "beta part of the excuse?" in pg.inner_text("#alto-exam .ex-stage.now").lower()   # the flow takes him to the linked step
+    assert pg.evaluate(OPTS)[:2] == ["Liable: Beta Part Met", "Not Liable: Beta Part Fails"]
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert pg.evaluate(st) == ["0:b,n", "2L:q,qy", "1:s"]
+    # the same step picked again (another consideration) adds nothing more
+    pg.locator("#alto-exam .ex-stage", has=pg.locator(".ex-sh", has_text="Alpha")).locator(".ex-add").click()
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    assert pg.evaluate(st) == ["0:b,n", "2L:q,qy", "1:s", "0:b"]
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "(from excuse test · Alpha)" in out and "Liable: Beta Part Met" in out
+    pg.evaluate("window.print = function(){}")
+    pg.click("#alto-exam .ex-pdf")
+    assert pg.locator("#alto-exam-print .xfrom", has_text="from excuse test · Alpha").count() == 1
+    pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
+    pg.focus("#alto-exam .ex-search")
+    # undo: the links stay while a pick still makes them, and go with the last one; redo brings them back
+    pg.keyboard.press("Alt+Digit1")
+    pg.keyboard.press("Escape")
+    assert pg.evaluate(st) == ["0:b,n", "2L:q,qy", "1:s"]
+    pg.keyboard.press("Escape")
+    assert pg.evaluate(st) == ["0:b", "2L:q,qy", "1:s"]
+    pg.keyboard.press("Escape")
+    assert pg.evaluate(st) == ["1:s"]
+    pg.keyboard.press("Meta+Shift+KeyZ")
+    assert pg.evaluate(st) == ["0:b", "2L:q,qy", "1:s"]
+    pg.reload()
+    pg.wait_for_timeout(900)
+    assert pg.evaluate(st) == ["0:b", "2L:q,qy", "1:s"]          # kept across a reload
+    assert not errs, errs
+    ctx.close()
