@@ -55,6 +55,20 @@ _ROMAN_PARTS = ((1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"),
                 (5, "V"), (4, "IV"), (1, "I"))
 
 
+def unit_nos(b) -> list | None:
+    """Each unit's number, in unit order, when any unit has its own (Act.number);
+    None when every unit is numbered by its place, so a page with no numbers
+    set builds exactly as it always did."""
+    acts = getattr(b, "acts", None) or []
+    nos = [a.number if a.number is not None else i + 1 for i, a in enumerate(acts)]
+    return nos if nos != list(range(1, len(acts) + 1)) else None
+
+
+def unit_numeral(n: int) -> str:
+    """A unit's Roman numeral; a unit numbered 0 has none, so it shows 0."""
+    return roman(n) if n >= 1 else "0"
+
+
 def roman(n: int) -> str:
     """Roman numeral for a 1-based band number. Generated rather than
     tabulated: a timeline carries as many bands as the user's own material
@@ -330,6 +344,12 @@ class Act:
     # Set on a unit added in the page (manual edit mode): the page's own name
     # for it, so a page built with the unit does not add it a second time.
     id: str = ""
+    # The unit's own number, when it is not its place (Luke, 2026-12-04: "have
+    # the number/numeral label follow the book section we are in, even if not
+    # concurrent"). None: position + 1. It replaces position + 1 everywhere a
+    # unit number shows (band numeral, card path numbers, minimap, search,
+    # print, Exam panel) and where one is read back (unit_nos, unit_no.py).
+    number: int | None = None
 
 
 @dataclass
@@ -865,6 +885,49 @@ def _check_chip_labels(b) -> None:
             raise BriefError(f"chip_legend {r['label']}: meaning is at most 60 characters")
 
 
+def _check_unit_numbers(acts) -> None:
+    """Act.number: a whole number 0 or more, unique in the page; a unit without
+    one keeps its place + 1, which must not be another unit's number (refused,
+    never renumbered behind the author's back). Order is free: 1, 2, 3, 4, 6, 8, 9."""
+    if all(a.number is None for a in acts):
+        return
+    seen: dict = {}
+    for i, a in enumerate(acts):
+        n = a.number
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 0):
+            raise BriefError(f"unit {i} ({a.label!r}): number must be a whole number, 0 or more (got {n!r})")
+        if n is not None and n in seen:
+            raise BriefError(f"unit number {n} is used twice: unit {seen[n]} ({acts[seen[n]].label!r}) and "
+                             f"unit {i} ({a.label!r}). Every unit needs its own number.")
+        if n is not None:
+            seen[n] = i
+    for i, a in enumerate(acts):
+        if a.number is None and (i + 1) in seen:
+            j = seen[i + 1]
+            raise BriefError(f"unit {i} ({a.label!r}) has no number of its own, so it would be {i + 1} by its place, "
+                             f"but unit {j} ({acts[j].label!r}) is numbered {i + 1}. Give unit {i} a number "
+                             f"(set_units update [{{act: {i}, number: …}}]) or change unit {j}'s.")
+
+
+def settle_unit_numbers(acts: list) -> bool:
+    """Stored acts (dicts) after units were added or taken out in edit mode: a unit with no number whose place + 1
+    is now another unit's number takes the number the page showed it with (unit_no.HEAD_JS: the next free one), so
+    the page still builds and its numbers do not move. True when one was given."""
+    if not any(isinstance(a, dict) and a.get("number") is not None for a in acts):
+        return False
+    used, changed = {a["number"] for a in acts if isinstance(a, dict) and a.get("number") is not None}, False
+    for i, a in enumerate(acts):
+        if not isinstance(a, dict) or a.get("number") is not None:
+            continue
+        n = i + 1
+        while n in used:
+            n += 1
+        used.add(n)
+        if n != i + 1:
+            a["number"], changed = n, True
+    return changed
+
+
 def validate_brief(b: Brief) -> list[str]:
     """Raise BriefError on hard violations; return soft warnings."""
     warnings = []
@@ -1034,6 +1097,7 @@ def validate_brief(b: Brief) -> list[str]:
                              PALETTE[i % len(PALETTE)])
         if not a.short:
             a.short = a.label.title()
+    _check_unit_numbers(b.acts)
     if not isinstance(b.flags, list) or len(b.flags) > MAX_FLAGS:
         raise BriefError(f"flags: a list of at most {MAX_FLAGS} {{id, name}}")
     flag_ids = set()

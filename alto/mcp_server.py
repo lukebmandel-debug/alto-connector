@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.481"
+__version__ = "1.9.482"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -2138,9 +2138,10 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
     units a page has. Nodes are never touched: existing nodes keep their
     `act` index, so new units are always appended at the end.
 
-    add: [{label, short?, color?, summary?}] — appended in order; the reply
-    gives each new unit's `act` index for add_nodes. update: [{act, label?,
-    short?, color?, summary?}] — only the fields sent change. A new unit needs
+    add: [{label, short?, color?, summary?, number?}] — appended in order; the
+    reply gives each new unit's `act` index for add_nodes. update: [{act,
+    label?, short?, color?, summary?, number?}] — only the fields sent change.
+    A new unit needs
     its hub card (a node with no `parent`, in outline mode) before the build.
     set_overview(section_summaries=...) then takes one entry per unit, new
     ones included.
@@ -2149,7 +2150,19 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
     format of this page writes its unit numbers (only the unit level: "X.a.1"
     or "10.a.1"). Never set, each format keeps its own look. The owner can
     also switch it in the page (Scene panel); the newer choice wins. It shows
-    once the page is built and published again."""
+    once the page is built and published again.
+
+    number: the unit's own number, a whole number 0 or more, when it should not
+    be its place + 1 — e.g. an outline that follows a book's sections:
+    update=[{act: 4, number: 6}, {act: 5, number: 8}, {act: 6, number: 9}]
+    numbers seven units 1, 2, 3, 4, 6, 8, 9. Units stay in their order; the
+    number replaces place + 1 everywhere the unit's number shows: the band
+    numeral (Roman or plain, per unit_numbers), every card's path number (unit
+    15 numbered 21: 15.b.1.1 reads 21.b.1.1), the minimap and unit jump,
+    search, chips, print and the Exam panel, and a number typed in edit mode
+    is read the same way. Numbers must be unique; a unit without one keeps
+    place + 1, and the call is refused if that is another unit's number.
+    number: null puts a unit back to its place + 1."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -2159,7 +2172,7 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
     if unit_numbers is not None and unit_numbers not in ("roman", "numbers"):
         return {"error": "invalid_units", "message": 'unit_numbers must be "roman" or "numbers"'}
     acts = [dict(a) for a in (doc["brief"].get("acts") or [])]
-    keys = ("label", "short", "color", "summary")
+    keys = ("label", "short", "color", "summary", "number")
     for u in update:
         i = u.get("act") if isinstance(u, dict) else None
         if not isinstance(i, int) or not 0 <= i < len(acts):
@@ -2171,18 +2184,24 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
         if not isinstance(a, dict) or not str(a.get("label") or "").strip():
             return {"error": "invalid_units", "message": "every added unit needs a label"}
         acts.append({k: a[k] for k in keys if k in a})
+    for a in acts:                   # number: null is "back to its place + 1" — stored as no number at all
+        if "number" in a and a["number"] is None:
+            del a["number"]
     brief = {**doc["brief"], "acts": acts}
     if unit_numbers is not None:
         import time as _time
         brief["unit_numbers"], brief["unit_numbers_at"] = unit_numbers, int(_time.time() * 1000)
     try:
-        load_brief({"brief": _checked(doc, brief)})
+        from .build.brief import _check_unit_numbers
+        _check_unit_numbers(load_brief({"brief": _checked(doc, brief)})[0].acts)
     except (BriefError, TypeError) as e:
         return {"error": "invalid_units", "message": str(e)}
     doc["brief"] = brief
     get_store().put_timeline(uid(), timeline_id, doc)
     return {"ok": True,
-            "units": [{"act": i, "label": a.get("label")} for i, a in enumerate(acts)],
+            "units": [{"act": i, "label": a.get("label"),
+                       **({"number": a["number"]} if a.get("number") is not None else {})}
+                      for i, a in enumerate(acts)],
             **({"unit_numbers": unit_numbers,
                 "note": "build and publish the page for it to show"} if unit_numbers is not None else {}),
             **({"added": list(range(first_new, len(acts))),

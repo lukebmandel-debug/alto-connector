@@ -1377,6 +1377,21 @@ applies at once and follows their account), or asks you:
 The newer of the two choices wins. A share link shows the owner's choice
 as of the last "Update shared copies" and cannot change it.
 
+**A unit's own number (book sections).** A unit is numbered by its place
+(1, 2, 3…) unless it has a number of its own, set with
+`set_units(<id>, update=[{act: <index>, number: <n>}])` (or `number` on
+an `add`). Use it when the outline follows a book's sections and the user
+wants each unit to carry its section's number, even if the numbers skip
+or run out of order: seven units numbered 1, 2, 3, 4, 6, 8, 9 stay in
+their placed order. The number replaces place + 1 everywhere: the band
+numeral (Roman or plain, as above), every card's path number (unit 15
+numbered 21: 15.b.1.1 reads 21.b.1.1), the minimap and unit jump,
+search, chips, print and the Exam panel, and a number typed in edit mode.
+Numbers are whole, 0 or more, and unique in the page; a unit without one
+keeps place + 1, and Alto refuses the call (never renumbers silently) when
+that equals another unit's number — give that unit a number too.
+`number: null` puts a unit back to its place. Then build and publish.
+
 **Renaming on the homepage and in a page.** The ⋯ on a private page's
 card has Rename…, and the pencil beside a project's name renames the
 project (all its pages follow; two projects are never merged by a rename).
