@@ -1025,7 +1025,7 @@ JS = r"""<script id="alto-exam-js">
     var out = [], seen = {};
     if(fd.mc){ var mi = mcItem(fd); return {items:out, nq:1, name:mi ? mi.x.t : '', leaf:true}; }
     var key = fd.key, n = tnode(key, fd.n); if(!n) return null;
-    function gds(x, how, k2, cond){ (x.gd || []).forEach(function(g, j){ var id = (k2 || key) + ':' + x.i + '#' + j; if(seen[id]) return; seen[id] = 1; out.push({k:'g', id:id, t:g[0], q:g[1] || [], how:how, cond:cond}); }); }
+    function gds(x, how, k2, cond){ (x.gd || []).forEach(function(g, j){ var id = (k2 || key) + ':' + x.i + '#' + j; if(seen[id] || g[0] === x.t) return; seen[id] = 1; out.push({k:'g', id:id, t:g[0], q:g[1] || [], how:how, cond:cond}); }); }
     var path = []; for(var p = n; p && p.p; p = tnode(key, p.p)) path.unshift(p);
     path.forEach(function(ch){ var par = tnode(key, ch.p); if(isQ(par.t)) out.push({k:'pq', id:key + ':' + par.i, t:par.t, a:ch.e || ch.t}); else gds(par, 'on the way'); });
     gds(n, '');
@@ -1083,7 +1083,9 @@ JS = r"""<script id="alto-exam-js">
     if(!stageDone(c, si) && !c.br.some(function(b){ return b.s === si && b.gp; })){ var sk = S0.k === 'd' ? 'Defense not raised' : 'Not at issue';
       if(!ws.length || score([words(sk)], ws) >= 0) out.push({p:{k:'s'}, skip:1, s:9, ti:99, lab:sk, sub:'skip to the next stage', side:''}); }
     out.forEach(function(f, i){ f._i = i; f.g = ''; f.q = f.q || []; f.txt = ''; if(f.fd && !f.fd.mc){ var gi = gItems(c, f.fd); f.nq = gi ? gi.nq : 0; } });
-    out.sort(function(a, b){ return a.s - b.s || a.ti - b.ti || a._i - b._i; });
+    // the tree's findings first (they bring the questions), then the met-or-not lines, his cards, his notes; the best match first within each
+    function kind(f){ return f.fd && !f.fd.mc ? 0 : f.walk ? 1 : f.fd ? 2 : f.p && f.p.k === 'c' ? 3 : f.nt ? 4 : 5; }
+    out.sort(function(a, b){ return kind(a) - kind(b) || a.s - b.s || a.ti - b.ti || a._i - b._i; });
     return out;
   }
   function addGroup(c, o){
