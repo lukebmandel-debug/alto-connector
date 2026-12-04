@@ -373,3 +373,41 @@ def test_a_case_chips_hover_name_reads_in_every_card_shape(webkit, site, dark, f
         assert r["alpha"] >= .95 and r["ratio"] >= 4.5, (name, card, dark, focused, r)
     assert not errors, errors
     ctx.close()
+
+
+UNITBAR_JS = r"""(()=>{const px=v=>parseFloat(v)||0, out=[];
+ const bars=[...document.querySelectorAll('#world .unit-bar')], L=[...document.querySelectorAll('#world .phase-label-float')], N=[...document.querySelectorAll('#world .phase-numeral')];
+ bars.forEach((b,i)=>{const br=b.getBoundingClientRect(); if(!br.width||!br.height) return;
+  const R=px(getComputedStyle(b).borderTopLeftRadius);
+  const inside=e=>{const r=e.getBoundingClientRect(),y=(r.top+r.bottom)/2; return r.width>0&&y>br.top&&y<br.bottom;};   // (the numeral lives in its band, the bands come first in #world: pair by place, not order)
+  [['label',L.find(inside)],['numeral',N.find(inside)]].forEach(([k,e])=>{ if(!e) return; const r=e.getBoundingClientRect(), c=getComputedStyle(e);
+   if(!r.width) return;
+   const rad=['borderTopLeftRadius','borderTopRightRadius','borderBottomRightRadius','borderBottomLeftRadius'].map(p=>px(c[p]));
+   const z=br.height/(b.offsetHeight||br.height);
+   out.push({k, i, R, rad, z, inL:r.left-br.left, inR:br.right-r.right, inT:r.top-br.top, inB:br.bottom-r.bottom,
+     cut:e.scrollWidth>e.clientWidth+1||e.scrollHeight>e.clientHeight+1});});});
+ return out;})()"""
+
+
+@pytest.mark.parametrize("phone", [False, True])
+@pytest.mark.parametrize("dark", [True, False])
+def test_the_unit_plates_nest_in_the_unit_bar_s_rounded_ends(webkit, site, dark, phone):
+    """Luke 2026-12-04 (B-1204-AMBERBAR): "slight problem with not having rounded corners on unit label here with the unit divider having
+    them". In every Amber shape the name and numeral plates are rounded on every corner, no rounder than the bar, and inset from its edge."""
+    ctx, pg, errors = _open(webkit, f"{site}/t.html", dark, phone)
+    pg.evaluate("window._altoStyle.set('amber')")
+    pg.wait_for_timeout(500)
+    for bid, name, card, _sc, _ph in ab.AMBER_BGS:
+        pg.evaluate("window._altoBg.choose(%s)" % json.dumps(bid))
+        pg.wait_for_timeout(300)
+        res = pg.evaluate(UNITBAR_JS)
+        assert len(res) >= 4, (name, res)
+        for m in res:
+            assert m["R"] > 0, (name, m)
+            assert all(0 < r <= m["R"] for r in m["rad"]), (name, m)                 # every corner rounded, never rounder than the bar
+            assert min(m["inL"], m["inR"], m["inT"], m["inB"]) > 2, (name, m)        # inset from the bar's edge, not flush
+            assert not m["cut"], (name, m)                                            # the label's text whole
+        tab = next(m for m in res if m["k"] == "label")
+        assert abs(tab["rad"][0] - (tab["R"] - tab["inL"] / tab["z"])) <= 2, (name, tab)        # the curves run parallel: inner = bar radius less the inset
+    assert not errors, errors
+    ctx.close()
