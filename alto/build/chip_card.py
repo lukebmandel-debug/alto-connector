@@ -157,11 +157,17 @@ def block(exam: bool = False) -> str:
     """exam: the page has Exam Mode (exam_mode.py), whose steps' chips get the same popup as a detail page's."""
     import re
     js = re.sub(r"/\*.*?\*/", "", JS, flags=re.S)
-    if exam:
-        js = js.replace(_DETAIL, _DETAIL.replace("\"]'", "\"],#alto-exam [onclick*=\"showDetail(\"]'"))
-        for a, b in _EXAM:
-            js = js.replace(a, b, 1)
-    return CSS + '<script id="alto-chiptip-js">' + "\n".join(x.strip() for x in js.splitlines() if x.strip()) + "</script>\n"
+    plain = "\n".join(x.strip() for x in js.splitlines() if x.strip())
+    if not exam:
+        return CSS + '<script id="alto-chiptip-js">' + plain + "</script>\n"
+    js = js.replace(_DETAIL, _DETAIL.replace("\"]'", "\"],#alto-exam [onclick*=\"showDetail(\"]'"))
+    for a, b in _EXAM:
+        js = js.replace(a, b, 1)
+    # Exam's popup is owner-only (exam_mode.owner_open: a share snapshot empties it); the plain popup after it runs only where that one
+    # did not, i.e. on a share link, which so carries no Exam hook.
+    from .exam_mode import owner_open
+    return (CSS + owner_open() + "\n".join(x.strip() for x in js.splitlines() if x.strip()) + "</script>\n"
+            + '<script id="alto-chiptip-js">if(!window._altoTipHide)' + plain + "</script>\n")
 
 
 _CASEBOOK = r"casebookconnect\.com/[^\"'\s]*#page-(\d+)"
