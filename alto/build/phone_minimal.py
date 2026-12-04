@@ -46,7 +46,7 @@ P :is(#minimap-toggle,#tutorial-toggle,#filter-toggle,#hl-mode-btn,#notes-toggle
 P:not(.msearch-open) #m-search X{opacity:0 !important;pointer-events:none !important;}
 P:not(.detail-open) #detail-back-fixed X{display:none !important;}
 WH #timeline-label-bar X,WH #bldg-root :is(.bl-zoom,.bl-head :is(.bl-sub,.bl-note)),WH #wpal-root :is(.wp-ctl,.wp-key),html.pmin #pal-mmap .pm-zoom{display:none !important;}
-/* an enlarged card: MARK and NOTES come back (there is text to mark), low on the right above MENU */
+/* an enlarged card: MARK and NOTES come back (there is text to mark), on the right rail above MENU */
 P.detail-open :is(#hl-mode-btn,#notes-toggle)X{display:flex !important;}
 P.detail-open.hl-mode #hl-color-palette X{display:flex !important;}
 /* the two controls: one size, one look, one in each bottom corner */
@@ -59,16 +59,31 @@ P #hamburger-tab X{right:14px !important;left:auto !important;}
 P :is(C) span X{display:none !important;}
 P :is(C) svg X{width:18px !important;height:18px !important;}
 html.pmin.alto-retro :is(C)X,html.pmin.sk-retro :is(C)X{border-radius:0 !important;}
-P.detail-open #hamburger-tab X{display:none !important;}
+/* MENU stays on a detail page too (B-1204-PHONEDETAIL: Luke's "missing toggles": with it hidden a detail page had no way to the look, dark / light, background, filter,
+   map or "How to use"); MARK and NOTES stand on the right rail above it */
 P.detail-open :is(#hl-mode-btn,#notes-toggle)X{right:14px !important;left:auto !important;top:auto !important;transform:none !important;}
-P.detail-open #notes-toggle X{bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;}
-P.detail-open #hl-mode-btn X{bottom:calc(70px + env(safe-area-inset-bottom,0px)) !important;}
+P.detail-open #notes-toggle X{bottom:calc(70px + env(safe-area-inset-bottom,0px)) !important;}
+P.detail-open #hl-mode-btn X{bottom:calc(126px + env(safe-area-inset-bottom,0px)) !important;}
+/* off the edge, they are whole tiles: the engine draws them as edge tabs with no right side, which read as cut off at 14 pt in (Luke 2026-12-04) */
+P.detail-open :is(#hl-mode-btn,#notes-toggle)X{border-right:1px solid var(--border) !important;border-radius:6px !important;}
+P.detail-open:is(.alto-retro,.alto-holo) :is(#hl-mode-btn,#notes-toggle)X{border-radius:0 !important;}
+P.detail-open :is(#hl-mode-btn,#notes-toggle,#search-toggle)X{width:44px !important;min-width:44px !important;box-sizing:border-box !important;}   /* (one width down both sides, MENU's) */
+/* the foot row is a dock: the page's text stops above it and the dock carries the page's own ground on under Safari's bar (#pmin-dock, the script below;
+   --pm-dock is the row's height from the page box's foot, measured). Nothing in the row ever lies on the text (B-1204-PHONEDETAIL) */
+P.detail-open #detail-page X{bottom:var(--pm-dock,calc(72px + env(safe-area-inset-bottom,0px))) !important;padding-bottom:28px !important;}
+html.pmin.phone-whole.detail-open.pmin-dtop #detail-page X{top:var(--pm-dtop) !important;}
+#pmin-dock{display:none;}
+P.detail-open #pmin-dock X{display:block !important;}
+/* the Whole view's "Back to" pill: in the foot row between FIND and MENU */
+html.pmin.phone-whole.detail-open #alto-back-prev X{top:auto !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;max-width:calc(100vw - 140px) !important;min-height:44px !important;box-sizing:border-box !important;}
+/* nothing reaches past the screen's sides: a closed drawer or NOTES panel waiting at +100vw made the body twice the screen's width, which Mobile Safari can take as the page's width */
+html.pmin:is(.mobile,.phone-whole) body X{overflow-x:clip !important;}
 P.detail-open #pmin-find X{display:none !important;}
 /* a detail page's own FIND (the engine's tab on the left edge, a third of the way up: it sat on the first letters of the text, always; sim1111h) joins the other two:
    the bottom-left corner, 14 pt in, NOTES' mirror, and it fades with them while the page is read */
 P.detail-open #search-toggle X{left:14px !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;border-left:1px solid var(--border) !important;border-radius:6px !important;}
 P.detail-open:is(.alto-retro,.alto-holo) #search-toggle X{border-radius:0 !important;}
-html.pmin.mobile.detail-open #alto-back-prev X{max-width:calc(100vw - 140px) !important;}   /* (the pill between them: clear of FIND and of NOTES) */
+html.pmin.mobile.detail-open #alto-back-prev X{max-width:calc(100vw - 140px) !important;}   /* (the pill between them: clear of FIND and of MENU) */
 /* the horizontal timeline's step bar: low between the corners */
 /* (centred between the corner tiles, 70 px each side, and the island's insets; at most 360 px, so on its side it is a bar, not a 734 px rail) */
 html.pmin.phone-whole #lanes-nav X{left:50% !important;right:auto !important;width:min(360px,calc(100vw - 140px - var(--sh-left,0px) - var(--sh-right,0px))) !important;max-width:none !important;transform:translateX(-50%) !important;box-sizing:border-box !important;bottom:calc(18px + env(safe-area-inset-bottom,0px)) !important;}
@@ -385,6 +400,28 @@ document.addEventListener('touchend',function(e){down=e.touches.length;wake();},
 document.addEventListener('touchcancel',function(e){down=e.touches.length;wake();},{capture:true,passive:true});
 ['pointerdown','keydown','wheel'].forEach(function(t){document.addEventListener(t,wake,{capture:true,passive:true});});
 if(rm.addEventListener)rm.addEventListener('change',wake);window.addEventListener('load',wake);
+/* the foot dock of a detail page (B-1204-PHONEDETAIL): the row's height (FIND, MENU and what stands between them: the names pill or "Back to") is measured
+   from the page box's foot into --pm-dock, the page's text stops above it, and #pmin-dock carries the page's own ground under the row and on through the runway
+   under Safari's bar; in the Whole view the page also starts under the names strip (--pm-dtop). Every write is skipped when it would change nothing */
+(function(){var dk=null,q=0;
+function cssv(n,v){if(de.style.getPropertyValue(n)!==v){if(v)de.style.setProperty(n,v);else de.style.removeProperty(n);}}
+function seen(e){if(!e)return null;var c=getComputedStyle(e);if(c.display==='none'||c.visibility==='hidden')return null;var r=e.getBoundingClientRect();return r.width>2&&r.height>2?r:null;}
+function sync(){q=0;var dp=$('detail-page');if(!dp||!document.body)return;var on=de.classList.contains('detail-open');
+ if(!on)return;
+ var pc=getComputedStyle(dp),fx=pc.position==='fixed',cb=dp.offsetParent||document.body,R=fx?{top:0,bottom:innerHeight,left:0}:cb.getBoundingClientRect(),mid=R.top+(R.bottom-R.top)/2,t=1e9;
+ ['search-toggle','hamburger-tab','node-nav-bar','alto-back-prev','lanes-nav'].forEach(function(i){var e=$(i);if(!e||dp.contains(e))return;var r=seen(e);if(r&&r.top>mid&&r.top<t)t=r.top;});
+ if(t<1e9)cssv('--pm-dock',Math.max(0,Math.round(R.bottom-t+10))+'px');
+ var nb=de.classList.contains('phone-whole')?seen($('node-nav-bar')):null,dt=nb&&nb.bottom<mid?Math.round(nb.bottom-R.top)+'px':'';
+ cssv('--pm-dtop',dt);if(de.classList.contains('pmin-dtop')!==!!dt)de.classList.toggle('pmin-dtop',!!dt);
+ if(!dk){dk=document.createElement('div');dk.id='pmin-dock';dk.setAttribute('aria-hidden','true');}
+ if(dp.nextSibling!==dk)dp.parentNode.insertBefore(dk,dp.nextSibling);
+ var rw=!fx&&de.classList.contains('rw'),bf=pc.backdropFilter||pc.webkitBackdropFilter||'none',D=dp.getBoundingClientRect(),
+  css='position:'+(fx?'fixed':'absolute')+';left:'+Math.round(D.left-R.left)+'px;width:'+Math.round(D.width)+'px;top:auto;bottom:'+(rw?'-140px':'0')+';height:calc(var(--pm-dock,72px) + '+(rw?140:0)+'px);'
+  +'z-index:'+(pc.zIndex==='auto'?'0':pc.zIndex)+';pointer-events:none;background-color:'+pc.backgroundColor+';background-image:'+pc.backgroundImage+';-webkit-backdrop-filter:'+bf+';backdrop-filter:'+bf;
+ if(dk._css!==css){dk._css=css;dk.style.cssText=css;}}
+function soon(){if(!q)q=requestAnimationFrame(sync);}
+new MutationObserver(function(){soon();setTimeout(soon,400);}).observe(de,{attributes:true,attributeFilter:['class']});
+window.addEventListener('resize',soon);window.addEventListener('load',soon);window._altoPhoneMinDock=sync;})();
 window._altoPhoneMinApi={wake:wake,rest:rest,busy:busy,build:build};
 /* the prev / next names pill: each name's text in a span the pill can clamp, its full name for a press-and-hold, the progress along its foot, the unit colour for the hairline, its height for "Back to" */
 (function(){var IDS=['tlb-prev','tlb-next','nav-prev-label','nav-next-label'],BARS=['timeline-label-bar','node-nav-bar'],seen={},held=0,tm=0,t0=null,bub=null,hh=0;
