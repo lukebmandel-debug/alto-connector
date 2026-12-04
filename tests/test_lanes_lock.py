@@ -172,46 +172,31 @@ def test_up_and_down_with_nothing_open_stays_on_the_spine(site, name):
     ctx.close()
 
 
-def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when_it_shuts(site):
+def test_with_a_branch_open_up_and_down_is_free_over_the_board_and_comes_home_when_it_shuts(site):
+    """Luke 2026-12-04 (B-1204-LANESREVERT): "Only time scrolling is locked is when no nested branches are open." With a branch open the
+    trackpad's up and down runs over the whole board, not held to the branch; shut it and the view eases home to the spine."""
     ctx, pg = _open(site, "tall")
-    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids.ln-sd1'); return n && n.id.slice(5); }")
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
     assert root
     z = pg.evaluate(ST)                                                        # the spine's height, nothing open
-    pg.evaluate("() => window._altoLanesKids.view('expanded')")      # (tall columns are the Expanded view's since the drop-down rows, 2026-12-03)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
     pg.wait_for_timeout(1800)
     a = pg.evaluate(ST)
-    ext = pg.evaluate("""(r) => { const c = document.getElementById('canvas'), cr = c.getBoundingClientRect(), K = window._altoLanesKids;
-      const fam = id => { let x = id, n = 0; while (K.nest(x) && n++ < 20) x = K.nest(x); return x; };
-      let t = 1e9, b = -1e9; document.querySelectorAll('#world .node').forEach(n => { const id = n.id.slice(5);
-        if (n.classList.contains('ln-kid-shut') || getComputedStyle(n).display === 'none') return; if (id !== r && !(n.classList.contains('ln-kid') && fam(id) === r)) return;
-        const q = n.querySelector('.node-card').getBoundingClientRect(); t = Math.min(t, c.scrollTop + q.top - cr.top); b = Math.max(b, c.scrollTop + q.bottom - cr.top); });
-      return [t, b, c.clientHeight]; }""", root)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
-    # (two fingers on a trackpad: a stream of small moves. A mouse wheel's notch is the line's: 2026-12-02, the scroll is the main line's
-    # but on the dot you are on, and a notch travels off it)
-    pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)
-    pg.wait_for_timeout(1200)
-    s0 = pg.evaluate(ST)                                                       # (entering centred its first card)
-    for _ in range(120):                                                       # far down: it stops at the branch's foot
+    for _ in range(160):                                                       # far down: as far as the board goes
         pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     b = pg.evaluate(ST)
-    assert b["top"] > s0["top"] + 20, (s0, b, ext)                                # it moved down into the branch
-    assert b["top"] <= max(a["top"], ext[1] - 16) + 2, (a, b, ext)               # but not past its last card into empty board
-    for _ in range(160):                                                       # far up: it stops at the branch's (or the spine's) top
+    assert b["top"] > a["top"] + 20, (a, b)
+    assert b["top"] >= b["mt"] - 3, (a, b)                                      # the board's foot, no branch bound
+    for _ in range(200):                                                       # far up: the board's top
         pg.evaluate(WHEEL, [c[0], c[1], -39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     u = pg.evaluate(ST)
-    # the branch's top card may come down far enough to clear the top bar, the title and the chip rows by 20 px (Luke 2026-12-02: "I can't
-    # scroll any higher ... can't fully see the top node"; lanes_nav.py lockBand), and no further into empty board
-    room = pg.evaluate("""() => { const c = document.getElementById('canvas'), r = c.getBoundingClientRect(), k = r.height / c.clientHeight || 1;
-      let f = r.top + 28; ['title-bar', 'title-text', 'nav'].forEach(id => { const e = document.getElementById(id), q = e && e.getBoundingClientRect();
-        if (q && q.height && q.bottom < r.top + r.height / 2) f = Math.max(f, q.bottom + 20); }); return (f - r.top) / k + 12; }""")
-    assert u["top"] >= min(a["top"], ext[0] - max(40, room / max(u["k"], .1))) - 2, (a, u, ext, room)
-    assert u["top"] <= ext[0] + 2 or u["top"] <= a["top"] + 2, (a, u, ext)        # it reached the branch's top
-    pg.evaluate("() => window._altoLanesKids.view('compact')")                     # shut: the view eases home to the spine
+    assert u["top"] <= 3, (a, u)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, false)", root)            # shut: the view eases home to the spine
     pg.wait_for_timeout(2000)
     h = pg.evaluate(ST)
     assert abs(h["top"] - z["top"]) < 3, (z, h)                                 # home on the spine
@@ -275,25 +260,94 @@ SPINE = """() => { const c = document.getElementById('canvas').getBoundingClient
       const r = m.getBoundingClientRect(); return [(r.top + r.bottom) / 2 - c.top, c.height, m.getTotalLength ? 1 : 0]; }"""
 
 
+WH2 = """([x, y, dx, dy, mode, shift]) => { const t = document.elementFromPoint(x, y) || document.body;
+  t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX: dx, deltaY: dy, deltaMode: mode, shiftKey: shift})); }"""
+
+
+def _open_branch(site):
+    ctx, pg = _open(site, "tall")
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    pg.evaluate("(r) => window._altoLanesStep(r)", root)
+    pg.wait_for_timeout(1500)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.wait_for_timeout(1800)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    return ctx, pg, c
+
+
+def test_with_a_branch_open_a_mouse_notch_scrolls_the_board_like_a_page(site):
+    """Board 2026-12-04 (B-1204-LANESREVERT): a branch open, a mouse wheel's notch scrolls the board up and down (shift: sideways), it does
+    not travel along the line; nothing open, the same notch still travels the line and the height stays the spine's."""
+    ctx, pg, c = _open_branch(site)
+    assert pg.evaluate("() => window._altoLanesFree()")
+    a = pg.evaluate(ST)
+    sg = -1 if a["top"] > a["mt"] / 2 else 1                                   # (towards the side with room)
+    for _ in range(3):
+        pg.evaluate(WH2, [c[0], c[1], 0, 3 * sg, 1, False])                   # three line-mode notches
+        pg.wait_for_timeout(120)
+    pg.wait_for_timeout(1200)
+    b = pg.evaluate(ST)
+    assert sg * (b["top"] - a["top"]) > 60 and abs(b["left"] - a["left"]) < 1.5 and b["cur"] == a["cur"], (a, b)   # down, not along
+    for _ in range(3):
+        pg.evaluate(WH2, [c[0], c[1], 0, 3, 1, True])                         # shift: sideways
+        pg.wait_for_timeout(120)
+    pg.wait_for_timeout(1200)
+    d = pg.evaluate(ST)
+    assert d["left"] > b["left"] + 60 and abs(d["top"] - b["top"]) < 1.5, (b, d)
+    pg.wait_for_timeout(800)
+    assert pg.evaluate(ST)["left"] == d["left"]                                 # left where it was put
+    pg.evaluate("() => document.querySelectorAll('#world .node.ln-open').forEach(n => window._altoLanesKids.open(n.id.slice(5), false))")
+    pg.wait_for_timeout(2000)
+    assert not pg.evaluate("() => window._altoLanesFree()")
+    e = pg.evaluate(ST)
+    pg.evaluate(WH2, [c[0], c[1], 0, 3, 1, False])                            # nothing open: a notch travels the line
+    pg.wait_for_timeout(1500)
+    f = pg.evaluate(ST)
+    assert abs(f["left"] - e["left"]) > 20 and f["cur"] != e["cur"], (e, f)
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_with_a_branch_open_sideways_trackpad_travel_never_settles_onto_an_event(site):
+    """Board 2026-12-04: a branch open, a trackpad's sideways stream stops where it stops (no settle, no snap); nothing open, 462's settle."""
+    ctx, pg, c = _open_branch(site)
+    for _ in range(9):
+        pg.evaluate(WH2, [c[0], c[1], 17.5, 0, 0, False])                     # a short stream: lands between two events
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(120)
+    a = pg.evaluate(ST)
+    pg.wait_for_timeout(1500)
+    b = pg.evaluate(ST)
+    assert a["left"] == b["left"] and a["top"] == b["top"] and b["cur"] == a["cur"], (a, b)      # nothing moved after the hand stopped
+    pg.evaluate("() => document.querySelectorAll('#world .node.ln-open').forEach(n => window._altoLanesKids.open(n.id.slice(5), false))")
+    pg.wait_for_timeout(2000)
+    for _ in range(9):
+        pg.evaluate(WH2, [c[0], c[1], 17.5, 0, 0, False])
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(120)
+    e = pg.evaluate(ST)
+    pg.wait_for_timeout(1500)
+    f = pg.evaluate(ST)
+    assert abs(f["left"] - e["left"]) > 1.5, (e, f)                              # nothing open: the settle still takes it to an event
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
 def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     """The unit labels (slide buttons, 1.9.406) and the lock never fight: from deep in an open branch, a unit's label slides there and the
     view eases out of the branch's height to the spine's."""
     ctx, pg = _open(site, "tall")
     z = pg.evaluate(ST)
     root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
-    pg.evaluate("() => window._altoLanesKids.view('expanded')")      # (tall columns are the Expanded view's since the drop-down rows, 2026-12-03)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
     pg.wait_for_timeout(1800)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
-    pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)
-    pg.wait_for_timeout(1200)
     for _ in range(60):
         pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1000)
     deep = pg.evaluate(ST)
-    assert deep["top"] > z["top"] + 20, (z, deep)                               # down in the branch
-    d0 = pg.evaluate(SPINE)
-    assert not (0.2 * d0[1] < d0[0] < 0.8 * d0[1]), d0                          # (the main line is out of the middle there)
+    assert deep["top"] > z["top"] + 20, (z, deep)                               # down the board (free, a branch open)
     n = pg.evaluate("() => document.querySelectorAll('#lanes-ulabels .lu-chip').length")
     assert n >= 2
     pg.evaluate("() => { const cs = [...document.querySelectorAll('#lanes-ulabels .lu-chip')].sort((a, b) => +a.dataset.unit - +b.dataset.unit); cs[cs.length - 1].click(); }")
@@ -363,14 +417,9 @@ HWHEEL = """([x, y, dx]) => { const t = document.elementFromPoint(x, y) || docum
   t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX: dx, deltaY: 0, deltaMode: 0})); }"""
 
 
-def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_enter_holds_it_there(site):
-    """Luke 2026-12-02: "And we forgot to lock scrolling. Here is how i want it in horizontal when nested branch is open: scrolling stays on the
-    main line only unless the nested branch is the dot that has been navigated to. Once that locks into place as the one (we need a dot tracker
-    on the line showing us where we are on the main line), then if the branch is open, you can use up down arrow keys to navigate on the
-    branch, then scroll like an outline, or press enter to switch over to scrolling on the list/outline only and not beyond it. Press escape or
-    go back to the main line to scroll normal on timeline again." Every branch out (Expanded): on a dot with no branch an up and down moves
-    nothing up or down; on a dot with one it does, inside it; the ring on the line is on that dot; the arrows stay in the branch with the card
-    in view; Enter holds the scroll there (no travel, never past its first card); Esc gives the timeline back."""
+def test_with_branches_out_the_scroll_is_free_on_any_dot_and_enter_holds_nothing(site):
+    """B-1204-LANESREVERT: every branch out (Expanded), a trackpad's up and down moves the view on a dot with no branch too; the arrows
+    still walk a branch; Enter no longer holds the scroll in it, and across still travels the line."""
     ctx, pg = _open(site, "tall")
     pg.evaluate("() => window._altoLanesKids.view('expanded')")
     pg.wait_for_timeout(1800)
@@ -386,62 +435,26 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
             pg.wait_for_timeout(8)
         pg.wait_for_timeout(1300)
 
-    pg.evaluate("(i) => window._altoLanesStep(i)", bare)                            # a dot with no branch: other dots' open branches hold nothing
+    pg.evaluate("(i) => window._altoLanesStep(i)", bare)
     pg.wait_for_timeout(1600)
     a = pg.evaluate(BR)
-    assert a["cur"] == bare and a["here"] == bare, a                              # the tracker is on the dot you are on
-    wheel(9.5, 12)
-    assert abs(pg.evaluate(BR)["top"] - a["top"]) < 1.5                            # no up and down
-    pg.evaluate("(i) => window._altoLanesStep(i)", root)                            # the dot with a branch
-    pg.wait_for_timeout(1600)
-    b = pg.evaluate(BR)
-    assert b["cur"] == root and b["here"] == root and not b["held"], b
-    side = pg.evaluate("(r) => document.getElementById('node-' + r).classList.contains('ln-sd-1') ? -1 : 1", root)
-    into, back = ("ArrowDown", "ArrowUp") if side > 0 else ("ArrowUp", "ArrowDown")
-    wheel(39.5 * side)                                                            # (a trackpad's stream; a mouse's notch travels the line)
-    assert abs(pg.evaluate(BR)["top"] - b["top"]) < 1.5                            # not entered: the scroll is the main line's (Luke 2026-12-03)
+    wheel(39.5)
+    wheel(-39.5, 8)
+    assert abs(pg.evaluate(BR)["top"] - a["top"]) > 20                             # free up and down on a dot with no branch
     pg.evaluate("(i) => window._altoLanesStep(i)", root)
     pg.wait_for_timeout(1600)
-    pg.keyboard.press(back)                                                       # the key away from the branch: never a hop to another line
-    pg.wait_for_timeout(700)
-    assert pg.evaluate(BR)["cur"] == root
+    side = pg.evaluate("(r) => document.getElementById('node-' + r).classList.contains('ln-sd-1') ? -1 : 1", root)
+    into = "ArrowDown" if side > 0 else "ArrowUp"
     seen = []
-    for _ in range(30):                                                           # (Board: thirty presses ran off into the next step, the card under the step bar)
+    for _ in range(6):
         pg.keyboard.press(into)
         pg.wait_for_timeout(330)
-        s = pg.evaluate(BR)
-        assert s["root"] == root and s["seen"], s
-        seen.append(s["kc"])
-    assert len(set(seen)) >= 4 and pg.evaluate(BR)["here"] == root, seen           # through the branch, the ring still on its dot
-    pg.keyboard.press("Enter")                                                    # hold the scroll in this branch
+        seen.append(pg.evaluate(BR)["kc"])
+    assert len(set(seen)) >= 3, seen                                               # the arrows walk the branch
+    pg.keyboard.press("Enter")
     pg.wait_for_timeout(500)
     h = pg.evaluate(BR)
-    assert h["held"] and h["locked"] == root and h["kc"] == seen[-1], h
-    for _ in range(40):
-        if pg.evaluate(BR)["kc"] == fams[root][0]:
-            break
-        pg.keyboard.press(back)
-        pg.wait_for_timeout(150)
-    pg.wait_for_timeout(600)
-    t = pg.evaluate(BR)
-    assert t["root"] == root and t["kc"] == fams[root][0] and t["seen"] and t["held"], t      # at its first card, still inside
-    for _ in range(12):
-        pg.evaluate(HWHEEL, [c[0], c[1], 60])
-        pg.wait_for_timeout(8)
-    pg.wait_for_timeout(1200)
-    u = pg.evaluate(BR)
-    assert abs(u["left"] - t["left"]) < 1.5 and u["cur"] == root, (t, u)            # nothing travels along the line
-    pg.keyboard.press("Escape")
-    pg.wait_for_timeout(1800)
-    e = pg.evaluate(BR)
-    assert not e["held"] and not e["locked"] and not e["kc"] and e["cur"] == root, e
-    sp = pg.evaluate(SPINE)
-    assert 0.15 * sp[1] < sp[0] < 0.85 * sp[1], sp                                  # back on the main line: the line is in view again
-    for _ in range(12):
-        pg.evaluate(HWHEEL, [c[0], c[1], 60])
-        pg.wait_for_timeout(8)
-    pg.wait_for_timeout(1500)
-    assert abs(pg.evaluate(BR)["left"] - e["left"]) > 20                           # the timeline's scroll again
+    assert not h["held"] and not h["locked"], h                                    # no Enter hold
     assert not pg._errs, pg._errs
     ctx.close()
 
