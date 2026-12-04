@@ -10,7 +10,8 @@ browser keeps it for a year). The page holds a ~350 byte loader and every use of
   bldg    the Memory Blueprint (palace_view "building"): its renderer (palace_building_asset.py, the blueprint and the seam for the first-person view) and, beside it,
           each published Memory Blueprint's plan as plan-<hash>.json (building_schema.hosted_json), written from the briefs at publish (`assets(building_plans=...)`),
           and the first-person interior renderer (palace_building_fpv.py, fetched by the blueprint the first time someone walks in)
-  retro   the Retro style of every format but the System (retro.py): its rules and frame, fetched only by a page set to Retro
+  retro   the Retro style of every format but the System (retro.py): its rules and frame, fetched only by a page set to Retro; and beside it
+          the Amber style of every format (amber.py): its rules and its eight backgrounds, fetched only by a page set to Amber
   holo    the Holographic style of every format (holo.py): its rules, fetched only by a page set to Holographic
   pics    pictures of the owner's own on detail pages, cards, quizzes and flash cards (photos.py): drawn, added and viewed by this one script,
           fetched only by a page that has a picture or whose owner is about to add one
@@ -46,6 +47,12 @@ if _bass_on():
     ASSETS += (("bass", "bass_ui", "bass_asset"),)
 
 
+# Scripts that live in a folder an ASSETS row already has (written and served the same way, but not a folder of their own: folders(), and so
+# the hosting headers made from it, stay as they were). Amber (amber.py) sits beside Retro in /retro/.
+SHARED = (
+    ("retro", "amber", "amber_asset"),
+)
+
 BLOB_FOLDERS = ("cmap",)
 
 # The city's first-person view (the ride: /ride/, its street data: /street/, its textures: /tex/) is retired to
@@ -60,7 +67,7 @@ def folders() -> list:
 def assets(building_plans=None, cmap_refs=None) -> list:
     """[(folder, file name, text)] of every hosted script. `building_plans`: {file name: JSON text} of the Memory Blueprint plans the published pages name (building_schema.hosted_json), written into /bldg/ beside the renderer."""
     out = []
-    for folder, mod, fn in ASSETS:
+    for folder, mod, fn in ASSETS + SHARED:
         name, text = getattr(importlib.import_module("." + mod, __package__), fn)()
         out.append((folder, name, text))
     from .palace_building_asset import BUILDING_LATEST, BUILDING_ASSET   # the newest renderer under its fixed name too (the page's fallback)

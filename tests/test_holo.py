@@ -216,7 +216,7 @@ def test_text_on_the_homepage_meets_aa_in_both_themes_and_sizes(browser, site, d
     pg.goto(site + "/h.html")
     pg.wait_for_timeout(500)
     pg.evaluate("localStorage.clear()")
-    assert pg.evaluate("window._altoStyle.list") == ["classic", "retro", "holo"]   # the homepage offers all three (alto-home: Classic | Retro)
+    assert pg.evaluate("window._altoStyle.list") == ["classic", "retro", "holo", "amber"]   # the homepage offers all four (alto-home: Classic | Retro)
     pg.evaluate("window._altoStyle.set('holo')")
     pg.evaluate("document.documentElement.classList.toggle('dark', %s)" % ("true" if dark else "false"))
     pg.wait_for_timeout(1200)   # (the colours ease over; measure once they have settled)

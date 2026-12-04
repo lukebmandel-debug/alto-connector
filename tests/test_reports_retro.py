@@ -76,7 +76,7 @@ def test_the_picker_offers_three_styles_and_retro_applies(browser, base):
     pg, ctx = _open(browser, base, 1440, 900)
     pg.evaluate("document.getElementById('bg-toggle').click()")
     pg.wait_for_selector("#bg-style .bg-segb[data-sty=retro]", timeout=8000)
-    assert pg.eval_on_selector_all("#bg-style .bg-segb", "b => b.map(x => x.textContent)") == ["Classic", "Retro", "Holographic"]
+    assert pg.eval_on_selector_all("#bg-style .bg-segb", "b => b.map(x => x.textContent)") == ["Classic", "Retro", "Holographic", "Amber"]
     pg.click("#bg-style .bg-segb[data-sty=retro]")
     pg.wait_for_timeout(800)
     assert pg.evaluate("document.documentElement.classList.contains('alto-retro')")

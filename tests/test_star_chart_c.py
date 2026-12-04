@@ -154,7 +154,7 @@ def test_scene_has_the_style_row_and_retro_and_holo_work_in_both_modes(browser, 
     ls = dict(ON)
     ls["alto-solar-look:page"] = look
     pg, ctx, errors = _open(browser, site, ls)
-    assert _scene_style(pg, "Retro") == ["Classic", "Retro", "Holographic"]
+    assert _scene_style(pg, "Retro") == ["Classic", "Retro", "Holographic", "Amber"]
     c = _cls(pg)
     assert "alto-retro" in c and ("sk-real" in c) == (look == "stars") and "alto-holo" not in c
     assert ("sk-retro" in c) == (look == "hub"), "System in Retro is the Retro poster; the Star chart in Retro stays the 3D scene"
@@ -205,7 +205,7 @@ def _is_the_poster(pg):
 def test_system_in_retro_is_the_retro_poster_under_the_new_controls(browser, site):
     pg, ctx, errors = _open(browser, site, {"alto-solar-look:page": "hub"})
     assert _bar(pg) == ["System*", "Star chart"] and "alto-solar-hub" in _cls(pg)
-    assert _scene_style(pg, "Retro") == ["Classic", "Retro", "Holographic"], "Scene > Style stays the way to choose Retro"
+    assert _scene_style(pg, "Retro") == ["Classic", "Retro", "Holographic", "Amber"], "Scene > Style stays the way to choose Retro"
     _is_the_poster(pg)
     pg.click("#sol-sty button:last-child")          # the bar's Star chart, still in Retro: the 3D scene in Retro's bars
     pg.wait_for_timeout(1200)

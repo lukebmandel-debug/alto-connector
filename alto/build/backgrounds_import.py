@@ -238,11 +238,11 @@ LIB_JS = r"""(function(){
   function styles(){
     var S=window._altoStyle, ui=B.ui; if(!S || !ui || document.getElementById('bg-style')) return;
     var row=el('div', 'bg-sec'), seg=el('div', 'bg-seg'); row.id='bg-style'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Style');
-    function mark(){ var R=document.documentElement, c=R.classList.contains('alto-holo') ? 'holo' : R.classList.contains('alto-retro') ? 'retro' : S.get();   /* the style the page actually shows (Board B-1123 style-row-state: a Holo page lit Classic) */
+    function mark(){ var R=document.documentElement, c=R.classList.contains('alto-holo') ? 'holo' : R.classList.contains('alto-retro') ? 'retro' : R.classList.contains('alto-amber') ? 'amber' : S.get();   /* the style the page actually shows (Board B-1123 style-row-state: a Holo page lit Classic) */
       [].forEach.call(seg.children, function(b){ var on=b.getAttribute('data-sty')===c; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }); }
-    [['classic', 'Classic'], ['retro', 'Retro'], ['holo', 'Holographic']].filter(function(v){ return !S.list || S.list.indexOf(v[0])>=0; }).forEach(function(v){
+    [['classic', 'Classic'], ['retro', 'Retro'], ['holo', 'Holographic'], ['amber', 'Amber']].filter(function(v){ return !S.list || S.list.indexOf(v[0])>=0; }).forEach(function(v){
       var b=el('button', 'bg-segb', v[1]); b.type='button'; b.setAttribute('data-sty', v[0]);
-      b.title=v[0]==='retro' ? 'Retro: black and gold, like a vintage space poster' : v[0]==='holo' ? 'Holographic: one cyan light, square wireframe cards, a faint grid' : 'Classic: Alto\u2019s own look, with the background below';
+      b.title=v[0]==='retro' ? 'Retro: black and gold, like a vintage space poster' : v[0]==='holo' ? 'Holographic: one cyan light, square wireframe cards, a faint grid' : v[0]==='amber' ? 'Amber: lit panels in warm amber light, for the light and the dark theme' : 'Classic: Alto\u2019s own look, with the background below';
       b.addEventListener('click', function(e){ e.stopPropagation(); S.set(v[0]); mark(); }); seg.appendChild(b); });
     row.appendChild(el('div', 'bg-h', 'Style')); row.appendChild(seg); ui.body.insertBefore(row, ui.body.firstChild); mark();
     new MutationObserver(mark).observe(document.documentElement, {attributes:true, attributeFilter:['class']});
