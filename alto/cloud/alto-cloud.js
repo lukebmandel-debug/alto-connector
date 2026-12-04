@@ -301,6 +301,7 @@
   let ST_KEY = TID ? `alto-hl-${TID}-st` : null;      // flash-card marks and quiz scores (study.py)
   const TH_KEY = 'alto-theme-v1';
   const SORT_KEY = 'alto-home-sort-v1';       // the homepage's project order
+  const ORDER_KEY = 'alto-home-order-v1';     // the owner's own order of projects and files: {v: JSON text, t}
   const HBG_KEY = 'alto-bg-home-v1';          // the homepage's (and reports') background: {v, t}
   let BG_KEY = TID ? `alto-hl-${TID}-bg` : null;   // this timeline's background: {v, t}
   let CH_KEY = TID ? `alto-hl-${TID}-chips` : null; // this timeline's top chip bar, 'on' (open, the default) or 'off': {v, t}
@@ -518,6 +519,22 @@
         }
       }
 
+      /* ---- the owner's own homepage order (account-wide; the newest arrangement wins) ----
+         The same {v, t} pair, on the account document as homeOrder / homeOrderAt. */
+      {
+        let lo = null;
+        try { lo = JSON.parse(origGet(ORDER_KEY) || 'null'); } catch (e) {}
+        const ro = remoteUser && typeof remoteUser.homeOrder === 'string' && remoteUser.homeOrder
+          ? { v: remoteUser.homeOrder, t: Number(remoteUser.homeOrderAt) || 0 } : null;
+        if (lo && typeof lo.v === 'string' && lo.v.length <= 100000 && (!ro || (Number(lo.t) || 0) > ro.t)) {
+          await setDoc(userRef, { homeOrder: lo.v, homeOrderAt: Number(lo.t) || Date.now(),
+                                  updatedAt: serverTimestamp() }, { merge: true });
+        } else if (ro && (!lo || ro.t > (Number(lo.t) || 0))) {
+          origSet(ORDER_KEY, JSON.stringify(ro));
+          try { window.dispatchEvent(new Event('alto-home-sort')); } catch (e) {}
+        }
+      }
+
       /* ---- homepage background (account-wide; the newest choice wins) ----
          The same {v, t} pair as the homepage sort: kept locally, carried by the
          account document, and the later t wins in both directions. v is a
@@ -711,7 +728,7 @@
     // (another tab signed someone in or out) must not write that data.
     if (this === localStorage && _blocked(k)) return;
     nativeSet.call(this, k, v);
-    if (this === localStorage && cloud.user && (k === HL_KEY || k === TR_KEY || k === FW_KEY || k === ST_KEY || k === RP_KEY || k === TH_KEY || k === SORT_KEY || k === HBG_KEY || (BG_KEY && k === BG_KEY) || (CH_KEY && k === CH_KEY) || (UN_KEY && k === UN_KEY))) requestSync('local-change');
+    if (this === localStorage && cloud.user && (k === HL_KEY || k === TR_KEY || k === FW_KEY || k === ST_KEY || k === RP_KEY || k === TH_KEY || k === SORT_KEY || k === ORDER_KEY || k === HBG_KEY || (BG_KEY && k === BG_KEY) || (CH_KEY && k === CH_KEY) || (UN_KEY && k === UN_KEY))) requestSync('local-change');
   };
 
   window.addEventListener('storage', ev => {
@@ -1525,7 +1542,7 @@
   const OWNER_KEY = 'alto-local-owner-v1';
   const UNCLAIMED_KEY = 'alto-local-unclaimed-v1';
   const _perAccount = k => /^alto-(hl|rp|doc)-|^alto-cloud-meta-v3|^alto-share-v1:/.test(k)
-    || k === SORT_KEY || k === HBG_KEY;
+    || k === SORT_KEY || k === ORDER_KEY || k === HBG_KEY;
   function _localKeys() {
     const out = [];
     try {

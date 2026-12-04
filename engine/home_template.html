@@ -224,6 +224,14 @@
   .slab-kicker .slab-rename:hover{ opacity:1; color:var(--text); background:rgba(127,127,127,.16); }
   @media (hover:none){ .slab-kicker .slab-rename{ opacity:.7; } }
   @media print{ .slab-rename{ display:none !important; } }
+  /* My order: ↑ ↓ beside a project's name, always there for a finger or the keyboard; on a desk they show with the slab, and the name drags */
+  .slab-kicker .slab-move{ display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; margin:-4px 0 -4px 4px; padding:0; border:0; border-radius:8px; background:none; color:var(--muted); font:inherit; font-size:13px; cursor:pointer; opacity:0; }
+  .slab-kicker .slab-move-up::before{ content:'\2191'; } .slab-kicker .slab-move-down::before{ content:'\2193'; }
+  .project-slab:hover .slab-move, .slab-move:focus-visible{ opacity:.8; }
+  .slab-kicker .slab-move:disabled{ visibility:hidden; }
+  .slab-kicker.can-drag{ cursor:grab; }
+  @media (hover:none){ .slab-kicker .slab-move{ opacity:.7; width:32px; height:32px; margin:-8px 0 -8px 4px; } }
+  @media print{ .slab-move{ display:none !important; } }
 
   .course-grid{
     display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:26px;
@@ -2199,6 +2207,8 @@ function altoRenameProject(name){
     title: 'Rename project', label: 'Project name', value: name,
     save: async v => {
       const r = await c.renameProject(name, v);
+      { const o = orderStored(), i = o.p.indexOf(name);      // a renamed project keeps its place
+        if(i >= 0 && r.project !== name){ o.p[i] = r.project; if(o.f[name]){ o.f[r.project] = o.f[name]; delete o.f[name]; } orderSave(o, Math.max(Date.now(), o.t + 1)); } }
       const was = String(name).trim().toLowerCase();
       (lastPrivatePages || []).forEach(p => {
         if(String(p.project || p.title || p.heading || '').trim().toLowerCase() === was){ p.project = r.project; p.title = r.project; }
@@ -2250,6 +2260,16 @@ function altoTileMenu(pg){
     body.appendChild(btn('Move to another project…', '', moveView));
     body.appendChild(btn('Print…', '', () => { close(); altoPrintMenu(pg); }));
     body.appendChild(btn('Turn into another format…', '', () => { close(); altoConvertMenu(pg); }));
+    if(homeSort() === 'mine'){
+      // the way to arrange without a drag (phones, the keyboard)
+      const tile = privateSlab && privateSlab.querySelector('.course-tile[data-key="' + pg.key + '"]');
+      const slab = tile && tile.closest('.private-slab'), name = slab && slab.dataset.project;
+      const list = name ? shownCards(name) : [], at = list.indexOf(pg.key);
+      if(list.length > 1){
+        if(at > 0) body.appendChild(btn('Move up', '', () => { close(); stepCard(name, pg.key, -1); }));
+        if(at < list.length - 1) body.appendChild(btn('Move down', '', () => { close(); stepCard(name, pg.key, 1); }));
+      }
+    }
     body.appendChild(btn('Delete…', 'sm-danger', deleteView));
     body.appendChild(btn('Cancel', 'sm-quiet', close));
   }
@@ -2468,13 +2488,85 @@ function byProject(list, nameOf){
 // SORT_KEY like the theme), so it follows you to every device; this copy is
 // what paints before the account has answered.
 const SORT_KEY = 'alto-home-sort-v1';
-const SORT_MODES = [['viewed', 'Recently viewed'], ['added', 'Recently added'], ['alpha', 'Alphabetical']];
+const SORT_MODES = [['mine', 'My order'], ['viewed', 'Recently viewed'], ['added', 'Recently added'], ['alpha', 'Alphabetical']];
 function homeSort(){
   try{
     const o = JSON.parse(localStorage.getItem(SORT_KEY) || 'null');
     if(o && SORT_MODES.some(m => m[0] === o.v)) return o.v;
   }catch(e){}
-  return 'viewed';
+  return 'mine';
+}
+// ── My order (Luke 2026-12-03): projects, and the cards inside them, stay where they were put; new ones
+// go at the end. Kept as {v, t} like the sort (alto-cloud.js syncs it, newest wins); v is JSON text
+// {p: [project names], f: {project: [page keys]}}. A drag or a move stamps the time now; noting a new
+// arrival only steps the last arrangement's time by one, so it never beats a newer arrangement made elsewhere.
+const ORDER_KEY = 'alto-home-order-v1';
+function orderStored(){
+  try{
+    const o = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null'), v = o && JSON.parse(o.v);
+    if(v && Array.isArray(v.p) && v.f && typeof v.f === 'object') return { p: v.p, f: v.f, t: Number(o.t) || 0 };
+  }catch(e){}
+  return { p: [], f: {}, t: 0 };
+}
+function orderSave(o, t){
+  const v = JSON.stringify({ p: o.p, f: o.f });
+  if(v.length > 100000) return;
+  try{
+    const old = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null');
+    if(old && old.v === v) return;
+    localStorage.setItem(ORDER_KEY, JSON.stringify({ v: v, t: t }));
+  }catch(e){}
+}
+// what was placed first, in its place; the rest after it in the order given
+function placed(list, id, saved){
+  const at = x => { const i = saved ? saved.indexOf(id(x)) : -1; return i < 0 ? Infinity : i; };
+  return list.map((x, i) => [x, i]).sort((a, b) => (at(a[0]) - at(b[0])) || (a[1] - b[1])).map(q => q[0]);
+}
+// the saved list with what is on screen noted: placed ones keep their slots, new ones go at the end
+function noted(saved, shown){ const out = (saved || []).slice(); shown.forEach(x => { if(out.indexOf(x) < 0) out.push(x); }); return out; }
+// the saved list with the shown ones in a new order (ones not on screen, e.g. binned, are kept after them)
+function arranged(saved, shown){ return shown.concat((saved || []).filter(x => shown.indexOf(x) < 0)); }
+function noteArrivals(projects){
+  const c = window.AltoCloud;
+  if(!c || !c.known || !c.user) return;          // only the account's own answer is noted
+  const o = orderStored();
+  o.p = noted(o.p, projects.map(p => p.name));
+  projects.forEach(p => { o.f[p.name] = noted(o.f[p.name], p.cards.map(x => x.key)); });
+  orderSave(o, o.t + 1);
+}
+function arrange(name, keys){            // name null: the projects themselves
+  const o = orderStored();
+  if(name === null) o.p = arranged(o.p, keys); else o.f[name] = arranged(o.f[name], keys);
+  orderSave(o, Math.max(Date.now(), o.t + 1));
+  redrawPrivate();
+}
+function shownProjects(){ return privateSlab ? [...privateSlab.querySelectorAll('.private-slab')].map(x => x.dataset.project) : []; }
+function shownCards(name){
+  const s = privateSlab && [...privateSlab.querySelectorAll('.private-slab')].filter(x => x.dataset.project === name)[0];
+  return s ? [...s.querySelectorAll('.course-tile[data-key]')].map(x => x.dataset.key) : [];
+}
+function moved(list, item, to){ const out = list.filter(x => x !== item); out.splice(Math.max(0, Math.min(out.length, to)), 0, item); return out; }
+function stepProject(name, d){ const l = shownProjects(); arrange(null, moved(l, name, l.indexOf(name) + d)); }
+function stepCard(name, key, d){ const l = shownCards(name); arrange(name, moved(l, key, l.indexOf(key) + d)); }
+// drag on a desk: a card within its project, a project by its name
+let dragged = null;
+function dragOrder(el, kind, name, key){
+  el.draggable = true;
+  el.addEventListener('dragstart', e => { e.stopPropagation(); dragged = { kind: kind, name: name, key: key };
+    e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', kind === 'card' ? key : name); });
+  el.addEventListener('dragend', () => { dragged = null; });
+}
+function dropOrder(el, kind, name, key){
+  const fits = () => dragged && dragged.kind === kind && (kind === 'project' ? dragged.name !== name : dragged.name === name && dragged.key !== key);
+  el.addEventListener('dragover', e => { if(fits()){ e.preventDefault(); e.stopPropagation(); } });
+  el.addEventListener('drop', e => {
+    if(!fits()) return;
+    e.preventDefault(); e.stopPropagation();
+    const list = kind === 'project' ? shownProjects() : shownCards(name);
+    const what = kind === 'project' ? dragged.name : dragged.key, onto = kind === 'project' ? name : key;
+    dragged = null;
+    arrange(kind === 'project' ? null : name, moved(list, what, list.indexOf(onto)));
+  });
 }
 function setHomeSort(v){
   try{ localStorage.setItem(SORT_KEY, JSON.stringify({ v: v, t: Date.now() })); }catch(e){}
@@ -2515,6 +2607,8 @@ function sortProjects(groups){
   let LV = {}; try{ LV = JSON.parse(localStorage.getItem('alto-viewed-v1') || '{}') || {}; }catch(e){}   // (this browser's own view times, private_shell: the order is final at first paint)
   const viewed = g => g.items.reduce((m, p) => Math.max(m, p.viewedAt || 0, +LV[p.key] || 0), 0);
   const nm = (a, b) => byName(a.name, b.name) || String(a.name).localeCompare(String(b.name));
+  // My order, before anything has been placed: oldest project first, so what comes later is at the end
+  if(mode === 'mine') return placed(groups.slice().sort((a, b) => (added(a) - added(b)) || nm(a, b)), g => g.name, orderStored().p);
   const cmp = mode === 'alpha' ? nm
     : mode === 'added' ? (a, b) => (added(b) - added(a)) || nm(a, b)
     : (a, b) => (viewed(b) - viewed(a)) || (added(b) - added(a)) || nm(a, b);
@@ -2596,13 +2690,14 @@ function drawHomeRow(){
 let lastPrivatePages = null;
 function redrawPrivate(){
   if(!lastPrivatePages) return;
+  shownOrder = null;
   privateDrawn = '';
   drawPrivate(lastPrivatePages);
 }
 // Back can bring this page out of the browser's memory as it was left: draw it as a reload would.
-window.addEventListener('pageshow', e => { if(!e.persisted) return; shownOrder = null; redrawPrivate(); renderPrivate(); });
+window.addEventListener('pageshow', e => { if(!e.persisted) return; redrawPrivate(); renderPrivate(); });
 window.addEventListener('alto-home-sort', redrawPrivate);       // another device chose
-window.addEventListener('storage', e => { if(e.key === SORT_KEY) redrawPrivate(); });   // another tab did
+window.addEventListener('storage', e => { if(e.key === SORT_KEY || e.key === ORDER_KEY) redrawPrivate(); });   // another tab did
 
 function slabGroup(cls, label){
   const g = document.createElement('div');
@@ -2728,7 +2823,7 @@ function renderPrivate(){
 }
 function drawPrivate(all){
   lastPrivatePages = all;
-  const sig = JSON.stringify(all) + '|' + homeSort();
+  const sig = JSON.stringify(all) + '|' + homeSort() + '|' + (localStorage.getItem(ORDER_KEY) || '');
   if(privateSlab && sig === privateDrawn) return;
   const pages = (all || []).filter(p => !p.binned);
   {
@@ -2738,7 +2833,10 @@ function drawPrivate(all){
     const group = slabGroup('private-group', 'Private');
     const found = [];
     const projects = holdOrder(sortProjects(byProject(pages, pg => pg.project || pg.title || pg.heading || 'Untitled project')));
-    homeSortable = projects.length > 1;
+    homeSortable = projects.length > 1 || projects.some(p => p.items.length > 1);
+    const mine = homeSort() === 'mine';
+    projects.forEach(p => { p.cards = mine ? placed(sortCards(p.items), x => x.key, orderStored().f[p.name]) : sortCards(p.items); });
+    if(mine) noteArrivals(projects);
     projects.forEach(pj => {
     const { slab, grid } = projectSlab(pj.name, 'private-slab');
     const pen = document.createElement('button');
@@ -2747,13 +2845,25 @@ function drawPrivate(all){
     pen.innerHTML = '<svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l1-4 9.5-9.5a1.6 1.6 0 0 1 2.3 0l.7.7a1.6 1.6 0 0 1 0 2.3L7 16z"/><path d="M12 5.5l2.5 2.5"/></svg>';
     pen.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); altoRenameProject(pj.name); });
     slab.querySelector('.slab-kicker').appendChild(pen);
+    if(mine && projects.length > 1){
+      [['up', -1, 'Move project up'], ['down', 1, 'Move project down']].forEach(o => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'slab-move slab-move-' + o[0];
+        b.title = o[2]; b.setAttribute('aria-label', pj.name + ' — ' + o[2].toLowerCase());
+        b.disabled = projects.indexOf(pj) === (o[1] < 0 ? 0 : projects.length - 1);
+        b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); stepProject(pj.name, o[1]); });
+        slab.querySelector('.slab-kicker').appendChild(b);
+      });
+      const kick = slab.querySelector('.slab-kicker');
+      if(matchMedia('(pointer:fine)').matches){ kick.classList.add('can-drag'); dragOrder(kick, 'project', pj.name); dropOrder(slab, 'project', pj.name); }
+    }
     group.appendChild(slab);
-    sortCards(pj.items).forEach(pg => {
+    pj.cards.forEach(pg => {
       const el = document.createElement('a');
       el.className = 'course-tile live';
       el.href = privateHref(pg);
       el.dataset.tile = pg.title || 'Untitled';
       el.dataset.key = pg.key;
+      if(mine && pj.cards.length > 1 && matchMedia('(pointer:fine)').matches){ dragOrder(el, 'card', pj.name, pg.key); dropOrder(el, 'card', pj.name, pg.key); }
       el.innerHTML =
         '<div class="unit-strip">' + unitStrip(pg.units) + '</div>' +
         '<div class="tile-body"><div class="tile-title"></div>' +
