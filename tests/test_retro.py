@@ -150,7 +150,7 @@ def test_classic_fetches_nothing_and_retro_is_kept_per_timeline(browser, site):
     # chosen in the picker: the switch heads it
     pg.click("#bg-toggle")
     pg.wait_for_selector("#bg-style .bg-segb[data-sty=retro]", timeout=8000)
-    assert pg.eval_on_selector_all("#bg-style .bg-segb", "b => b.map(x => x.textContent)") == ["Classic", "Retro", "Holographic"]
+    assert pg.eval_on_selector_all("#bg-style .bg-segb", "b => b.map(x => x.textContent)") == ["Classic", "Retro", "Holographic", "Amber"]
     pg.click("#bg-style .bg-segb[data-sty=retro]")
     assert pg.evaluate(_STATE) == [True, True, True, True, "retro"]
     assert pg.get_attribute("#bg-style .bg-segb[data-sty=retro]", "aria-pressed") == "true"

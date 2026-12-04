@@ -351,17 +351,19 @@ HEAD_JS = r"""(function(){
       try{ window.dispatchEvent(new Event('alto-bg')); }catch(e){} return window._altoMotion.get(); }};
   window._altoBgId='';
   apply();
-  // the style, Classic, Retro (retro.py) or Holographic (holo.py), kept per timeline; the two looks are hosted scripts, fetched only when chosen
+  // the style, Classic, Retro (retro.py), Holographic (holo.py) or Amber (amber.py), kept per timeline; the three looks are hosted scripts, fetched only when chosen
   { var sty=function(){ try{ var v=localStorage.getItem(SK); return LST.indexOf(v)>0 ? v : 'classic'; }catch(e){ return 'classic'; } };
     var ret=function(on){ if(on && web()) __LOAD__ var R=window._altoRetro; if(R) R[on ? 'on' : 'off'](); };
     var hol=function(on){ if(on && web()) __LOADH__ var H=window._altoHolo; if(H) H[on ? 'on' : 'off'](); };
+    var amb=function(on){ if(on && web()) __LOADA__ var A=window._altoAmber; if(A) A[on ? 'on' : 'off'](); };
     var put=function(v){ try{ localStorage.setItem(SK, v); }catch(e){} };
-    var SO={get:sty, list:LST, set:function(v){ v=LST.indexOf(v)>0 ? v : 'classic'; put(v); ret(v==='retro'); hol(v==='holo'); return sty(); }};
+    var SO={get:sty, list:LST, set:function(v){ v=LST.indexOf(v)>0 ? v : 'classic'; put(v); ret(v==='retro'); hol(v==='holo'); amb(v==='amber'); return sty(); }};
     if(!OWN){ window._altoStyle=SO;
       if(sty()==='retro') ret(1); }
     else { window._altoStyleC=SO;    /* a System's Style C (solar_draw.py, behind its flag): the same switch under another name, so the picker's own row is not drawn for it */
       window._altoHoloLayer={get:function(){ return sty()==='holo'; }, set:function(on){ put(on ? 'holo' : 'classic'); hol(on); return sty()==='holo'; }}; }
-    if(sty()==='holo') hol(1); }
+    if(sty()==='holo') hol(1);
+    if(sty()==='amber') amb(1); }
   window.addEventListener('alto-bg', function(){ apply(); });
   window.addEventListener('storage', function(e){ if(e && (e.key===KEY || e.key===LK || e.key===SK)) apply(); });
   // The engine sets the bar colour itself when the page loads and when the theme flips; ours goes last. A
@@ -378,18 +380,19 @@ HEAD_JS = r"""(function(){
 def head_block(key: str, palace: bool = False, retro: bool = False, own: bool = False, auto: bool = False) -> str:
     """The <script> for <head>. `key` is the localStorage key of this page's choice; a Memory Palace
     page (palace=True) offers the maps' set and, with no choice recorded, opens on the first of it.
-    `retro`: the page offers Classic | Retro | Holographic (retro.py, holo.py; a timeline page or the homepage), else Classic | Holographic (the reports);
+    `retro`: the page offers Classic | Retro | Holographic | Amber (retro.py, holo.py, amber.py; a timeline page or the homepage), else Classic | Holographic | Amber (the reports);
     `own`: a System, whose own switch (solar_draw.py) carries Holographic through window._altoHoloLayer;
     `auto`: the page makes its own background (a Memory Atlas, a Blueprint, a city map, a System): a chosen one shows only behind a detail page."""
-    from . import holo as _ho, retro as _rt
+    from . import amber as _am, holo as _ho, retro as _rt
     from .palace_assets import loader
     js = (HEAD_JS.replace("__CATALOG__", catalog_json(palace))
           .replace("__KEY__", json.dumps(key)).replace("__BASE__", json.dumps(BG_BASE))
           .replace("__DEFAULT__", json.dumps(pbg.DEFAULT if palace else ""))
           .replace("__LIBKEY__", json.dumps(LIB_KEY)).replace("__LIBPATH__", json.dumps(LIB_PATH))
-          .replace("__LST__", json.dumps(["classic", "retro", "holo"] if retro or own else ["classic", "holo"])).replace("__OWN__", "1" if own else "0").replace("__AUTO__", "1" if auto else "0")
+          .replace("__LST__", json.dumps(["classic", "retro", "holo", "amber"] if retro or own else ["classic", "holo", "amber"])).replace("__OWN__", "1" if own else "0").replace("__AUTO__", "1" if auto else "0")
           .replace("__LOAD__", loader(_rt.PATH, _rt.GUARD) if retro or own else ";")
-          .replace("__LOADH__", loader(_ho.PATH, _ho.GUARD)))
+          .replace("__LOADH__", loader(_ho.PATH, _ho.GUARD))
+          .replace("__LOADA__", loader(_am.PATH, _am.GUARD)))
     return '<script id="alto-bg-head">' + _lean(js) + "</script>"
 
 
@@ -534,7 +537,7 @@ UI_JS = r"""(function(){
     if(c.g==='Retro'){ foot.textContent=c.n+' — a Retro background.'; return; }
     var both=root.classList.contains('alto-holo') ? '' : ', for the light and the dark theme';     // (Holographic is dark-only: it never says light)
     if(c.k==='m'){ foot.textContent=c.n+' — a ground for the map'+both+'.'; return; }
-    if(c.k==='h'){ foot.textContent=c.n+' — a Holographic background.'; return; }
+    if(c.k==='h'){ foot.textContent=c.n+(c.g==='Amber' ? ' — an Amber background, for the light and the dark theme.' : ' — a Holographic background.'); return; }
     if(c.k!=='p'){ foot.textContent=c.n+(c.k==='x' ? ' pattern' : ' color')+(both ? ' —'+both.slice(1) : '')+'.'; return; }
     // one of the account's own pictures: its name, rename and remove (the hosted library script)
     if(c.u){ foot.textContent=c.n; B.need(function(L){ L.credit(id, foot); }); return; }
@@ -559,8 +562,8 @@ UI_JS = r"""(function(){
       var v=variant(c), im=t.querySelector('img'), nm=t.querySelector('.bg-name');
       var src=c.th||B.base+'t/'+v.f; if(im && im.getAttribute('src')!==src) im.src=src; if(nm) nm.textContent=v.n; t.setAttribute('aria-label',v.n+', '+c.g);
     } else if(c.k==='m'){ t.style.background=(dark() ? c.d : c.l).b; t.setAttribute('aria-label',c.n+', for the map'); }
-    else if(c.k==='h'){ t.style.background=c.d.b;     // (Holographic is dark-only: a tile is always its dark scene, whatever the theme class says when it is drawn)
-      t.setAttribute('aria-label',c.n+', Holographic'); }
+    else if(c.k==='h'){ t.style.background=(c.g==='Amber' && !dark() ? c.l : c.d).b;     // (Holographic is dark-only: a tile is always its dark scene, whatever the theme class says when it is drawn; Amber has both)
+      t.setAttribute('aria-label',c.n+', '+(c.g==='Amber' ? 'Amber' : 'Holographic')); }
     else if(c.k==='c'){ var w=dark() ? c.d : c.l; t.style.background='linear-gradient(160deg,'+w[0]+','+w[1]+')'; }
     else { var q=B.pattern(c.p, dark() ? c.d : c.l); t.style.background=q; }
   }
