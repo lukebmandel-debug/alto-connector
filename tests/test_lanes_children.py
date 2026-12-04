@@ -1196,3 +1196,45 @@ def test_a_cross_reference_keeps_a_track_of_its_own_never_along_a_branch_line(br
     x = pg.evaluate(_TRACKS)
     assert x["drawn"] >= 6 and x["ride"] == [] and x["through"] == 0 and x["shared"] == 0, (state, x)
     assert not errs
+
+
+# ── Luke, 2026-12-03: "the non-enlarged nested nodes sticking out behind their parents" ──
+# the "more inside" slabs are drawn on the card's wrapper, so they have to go wherever the card is dimmed
+_SLABS = """id=>{ var n=document.getElementById('node-'+id); return ['::before','::after'].map(function(p){
+  var s=getComputedStyle(n,p); return (s.content==='none'||s.content==='normal') ? 0 : parseFloat(s.opacity); }); }"""
+
+
+@pytest.mark.parametrize("style", ["classic", "retro", "holo"])
+def test_a_dimmed_cards_slabs_are_gone_with_it(browser, tmp_path, style):
+    pg, errs = _open(browser, _d(), tmp_path)
+    pg.evaluate("s=>window._altoStyle && window._altoStyle.set(s)", style)
+    pg.wait_for_timeout(900)
+
+    def slabs(i="council"):
+        pg.wait_for_timeout(450)
+        return pg.evaluate(_SLABS, i)
+
+    def card(js):
+        pg.evaluate("document.querySelector('#node-council .node-card')." + js)
+
+    assert min(slabs()) > 0, "at rest the card still shows that it holds more"
+    for cls in ("dimmed", "ent-dimmed", "rel-dimmed", "ln-kid-dim"):
+        card(f"classList.add('{cls}')")
+        assert slabs() == [0, 0], cls
+        card(f"classList.remove('{cls}')")
+    assert min(slabs()) > 0
+    pg.evaluate("document.getElementById('canvas').classList.add('ln-dimline')")        # a line is picked: every other line's card dims
+    assert slabs() == [0, 0]
+    pg.evaluate("document.getElementById('node-council').classList.add('ln-on')")
+    assert min(slabs()) > 0
+    pg.evaluate("document.getElementById('canvas').classList.remove('ln-dimline'); document.getElementById('node-council').classList.remove('ln-on')")
+    pg.evaluate("enterFocus('arrive')")                                                 # another card enlarged
+    pg.wait_for_timeout(1200)
+    assert [slabs(f) for f in FAMS] == [[0, 0]] * 3
+    pg.evaluate("enterFocus('council')")                                                # the stacked card itself enlarged
+    pg.wait_for_timeout(1200)
+    assert slabs() == [0, 0]
+    pg.evaluate("exitFocus()")
+    pg.wait_for_timeout(1200)
+    assert min(slabs()) > 0
+    assert not errs, errs
