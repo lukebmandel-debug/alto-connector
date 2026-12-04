@@ -335,7 +335,11 @@ def test_cards_follow_the_pointer_and_never_land_on_another_card_in_every_style(
     assert d != [0, 0] and moved
     _undo(pg)                                                       # one step: the branch and the cards that made room
     assert _same(pg.evaluate(GEO), g0) == [] and not [k for k, o in _ops(pg).items() if k.startswith("p|") and o["v"]]
-    # a free spot: the branch lands exactly where it is let go
+    # a free spot: the branch lands exactly where it is let go (Extend on: the spot may lie past the page's edge, where
+    # without Extend nothing goes, B-1204-EDITDRAG)
+    pg.click("#alto-edit-exit .ee-ext")
+    pg.wait_for_timeout(600)
+    g0 = pg.evaluate(GEO)
     sub = _branch(pg, "restitution")
     wx, wy = _free_move(g0, sub, lo=60)
     r = _drag(pg, "restitution", wx, wy)

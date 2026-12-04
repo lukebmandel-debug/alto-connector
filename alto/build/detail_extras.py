@@ -264,6 +264,15 @@ window._altoMakeRoom = function(y, x, h, w, ids, moved, parent, gap, top){
   });
   return changed;
 };
+/* The page's own edges, [left, right] in the outline's px: without Extend no card dragged there goes past them
+   (Luke 2026-12-04, B-1204-EDITDRAG: "extend only works if activated"), so the board never opens sideways.
+   _altoKeepX: a card's x kept inside them, unless the layout itself put it further out (x0). */
+window._altoBoardX = function(){ var T=window._ALTO_TREE_PLAN||{}, c=T.cx||850; return [115, 2*c-115]; };
+window._altoKeepX = function(x, w, x0){
+  if(window._ALTO_EXTEND_PAGE) return x;
+  var B=window._altoBoardX(), hw=((w||270)===270?290:w)/2, a=Math.min(B[0], x0-hw), b=Math.max(B[1], x0+hw);
+  return Math.max(a+hw, Math.min(b-hw, x));
+};
 /* no two cards of a unit touch once cards were dragged (layout.separate) */
 window._altoSeparate = function(y, x, h, w, ids, y0, x0, parent, gap){
   ids=ids.filter(function(i){ return y[i]!=null; });
@@ -353,17 +362,30 @@ window._altoTreeCalc = function(h, shift, TP, slide){
     if(dx || dy) off[i]=[dx,dy];
   });
   var HX=window._altoHX||[], cur=T.top+(HX[0]||0)+(window._altoTopX||0);   // (a unit header that grew, phone.py chips(): the rows below it move down)
+  var starts=[], AT=T.at||{};
   T.acts.forEach(function(ops,a){
     if(a && ops.length) cur=bottom+T.act_gap+(HX[a]||0);
-    var start=cur;
+    var start=cur; starts[a]=start;
     ops.forEach(function(o){ cur=run(o,cur); });
+    /* `at` (layout.run_plan): where the owner's page showed a card before its shifts, in place of the layout's own
+       (manual_edit.py snapshots it, the connector folds it in: a rebuild lands every card where the page showed it) */
+    var anchored=Object.keys(AT).filter(function(i){ return NODE_ACT[i]===a && y[i]!=null; }), pre={};
+    if(anchored.length) Object.keys(y).forEach(function(i){ pre[i]=[y[i], x[i]]; });   // (the layout's own places: an anchored card now touching another is separated)
+    anchored.forEach(function(i){ x[i]=AT[i][0]; y[i]=start+AT[i][1]; });
+    if(anchored.length) bottom=Math.max.apply(null, Object.keys(y).map(function(i){ return y[i]+h[i]/2; }));
+    /* (a card whose shifts are the ones it had where the page showed it already stands clear: it is placed, not
+       moved, so nothing makes room for it again) */
+    function settled(i){ var q=AT[i]; return q && Math.abs(off[i][0]-(q[2]||0))<0.5 && Math.abs(off[i][1]-(q[3]||0))<0.5; }
     var moved=Object.keys(off).filter(function(i){ return NODE_ACT[i]===a && y[i]!=null; });
-    if(moved.length){
+    var placed=moved.filter(settled); moved=moved.filter(function(i){ return !settled(i); });
+    placed.forEach(function(i){ x[i]+=off[i][0]; y[i]+=off[i][1]; });
+    if(moved.length || anchored.length){
       var mv={}, mine=NODES.map(function(n){ return n.id; }).filter(function(i){ return NODE_ACT[i]===a && y[i]!=null; }), y0={}, x0={};
       mine.forEach(function(i){ y0[i]=y[i]; x0[i]=x[i]; });
-      moved.forEach(function(i){ x[i]+=off[i][0]; y[i]+=off[i][1]; mv[i]=1;
-        /* a card past the page's edge stays there (Luke 2026-11-25, Torts): without Extend the board opens that way
-           (_altoSides); with it the card's unit row reaches it (EDGE_GLUE) */ });
+      moved.forEach(function(i){ x[i]=window._altoKeepX(x[i]+off[i][0], T.w&&T.w[i], x0[i]); y[i]+=off[i][1]; mv[i]=1;
+        /* a card past the page's edge: with Extend the board opens that way (_altoSides) or its unit row reaches it
+           (EDGE_GLUE); without, it is kept on the page (_altoKeepX) */ });
+      if(anchored.length) mine.forEach(function(i){ if(pre[i]){ y0[i]=pre[i][0]; x0[i]=pre[i][1]; } });
       window._altoMakeRoom(y, x, h, T.w, mine, mv, P0, T.room||T.row_gap, start);
       window._altoSeparate(y, x, h, T.w, mine, y0, x0, P0, T.room||T.row_gap);
       bottom=Math.max.apply(null, Object.keys(y).map(function(i){ return y[i]+h[i]/2; }));
@@ -373,8 +395,8 @@ window._altoTreeCalc = function(h, shift, TP, slide){
     if(y[n.id]==null){ y[n.id]=bottom+T.row_gap+h[n.id]/2; x[n.id]=T.cx; bottom=y[n.id]+h[n.id]/2; }
   });
   var etx=T.etx||{};
-  if(shift || slide){ etx={}; Object.keys(T.etx||{}).forEach(function(k){ var c=k.split('|')[1]; etx[k]=T.etx[k]+(off[c]?off[c][0]:0); }); }
-  return {y:y, x:x, etx:etx, bottom:bottom};
+  if(shift || slide || T.at){ etx={}; Object.keys(T.etx||{}).forEach(function(k){ var c=k.split('|')[1]; etx[k]=T.etx[k]+(off[c]?off[c][0]:0)+(AT[c]&&T.x[c]!=null?AT[c][0]-T.x[c]:0); }); }
+  return {y:y, x:x, etx:etx, bottom:bottom, starts:starts, off:off};
 };
 window._altoTreeWrite = function(R, pos, h){
   NODES.forEach(function(n){
@@ -405,7 +427,8 @@ window._altoSides = function(R, h, lo, hi, least){
       rw=rq&&rq.width&&rq.left<innerWidth?(innerWidth-rq.left)/kw:0,                // (the side rail's width: the right-hand room keeps a card 20+ px clear of it)
       X=Math.max(M[1],T.wide&&ex?T.wide:0,T.wide&&!ex?0:(mx+rw>1700?Math.ceil(mx+48+rw-1700):0));
   if(L<S[0]) L=Math.max(L,S[0]-Math.ceil(cv.scrollLeft)-2);    // (2: a zoomed page reports its scroll a px or so short)      // room closes only as far as the view can follow: nothing in view jumps
-  if(window._altoUnitMode && window._altoUnitMode()){ L=0; X=0; }   // (Extend on: each unit scrolls sideways on its own, EDGE_GLUE; off: the board opens to reach a card dragged past its edge, Luke 2026-11-25)
+  if(window._altoUnitMode && window._altoUnitMode()){ L=0; X=0; }
+  if(!window._ALTO_EXTEND_PAGE){ L=0; X=0; }                    // (no Extend: the board never opens sideways, B-1204-EDITDRAG)   // (Extend on: each unit scrolls sideways on its own, EDGE_GLUE; off: the board opens to reach a card dragged past its edge, Luke 2026-11-25)
   if(L===S[0] && X===S[1]) return S;
   w.style.setProperty('--xl',L+'px'); w.style.setProperty('--xr',X+'px');
   document.documentElement.classList.toggle('alto-xwide', !!(L||X));

@@ -1174,8 +1174,8 @@ def outline_plan(nodes, act_count: int, placement: dict = None,
            "act_gap": T["ACT_GAP"], "row_gap": T["ROW_GAP"], "cx": T["CX"], "room": ROOM,
            "bus_span": T["BUS_SPAN"], "bus_above": T["BUS_ABOVE"], "warnings": warns,
            "extend": ext_room[0], "wide": max(0, round(wide_r[0])), "open": open_at[0] if open_at else ""}
-    for hk in ("shift", "slide"):
-        hv = {i: [float(h[hk][0]), float(h[hk][1])] for i, h in H.items()
+    for hk in ("shift", "slide", "at"):
+        hv = {i: [float(q) for q in h[hk]] for i, h in H.items()
               if i in by_id and isinstance(h, dict) and h.get(hk)}
         if hv:
             out[hk] = hv
@@ -1188,7 +1188,7 @@ def plan_js(plan: dict) -> dict:
                                 "bus_span", "bus_above")}
     if plan.get("room"):
         out["room"] = plan["room"]
-    for hk in ("shift", "slide"):
+    for hk in ("shift", "slide", "at"):
         if plan.get(hk):
             out[hk] = plan[hk]
     if plan.get("wide"):
@@ -1501,10 +1501,29 @@ def run_plan(plan: dict, nodes, heights: dict):
         start = cur
         for op in ops:
             cur = run(op, cur)
+        # `at`: where the owner's page showed a card (before its shifts), in place of the layout's own
+        anchored = [i for i, v in (plan.get("at") or {}).items() if act_of.get(i) == a and i in y]
+        # (the layout's own places: an anchored card that now touches another, a card grown taller say, is
+        # separated from it like a dragged one)
+        pre = {n.id: (y[n.id], x[n.id]) for n in nodes if n.act == a and n.id in y} if anchored else None
+        for i in anchored:
+            x[i], y[i] = plan["at"][i][0], start + plan["at"][i][1]
+        if anchored:
+            bottom[0] = max(y[i] + h[i] / 2 for i in y)
         moved = [i for i in off if act_of.get(i) == a and i in y]
-        if moved:
+        # (a card whose shifts are the ones it had where the page showed it already stands clear: placed, not moved)
+        ats = plan.get("at") or {}
+        placed = [i for i in moved if i in ats and len(ats[i]) == 4 and abs(off[i][0] - ats[i][2]) < 0.5
+                  and abs(off[i][1] - ats[i][3]) < 0.5]
+        moved = [i for i in moved if i not in placed]
+        for i in placed:
+            x[i] += off[i][0]
+            y[i] += off[i][1]
+        if moved or anchored:
             mine = [n.id for n in nodes if n.act == a and n.id in y]
             y0, x0 = {i: y[i] for i in mine}, {i: x[i] for i in mine}
+            if pre:
+                y0, x0 = {i: pre[i][0] for i in mine}, {i: pre[i][1] for i in mine}
             for i in moved:
                 x[i] += off[i][0]
                 y[i] += off[i][1]

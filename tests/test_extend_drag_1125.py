@@ -55,6 +55,7 @@ def _drag_past_right_edge(pg, card):
 
 @pytest.mark.parametrize("extend", [False, True], ids=["extend-off", "extend-on"])
 def test_a_card_dragged_past_the_edge_stays_out_there_and_survives_a_reload(extend):
+    """With Extend on it stays out past the edge; off, it stops at the page's edge (B-1204-EDITDRAG)."""
     s = pm.serve({"neg": tf.page(data=tf.negligence_brief(extend=extend))}, {}, {})
     try:
         with pw.sync_playwright() as p:
@@ -74,11 +75,18 @@ def test_a_card_dragged_past_the_edge_stays_out_there_and_survives_a_reload(exte
             l0 = pg.evaluate(LEFT, card)
             _drag_past_right_edge(pg, card)
             l1 = pg.evaluate(LEFT, card)
-            assert l1 - l0 > 500, (card, l0, l1)                                  # well past where the window's edge was
             seen = pg.evaluate(SEEN, card)
             assert seen["l"] >= 20 and seen["r"] <= seen["rail"] - 20, seen  # shown after the drop, 20 px clear of the window's edge and the side rail
-            assert seen["xwide"], seen                                           # the whole board opened that way, Extend on or off (Luke 2026-11-26: one surface)
-            assert l1 + 145 > 1700                                               # past the page's own 1,700 px
+            if extend:
+                assert l1 - l0 > 500, (card, l0, l1)                              # well past where the window's edge was
+                assert seen["xwide"], seen                                       # the whole board opened that way (Luke 2026-11-26: one surface)
+                assert l1 + 145 > 1700                                           # past the page's own 1,700 px
+            else:
+                # Extend off: as far as the page goes, never past it, and nothing scrolls sideways (Luke 2026-12-04,
+                # B-1204-EDITDRAG: "extend only works if activated")
+                assert l1 >= l0 and l1 + 145 <= max(pg.evaluate("window._altoBoardX()[1]"), l0 + 145) + 1, (card, l0, l1)   # (or where the layout put it)
+                assert not seen["xwide"], seen
+                assert pg.evaluate("(()=>{var c=document.getElementById('canvas'); return c.scrollWidth-c.clientWidth;})()") <= 1
             pg.reload(wait_until="load")
             pg.wait_for_timeout(3500)
             assert abs(pg.evaluate(LEFT, card) - l1) <= 2                         # the drop was saved
