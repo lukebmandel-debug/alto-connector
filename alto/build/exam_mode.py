@@ -188,17 +188,7 @@ def table(brief, nodes) -> dict | None:
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
-    pages = {}
-    for ai, ax in enumerate((brief.axes or [])[:2]):
-        kind = ("env", "theme")[ai]
-        for v in ax.values:
-            p = str((getattr(v, "cite", None) or {}).get("p") or "").strip()
-            if not p:
-                m = re.search(r"casebookconnect\.com/[^\"'\s]*#page-(\d+)", " ".join((sec.t or "") for sec in v.sections or []))
-                p = m.group(1) if m else ""
-            if p:
-                pages[kind + ":" + v.id] = p
-    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "pg": pages, "claims": claims}
+    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "claims": claims}
 
 
 def block(brief, nodes) -> str:
@@ -611,7 +601,7 @@ JS = r"""<script id="alto-exam-js">
     (c.chars || []).forEach(function(i){ q.push(['char', i]); }); (c.envs || []).forEach(function(i){ q.push(['env', i]); }); (c.themes || []).forEach(function(i){ q.push(['theme', i]); });
     return q; }
   function chipName(q){ var v = reg(q[0])[q[1]]; return v ? v.name : ''; }
-  var PG = X.pg || {}, USED = {};
+  var PG = window._ALTO_CHIPPG || {}, USED = {};
   function off(p, q){ return !!(p && p.x && p.x.indexOf(q[0] + ':' + q[1]) >= 0); }
   // a case or Restatement in a step: in (the default, ✓) or faded out; Luke 2026-12-02
   function toggle(p, k){ REDO = {}; p.x = p.x || []; var i = p.x.indexOf(k); if(i >= 0) p.x.splice(i, 1); else p.x.push(k); if(!p.x.length) delete p.x;
@@ -1452,7 +1442,6 @@ JS = r"""<script id="alto-exam-js">
   }
   function tipLines(c){ var k = c.getAttribute && c.getAttribute('data-k'), out = [];
     if(!k || !(c.closest && c.closest('#alto-exam'))) return out;
-    if(PG[k]) out.push('p. ' + PG[k]);
     var u = c.getAttribute('data-used'); if(u) out.push('\u2713 used in ' + u);
     return out; }
   window._altoExamHas = function(c){ return tipLines(c).length > 0; };
