@@ -552,7 +552,7 @@ function lockShow(root){
   if(reduced()){ M.vy=T; _drawn=null; draw(); return; }
   (function fr(){ _lsA=0; if(M.vy==null || M.drag) return; var dv=T-M.vy; if(Math.abs(dv)<.75){ M.vy=T; _drawn=null; draw(); return; }
     M.vy+=dv*.18; _drawn=null; draw(); _lsA=requestAnimationFrame(fr); })(); }
-function lockHome(force){ if(_lhA || M.vy==null) return;
+function lockHome(force){ if(_lhA || M.vy==null) return; if(!M.pth) resync(); if(!M.pth) return;
   (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), g=M.gl, h=g ? pathAt(g.u1)[1]+g.oy1 : pathAt(M.u)[1]+M.oy, dv=h-M.vy;      /* (sliding: straight to where the slide ends, never over a rise of the path on the way and back) */
     if(g && !reduced() && Math.abs(dv)<.75){ M.vy=h; _lhA=requestAnimationFrame(fr); _drawn=null; draw(); return; }
     if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
@@ -793,7 +793,7 @@ window._altoLanesShow=function(id, row){
 };
 function showNow(id, row){
   var c=cv(), n=document.querySelector('#node-'+id+' .node-card'); if(!on() || _ov || phone() || !c || !n || window._focusedNodeId) return false;
-  if(M.raf) stopLoop(); resync(); if(!M.pth) return false;      /* (the board may have just been laid out again: from where the view really is) */
+  if(M.raf) cancelAll(); resync(); if(!M.pth) return false;      /* (the board may have just been laid out again: from where the view really is) */
   _lr=undefined; _lrK=null; hereSoon();
   var r=n.getBoundingClientRect(), cr=c.getBoundingClientRect(), k=zk(c), B=lockBand(c), t=(r.top-cr.top)/k, b=(r.bottom-cr.top)/k, l=(r.left-cr.left)/k, rt=(r.right-cr.left)/k;
   var dv=(t+b)/2-(B.t+B.b)/2, dh=(l+rt)/2-c.clientWidth/2;      /* (each step centres the card it lands on) */
@@ -801,8 +801,9 @@ function showNow(id, row){
     var a0=1e9, a1=-1e9; row.forEach(function(i){ var q=document.querySelector('#node-'+i+' .node-card'); if(!q) return; var x=q.getBoundingClientRect(); a0=Math.min(a0, (x.left-cr.left)/k); a1=Math.max(a1, (x.right-cr.left)/k); });
     if(a1-a0<=c.clientWidth-40) dh=(a0+a1)/2-c.clientWidth/2;
   }
-  if(Math.abs(dv)<.5 && Math.abs(dh)<.5) return true;
-  var v0=M.vy!=null ? M.vy : c.scrollTop, v1=Math.max(0, Math.min(M.pth.mt, v0+dv)), o0=M.ox, o1=M.ox+dh, t0=performance.now(), me=++_shN;
+  if(Math.abs(dv)<24) dv=0;      /* (along a row the height stands: a few px of band change would nudge it down and back) */
+  if(!dv && Math.abs(dh)<.5) return true;
+  var v0=c.scrollTop, v1=Math.max(0, Math.min(M.pth.mt, v0+dv)), o0=M.ox, o1=M.ox+dh, t0=performance.now(), me=++_shN;
   (function fr(now){ if(me!==_shN || !M.pth) return; var p=reduced() ? 1 : Math.min(1, (now-t0)/240), f=1-Math.pow(1-p, 3);
     M.vy=v0+(v1-v0)*f; M.ox=o0+(o1-o0)*f; M.ask=p<1 ? M.vy : null; _drawn=null; draw(); if(p<1) requestAnimationFrame(fr); })(t0);
   return true;
@@ -1827,7 +1828,7 @@ function relaid(first){
   if(M.raf){ M.stale=true; ui(current(),0); return; }        // mid-travel: tick carries on from the view as it is
   M.pth=null; _fit=null;
   var KR=window._altoLanesKids, kc=KR && KR.drop && KR.drop() && KR.cursor();
-  if(!first && !turned && !phone() && kc && KR.nest(kc)){ ui(current(),0); return; }      /* (in an open row: the row's own camera has it, lanes.py setKC) */
+  if(!first && !turned && !phone() && kc && KR.nest(kc)){ resync(); ui(current(),0); return; }      /* (in an open row: the row's own camera has it, lanes.py setKC) */
   /* a phone opens on the first event, as one tap on Next would leave it: at the start of time the first card ran off the right edge of a 402 pt screen
      (x 185 to 475, audit row F1), because the camera cannot centre an event that near the start. Not when the page opened somewhere of its own (a link to a card). */
   if(first && phone() && on() && !window._focusedNodeId && !(window.__altoHash ? window.__altoHash() : location['hash']) && !cv().scrollLeft){ var f0=stops().ids[0]; if(f0){ glideTo(f0,{instant:true}); ui(f0,0); return; } }

@@ -252,10 +252,10 @@ def test_compact_tucks_the_children_behind_the_parent_and_the_line_is_untouched(
         tuck:getComputedStyle(document.getElementById('node-warning'),'::before').content, stops:window._altoLanesTravel && 1}
     }""")
     assert r["fams"] == FAMS
-    assert r["chips"] == {"warning": "▾ 3 inside", "council": "▾ 2 inside", "logbooks": "▾ 1 inside"}
+    assert r["chips"] == {"warning": "▾ 1", "council": "▾ 2", "logbooks": "▾ 1"}     # what is directly inside
     assert sorted(r["shut"]) == sorted(f"{k}:none" for v in FAMS.values() for k in v)
     assert r["onLine"] == [], "a child is never an event of the line (no dot, no stem, no step)"
-    assert r["view"] == "false" and r["tuck"] not in ("none", "normal", ""), r["tuck"]
+    assert r["view"] == "false" and r["tuck"] in ("none", "normal", ""), r["tuck"]     # nothing pokes out behind a card
     # the same board without the children at all: every event and every line where it was
     bare = copy.deepcopy(d)
     gone = {k for v in FAMS.values() for k in v}
@@ -274,7 +274,7 @@ def test_the_chip_and_down_open_a_family_and_up_closes_it_again(browser, tmp_pat
     pg.click(".ln-chip[data-root=council]")
     pg.wait_for_timeout(500)
     assert pg.evaluate(kids) == 4
-    assert pg.evaluate("()=>document.querySelector('.ln-chip[data-root=council]').textContent") == "▴ hide"
+    assert pg.evaluate("()=>document.querySelector('.ln-chip[data-root=council]').textContent") == "▴ 2"
     assert not pg.evaluate("()=>window._focusedNodeId"), "the chip does not enlarge the card"
     pg.click(".ln-chip[data-root=council]")
     pg.wait_for_timeout(500)
@@ -282,42 +282,38 @@ def test_the_chip_and_down_open_a_family_and_up_closes_it_again(browser, tmp_pat
     assert not errs, errs
 
 
-def test_the_key_toward_the_branch_opens_it_steps_through_and_back_and_left_right_carry_on(browser, tmp_path):
-    """(Luke 2026-11-27: the key toward a branch's side of the line steps into it; the key back steps out, one card at a time, then onto the parent.)"""
+def test_down_opens_a_row_left_right_stay_in_it_and_up_or_esc_close_one_level(browser, tmp_path):
+    """(Luke 2026-12-03: drop-down rows, "as close to a normal outline in terms of navigation ... as possible".)"""
     pg, errs = _open(browser, _d(), tmp_path)
     kids = "()=>[].slice.call(document.querySelectorAll('.node.ln-kid-shut')).length"
     pg.mouse.move(800, 990)
-    pg.evaluate("window._altoLanesStep('warning')")          # (the first Right now goes past it: the opening's first two events share one view)
+    pg.evaluate("window._altoLanesStep('warning')")
     pg.wait_for_timeout(1500)
-    assert pg.evaluate("()=>window._altoLanesCurrent()") == "warning"
-    into, out = _side_key(pg, "warning")
-    pg.keyboard.press(into)
-    pg.wait_for_timeout(700)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "warn-terms" and pg.evaluate(kids) == 3
-    fam = pg.evaluate("()=>window._altoLanesGeo.fams.warning")
-    pg.keyboard.press(into)
-    pg.keyboard.press(into)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == fam[2]
-    pg.keyboard.press(out)                               # back one card
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == fam[1]
-    pg.keyboard.press(out)
-    pg.keyboard.press(out)                               # past the first: onto the parent on the line
-    pg.wait_for_timeout(900)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "" and pg.evaluate("()=>window._altoLanesCurrent()") == "warning"
-    pg.keyboard.press(into)
-    pg.wait_for_timeout(400)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "warn-terms"
-    pg.keyboard.press("ArrowRight")                      # inside a branch the arrows stay in it (Luke 2026-12-03: bounded to that region)
-    pg.wait_for_timeout(700)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "warn-terms"
-    pg.keyboard.press("Escape")
-    pg.wait_for_timeout(900)
-    pg.keyboard.press("ArrowRight")                      # back on the line: on along it
+
+    def key(k):
+        pg.keyboard.press(k)
+        pg.wait_for_timeout(800)
+        return pg.evaluate("()=>window._altoLanesKids.cursor()"), pg.evaluate(kids)
+
+    assert key("ArrowDown") == ("warn-terms", 5)             # its row: only what is directly inside
+    assert key("ArrowDown") == ("warn-lamp", 3)              # a deeper row, one lower
+    ys = pg.evaluate("()=>['warning','warn-terms','warn-lamp'].map(i=>Math.abs(document.querySelector('#node-'+i+' .node-card').getBoundingClientRect().top))")
+    assert len({round(y / 20) for y in ys}) == 3, ys
+    assert key("ArrowRight")[0] == "warn-rock" and key("ArrowRight")[0] == "warn-rock"      # stops at the row's last
+    assert key("ArrowLeft")[0] == "warn-lamp" and key("ArrowLeft")[0] == "warn-lamp"        # and its first
+    assert key("ArrowUp") == ("warn-terms", 5)               # the row folds away, focus on its parent
+    assert key("ArrowUp") == ("", 6) and pg.evaluate("()=>window._altoLanesCurrent()") == "warning"
+    assert key("ArrowDown") == ("warn-terms", 5)
+    assert key("ArrowDown") == ("warn-lamp", 3)
+    assert key("Escape") == ("warn-terms", 5)                # Esc: one level
+    assert key("Escape") == ("", 6)
+    pg.keyboard.press("ArrowRight")
     pg.wait_for_timeout(1500)
-    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "" and pg.evaluate("()=>window._altoLanesCurrent()") == "great-storm"
-    pg.evaluate("window._altoLanesKids.open('warning', false)")             # (Esc no longer tucks them away)
-    pg.wait_for_timeout(500)
-    assert pg.evaluate(kids) == 6
+    assert pg.evaluate("()=>window._altoLanesCurrent()") == "great-storm"
+    # one branch a level: opening another closes the first
+    pg.evaluate("()=>{ var K=window._altoLanesKids; K.open('warn-terms', true); K.open('council', true); }")
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("()=>window._altoLanesKids.openList()") == ["council"] and pg.evaluate(kids) == 4
     assert not errs, errs
 
 
@@ -547,16 +543,16 @@ def _overlaps(rs, tol=1):
 def test_the_outline_tag_is_only_on_an_open_branch_and_the_outline_follows_its_plan(browser, tmp_path):
     pg, errs = _open(browser, _d(), tmp_path)
     shut = _fam_geo(pg, "warning")
-    assert not [t for t in shut["tags"] if "ln-otag" in t["cls"]]          # shut: the hide/show tag only, no outline tag
-    pg.evaluate("window._altoLanesKids.open('warning', true)")
+    assert not [t for t in shut["tags"] if "ln-otag" in t["cls"]]          # Compact: the open/close tab only, no outline tag
+    pg.evaluate("window._altoLanesKids.view('expanded')")
     pg.wait_for_timeout(700)
     g = _fam_geo(pg, "warning")
-    otags = [t for t in g["tags"] if "ln-otag" in t["cls"]]
+    otags = [t for t in g["tags"] if "ln-otag" in t["cls"] and t["root"] == "warning"]
     assert [t["root"] for t in otags] == ["warning"] and otags[0]["pr"] == "false" and "outline" in otags[0]["t"]
     pg.evaluate("window._altoLanesKids.outline('warning', true)")
     pg.wait_for_timeout(900)
     g = _fam_geo(pg, "warning")
-    assert [t["t"] for t in g["tags"] if "ln-otag" in t["cls"]] == ["☰ list"]
+    assert [t["t"] for t in g["tags"] if "ln-otag" in t["cls"] and t["root"] == "warning"] == ["☰ list"]
     plan = pg.evaluate("()=>window._ALTO_LANES.out.warning")
     k = {q["id"]: q for q in g["kids"]}
     ref = "warn-terms"
@@ -565,7 +561,7 @@ def test_the_outline_tag_is_only_on_an_open_branch_and_the_outline_follows_its_p
         assert abs(abs(k[i]["y"] - k[ref]["y"]) - (dy - plan[ref][1])) < 1.5, i   # (dy is the distance out from the root's card: up, for a branch over the line)
         assert k[i]["w"] == w
     assert k["warn-lamp"]["x"] < k["warn-terms"]["x"] < k["warn-rock"]["x"]      # a card's two children side by side under it
-    assert not _overlaps(_rects(pg))
+    assert not _overlaps(_rects(pg), 3)      # (every column shows in Expanded: rows close up to 58px under the 60px cards)
     assert min(q["x"] - q["w"] / 2 for q in g["kids"]) >= 20 and max(q["x"] + q["w"] / 2 for q in g["kids"]) <= g["W"] - 20
     assert not errs
 
@@ -580,13 +576,13 @@ def test_an_outline_never_runs_under_another_open_family_of_its_row(browser, tmp
 
 def test_a_branch_moved_by_hand_falls_back_to_the_column(browser, tmp_path):
     pg, errs = _open(browser, _d(), tmp_path)
-    pg.evaluate("()=>{ var K=window._altoLanesKids; K.open('warning', true); K.outline('warning', true); }")
+    pg.evaluate("()=>{ var K=window._altoLanesKids; K.view('expanded'); K.outline('warning', true); }")
     pg.wait_for_timeout(800)
     assert any("ln-otag" in t["cls"] for t in _fam_geo(pg, "warning")["tags"])
-    pg.evaluate("()=>{ window._ALTO_LANES.ev['warn-rock'].p='warning'; window._altoLanesKids.open('warning', true); }")   # a card moved under another parent
+    pg.evaluate("()=>{ window._ALTO_LANES.ev['warn-rock'].p='warning'; window._altoLanesKids.view('expanded'); }")   # a card moved under another parent
     pg.wait_for_timeout(800)
     g = _fam_geo(pg, "warning")
-    assert not [t for t in g["tags"] if "ln-otag" in t["cls"]]
+    assert not [t for t in g["tags"] if "ln-otag" in t["cls"] and t["root"] == "warning"]
     assert len({round(q["x"] - q["w"] / 2) for q in g["kids"] if q["parent"] == "warning"}) == 1      # one column again
     assert not _overlaps(_rects(pg), 3)      # (the column's rows close up to 58px under a tight fit: the old rule, 2px under the 60px cards)
 
@@ -620,7 +616,7 @@ def test_the_key_toward_a_branch_steps_into_it_and_the_key_back_steps_out(browse
     """Luke 2026-11-27: "if you go down/up, it gets you into the nested branch"."""
     pg, errs = _open(browser, _d(), tmp_path)
     for root in ("warning", "council"):
-        into, out = _side_key(pg, root)
+        into, out = "ArrowDown", "ArrowUp"          # on either side of the line
         pg.evaluate("(r) => window._altoLanesStep(r)", root)
         pg.wait_for_timeout(900)
         pg.keyboard.press(into)
@@ -640,7 +636,7 @@ def test_inside_an_outline_the_arrows_and_step_bar_stay_in_the_branch_until_back
     pg, errs = _open(browser, _d(), tmp_path)
     root = "warning"
     fam = pg.evaluate("(r) => (window._altoLanesGeo.fams || {})[r] || []", root)
-    pg.evaluate("(r) => { const K = window._altoLanesKids; K.open(r, true); K.outline(r, true); window._altoLanesStep(r); }", root)
+    pg.evaluate("(r) => { const K = window._altoLanesKids; K.view('expanded'); K.outline(r, true); window._altoLanesStep(r); }", root)
     pg.wait_for_timeout(1200)
     fam = pg.evaluate("(r) => window._altoLanesGeo.fams[r]", root)
     into, out = _side_key(pg, root)
@@ -1205,36 +1201,12 @@ _SLABS = """id=>{ var n=document.getElementById('node-'+id); return ['::before',
 
 
 @pytest.mark.parametrize("style", ["classic", "retro", "holo"])
-def test_a_dimmed_cards_slabs_are_gone_with_it(browser, tmp_path, style):
+def test_no_slabs_stick_out_behind_a_card_that_holds_entries(browser, tmp_path, style):
     pg, errs = _open(browser, _d(), tmp_path)
     pg.evaluate("s=>window._altoStyle && window._altoStyle.set(s)", style)
     pg.wait_for_timeout(900)
-
-    def slabs(i="council"):
-        pg.wait_for_timeout(450)
-        return pg.evaluate(_SLABS, i)
-
-    def card(js):
-        pg.evaluate("document.querySelector('#node-council .node-card')." + js)
-
-    assert min(slabs()) > 0, "at rest the card still shows that it holds more"
-    for cls in ("dimmed", "ent-dimmed", "rel-dimmed", "ln-kid-dim"):
-        card(f"classList.add('{cls}')")
-        assert slabs() == [0, 0], cls
-        card(f"classList.remove('{cls}')")
-    assert min(slabs()) > 0
-    pg.evaluate("document.getElementById('canvas').classList.add('ln-dimline')")        # a line is picked: every other line's card dims
-    assert slabs() == [0, 0]
-    pg.evaluate("document.getElementById('node-council').classList.add('ln-on')")
-    assert min(slabs()) > 0
-    pg.evaluate("document.getElementById('canvas').classList.remove('ln-dimline'); document.getElementById('node-council').classList.remove('ln-on')")
-    pg.evaluate("enterFocus('arrive')")                                                 # another card enlarged
-    pg.wait_for_timeout(1200)
-    assert [slabs(f) for f in FAMS] == [[0, 0]] * 3
-    pg.evaluate("enterFocus('council')")                                                # the stacked card itself enlarged
-    pg.wait_for_timeout(1200)
-    assert slabs() == [0, 0]
-    pg.evaluate("exitFocus()")
-    pg.wait_for_timeout(1200)
-    assert min(slabs()) > 0
+    for js in ("0", "enterFocus('arrive')", "enterFocus('council')", "exitFocus()"):
+        pg.evaluate(js)
+        pg.wait_for_timeout(700)
+        assert [pg.evaluate(_SLABS, f) for f in FAMS] == [[0, 0]] * 3, js
     assert not errs, errs
