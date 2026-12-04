@@ -32,6 +32,19 @@ html.dark .alto-lbl.star:not(#_){--star:#f0c040;}
 .alto-lbl-legend .ef-h:not(#_){margin-bottom:5px;}
 .alto-lbl-legend .lg{display:flex;gap:8px;align-items:baseline;margin-top:3px;}
 .alto-lbl-legend .lg b{display:inline-block;min-width:1.8em;text-align:center;font-weight:700;border:1px solid currentColor;border-radius:.8em;padding:0 .3em;font-size:11px;}
+.alto-lbl-legend .ef-h:not(#_){display:flex;justify-content:space-between;align-items:center;}
+.alto-lbl-legend .lblf-clr:not(#_){font:inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--accent,currentColor);background:none;border:0;cursor:pointer;padding:2px 4px;}
+.alto-lbl-legend .lblf-clr[hidden]{display:none !important;}
+.alto-lbl-legend button.lg:not(#_){width:100%;box-sizing:border-box;margin:2px 0 0;padding:4px 8px;min-height:30px;border-radius:999px;border:1.4px solid transparent;background:none;
+  color:inherit;font:inherit;text-align:left;cursor:pointer;align-items:center;}
+.alto-lbl-legend button.lg:not(#_):hover{background:color-mix(in srgb,var(--accent,currentColor) 10%,transparent);}
+.alto-lbl-legend button.lg[aria-pressed="true"]:not(#_){background:color-mix(in srgb,var(--accent,currentColor) 24%,transparent);border-color:var(--accent,currentColor);font-weight:600;}
+.alto-lbl-legend button.lg[aria-pressed="true"]:not(#_) b{background:currentColor;}
+.alto-lbl-legend button.lg[aria-pressed="true"]:not(#_) b>i{color:var(--surface,#fff);font-style:normal;}
+html.mobile .alto-lbl-legend button.lg:not(#_){min-height:44px;font-size:14px;}
+html.mobile .alto-lbl-legend .lblf-clr:not(#_){min-height:44px;}
+.lblf-dim:not(#_){opacity:.22 !important;filter:saturate(.3);transition:opacity .18s;}
+@media print{.lblf-dim:not(#_){opacity:.35 !important;}}
 """
 
 JS = r"""
@@ -63,7 +76,7 @@ JS = r"""
   }
   function scan(){
     document.querySelectorAll('[onclick*="showDetail(\'"],.csym-btn,.esym-btn,.tsym-btn,.doc-row-t[data-sd-type]').forEach(function(el){ var t=tagsOf(el); if(t.length) badge(el,t); });
-    detailName(); legendInPanel(); pageKey();
+    detailName(); legendInPanel(); pageKey(); applyF();
   }
   /* a chip's own detail page: its name wears the badges too */
   function detailName(){
@@ -100,9 +113,33 @@ JS = r"""
   function legendInPanel(){
     var body=document.querySelector('#ef-panel .ef-body'); if(!body||!LEG.length||body.querySelector('.alto-lbl-legend')) return;
     var s=document.createElement('div'); s.className='alto-lbl-legend ef-sec'; var h=document.createElement('div'); h.className='ef-h'; h.textContent='Labels'; s.appendChild(h);
-    ordered(LEG.map(function(r){ return r.label; })).forEach(function(l){ var r={label:l,meaning:means[l]}; var d=document.createElement('div'); d.className='lg'; var b=document.createElement('b'); b.textContent=r.label; var t=document.createElement('span'); t.textContent=r.meaning; d.appendChild(b); d.appendChild(t); s.appendChild(d); });
-    body.insertBefore(s,body.firstChild);
+    var c=document.createElement('button'); c.type='button'; c.className='lblf-clr'; c.textContent='Clear labels'; c.hidden=true; c.setAttribute('aria-label','Clear the label filter');
+    c.addEventListener('click',function(e){ e.stopPropagation(); setF([]); }); h.appendChild(c); s.setAttribute('role','group'); s.setAttribute('aria-label','Labels: dim the case chips without them');
+    ordered(LEG.map(function(r){ return r.label; })).forEach(function(l){ var r={label:l,meaning:means[l]}; var d=document.createElement('button'); d.type='button'; d.className='lg'; d.setAttribute('data-l',l); d.setAttribute('aria-pressed','false');
+      var b=document.createElement('b'); var bi=document.createElement('i'); bi.textContent=r.label; b.appendChild(bi); var t=document.createElement('span'); t.textContent=r.meaning; d.appendChild(b); d.appendChild(t);
+      d.addEventListener('click',function(e){ e.stopPropagation(); var i=SEL.indexOf(l); var n=SEL.slice(); if(i<0) n.push(l); else n.splice(i,1); setF(n); });
+      s.appendChild(d); });
+    body.insertBefore(s,body.firstChild); syncF();
   }
+  /* the label filter (Luke 2026-12-03): picking labels in the Filter panel dims every chip inside a card that carries none of them (any of the
+     picked = kept, so several picks are an OR). Cards are never dimmed or hidden by it: the ELEMENT / outcome filters still pick the cards, this
+     only dims chips inside them, so the two stack. Only chips of a kind that has labels at all are judged (an unlabelled kind's chips stay put).
+     Remembered per timeline in localStorage only. Every write is guarded: a pass that changes nothing writes nothing. */
+  var LSK='alto-lblf:'+location.pathname, SEL=[];
+  try{ SEL=JSON.parse(localStorage.getItem(LSK)||'[]'); if(!Array.isArray(SEL)) SEL=[]; }catch(e){ SEL=[]; }
+  function liveSel(){ var have=LEG.map(function(r){ return r.label; }); if(have.indexOf(STAR)<0) have.push(STAR); return SEL.filter(function(l){ return have.indexOf(l)>=0; }); }
+  function kindOf(el){ var o=el.getAttribute('onclick'), m=o&&o.match(/showDetail\('(\w+)'/); if(m) return m[1]==='node'?'':m[1]; for(var c in KIND){ if(el.classList.contains(c)) return KIND[c]; } return ''; }
+  function judged(k){ return !!k&&(Object.keys(BYID[k]||{}).length>0||Object.keys(BYNAME[k]||{}).length>0); }
+  function setF(n){ SEL=n; try{ if(n.length) localStorage.setItem(LSK,JSON.stringify(n)); else localStorage.removeItem(LSK); }catch(e){} applyF(); }
+  function syncF(){ var on=liveSel();
+    document.querySelectorAll('.alto-lbl-legend button.lg').forEach(function(b){ var v=on.indexOf(b.getAttribute('data-l'))>=0?'true':'false'; if(b.getAttribute('aria-pressed')!==v) b.setAttribute('aria-pressed',v); });
+    document.querySelectorAll('.alto-lbl-legend .lblf-clr').forEach(function(c){ var hid=!on.length; if(c.hidden!==hid) c.hidden=hid; }); }
+  function applyF(){ var on=liveSel(); syncF();
+    document.querySelectorAll('.node .csym-btn,.node .esym-btn,.node .tsym-btn,.node [onclick*="showDetail(\'"],.node-card .csym-btn,.node-card .esym-btn,.node-card .tsym-btn,.node-card [onclick*="showDetail(\'"]').forEach(function(el){
+      var dim=false; if(on.length&&!el.closest('#nav,#nav-drawer-body,#ef-panel')&&judged(kindOf(el))){ var t=(el.getAttribute('data-lbl')||'').split(' '); dim=!on.some(function(l){ return t.indexOf(l)>=0; }); }
+      if(el.classList.contains('lblf-dim')!==dim) el.classList.toggle('lblf-dim',dim); });
+    var root=document.documentElement, has=on.length>0; if(root.classList.contains('lblf-on')!==has) root.classList.toggle('lblf-on',has); }
+  window._altoLblFilter={get:function(){ return liveSel(); }, set:function(n){ setF((n||[]).slice()); }};
   function rowsInto(el,box){
     var tags=(el.getAttribute('data-lbl')||'').split(' ').filter(Boolean); if(!tags.length) return;
     ordered(LEG.map(function(r){ return r.label; }).concat(tags)).forEach(function(l){ var d=document.createElement('div'); if(tags.indexOf(l)>=0) d.className='on'; var b=document.createElement('b'); b.textContent=l; d.appendChild(b);
