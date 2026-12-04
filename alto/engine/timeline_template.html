@@ -254,6 +254,12 @@
   .badge-node{color:var(--muted);border-color:rgba(107,107,138,.4);background:rgba(107,107,138,.07);}
   /* Full-width sections, generous text */
   .detail-section{margin-bottom:40px;max-width:100%;}
+  /* long unbroken strings (a bare URL, a citation, a long word) wrap inside their box on every detail page, phone and desktop: never past its edge,
+     never clipped, never a smaller font (B-1204-OVERFLOW: a Cornell LII URL ran out of its source box) */
+  #detail-content{overflow-wrap:break-word;}
+  #detail-content :is(p,li,dd,td,th,blockquote,a,code,cite,.ds-body,.ds-term,.ds-cite){overflow-wrap:anywhere;}
+  #detail-content :is(.detail-section,.ds-body,li,.detail-header > *){min-width:0;}
+  #detail-content :is(.detail-name,.detail-meta,h1,h2,h3,h4){overflow-wrap:anywhere;-webkit-hyphens:auto;hyphens:auto;}
   .detail-section h3{
     font-size:11px;letter-spacing:.24em;text-transform:uppercase;
     color:var(--muted);margin-bottom:14px;font-weight:normal;

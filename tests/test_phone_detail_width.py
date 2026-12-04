@@ -1,4 +1,4 @@
-"""A phone detail page's reading column: upright, 20 pt in from the left and stopping short of the right rail (MARK and NOTES stand anchored on the right edge again, Luke
+"""A phone detail page's reading column: upright, one 50 pt gutter each side, clear of the edge tabs (B-1204-OVERFLOW; it was 20 pt in from the left and stopping short of the right rail (MARK and NOTES stand anchored on the right edge again, Luke
 2026-11-29 "I liked all the side toggles anchored on the left and right side"). On its side the column keeps clear of the tiles' columns."""
 import pytest
 from phone_detail_h import Rig
@@ -16,12 +16,12 @@ COL = """() => { const o = {}; ['.detail-header', '.detail-section'].forEach(s =
 
 @pytest.mark.parametrize("look", ["classic", "retro", "holo"])
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])
-def test_upright_the_column_starts_20pt_in_and_stops_short_of_the_right_rail(rig, fmt, look):
+def test_upright_the_column_has_even_gutters_clear_of_the_edge_tabs(rig, fmt, look):
     r = rig.detail(fmt, "p390", look).evaluate(COL)
     assert r["c"], r
     for k, (x0, x1) in r["c"].items():
-        assert abs(x0 - 20) < 1.5, (k, r)                      # 20 pt from the left edge
-        assert 0 < r["vw"] - x1 <= 100 and r["vw"] - x1 >= 56, (k, r)   # clear of MARK and NOTES (x 331-376), as in 1.9.380
+        assert abs(x0 - 50) < 1.5, (k, r)                      # 50 pt from the left edge, clear of MAP and FIND (edge tabs, 44 pt)
+        assert abs((r["vw"] - x1) - x0) <= 4, (k, r)           # and the same from the right, clear of MENU, MARK and NOTES (B-1204-OVERFLOW: even gutters)
 
 
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])

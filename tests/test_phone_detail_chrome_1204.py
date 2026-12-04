@@ -6,8 +6,8 @@ On every look (Classic, Retro, Holographic; light and dark) at 390x844 and 430x9
   * the page is never wider than the screen (a closed drawer or NOTES panel waiting at +100vw made the body twice its width);
   * the clef and the whole "Alto" wordmark show (the computer's chip line had faded them as overflowing chips in the Whole view);
   * the full set is there: back, FIND, MARK, NOTES, MENU, clef, wordmark; and MENU opens the drawer;
-  * the foot row is a dock: the page box stops above it and #pmin-dock carries the page's own ground under the row and on under Safari's bar,
-    and the root colour Safari tints its bars with is theme-color's."""
+  * (B-1204-OVERFLOW) the page box runs to the screen's foot, with no opaque dock band: the text scrolls on under the floating "Back to" / names pill, and its
+    last line scrolls up clear of them; the root colour Safari tints its bars with is theme-color's."""
 import json
 import sys
 from pathlib import Path
@@ -56,7 +56,9 @@ def _open(rig, view, look, dark, size="p390"):
     return pg
 
 
-CTL = "#search-toggle,#hl-mode-btn,#notes-toggle,#hamburger-tab,#node-nav-bar,#alto-back-prev,#detail-back-fixed,#nav .brand-mark,#nav svg.brand-word"
+CTL = "#minimap-toggle,#search-toggle,#hl-mode-btn,#notes-toggle,#hamburger-tab,#node-nav-bar,#alto-back-prev,#detail-back-fixed,#nav .brand-mark,#nav svg.brand-word"
+# what floats at the foot ("Back to", the card view's names pill) lies over the text mid-page by design (B-1204-OVERFLOW); the edge tabs never do
+RAILS = "#minimap-toggle,#search-toggle,#hl-mode-btn,#notes-toggle,#hamburger-tab,#detail-back-fixed,#nav .brand-mark,#nav svg.brand-word"
 GEO = r"""(sel) => { const vw = innerWidth, vh = innerHeight, de = document.documentElement;
   const vis = e => { for (let x = e; x && x !== de; x = x.parentElement) { const c = getComputedStyle(x); if (c.display === 'none' || c.visibility === 'hidden') return false; }
     const r = e.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
@@ -98,7 +100,7 @@ def test_no_control_lies_on_the_text_or_past_the_screen(rig, view, look, dark, s
         for y in (0, 400, m0["scrollMax"]):
             pg.evaluate(f"document.getElementById('detail-page').scrollTop={y}"); pg.wait_for_timeout(350)
             pg.evaluate("document.documentElement.classList.remove('pmin-idle')"); pg.wait_for_timeout(250)
-            m = pg.evaluate(GEO, CTL)
+            m = pg.evaluate(GEO, CTL if y == m0["scrollMax"] else CTL.replace(",#alto-back-prev", "") if view == "whole" else RAILS)
             assert m["words"] > 0, m
             assert not m["over"], (y, m["over"])
             assert not m["off"], (y, m["off"])
@@ -114,7 +116,7 @@ def test_the_logo_is_whole_and_the_full_set_is_there(rig, view, look, dark):
     try:
         m = pg.evaluate(GEO, CTL)
         assert m["wordMask"] in ("", "none") and m["wordR"] <= m["vw"], m                      # "Alto" whole, never faded to "Al"
-        need = {"search-toggle", "hl-mode-btn", "notes-toggle", "hamburger-tab", "brand-mark", "brand-word"}
+        need = {"minimap-toggle", "search-toggle", "hl-mode-btn", "notes-toggle", "hamburger-tab", "brand-mark", "brand-word"}
         got = {n.split()[0] if n else n for n in m["shown"]}
         assert need <= got, (need - got, m["shown"])
         assert {"detail-back-fixed", "alto-back-prev"} & got or pg.evaluate("!!document.querySelector('#nav button')"), m["shown"]
@@ -126,17 +128,12 @@ def test_the_logo_is_whole_and_the_full_set_is_there(rig, view, look, dark):
 
 @pytest.mark.parametrize("view", ["whole", "card"])
 @pytest.mark.parametrize("look,dark", LOOKS)
-def test_the_foot_dock_carries_the_page_ground_under_safaris_bar(rig, view, look, dark):
+def test_the_page_runs_to_the_screens_foot_with_no_dock_band(rig, view, look, dark):
     pg = _open(rig, view, look, dark)
     try:
         m = pg.evaluate(GEO, CTL)
-        d = m["dock"]
-        assert d, m
-        assert abs(d["top"] - m["dpBottom"]) <= 1.5, m                                         # the page box stops where the dock starts
-        assert d["l"] <= 0.5 and d["r"] >= m["vw"] - 0.5, m
-        if m["rw"]:
-            assert d["bottom"] >= m["bodyBottom"] + 100, m                                     # on through the runway under Safari's bar
-        assert d["bg"] == m["dpBg"] and d["bf"] == m["dpBf"], m                                # the page's own ground, not the raw board picture
+        assert m["dock"] is None, m                                                            # no opaque band over the foot (Luke 10:18)
+        assert m["dpBottom"] >= m["vh"] - 0.5, m                                               # the text runs to the screen's bottom
         if not (look == "classic" and view == "card"):      # (Classic's card view: the runway shows #page-bg's own pixels, the shell leaves the root as it was)
             assert m["theme"] and m["theme"].lower() == _hex(m["root"]), m                     # Safari's tint is the root's colour
         a = m["dpBg"]
