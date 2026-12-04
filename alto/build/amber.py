@@ -123,6 +123,11 @@ CHROME_CSS = r"""
     -webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X :is(.phase-label *,.lu-chip *):not(#_){color:var(--am-ac) !important;}
   X :is(.phase-numeral,.phase-numeral *):not(#_):not(#__){color:var(--am-ac) !important;background:var(--am-sf) !important;}
+  /* the unit divider: its name and numeral plates nest in the bar's rounded ends, every shape (Luke 2026-12-04, "not having rounded corners on unit
+     label here with the unit divider having them"): inner radius = the bar's radius less the plates' inset, so the curves run parallel */
+  X{--am-ubr:24px;--am-ubi:9px;}
+  X #world .unit-bar:not(#_):not(#__){border-radius:var(--am-ubr) !important;}
+  X #world :is(.phase-label-float,.phase-numeral):not(#_):not(#__):not(#___):not(#____){border-radius:calc(var(--am-ubr) - var(--am-ubi)) !important;}
   X .lanes-tag:not(#_){background:var(--am-sf) !important;color:var(--am-tx) !important;border-color:var(--am-ac) !important;}
   /* the lines: thin cream (or espresso) wire, and the horizontal timeline's spine in the amber light (its characters' lines keep their own hues) */
   X #river-svg path:not(#_){stroke:var(--am-ln) !important;stroke-width:1.5px !important;filter:none !important;}
