@@ -10052,6 +10052,7 @@ html.mobile #m-search-results .sr-snip{ font-size:12px; display:block; white-spa
   }
   var _swipeNav=createSwipeNav(function(dir){ focusNeighbor(dir); });
   window._altoSwipeNav=_swipeNav;   // exposed for testing
+  window._altoMakeSwipeNav=createSwipeNav;   // the same recogniser for another list (a Lanes branch row)
   // One answer for every chart wheel listener: is this wheel over a panel that scrolls (the Scene chooser, the filter, notes...)?
   // Then the panel owns it and the chart stays still, whether or not the list can go further.
   window._altoWheelOwn=function(e){
