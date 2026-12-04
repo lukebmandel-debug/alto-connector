@@ -60,7 +60,7 @@ def site():
 
 def _open(site, mode=None):
     b, base = site
-    ctx = b.new_context(viewport={"width": 1280, "height": 900})
+    ctx = b.new_context(viewport={"width": 1280, "height": 1800})
     ctx.route("**/alto-cloud.js", lambda r: r.fulfill(body=STUB, content_type="text/javascript"))
     ctx.route("**/pv/**", lambda r: r.fulfill(content_type="text/html", body="""<script>var m=JSON.parse(localStorage.getItem('alto-viewed-v1')||'{}');
       m[location.pathname.split('/')[2]]=Math.floor(Date.now()/1000); localStorage.setItem('alto-viewed-v1', JSON.stringify(m));</script>opened"""))
@@ -80,7 +80,7 @@ def _load(pg, how="reload"):
     return pg.evaluate(ORDER)
 
 
-@pytest.mark.parametrize("mode", [None, "added", "alpha"])
+@pytest.mark.parametrize("mode", [None, "viewed", "added", "alpha"])
 def test_ten_reloads_and_republishing_move_nothing(site, mode):
     ctx, pg, errs = _open(site, mode)
     first = _load(pg)
@@ -94,7 +94,7 @@ def test_ten_reloads_and_republishing_move_nothing(site, mode):
 
 
 def test_back_shows_what_a_reload_shows_ten_times(site):
-    ctx, pg, errs = _open(site)
+    ctx, pg, errs = _open(site, "viewed")
     _load(pg)
     for i in range(10):
         pg.click(f".course-tile[data-key='{PAGES[i % len(PAGES)]['key']}'] .tile-title")
@@ -111,7 +111,7 @@ def test_back_shows_what_a_reload_shows_ten_times(site):
 
 
 def test_a_later_answer_slots_new_things_in_without_moving_the_rest(site):
-    ctx, pg, errs = _open(site)
+    ctx, pg, errs = _open(site, "viewed")
     first = _load(pg)
     late = PAGES + [_pg("k7", "Evidence", "Evidence", 999, 999, 999999999), _pg("k8", "Torts", "Torts flash", 998)]
     # another device viewed Property since the list this browser kept: the account's answer says so, after the cards are on screen
@@ -124,5 +124,59 @@ def test_a_later_answer_slots_new_things_in_without_moving_the_rest(site):
     assert any(o[0] == "Evidence" for o in now), now
     torts = next(o for o in now if o[0] == "Torts")
     assert [k for k in torts[1:] if k != "k8"] == next(o for o in first if o[0] == "Torts")[1:], now
+    assert not errs, errs
+    ctx.close()
+
+
+def _names(o):
+    return [x[0] for x in o]
+
+
+def _cards(o, name):
+    return [k for k in next(x for x in o if x[0] == name)[1:] if k]
+
+
+def test_my_order_is_the_default_and_a_drag_sticks_through_reload_and_back(site):
+    ctx, pg, errs = _open(site)
+    first = _load(pg)
+    assert pg.evaluate("homeSort()") == "mine"
+    assert _names(first) == ["Contracts", "Property", "Torts", "Civ Pro"], first     # oldest first
+    assert _cards(first, "Torts") == ["k2", "k1"], first                            # by title until placed
+    pg.drag_and_drop(".course-tile[data-key='k1']", ".course-tile[data-key='k2']")
+    pg.drag_and_drop(".private-slab[data-project='Civ Pro'] .slab-kicker", ".private-slab[data-project='Contracts'] .slab-kicker")
+    pg.wait_for_timeout(300)
+    want = pg.evaluate(ORDER)
+    assert _names(want)[0] == "Civ Pro" and _cards(want, "Torts") == ["k1", "k2"], want
+    for i in range(3):
+        pg.evaluate(REPUBLISH, PAGES[i]["key"])
+        assert _load(pg) == want
+    pg.click(".course-tile[data-key='k5'] .tile-title")
+    pg.wait_for_url("**/pv/**")
+    pg.go_back()
+    pg.wait_for_function("document.querySelector('.private-slab')")
+    pg.wait_for_timeout(600)
+    assert pg.evaluate(ORDER) == want
+    # new ones go at the end: a new project (even an old "added") and a new file in a project (even one that sorts first by title)
+    late = PAGES + [_pg("k7", "Admin", "Admin", 999, 1), _pg("k8", "Torts", "A new torts file", 998)]
+    pg.evaluate("l => localStorage.setItem('fx-server', JSON.stringify(l))", late)
+    now = _load(pg)
+    assert _names(now) == _names(want) + ["Admin"] and _cards(now, "Torts") == ["k1", "k2", "k8"], (want, now)
+    assert _load(pg) == now
+    assert not errs, errs
+    ctx.close()
+
+
+def test_move_buttons_arrange_without_a_drag(site):
+    ctx, pg, errs = _open(site)
+    first = _load(pg)
+    pg.click(".private-slab[data-project='Property'] .slab-move-up")
+    pg.wait_for_timeout(200)
+    assert _names(pg.evaluate(ORDER))[0] == "Property"
+    pg.click(".course-tile[data-key='k2'] .tile-more")
+    pg.locator(".share-menu button", has_text="Move down").click()
+    pg.wait_for_timeout(200)
+    now = pg.evaluate(ORDER)
+    assert _cards(now, "Torts") == ["k1", "k2"], now
+    assert _load(pg) == now and _names(first) != _names(now)
     assert not errs, errs
     ctx.close()
