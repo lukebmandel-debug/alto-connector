@@ -284,3 +284,24 @@ def test_the_picker_lists_amber_and_its_eight(webkit, site):
     assert tiles == [b[0] for b in ab.AMBER_BGS], tiles
     assert not errors, errors
     ctx.close()
+
+
+@pytest.mark.parametrize("dark", [True, False])
+def test_the_shut_info_button_shows_none_of_its_guide_in_any_background(webkit, site, dark):
+    """Luke, 2026-12-04 12:41 (Safari, Sun and rays): a stray "M" at the foot of the (i). The guide's opacity:0 hides it while the button
+    is a shut circle; a colour rule that also forced opacity:1 on #info-btn's children (am-c-b: Sun and rays, Vault) showed the "M" of "Making it"."""
+    ctx, pg, errors = _open(webkit, f"{site}/t.html", dark)
+    pg.evaluate("window._altoStyle.set('amber')")
+    pg.wait_for_timeout(400)
+    for bid, name, _card, _sc, _ph in ab.AMBER_BGS:
+        pg.evaluate("window._altoBg.choose(%s)" % json.dumps(bid))
+        pg.wait_for_timeout(250)
+        assert pg.evaluate("getComputedStyle(document.getElementById('info-content')).opacity") == "0", name
+        pg.evaluate("document.getElementById('info-icon').click()")
+        pg.wait_for_timeout(700)
+        assert pg.evaluate("getComputedStyle(document.getElementById('info-content')).opacity") == "1", name
+        assert pg.evaluate("getComputedStyle(document.querySelector('#info-content p')).color") == "rgb(42, 27, 18)" or "am-c-b" not in pg.evaluate("document.documentElement.className"), name
+        pg.evaluate("document.getElementById('info-icon').click()")
+        pg.wait_for_timeout(700)
+    assert not errors, errors
+    ctx.close()
