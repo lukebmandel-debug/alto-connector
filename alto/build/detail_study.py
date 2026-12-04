@@ -1,0 +1,115 @@
+"""Detail pages: block text as a study sheet (Luke 2026-12-03, design D: "study sheet is best").
+
+Each block-text section of a detail page (a card, an element page's paragraphs,
+a case page) is drawn as a soft card: a sans heading in sentence case, its
+"From your notes" tag at the right, the note lines split by a dashed rule. A line
+that starts "Term:" shows that lead in bold on its own line (italic for a case),
+the CLASS / READING source tag sits as a small badge at its right, and §, Rule
+and FRE cites are set small. A section whose own heading is Rule, Elements,
+Holding, Test, Standard or Definition is an accent card; Summary loses its card
+and heading and reads larger.
+
+Display only: the pass wraps existing nodes in spans and never adds, removes or
+reorders a word (tests/test_detail_study.py checks text before == after). Edit
+mode reads section text from the page data, not the screen, so the wrappers are
+never saved. Chips, trees, outline rows, the "Sits under" trail and case rows
+are not block text and keep their look. Every write is guarded: a processed
+node carries data-ds, and a class is only added when missing.
+"""
+
+CSS = r"""
+#detail-content .ds-card:not(#_){background:color-mix(in srgb,var(--surface) 72%,transparent);border:1px solid color-mix(in srgb,var(--text) 14%,transparent);border-radius:12px;padding:14px 18px;margin:0 0 12px;max-width:860px;box-sizing:border-box;font:15.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+#detail-content .ds-card:not(#_) p,#detail-content .ds-card:not(#_) > :is(ul,ol){font:inherit;line-height:1.5;margin:0}
+#detail-content .ds-card:not(#_) p + p{margin-top:.7em}
+#detail-content .ds-card:not(#_) > h3{margin:0 0 10px;font:700 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:0;text-transform:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#detail-content .ds-card > h3 .sec-prov{opacity:.6;flex:none;margin-left:auto;font-size:11px;font-weight:500}
+#detail-content .ds-card .ns-item:not(#_),#detail-content .ds-card > :is(ul,ol) > li.ds-line{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:start;padding-left:0;margin:0;line-height:1.5}
+#detail-content .ds-card .ns-item::before{content:none}
+#detail-content .ds-card > :is(ul,ol):has(> li.ds-line){list-style:none;padding:0}
+#detail-content .ds-card .ns-item + .ns-item,#detail-content .ds-card > :is(ul,ol) > li.ds-line + li{border-top:1px dashed color-mix(in srgb,var(--text) 16%,transparent);padding-top:10px;margin-top:10px}
+#detail-content .ds-term{display:block;font-weight:700}
+#detail-content .ds-term.ds-case{font-style:italic}
+#detail-content .ds-card .ns-src:not(#_){grid-column:2;grid-row:1;margin:2px 0 0;font-size:.62em;border:1px solid color-mix(in srgb,var(--text) 18%,transparent);border-radius:99px;padding:1px 7px;line-height:1.5}
+#detail-content .ds-cite{font-size:.85em;color:var(--muted)}
+#detail-content .ds-sum:not(#_){background:transparent;border:0;padding:0 2px}
+#detail-content .ds-sum:not(#_) > h3{display:none}
+#detail-content .ds-sum:not(#_) p{font:600 18px/1.45 Georgia,"Times New Roman",serif}
+#detail-content .ds-call:not(#_){border-color:color-mix(in srgb,var(--theme-color) 45%,transparent);background:color-mix(in srgb,var(--theme-color) 9%,color-mix(in srgb,var(--surface) 72%,transparent))}
+#detail-content .ds-call:not(#_) > h3{color:var(--theme-color)}
+html.mobile #detail-content .ds-card:not(#_){padding:12px 14px;font-size:15px}
+@media print{#detail-content .ds-card:not(#_){background:none;break-inside:avoid}}
+"""
+
+JS = r"""
+(function(){
+  var CALL=/^(rule|rules|elements?|holding|test|standard|definition)\b/i, SUM=/^summary\b/i;
+  var CITE=/(\((?:Rules?|FRE|Fed\. ?R\.)[^()]{0,30}\)|§§? ?\d+[A-Za-z]?(?:\(\w+\))*|\b(?:FRCP|FRE|Rule) \d+(?:\([a-z0-9]+\))*)/g;
+  var NOTXT='a,button,.alto-link,.char-chip,.ns-src,.ds-cite,h3,.sec-prov,script,style';
+  function add(el,c){ if(!el.classList.contains(c)) el.classList.add(c); }
+  function head(s){ var h=s.querySelector(':scope > h3'); if(!h) return ''; var t=''; h.childNodes.forEach(function(n){ if(!(n.nodeType===1&&n.classList.contains('sec-prov'))) t+=n.textContent; }); return t.trim(); }
+  function blocky(s){ // a section of words: its own paragraphs or lists, not chips, trees or outline rows
+    if(s.querySelector('.char-chips,.ol-row,[class*="dt-"],.dl-box,canvas,svg:not(.sec-prov svg)')) return false;
+    return !!s.querySelector(':scope > p, :scope > ul, :scope > ol');
+  }
+  function cites(root){
+    var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){ return n.parentElement.closest(NOTXT)?2:1; }}), ns=[];
+    while(w.nextNode()) ns.push(w.currentNode);
+    ns.forEach(function(n){ var t=n.nodeValue; CITE.lastIndex=0; if(!CITE.test(t)) return; CITE.lastIndex=0;
+      var f=document.createDocumentFragment(), i=0, m;
+      while((m=CITE.exec(t))){ f.append(t.slice(i,m.index)); var s=document.createElement('span'); s.className='ds-cite'; s.textContent=m[0]; f.append(s); i=m.index+m[0].length; }
+      f.append(t.slice(i)); n.parentNode.replaceChild(f,n); });
+  }
+  // "Term: rest": the lead up to the first colon (3-70 characters), when that colon
+  // sits in a text node of the line itself, so no link or tag is ever split.
+  function term(line){
+    var acc=0, kids=Array.prototype.slice.call(line.childNodes);
+    for(var i=0;i<kids.length;i++){ var n=kids[i];
+      if(n.nodeType===1&&n.classList.contains('ns-src')) return;
+      if(n.nodeType===3){ var k=n.nodeValue.indexOf(':');
+        if(k>=0){ var len=acc+k; if(len<3||len>70||!/\s/.test(n.nodeValue.charAt(k+1)||' ')) return;
+          var r=document.createRange(); r.setStartBefore(line.firstChild); r.setEnd(n,k+1);
+          var s=document.createElement('span'); s.className='ds-term';
+          var lead=r.cloneContents(); if(lead.querySelector&&lead.querySelector('[data-sd-type="env"],i,em')||/ v\. /.test(r.toString())) s.className+=' ds-case';
+          s.appendChild(r.extractContents()); line.insertBefore(s,line.firstChild);
+          if(n.nodeValue.charAt(0)===' ') n.nodeValue=n.nodeValue.slice(1), s.after(document.createTextNode(' '));
+          return; }
+        acc+=n.nodeValue.length; }
+      else acc+=n.textContent.length;
+      if(acc>70) return; }
+  }
+  // A note line as a grid: words left, its CLASS / READING tag right.
+  function line(el){
+    if(el.hasAttribute('data-ds')) return; el.setAttribute('data-ds','1');
+    term(el);
+    var src=el.querySelector(':scope > .ns-src');
+    var b=document.createElement('span'); b.className='ds-body';
+    Array.prototype.slice.call(el.childNodes).forEach(function(n){ if(n!==src) b.appendChild(n); });
+    el.insertBefore(b,src||null);
+  }
+  function apply(){
+    if(window._altoNoDetailStudy) return;
+    var root=document.getElementById('detail-content'); if(!root) return;
+    root.querySelectorAll('.detail-section').forEach(function(s){
+      if(s.hasAttribute('data-ds')&&!s.querySelector('p:not([data-ds]),li:not([data-ds])')) return;
+      var h=head(s);
+      if(!s.hasAttribute('data-ds')){ s.setAttribute('data-ds','1'); if(!blocky(s)) return;
+        add(s,'ds-card'); if(SUM.test(h)) add(s,'ds-sum'); if(CALL.test(h)) add(s,'ds-call'); }
+      if(!s.classList.contains('ds-card')) return;
+      s.querySelectorAll(':scope > p:not([data-ds]), :scope > :is(ul,ol) > li:not([data-ds])').forEach(function(p){
+        if(p.tagName==='LI'){ add(p,'ds-line'); line(p); }
+        else { var its=p.querySelectorAll(':scope > .ns-item'); if(its.length) its.forEach(line); else if(!s.classList.contains('ds-sum')) term(p); p.setAttribute('data-ds','1'); }
+        cites(p);
+      });
+    });
+  }
+  window._altoDetailStudy=apply;
+  var prev=window.showDetail;
+  if(typeof prev==='function') window.showDetail=function(){ var r=prev.apply(this,arguments); try{ apply(); }catch(e){} return r; };
+  var c=document.getElementById('detail-content'), q=0;
+  if(c&&window.MutationObserver) new MutationObserver(function(){ if(q) return; q=requestAnimationFrame(function(){ q=0; try{ apply(); }catch(e){} }); }).observe(c,{childList:true,subtree:true});
+})();
+"""
+
+
+def block() -> str:
+    return '<style id="alto-detail-study-css">' + CSS + '</style><script id="alto-detail-study">' + JS + '</script>'
