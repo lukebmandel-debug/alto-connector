@@ -695,6 +695,13 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     pg.keyboard.press("Enter")
     assert "Ann v. Bo: Slight" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
     assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 1                 # the Theory step: every element's options
+    # Luke 2026-12-03: nothing listed until he types; clearing hides them again; ↓ in the empty box opens the full list
+    O = "#alto-exam .ex-theory .ex-o"
+    assert pg.locator(O).count() == 0 and pg.locator("#alto-exam .ex-theory .ex-next").is_visible()
+    pg.keyboard.type("b"); assert pg.locator(O).count() > 0
+    pg.keyboard.press("Backspace"); assert pg.locator(O).count() == 0
+    pg.keyboard.press("ArrowDown"); assert pg.locator(O).count() > 0 and pg.locator(O + ".on").count() == 1
+    pg.keyboard.type("x"); pg.keyboard.press("Backspace"); assert pg.locator(O).count() == 0
     pg.keyboard.type("beta met")
     pg.keyboard.press("Enter")                                  # a card of Beta (element 2)
     assert "Theory: Liable: Beta Met (2 Slight) · Beta" in " ".join(pg.inner_text("#alto-exam .ex-th").split())   # with its sub-topic

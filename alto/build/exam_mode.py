@@ -446,6 +446,7 @@ html.mobile .ex-act{font-size:13px !important;padding:8px 12px;}
 html.mobile .ex-search{font-size:16px;}
 .ex-hint{font-size:11px;color:var(--muted);margin:6px 2px 4px;display:flex;gap:8px;flex-wrap:wrap;}
 .ex-hint b{font-weight:600;}
+.ex-opts:empty{display:none;}
 .ex-opts{list-style:none;margin:4px 0 0;padding:0;max-height:max(320px,calc(100vh - 300px));overflow-y:auto;overscroll-behavior:contain;}
 html.mobile .ex-opts{max-height:none;}
 .ex-g{font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 6px 3px;}
@@ -1139,7 +1140,11 @@ JS = r"""<script id="alto-exam-js">
       : '<span><b>↑↓</b> choose</span><span><b>Enter</b> add</span><span><b>Esc</b> ' + (c ? 'undo a step' : 'clear') + '</span>'
       + (c ? '<span><b>⌘⇧Z</b> redo</span><span><b>⌥A</b> another consideration</span><span><b>⌥O</b> other side</span>' : '') + '<span><b>⌥N</b> new claim</span>';
     wrap.appendChild(inp); if(!mobile()) wrap.appendChild(hint); wrap.appendChild(ul); host.appendChild(wrap);
+    // the Theory step lists nothing until the student types (or presses ↓ in the empty box): Luke 2026-12-03
+    var listOn = false;
+    function hidden(){ return mode === 'th' && !inp.value.trim() && !listOn; }
     function fill(){
+      if(hidden()){ opts = []; sel = -1; ul.textContent = ''; return; }
       var q = inp.value.trim(), all = mode === 'th' ? theoryOptions(c, q) : c ? options(c, q) : X.claims.map(function(d){ return {g:d.u, lab:d.t, sub:d.st.map(function(s){ return s.t; }).join(' · '), side:'', q:[], txt:'', claim:d.id}; });
       all.forEach(function(o, i){ o._r = rank(o, q); o._i = i; });
       opts = all.filter(function(o){ return o._r >= 0; });
@@ -1179,7 +1184,7 @@ JS = r"""<script id="alto-exam-js">
     function choose(){
       var o = opts[sel];
       if(!o && mode === 'th' && !inp.value.trim() && (c.th || []).length){ toElements(c); return; }   // a theory is in: Enter on an empty search goes on
-      if(!o){ toast(opts.length ? '↑↓ to choose, then Enter' : 'Nothing matches here: Esc clears the search'); return; }
+      if(!o){ toast(hidden() ? 'Type to search the theories, or ↓ for the full list' : opts.length ? '↑↓ to choose, then Enter' : 'Nothing matches here: Esc clears the search'); return; }
       if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:NP.p || '', d:NP.d || '', n:0, cur:null, br:[], th:[], thd:false}); NP = {}; S.cur = u; save(); sel = -1; draw(true); return; }
       if(o.th){ addTheory(c, o); return; }
       if(o.jy){ var jo = !JOPEN[o.jy]; if(jo) JOPEN[o.jy] = 1; else delete JOPEN[o.jy]; var y = ul.scrollTop; fill(); ul.scrollTop = y; if(jo){ sel = Math.min(sel + 1, opts.length - 1); } mark(); return; }   // the lean picker, in place
@@ -1190,14 +1195,14 @@ JS = r"""<script id="alto-exam-js">
       if(b.cq && !b.picks.length && p.k === 'q') p.open = 1;   // D's question opened: it is the next step's Q
       b.picks.push(p); c.cur = p.k === 'q' ? b.id : null; if(p.k !== 'q' && c.at === b.s) c.at = null; REDO[c.u] = []; save(); sel = -1; draw(true);
     }
-    inp.oninput = function(){ sel = c ? -1 : 0; fill(); };
+    inp.oninput = function(){ if(!inp.value.trim()) listOn = false; sel = c ? -1 : 0; fill(); };
     inp.onkeydown = function(e){
       if(keys(e, c)){ e.preventDefault(); return; }
       if(c && (e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY') && !inp.value){ e.preventDefault(); redo(c); return; }
       var gs = sel >= 0 && opts[sel] ? guideOf(opts[sel]) : null;
       if(gs && ((e.key === 'ArrowRight' && inp.selectionStart === inp.value.length) || (e.key === ' ' && !inp.value))){ e.preventDefault(); guideToggle(gs.k, e.key === ' ' ? null : true); return; }
       if(gs && e.key === 'ArrowLeft' && GOPEN[gs.k]){ e.preventDefault(); guideToggle(gs.k, false); return; }
-      if(e.key === 'ArrowDown'){ e.preventDefault(); if(sel < opts.length - 1){ sel++; mark(); } }
+      if(e.key === 'ArrowDown'){ e.preventDefault(); if(hidden()){ listOn = true; fill(); } if(sel < opts.length - 1){ sel++; mark(); } }
       else if(e.key === 'ArrowUp'){ e.preventDefault(); if(sel > 0){ sel--; mark(); } else if(sel < 0 && opts.length){ sel = -1; mark(); } }
       else if(e.key === 'Enter'){ e.preventDefault(); choose(); }
       else if(e.key === 'Escape'){
