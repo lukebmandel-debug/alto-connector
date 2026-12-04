@@ -100,3 +100,23 @@ def test_a_second_pass_writes_nothing(page_file):
             assert n == 0
         finally:
             b.close()
+
+
+def test_contains_is_a_card_of_rows_and_the_rest_waits_for_the_flag(page_file):
+    q = """() => [...document.querySelectorAll('#detail-content .detail-section')].map(s => [(s.querySelector('h3')||{}).textContent || '', s.className])"""
+    with pw.sync_playwright() as p:
+        b, pg = _open(p, page_file)
+        try:
+            cls = dict(pg.evaluate(q))
+            assert "ds-contains" in cls["Contains"] and "ds-box" in cls["Contains"]
+            assert "ds-box" not in cls["Sits under"]                       # off until Luke picks
+            row = pg.evaluate("""() => { const r = document.querySelector('#detail-content .ds-contains .ol-row'), n = r.querySelector('.ol-num'), t = r.querySelector('.ol-name');
+                return [getComputedStyle(n).borderTopStyle, getComputedStyle(t).display, getComputedStyle(t).fontWeight, t.getAttribute('data-sd-id')]; }""")
+            assert row == ["solid", "block", "700", "revocation"]
+            pg.click("#detail-content .ds-contains .ol-name >> nth=0"); pg.wait_for_timeout(400)   # still opens the child
+            assert pg.evaluate("document.querySelector('#detail-content .detail-name').textContent").strip().startswith("Revocation")
+            pg.evaluate("localStorage.setItem('alto-ds-more','1')"); pg.reload(); pg.wait_for_timeout(1200)
+            pg.evaluate("showDetail('node','offer')"); pg.wait_for_timeout(500)
+            assert "ds-box" in dict(pg.evaluate(q))["Sits under"]
+        finally:
+            b.close()

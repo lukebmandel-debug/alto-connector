@@ -41,7 +41,16 @@ CSS = r"""
 #detail-content .ds-call:not(#_) > h3{color:var(--theme-color)}
 html.mobile #detail-content .ds-card:not(#_){padding:12px 14px;font-size:15px}
 html.mobile #detail-content .ds-sum:not(#_) p{font-size:16.5px}
-@media print{#detail-content .ds-card:not(#_){background:none;break-inside:avoid}}
+#detail-content .ds-box:not(#_){background:color-mix(in srgb,var(--surface) 72%,transparent);border:1px solid color-mix(in srgb,var(--text) 14%,transparent);border-radius:12px;padding:14px 18px;margin:0 0 12px;max-width:860px;box-sizing:border-box}
+#detail-content .ds-box:not(#_) > h3{margin:0 0 10px;font:700 14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:0;text-transform:none}
+#detail-content .ds-contains .ol-row:not(#_){grid-template-columns:auto minmax(0,1fr);column-gap:10px;margin:0;align-items:start;font:15.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+#detail-content .ds-contains .ol-row + .ol-row{border-top:1px dashed color-mix(in srgb,var(--text) 16%,transparent);padding-top:10px;margin-top:10px}
+#detail-content .ds-contains .ol-num:not(#_){grid-row:1 / span 2;font-size:11px;line-height:1.4;border:1px solid color-mix(in srgb,var(--text) 18%,transparent);border-radius:99px;padding:1px 7px;margin-top:2px;color:var(--muted)}
+#detail-content .ds-contains .ol-name:not(#_){display:block;font-weight:700;grid-column:2}
+#detail-content .ds-contains .ol-d:not(#_){grid-column:2;font-size:1em;color:var(--text);margin-top:2px}
+#detail-content .ds-contains .ol-d [data-sd-type="env"]{font-style:italic;font-weight:600}
+html.mobile #detail-content .ds-box:not(#_){padding:12px 14px}
+@media print{#detail-content :is(.ds-card,.ds-box):not(#_){background:none}}
 """
 
 JS = r"""
@@ -91,9 +100,16 @@ JS = r"""
     Array.prototype.slice.call(el.childNodes).forEach(function(n){ if(n!==src) b.appendChild(n); });
     el.insertBefore(b,src||null);
   }
+  var MORE=__MORE__; try{ var v=localStorage.getItem('alto-ds-more'); if(v!==null) MORE=v==='1'; }catch(e){}
+  function only(s,sel){ var k=s.children, n=0; for(var i=0;i<k.length;i++){ if(k[i].tagName==='H3'||(k[i].tagName==='P'&&!k[i].firstChild)) continue; if(!k[i].matches(sel)) return false; n++; } return n>0; }
+  function box(s){ // Contains rows always; the trail and chip rows only when MORE
+    var c=only(s,'.ol-row'), x=MORE&&(only(s,'.ol-trail')||only(s,'.char-chips'));
+    [['ds-box',c||x],['ds-contains',c]].forEach(function(p){ var has=s.classList.contains(p[0]); if(p[1]&&!has) s.classList.add(p[0]); else if(!p[1]&&has) s.classList.remove(p[0]); });
+  }
   function apply(){
     if(window._altoNoDetailStudy) return;
     var root=document.getElementById('detail-content'); if(!root) return;
+    root.querySelectorAll('.detail-section').forEach(box);
     root.querySelectorAll('.detail-section').forEach(function(s){
       if(!blocky(s)){ ['ds-card','ds-sum','ds-call'].forEach(function(c){ if(s.classList.contains(c)) s.classList.remove(c); }); return; }
       var h=head(s); add(s,'ds-card'); if(SUM.test(h)) add(s,'ds-sum'); if(CALL.test(h)) add(s,'ds-call');
@@ -114,5 +130,11 @@ JS = r"""
 """
 
 
+# Sits under, Elements present and Cases as cards too: off until Luke picks
+# (B-1203-CONTAINS); localStorage alto-ds-more = '1' / '0' overrides it per viewer.
+MORE = False
+
+
 def block() -> str:
-    return '<style id="alto-detail-study-css">' + CSS + '</style><script id="alto-detail-study">' + JS + '</script>'
+    js = JS.replace("__MORE__", "true" if MORE else "false")
+    return '<style id="alto-detail-study-css">' + CSS + '</style><script id="alto-detail-study">' + js + '</script>'
