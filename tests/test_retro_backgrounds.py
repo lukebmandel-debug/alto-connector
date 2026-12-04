@@ -33,7 +33,11 @@ def outline():
 
 IDS = list(rb.SCENES)
 FIRST = IDS[0]
-NAMES = {"r-deco-setback": "Setback", "r-deco-portal": "Portal"}
+NAMES = {"r-deco-setback": "Setback", "r-deco-portal": "Portal", "r-scene-conservatory": "Conservatory", "r-scene-aerodrome": "Aerodrome",
+         "r-scene-marina": "Marina", "r-scene-cliff": "Cliff Cinema", "r-scene-lobby": "Grand Lobby", "r-scene-station": "Mountain Station",
+         "r-scene-pool": "Diving Pool", "r-scene-terrace": "Terrace"}
+PATTERNS = [k for k in IDS if rb.SCENES[k].get("kind") != "scenery"]     # Setback, Portal: AA across the whole content band
+SCENERY = list(rb.SCENERY_IDS)                                             # the eight nights: a scrimmed reading column instead
 
 
 def test_the_deco_scenes_group_retro_kind_h_light_and_dark_alike_and_green_light_is_gone():
@@ -58,6 +62,24 @@ def test_the_scenes_ride_in_the_hosted_script_not_the_page(outline):
         assert k in retro.ASSET and v["var"] in retro.ASSET
         assert k not in outline and v["var"] not in outline
     assert "--rt-gl" not in retro.ASSET
+
+
+def test_the_eight_nights_ride_once_each_under_the_reading_scrim_and_the_grain():
+    """Luke 2026-12-03 ("good for now on retro, release"): eight scenery grounds, one per picture he sent. Each picture is in the hosted
+    sheet once (not once per framing), under the reading-column scrim (.5 at the middle of a wide window, an even .46 veil on an upright
+    phone) and the grain; the scrim is in every framing's drawing too, so what the tests measure is what the window shows."""
+    import gzip
+    css = rb.css_vars()
+    assert len(SCENERY) == 8 and len(set(rb.SCENES[k]["var"] for k in SCENERY)) == 8
+    for k in SCENERY:
+        v = rb.SCENES[k]["var"]
+        assert css.count(f"{v}s:url(") == 1 and css.count(f"var({v}s) {rb.SCENES[k]['focal']} / cover") == 3
+        for fr in rb.FRAMINGS:
+            d = rb.svg(k, fr)
+            assert 'id="scr"' in d and "<image" not in d and "blur" not in d.lower()
+            assert len(gzip.compress(d.encode(), 9)) < 15 * 1024
+    assert "rgba(3,4,10,0.5) 50%" in css and "linear-gradient(rgba(3,4,10,0.46),rgba(3,4,10,0.46))" in css and css.count("--rt-grain:url(") == 1
+    assert len(gzip.compress(retro.ASSET.encode(), 9)) < 90 * 1024          # the hosted script, gzipped (1.9.459: 28 KB; the nights add ~44)
 
 
 def test_the_sheet_paints_the_chosen_ground_through_retros_layer():
@@ -137,7 +159,7 @@ def _ratio(hexcol, lum):
 BANDS = {"land": (140, 150, 1300, 800), "port": (16, 90, 374, 844), "short": (16, 40, 828, 390)}   # where cards and text pass
 
 
-@pytest.mark.parametrize("bg", IDS)
+@pytest.mark.parametrize("bg", PATTERNS)
 @pytest.mark.parametrize("fr", list(BANDS))
 def test_the_art_keeps_gold_and_cream_text_at_aa_across_the_content_band(browser, fr, bg):
     (W, H), _, _ = rb.FRAMINGS[fr]

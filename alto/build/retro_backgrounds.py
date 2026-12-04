@@ -191,7 +191,43 @@ SCENES = {
     "r-deco-setback": {"n": "Setback", "var": "--rt-ds", "fn": setback, "c": ("#060607", "#0d0c0a")},
     "r-deco-portal": {"n": "Portal", "var": "--rt-dp", "fn": portal, "c": ("#05070f", "#0a0f1d")},
 }
-OLD_IDS = ("r-green-light",)                         # retired grounds: a page that chose one gets the first scene
+OLD_IDS = ("r-green-light",)
+
+# ── the scenery: eight Art Deco nights (retro_scenery.py; Luke 2026-12-03 "good for now on retro, release") ──
+# Each is one 1600x1000 picture laid "cover" at its focal point under the reading-column scrim, a fine grain and the gilt frame. Unlike
+# Setback and Portal (drawn once per framing), the picture rides ONCE in the hosted sheet (--rt-sNs); only the scrim and the frame change
+# with the window. Text never sits on it: Retro's cards, chips, unit names and title are opaque or black plates, and the scrim keeps the
+# reading column calm (Board B-1203-RETROBG-GO); the band-wide AA rule of the patterned scenes is not theirs (it would take a ~.85 veil).
+from . import retro_scenery as _sc   # noqa: E402
+
+
+def _framing(W, H, gilt):
+    return "land" if gilt else ("port" if H > W else "short")
+
+
+def _scenery(sid):
+    def fn(W, H, s, gilt):
+        b = []
+        if not _ONLY[0]:
+            d, body = _sc.inner(sid)
+            k = max(W / _sc.W, H / _sc.H)
+            fx, fy = (float(v.rstrip("%")) / 100 for v in _sc.SCENERY[sid][3].split())
+            b.append(f'<defs>{d}</defs><g transform="translate({_f((W - _sc.W * k) * fx)} {_f((H - _sc.H * k) * fy)}) scale({k:.4f})">{body}</g>')
+            st = _sc.SCRIM[_framing(W, H, gilt)]
+            if len(st) == 2:
+                g = f'<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1">'
+            else:
+                g = f'<linearGradient id="scr" x1="0" y1="0" x2="1" y2="0">'
+            g += "".join(f'<stop offset="{o}" stop-color="#03040a" stop-opacity="{a}"/>' for o, a in st) + "</linearGradient>"
+            b.append(f'<defs>{g}</defs><rect width="{W}" height="{H}" fill="url(#scr)"/>')
+        b += _gilding(W, H, gilt, A_EDGE, A_IN)
+        return _svg(W, H, b, _sc.GROUND, _sc.GROUND)
+    return fn
+
+
+for _i, (_sid, (_num, _name, _fn, _focal)) in enumerate(_sc.SCENERY.items()):
+    SCENES[_sid] = {"n": _name, "var": f"--rt-s{_num}", "fn": _scenery(_sid), "c": (_sc.GROUND, _sc.GROUND), "kind": "scenery", "focal": _focal}
+SCENERY_IDS = tuple(_sc.SCENERY)                         # retired grounds: a page that chose one gets the first scene
 
 
 # the framings: (window, scale, gilt). A desk window; an upright phone; a phone on its side (short and wide: drawn at its own size so the
@@ -234,9 +270,17 @@ def _url(s: str) -> str:
 def css_vars() -> str:
     """Each scene's framings as a custom property of the Retro sheet: the portrait one in a portrait window, the short one in a wide window
     under 500 px tall (a phone on its side), the landscape one otherwise."""
+    def one(k, v, fr):
+        if v.get("kind") == "scenery":   # the picture once (below), the window's scrim, the grain, the frame for this window
+            g = (f"var(--rt-grain) 0 0 / 160px 160px repeat,{_sc.scrim_css(fr)},var({v['var']}s) {v['focal']} / cover no-repeat,"
+                 f"linear-gradient(180deg,{_sc.GROUND},{_sc.GROUND})")
+            return f"{v['var']}:{g};{v['var']}g:var({v['var']});{v['var']}f:{_url(frame_svg(k, fr))};"
+        return f"{v['var']}:{_url(svg(k, fr))};{v['var']}g:{_url(svg(k, fr, False))};{v['var']}f:{_url(frame_svg(k, fr))};"
+
     def at(fr):
-        return "".join(f"{v['var']}:{_url(svg(k, fr))};{v['var']}g:{_url(svg(k, fr, False))};{v['var']}f:{_url(frame_svg(k, fr))};" for k, v in SCENES.items())
-    return (f"html.alto-retro{{{at('land')}}}@media (max-aspect-ratio:1/1){{html.alto-retro{{{at('port')}}}}}"
+        return "".join(one(k, v, fr) for k, v in SCENES.items())
+    once = f"--rt-grain:{_url(_sc.GRAIN)};" + "".join(f"{v['var']}s:{_url(_sc.picture(k))};" for k, v in SCENES.items() if v.get("kind") == "scenery")
+    return (f"html.alto-retro{{{once}{at('land')}}}@media (max-aspect-ratio:1/1){{html.alto-retro{{{at('port')}}}}}"
             f"@media (min-aspect-ratio:1/1) and (max-height:500px){{html.alto-retro{{{at('short')}}}}}")
 
 
