@@ -1078,8 +1078,8 @@ window._altoLanesGeo=null;
    its parent ("▾ n inside"; the chip, or Down, opens it); in the Expanded view it is always shown, outline-style from the
    parent on the far side of the line. It is never an event of the line (no dot, no stem, no step of the ← → path). ── */
 var KIDW=220, KIDH=60, KIDLY=70, KIDGAP=28, KIDIND=26;
-/* drop-down rows (Luke 2026-12-03, the Compact view): an opened branch is its own row directly under (over, above the line) its card, indented as
-   an outline indents; one branch a level (OPEN is one chain of cards); the Expanded view and Edit keep every entry out */
+/* drop-down rows (Luke 2026-12-03, the Compact view): an opened branch is its own row directly under (over, above the line) its card, centred
+   on it; one branch a level (OPEN is one chain of cards); the Expanded view and Edit keep every entry out */
 var KIDCG=16, KIDRG=36;
 var OPEN={}, OUTL={}, EXPD=false, PRINTX=false, KG=null, KC='', KSHOW=false, SL='';      /* SL: the branch Enter holds the scroll in (its root) */
 var VK='alto-lanes-view-'+String(window._ALTO_LANES_PICK||'').replace(/^alto-lanes-pick-/,'');
@@ -1098,13 +1098,14 @@ function expandedNow(){ return EXPD || PRINTX; }
 function openNow(id){ return expandedNow() || !!OPEN[id] || de.classList.contains('alto-editing'); }
 function dropMode(){ return !expandedNow() && !de.classList.contains('alto-editing'); }
 function kidShut(id){ var g=0, p; if(!isKid(id)) return false; while((p=nestOf(id)) && g++<40){ if(!openNow(p)) return true; id=p; } return false; }
-/* the open chain under a card as rows: [{p, ids, l, d}] (l: the row's left from the card's own left) */
-function dropRows(root, kids){
-  var rows=[], p=root, l=0, g=0;
+/* the open chain under a card as rows: [{p, ids, l, d}] (l: the row's left from the card's own left). Each row stands centred under the card it
+   hangs from, as an outline's tree does (rw: the first card's width; min: no further left than this) */
+function dropRows(root, kids, rw, min){
+  var rows=[], p=root, pl=0, pw=rw||270, g=0;
   while(OPEN[p] && (kids[p]||[]).length && g++<40){
-    var ids=kids[p]; l+=KIDIND; rows.push({p:p, ids:ids, l:l, d:g});
+    var ids=kids[p], l=pl+pw/2-(ids.length*(KIDW+KIDCG)-KIDCG)/2; if(min!=null) l=Math.max(min, l); rows.push({p:p, ids:ids, l:l, d:g});
     var i=0, next=''; for(i=0;i<ids.length;i++) if(OPEN[ids[i]]){ next=ids[i]; break; }
-    if(!next) break; l+=i*(KIDW+KIDCG); p=next;
+    if(!next) break; pl=l+i*(KIDW+KIDCG); pw=KIDW; p=next;
   }
   return rows;
 }
@@ -1441,7 +1442,7 @@ function layoutLanes(h){
   if(anyKids){
     /* each family's span across the board: an outline's fan (as kids() will set it), a column's indented stack; 12px of gutter a side */
     order.forEach(function(id){ if(!kidH[id]) return; var f=famOf(kids, id, 1, []), x=X[id];
-      if(dropMode()){ var c0=x-(w[id]||270)/2, r1=c0; dropRows(id, kids).forEach(function(q){ r1=Math.max(r1, c0+q.l+q.ids.length*(KIDW+KIDCG)-KIDCG); }); kidE[id]=[c0, r1+12]; kidH[id]+=Math.max(0, HR-(hh[id]||HR)); return; }
+      if(dropMode()){ var c0=x-(w[id]||270)/2, r0=c0, r1=c0; dropRows(id, kids, w[id], 24-c0).forEach(function(q){ r0=Math.min(r0, c0+q.l); r1=Math.max(r1, c0+q.l+q.ids.length*(KIDW+KIDCG)-KIDCG); }); kidE[id]=[r0-12, r1+12]; kidH[id]+=Math.max(0, HR-(hh[id]||HR)); return; }
       if(kidO[id]){ var o=outPlan(id, f), fa=o && outFan(o, f.map(function(q){ return q.id; })); if(fa){ var fs=fanShift(x, fa); kidE[id]=[x+fs+fa.l-12, x+fs+fa.r+12]; return; } }
       var md=1; f.forEach(function(q){ md=Math.max(md, q.d); }); var l0=x-(w[id]||270)/2; kidE[id]=[l0-12, l0+KIDIND*md+KIDW+12]; });
     var mxk={'-1':[], '1':[]}, FP=famPack(order, kidH, kidE, sideOf, rowOf);
@@ -1758,10 +1759,10 @@ function kidChip(card, id, n){
 }
 /* the Compact view's drop-down rows: the open chain's rows, each under its card, joined by a short connector */
 function placeDrop(G, g, geoK, root, fam, sd, rc, left0, far){
-  var P=G.P, kids=G.kids, rows=dropRows(root, kids), seen={};
+  var P=G.P, kids=G.kids, rows=dropRows(root, kids, G.w[root], 24-left0), seen={};
   kidChip(rc, root, (kids[root]||[]).length);
-  var ex=0, spanR=left0; rows.forEach(function(q){ spanR=Math.max(spanR, left0+q.l+q.ids.length*(KIDW+KIDCG)); });
-  G.order.forEach(function(o){ if(o===root || G.sideOf[o]!==sd || G.rowOf[o]!==G.rowOf[root]) return; if(G.X[o]-G.w[o]/2<spanR && G.X[o]+G.w[o]/2>left0) ex=Math.max(ex, (G.h[o]||120)-(G.h[root]||120)); });      /* (clear of a taller card beside) */
+  var ex=0, spanL=left0, spanR=left0; rows.forEach(function(q){ spanL=Math.min(spanL, left0+q.l); spanR=Math.max(spanR, left0+q.l+q.ids.length*(KIDW+KIDCG)); });
+  G.order.forEach(function(o){ if(o===root || G.sideOf[o]!==sd || G.rowOf[o]!==G.rowOf[root]) return; if(G.X[o]-G.w[o]/2<spanR && G.X[o]+G.w[o]/2>spanL) ex=Math.max(ex, (G.h[o]||120)-(G.h[root]||120)); });      /* (clear of a taller card beside) */
   var pb=far, px=G.X[root];
   rows.forEach(function(row, ri){
     var cyr=far+sd*(ex+KIDGAP+KIDH/2+ri*(KIDH+KIDRG)), edge=cyr-sd*KIDH/2, bus=edge-sd*10, nx=null;
@@ -1770,6 +1771,7 @@ function placeDrop(G, g, geoK, root, fam, sd, rc, left0, far){
       var kl=left0+row.l+i*(KIDW+KIDCG), kx=kl+KIDW/2; seen[id]=1;
       kn.classList.add('ln-kid', 'ln-sd'+sd); kn.setAttribute('data-ln', (L.ev[id]||{}).l||'main');
       kn.style.left=kx+'px'; kn.style.top=cyr+'px'; kn.style.removeProperty('--kw');
+      kn.style.setProperty('--mx', (-KIDW/2)+'px'); kn.style.setProperty('--my', (-KIDH/2)+'px');      /* (centred at once, not when the engine next measures: the camera is measured on it now) */
       geoK[id]={x:kx, y:cyr-P, w:KIDW, h:KIDH, root:root, parent:row.p, d:row.d};
       var nd=NODES.filter(function(q){ return q.id===id; })[0]; if(nd){ nd.displayX=kx; nd.y=cyr-P; }
       var n=(kids[id]||[]).length; if(n){ kn.classList.add('ln-has-kids'); if(OPEN[id]) kn.classList.add('ln-open'); kidChip(kc, id, n); }

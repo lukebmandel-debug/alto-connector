@@ -562,7 +562,7 @@ if(LOCK){
   var _lrW=function(){ _lr=undefined; hereSoon(); var w=document.getElementById('world'), os=w ? w.querySelectorAll('.node.ln-open') : [], n=os.length;
     if(n!==_lrN){ var grew=n>_lrN, now={}, fresh=null; [].forEach.call(os, function(e){ now[e.id]=1; if(!_lrOpen[e.id]) fresh=e; }); _lrOpen=now; _lrN=n;
       if(M.pth){ _drawn=null; if(!lockRange()) lockHome(); else draw(); }
-      if(grew && fresh) setTimeout(function(){ lockShow(fresh); }, 360); } };
+      var KD=window._altoLanesKids; if(grew && fresh && !(KD && KD.drop && KD.drop() && !phone())) setTimeout(function(){ lockShow(fresh); }, 360); } };      /* (an open row has its own camera: one move) */
   var _lrO=function(){ var w=document.getElementById('world'); if(!w || w._lnLock || !window.MutationObserver) return; w._lnLock=1;
     new MutationObserver(_lrW).observe(w, {attributes:true, attributeFilter:['class'], subtree:true, childList:true}); };
   _lrO(); setTimeout(_lrO, 600); window.addEventListener('resize', function(){ _lr=undefined; });
@@ -786,8 +786,14 @@ document.addEventListener('alto-focus', hereSoon);
    own offset, eased; the camera stays the path's (the browser's scrollIntoView fought it and left the card under the step bar) */
 var _shN=0;
 window._altoLanesShow=function(id, row){
+  if(!on() || _ov || phone() || !cv() || window._focusedNodeId || !document.querySelector('#node-'+id+' .node-card')) return false;
+  var me=++_shN;      /* (two frames on: the new layout's own handlers have run, and this is the one move) */
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(me===_shN) showNow(id, row); }); });
+  return true;
+};
+function showNow(id, row){
   var c=cv(), n=document.querySelector('#node-'+id+' .node-card'); if(!on() || _ov || phone() || !c || !n || window._focusedNodeId) return false;
-  if(!M.pth) resync(); if(!M.pth) return false;
+  if(M.raf) stopLoop(); resync(); if(!M.pth) return false;      /* (the board may have just been laid out again: from where the view really is) */
   _lr=undefined; _lrK=null; hereSoon();
   var r=n.getBoundingClientRect(), cr=c.getBoundingClientRect(), k=zk(c), B=lockBand(c), t=(r.top-cr.top)/k, b=(r.bottom-cr.top)/k, l=(r.left-cr.left)/k, rt=(r.right-cr.left)/k;
   var dv=(t+b)/2-(B.t+B.b)/2, dh=(l+rt)/2-c.clientWidth/2;      /* (each step centres the card it lands on) */
@@ -800,7 +806,7 @@ window._altoLanesShow=function(id, row){
   (function fr(now){ if(me!==_shN || !M.pth) return; var p=reduced() ? 1 : Math.min(1, (now-t0)/240), f=1-Math.pow(1-p, 3);
     M.vy=v0+(v1-v0)*f; M.ox=o0+(o1-o0)*f; M.ask=p<1 ? M.vy : null; _drawn=null; draw(); if(p<1) requestAnimationFrame(fr); })(t0);
   return true;
-};
+}
 /* the deliberate steps (← → Space PageUp PageDown Home End, the rail's buttons): one
    event each, each landing before the next starts (the engine's _hop): up to three
    wait their turn, a held key's repeat adds at most one */
@@ -1820,6 +1826,8 @@ function relaid(first){
   /* a re-layout (a resize, an edit) keeps the view on the event the steps were on */
   if(M.raf){ M.stale=true; ui(current(),0); return; }        // mid-travel: tick carries on from the view as it is
   M.pth=null; _fit=null;
+  var KR=window._altoLanesKids, kc=KR && KR.drop && KR.drop() && KR.cursor();
+  if(!first && !turned && !phone() && kc && KR.nest(kc)){ ui(current(),0); return; }      /* (in an open row: the row's own camera has it, lanes.py setKC) */
   /* a phone opens on the first event, as one tap on Next would leave it: at the start of time the first card ran off the right edge of a 402 pt screen
      (x 185 to 475, audit row F1), because the camera cannot centre an event that near the start. Not when the page opened somewhere of its own (a link to a card). */
   if(first && phone() && on() && !window._focusedNodeId && !(window.__altoHash ? window.__altoHash() : location['hash']) && !cv().scrollLeft){ var f0=stops().ids[0]; if(f0){ glideTo(f0,{instant:true}); ui(f0,0); return; } }
