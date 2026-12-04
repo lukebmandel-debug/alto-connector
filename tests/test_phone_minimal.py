@@ -253,7 +253,7 @@ def test_an_enlarged_card_brings_mark_and_notes(pg, site):
     pg.wait_for_timeout(1200)
     assert pg.evaluate("document.documentElement.classList.contains('detail-open')")
     shown = pg.evaluate(_SHOWN)
-    assert "hl-mode-btn" in shown and "notes-toggle" in shown and "hamburger-tab" not in shown and "pmin-find" not in shown
+    assert "hl-mode-btn" in shown and "notes-toggle" in shown and "hamburger-tab" in shown and "pmin-find" not in shown   # MENU stays on a detail page (B-1204-PHONEDETAIL)
 
 
 def test_without_the_layer_the_page_keeps_its_tiles(pg, site):

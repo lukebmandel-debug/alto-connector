@@ -27,7 +27,9 @@ CSS = ("<style id=\"alto-chip-bar-css\">"
 
 JS = r"""(function(){
   var de=document.documentElement, nav=document.getElementById('nav');
-  if(de.classList.contains('mobile') || !nav || !nav.querySelector('button')) return;
+  /* (a phone's Whole view is the desktop page without .mobile, but its #nav is the phone header: the clef, the title and the wordmark, never chips.
+     Run there, the line faded those out as overflowing chips: the clef hidden, "Alto" cut to "Al", B-1204-PHONEDETAIL) */
+  if(de.classList.contains('mobile') || de.classList.contains('phone-whole') || !nav || !nav.querySelector('button')) return;
   de.classList.add('chipline');
   function z(){ var w=nav.offsetWidth; return w ? (nav.getBoundingClientRect().width/w || 1) : 1; }
   function arrow(side, name){
