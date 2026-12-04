@@ -469,7 +469,19 @@ STUDY_CSS = r"""<style id="alto-st-css">
   html.mobile .asc-face{min-height:170px;padding:30px 16px 34px;} html.mobile .asc-tx{font-size:17px;}
   html.mobile .asq-ch,html.mobile .asq-ex{margin-left:0;} html.mobile .asq-multi{margin-left:0;}
   html.mobile .asq-ch{padding:11px 12px;}
+  /* the quiz blur (B-1204-QUIZBLUR): while a quiz or a deck of flash cards is being taken on a detail page, the rest of the page is
+     blurred, dimmed and inert (one filter on #detail-content); the quiz is lifted out of it into a layer over its own placeholder */
+  .ast-qb-ph{pointer-events:none;}
+  .ast.ast-up{position:absolute;z-index:6;margin:0 !important;box-sizing:border-box;background:var(--surface,#fff);
+    box-shadow:0 12px 40px rgba(0,0,0,.22);}
+  html.dark .ast.ast-up{background:var(--surface,#1c1c22);box-shadow:0 12px 40px rgba(0,0,0,.55);}
+  html.ast-qb #detail-content{filter:blur(14px) opacity(.5);-webkit-user-select:none;user-select:none;pointer-events:none;}
+  html.ast-qb .sr-snip{visibility:hidden;}
+  .ast-bar .ast-qb-eye,.ast-bar .ast-qb-done{display:none;}
+  .ast.ast-up .ast-bar .ast-qb-eye,.ast.ast-up .ast-bar .ast-qb-done{display:inline-flex;align-items:center;gap:6px;}
+  .ast-qb-eye svg{width:15px;height:15px;flex:none;}
   @media print{
+    html.ast-qb #detail-content{filter:none !important;}
     .ast{border:0;background:none;margin:12px 0;}
     .ast-live{display:none !important;} .ast-print{display:block !important;}
     .ast-bar{border:0;padding:0 0 6px;} .ast-bar .ast-btn,.ast-bar .ast-sp{display:none;}
@@ -500,6 +512,81 @@ STUDY_JS = r"""<script id="alto-st">
     return {bar: bar, meta: m};
   }
 
+  /* ───────────────────── the quiz blur (B-1204-QUIZBLUR) ─────────────────────
+     Luke, 2026-12-04: "for quizzes and detail pages, the user should by default have the rest of the detailed page blurred out while
+     they take the quiz, unless they explicitly press a button to not blur it out." A quiz starts with its first answer (a deck of
+     flash cards with its first flip, move or mark; a retake starts a new one); it is lifted out of #detail-content into #detail-page
+     over a placeholder of its size, and #detail-content gets one blur + dim filter, inert and aria-hidden. "Show page" on the quiz is
+     the only way to unblur, and is never remembered: every start is blurred. Submitting, "Done", leaving the page or closing it ends
+     it at once. Printing prints the page unblurred (the quiz goes back in place until the print is done). Every write is guarded. */
+  var QB = null, EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+  function cl(e, c, on){ on = !!on; if(e && e.classList.contains(c) !== on) e.classList.toggle(c, on); }
+  function at(e, a, v){ if(!e) return; if(v == null){ if(e.hasAttribute(a)) e.removeAttribute(a); } else if(e.getAttribute(a) !== v) e.setAttribute(a, v); }
+  function qbPaint(){
+    var S = QB, on = !!(S && !S.show && !S.printing);
+    cl(document.documentElement, 'ast-qb', on);
+    if(!S) return;
+    at(S.dc, 'aria-hidden', on ? 'true' : null); if(!!S.dc.inert !== on) S.dc.inert = on;
+    var e = S.box.querySelector('.ast-qb-eye'), lab = S.show ? 'Blur page' : 'Show page';
+    if(e && e.getAttribute('data-l') !== lab){
+      e.setAttribute('data-l', lab); e.setAttribute('aria-pressed', S.show ? 'true' : 'false');
+      e.title = S.show ? 'Blur the rest of the page again' : 'Unblur the rest of the page for this quiz';
+      e.innerHTML = EYE + (S.show ? '<path d="M3 3l18 18"/>' : '') + '</svg><span>' + lab + '</span>';
+    }
+  }
+  function qbPlace(){
+    var S = QB; if(!S || S.printing || !S.ph.isConnected) return;
+    var h = S.box.offsetHeight + 'px'; if(S.ph.style.height !== h) S.ph.style.height = h;
+    var r = S.ph.getBoundingClientRect(), d = S.dp.getBoundingClientRect();
+    var t = Math.round(r.top - d.top + S.dp.scrollTop - S.dp.clientTop) + 'px', l = Math.round(r.left - d.left + S.dp.scrollLeft - S.dp.clientLeft) + 'px', w = Math.round(r.width) + 'px';
+    if(S.box.style.top !== t) S.box.style.top = t; if(S.box.style.left !== l) S.box.style.left = l; if(S.box.style.width !== w) S.box.style.width = w;
+  }
+  function qbSoon(){ var S = QB; if(S && !S.raf) S.raf = requestAnimationFrame(function(){ S.raf = 0; if(QB === S) qbPlace(); }); }
+  function qbMove(S, up){                      // the quiz out of the page (up) or back into its place, keeping the focus where it was
+    var a = document.activeElement, f = a && S.box.contains(a) ? a : null;
+    if(up){ S.dp.appendChild(S.box); cl(S.box, 'ast-up', true); qbPlace(); }
+    else { if(S.ph.isConnected) S.ph.parentNode.replaceChild(S.box, S.ph); cl(S.box, 'ast-up', false); S.box.style.top = S.box.style.left = S.box.style.width = ''; }
+    if(f && document.activeElement !== f) try{ f.focus({preventScroll: true}); }catch(e){}
+  }
+  function qbStart(box){
+    if(QB && QB.box === box) return;
+    var dc = document.getElementById('detail-content'), dp = document.getElementById('detail-page'), R = document.documentElement;
+    if(!dc || !dp || !dp.contains(dc) || !dc.contains(box) || R.classList.contains('alto-editing')) return;    // on a detail page, never while editing
+    if(QB) qbEnd();
+    var cs = getComputedStyle(box), ph = el('div', 'ast-qb-ph'); ph.setAttribute('aria-hidden', 'true');
+    ph.style.margin = cs.marginTop + ' ' + cs.marginRight + ' ' + cs.marginBottom + ' ' + cs.marginLeft; ph.style.height = box.offsetHeight + 'px';
+    box.parentNode.insertBefore(ph, box);
+    var S = QB = {box: box, ph: ph, dc: dc, dp: dp, show: false, printing: false, raf: 0};
+    qbMove(S, true); qbPaint();
+    try{ S.ro = new ResizeObserver(qbSoon); S.ro.observe(box); S.ro.observe(dc); }catch(e){}
+    S.mo = new MutationObserver(function(){       // the page changed under it, or closed: the quiz is over
+      if(QB !== S || S.printing) return;
+      if(!S.ph.isConnected || !R.classList.contains('detail-open')) qbEnd();
+    });
+    S.mo.observe(dc, {childList: true}); S.mo.observe(R, {attributes: true, attributeFilter: ['class']});
+  }
+  function qbEnd(){
+    var S = QB; if(!S) return; QB = null;
+    try{ if(S.ro) S.ro.disconnect(); S.mo.disconnect(); }catch(e){}
+    if(S.raf) cancelAnimationFrame(S.raf);
+    at(S.dc, 'aria-hidden', null); if(S.dc.inert) S.dc.inert = false;
+    cl(document.documentElement, 'ast-qb', false);
+    if(S.ph.isConnected) qbMove(S, false);
+    else { if(S.box.parentNode) S.box.parentNode.removeChild(S.box); }       // its page is gone: so is it
+  }
+  window.addEventListener('beforeprint', function(){ var S = QB; if(!S || S.printing) return; S.printing = true; qbMove(S, false); qbPaint(); });
+  window.addEventListener('afterprint', function(){ var S = QB; if(!S || !S.printing) return; S.printing = false;
+    if(!S.ph.isConnected){ S.box.parentNode.insertBefore(S.ph, S.box); } qbMove(S, true); qbPaint(); });
+  function qbBtns(box, bar){
+    var e = btn('ast-qb-eye', '', function(){ if(!QB || QB.box !== box) return; QB.show = !QB.show; qbPaint(); });
+    var d = btn('ast-qb-done', 'Done', function(){ if(QB && QB.box === box) qbEnd(); });
+    d.title = 'Finish and show the page';
+    e.setAttribute('aria-pressed', 'false'); e.setAttribute('data-l', 'Show page');
+    e.innerHTML = EYE + '</svg><span>Show page</span>'; e.title = 'Unblur the rest of the page for this quiz';
+    bar.appendChild(e); bar.appendChild(d);
+  }
+  window._altoQuizBlur = {start: qbStart, end: qbEnd, on: function(){ return !!QB; }};
+
   /* ───────────────────────── flash cards ───────────────────────── */
   function cards(key, S){
     var box = el('div', 'ast ast-cards'); box.setAttribute('data-ast-key', key);
@@ -509,7 +596,7 @@ STUDY_JS = r"""<script id="alto-st">
     var h = head(live, S.lab || 'Flash cards', '');
     var bShuf = btn('', 'Shuffle'), bOnly = btn('', 'Only still learning'), bReset = btn('', 'Reset');
     bShuf.title = 'Mix the cards up (press again for the original order)'; bReset.title = 'Clear every “Know it” / “Still learning” mark';
-    h.bar.appendChild(bShuf); h.bar.appendChild(bOnly); h.bar.appendChild(bReset);
+    h.bar.appendChild(bShuf); h.bar.appendChild(bOnly); h.bar.appendChild(bReset); qbBtns(box, h.bar);
     var body = el('div', 'ast-body'); live.appendChild(body);
     var stage = el('div', 'asc-stage'), prev = el('button', 'asc-nav', '‹'), next = el('button', 'asc-nav', '›');
     prev.type = next.type = 'button'; prev.setAttribute('aria-label', 'Previous card'); next.setAttribute('aria-label', 'Next card');
@@ -557,11 +644,11 @@ STUDY_JS = r"""<script id="alto-st">
       prev.disabled = pos <= 0; next.disabled = pos >= L.length - 1;
       bL.classList.toggle('on', ms === 2); bK.classList.toggle('on', ms === 1);
     }
-    function flip(){ card.classList.toggle('flip'); }
+    function flip(){ card.classList.toggle('flip'); qbStart(box); }
     function back(){ try{ card.focus({preventScroll:true}); }catch(e){} }      // Space flips the next card, not the button just pressed
-    function go(d){ var L = list(); var np = pos + d; if(np < 0 || np >= L.length) return; pos = np; dir = d > 0 ? 'n' : 'p'; paint(); back(); }
+    function go(d){ var L = list(); var np = pos + d; if(np < 0 || np >= L.length) return; pos = np; dir = d > 0 ? 'n' : 'p'; paint(); back(); qbStart(box); }
     function mark(state){
-      var L = list(), id = L[pos]; if(!id) return;
+      var L = list(), id = L[pos]; if(!id) return; qbStart(box);
       upd(key, function(r){ r.k = r.k || {}; r.k[id] = [state, Date.now()]; });
       var wasLast = pos >= L.length - 1;
       if(only && state === 1){ paint(); back(); return; }                                  // it leaves the pile; the next card slides into place
@@ -619,7 +706,7 @@ STUDY_JS = r"""<script id="alto-st">
     var live = el('div', 'ast-live'); box.appendChild(live);
     var Q = S.n, picks = {}, graded = null;          // graded: {blind, rev, res:{id:bool}, s}
     var h = head(live, S.lab || 'Quiz', Q.length + (Q.length === 1 ? ' question' : ' questions'));
-    var sum = el('span', 'asq-sum'); h.bar.appendChild(sum);
+    var sum = el('span', 'asq-sum'); h.bar.appendChild(sum); qbBtns(box, h.bar);
     var body = el('div', 'ast-body'); live.appendChild(body);
     function multi(q){ return Array.isArray(q.a); }
     function ans(q){ return multi(q) ? q.a.slice() : [q.a]; }
@@ -685,17 +772,17 @@ STUDY_JS = r"""<script id="alto-st">
       var blind = !!draw.blind; graded = {blind: blind, rev: false, res: res, s: s};
       upd(key, function(r){ var t = Date.now(); r.l = {s: s, n: Q.length, t: t, bl: blind ? 1 : 0}; r.a = (r.a || 0) + 1;
         if(!r.b || s * r.b.n > r.b.s * Q.length) r.b = {s: s, n: Q.length, t: t}; });
-      summary(); draw(); scrollTo_(box);
+      if(QB && QB.box === box) qbEnd(); summary(); draw(); scrollTo_(box);
       var pc = pct(s, Q.length);      // a failing grade says so (the Star chart's black hole listens: solar_hole.py)
       if(pc < FAIL) try{ window.dispatchEvent(new CustomEvent('alto-quiz-fail', {detail: {key: key, p: pc, s: s, n: Q.length}})); }catch(e){}
     }
-    function retake(blind){ picks = {}; graded = null; draw.blind = blind; draw(); scrollTo_(box); }
+    function retake(blind){ picks = {}; graded = null; draw.blind = blind; draw(); qbStart(box); scrollTo_(box); }
     function scrollTo_(e){ try{ var r = e.getBoundingClientRect(); if(r.top < 0 || r.top > window.innerHeight * .6) e.scrollIntoView({block:'start', behavior:'smooth'}); }catch(x){} }
     body.addEventListener('change', function(e){
       var i = e.target; if(!i || !i.getAttribute || graded) return; var q = i.getAttribute('data-q'); if(q == null) return;
       var ci = +i.getAttribute('data-c'), cur = picks[q] || [];
       if(i.type === 'radio') cur = [ci]; else { cur = cur.filter(function(x){ return x !== ci; }); if(i.checked) cur.push(ci); }
-      picks[q] = cur;
+      picks[q] = cur; qbStart(box);
       Array.prototype.forEach.call(body.querySelectorAll('input[data-q="' + q + '"]'), function(x){ x.parentNode.classList.toggle('pick', x.checked); });
       if(body._up) body._up();
     });
