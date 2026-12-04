@@ -39,8 +39,10 @@ def seg(depth: int, i: int) -> str:
     return ("-" if c == 3 else ".") + str(i + 1)
 
 
-def path_numbers(seqs: list, kids: dict, parent: dict) -> dict:
+def path_numbers(seqs: list, kids: dict, parent: dict, unit_nos: list | None = None) -> dict:
     """id → number. seqs = each unit's card ids in reading order (ACT_SEQS);
+    unit_nos = each unit's own number when the page sets any (brief.unit_nos),
+    else a unit is numbered by its place;
     kids = parent id → child ids in order; parent = child id → parent id. A
     card whose parent is in another unit counts as a top card of its own unit;
     a unit with more than one top card numbers them as if under one (2.a, 2.b)."""
@@ -58,15 +60,16 @@ def path_numbers(seqs: list, kids: dict, parent: dict) -> dict:
             for j, k in enumerate([k for k in kids.get(x, []) if k in in_q]):
                 walk(k, pre + seg(d + 1, j), d + 1)
 
+        u = str(unit_nos[a] if unit_nos and a < len(unit_nos) else a + 1)
         if len(roots) == 1:
-            walk(roots[0], str(a + 1), 0)
+            walk(roots[0], u, 0)
         else:
             for j, r in enumerate(roots):
-                walk(r, str(a + 1) + seg(1, j), 1)
+                walk(r, u + seg(1, j), 1)
     return out
 
 
-def outline_numbers(nodes, n_acts: int):
+def outline_numbers(nodes, n_acts: int, unit_nos: list | None = None):
     """(id → number, kids, parent) for an outline's placed nodes — what the
     page's window._ALTO_OUTLINE carries (blocks.py) and the tools report."""
     kids: dict = {}
@@ -75,14 +78,14 @@ def outline_numbers(nodes, n_acts: int):
             kids.setdefault(n.parent, []).append(n.id)
     parent = {n.id: n.parent for n in nodes if n.parent}
     return path_numbers([[n.id for n in nodes if n.act == a] for a in range(n_acts)],
-                        kids, parent), kids, parent
+                        kids, parent, unit_nos), kids, parent
 
 
 _TOK = re.compile(r"\.?([a-z]+)|[.\-](\d+)")
 
 
 def parse_num(s: str):
-    """'2.e.6.2-1c' → (2, [4, 5, 1, 0, 2]) — the unit (1-based) and each
+    """'2.e.6.2-1c' → (2, [4, 5, 1, 0, 2]) — the unit's number and each
     level's place (0-based) — or None when it is not a number of this shape.
     Separators are forgiven; a level's kind (letters or digits) is not."""
     s = re.sub(r"[.\s]+$", "", str(s or "").strip().lower())
@@ -108,8 +111,6 @@ def parse_num(s: str):
                 return None
             idx.append(int(t.group(2)) - 1)
         rest = rest[t.end():]
-    if unit < 1:
-        return None
     return unit, idx
 
 
@@ -151,3 +152,14 @@ window._altoParseNum = function(s){
 };
 window._altoFormatNum = function(unit, idx){ return String(unit) + idx.map(function(i, d){ return window._altoNumSeg(d + 1, i); }).join(''); };
 """
+
+
+def num_js(unit_nos: list | None) -> str:
+    """NUM_JS for this page: unchanged when no unit has its own number; else a
+    unit is numbered by window._altoUnitNo (unit_no.py), and 0 is a unit."""
+    if not unit_nos:
+        return NUM_JS
+    js = NUM_JS.replace("String(a + 1)", "String(window._altoUnitNo(a))")
+    js = js.replace("return unit < 1 ? null : {unit: unit, idx: idx};", "return {unit: unit, idx: idx};")
+    assert js.count("_altoUnitNo") == 2 and "unit < 1" not in js
+    return js

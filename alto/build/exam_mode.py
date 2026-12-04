@@ -92,7 +92,8 @@ def table(brief, nodes) -> dict | None:
     from .numbering import outline_numbers
     from .sanitize import plain_text
     try:
-        nums = outline_numbers(nodes, len(brief.acts))[0]
+        from .brief import unit_nos
+        nums = outline_numbers(nodes, len(brief.acts), unit_nos(brief))[0]
     except Exception:
         nums = {}
 

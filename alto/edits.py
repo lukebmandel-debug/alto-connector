@@ -1854,6 +1854,9 @@ def fold(store, uid, tid) -> "dict | None":
     if (brief.get("time_flags"), brief.get("box_tags")) != flags0:
         touched["brief"] = True              # a flag pinned to a removed card lost its pin (or went)
 
+    from .build.brief import settle_unit_numbers
+    if settle_unit_numbers(brief.get("acts") or []):
+        touched["brief"] = True              # a unit's own number (Act.number) kept as the page showed it
     if written:
         # the result must still build; if it does not, nothing is written
         from .build.builder import load_brief, stored_brief

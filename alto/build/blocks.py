@@ -19,8 +19,8 @@ import re
 from urllib.parse import quote as url_q
 
 from . import format_symbols, info_help
-from .brief import Brief, Node, Section, COL_SETS, roman, building_view, world_view
-from .numbering import NUM_JS, outline_numbers
+from .brief import Brief, Node, Section, COL_SETS, roman, building_view, world_view, unit_nos, unit_numeral
+from .numbering import num_js, outline_numbers
 from .lanes import LANES_CSS, LANES_JS, lanes_data, lanes_ext_js
 from .solar_draw import SOLAR_CSS, SOLAR_JS
 from .solar_stars import STARS_CSS, STARS_JS
@@ -1498,9 +1498,12 @@ def timeline_blocks(b: Brief, nodes: list[Node], positions, heights,
     act_seqs = "const ACT_SEQS = [" + ",".join(
         "\n  " + json.dumps(ids) for ids in act_seqs_list) + "\n];"
 
+    # a unit with its own number (Act.number) carries it as `no` and its numeral
+    # says it; a page that sets none is written exactly as before
+    _nos = unit_nos(b)
     phase_meta = "const PHASE_META = [" + ",".join(
-        f"\n  {{label:{js_str(a.label)}, numeral:'{roman(i + 1)}', "
-        f"colorRaw:'{a.color}', cssVar:'var(--phase{i+1})'}}"
+        f"\n  {{label:{js_str(a.label)}, numeral:'{unit_numeral(_nos[i]) if _nos else roman(i + 1)}', "
+        f"colorRaw:'{a.color}', cssVar:'var(--phase{i+1})'" + (f", no:{_nos[i]}" if _nos else "") + "}"
         for i, a in enumerate(b.acts)) + "\n];"
 
     node_act = "const NODE_ACT = {" + ",".join(
@@ -1554,13 +1557,13 @@ def timeline_blocks(b: Brief, nodes: list[Node], positions, heights,
         # unit's top card is the unit's number; under it a, b, c, then .1,
         # .1, -1, then letters again (numbering.py). The full path is both the
         # card's number and its label, so every list shows whose child it is.
-        _num, _kids, _parent = outline_numbers(nodes, len(b.acts))
+        _num, _kids, _parent = outline_numbers(nodes, len(b.acts), unit_nos(b))
         _label = dict(_num)
         orders += ("\nwindow._ALTO_OUTLINE={num:" + json.dumps(_num)
                    + ",label:" + js_json(_label)
                    + ",kids:" + json.dumps(_kids)
                    + ",parent:" + json.dumps(_parent) + "};"
-                   + NUM_JS + OUTLINE_BODY + OUTLINE_PRINT_GLUE
+                   + num_js(unit_nos(b)) + OUTLINE_BODY + OUTLINE_PRINT_GLUE
                    + dx.NODE_NAME_GLUE + dx.ELEMENT_TREE
                    + (dx.tree_glue(plan_js(tree_plan), plan_js(tree_off) if tree_off else None, tid, b.extend) if tree
                       else _solar_glue(solar_plan_, nodes) if solar_plan_

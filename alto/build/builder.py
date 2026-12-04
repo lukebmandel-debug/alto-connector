@@ -110,9 +110,11 @@ def card_numbers(brief: Brief, nodes: list[Node]) -> dict:
     for n in nodes:
         if 0 <= n.act < len(seqs):
             seqs[n.act].append(n.id)
-    num = {i: f"{a + 1}.{k + 1}" for a, ids in enumerate(seqs) for k, i in enumerate(ids)}
+    from .brief import unit_nos
+    nos = unit_nos(brief) or list(range(1, len(seqs) + 1))
+    num = {i: f"{nos[a]}.{k + 1}" for a, ids in enumerate(seqs) for k, i in enumerate(ids)}
     if brief.mode == "outline":
-        num.update(outline_numbers(nodes, len(brief.acts))[0])
+        num.update(outline_numbers(nodes, len(brief.acts), unit_nos(brief))[0])
     elif brief.mode == "palace":
         from .palace import structure, numbers
         units, floors, _of = structure(brief, nodes)
@@ -120,7 +122,7 @@ def card_numbers(brief: Brief, nodes: list[Node]) -> dict:
         if not (building_view(brief) or world_view(brief)):
             from .palace_towers import tower_data
             fn = tower_data(brief, units, floors)[1]
-        num.update(numbers(units, floors, fn))
+        num.update(numbers(units, floors, fn, unit_nos(brief)))
     return num
 
 
@@ -284,6 +286,8 @@ def build_timeline(brief: Brief, nodes: list[Node], connections: list,
     if phone_mode(brief) != "phone":
         from .phone import phone_scripts
         html = phone_scripts(html)
+    from .unit_no import patch_page        # a unit's own number (Act.number); the page as it was when no unit has one
+    html = patch_page(html, brief)
 
     # Deep links that survived sanitize (unknown ones were demoted) must reach
     # the output as engine chip markup — assert each one did.
