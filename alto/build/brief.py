@@ -323,7 +323,7 @@ OUTCOME_LAYOUTS = ("stack", "beside")
 # this module, so it cannot be imported here; a test holds the two equal).
 ARRANGEMENTS = ("auto", "column", "row", "branches")
 PLACE_KEYS = ("arrange", "x", "dx", "y", "dy", "w", "child_w", "float", "order", "tier",
-              "shift", "slide")
+              "shift", "slide", "at")
 PLACE_WORLD_W = 1700
 PLACE_MAX_SHIFT = 2000
 PLACE_MAX_Y = 40000
@@ -1266,6 +1266,17 @@ def _check_placement(b: Brief, warnings: list[str]) -> None:
                     raise BriefError(f"placement {nid}: {key} must be [dx, dy]")
                 number(nid, f"{key} dx", v[0], -PLACE_WORLD_W, PLACE_WORLD_W)
                 number(nid, f"{key} dy", v[1], -PLACE_MAX_Y, PLACE_MAX_Y)
+            elif key == "at":
+                # [x, y]: where the owner's page showed the card (manual edit mode), before its own and its
+                # ancestors' shift: x on the board, y down from its unit's top. It stands in for the place the
+                # layout would give it, so a rebuild lands it where the page showed it (B-1204-EDITDRAG).
+                # [x, y, dx, dy]: and the shifts it had there (a card still at them is placed, not moved again)
+                if not isinstance(v, (list, tuple)) or len(v) not in (2, 4):
+                    raise BriefError(f"placement {nid}: at must be [x, y] or [x, y, dx, dy]")
+                number(nid, "at x", v[0], -PLACE_WORLD_W, 2 * PLACE_WORLD_W)
+                number(nid, "at y", v[1], -PLACE_MAX_Y, PLACE_MAX_Y)
+                for q in v[2:]:
+                    number(nid, "at shift", q, -PLACE_MAX_Y, PLACE_MAX_Y)
             elif key == "float" and not isinstance(v, bool):
                 raise BriefError(f"placement {nid}: float must be true or false")
             elif key in ("order", "tier") and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
