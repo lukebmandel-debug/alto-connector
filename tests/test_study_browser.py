@@ -464,6 +464,7 @@ def _device(browser, html, cloud, tid=TID):
 
 def _mark(pg, state_btn):
     pg.locator(".ast-cards").get_by_role("button", name=state_btn).click(); pg.wait_for_timeout(200)
+    pg.locator(".ast-cards").get_by_role("button", name="Done").click(); pg.wait_for_timeout(100)      # the deck blurs the page until it is done (quiz blur)
 
 
 @pytest.mark.parametrize("engine", ENGINES)

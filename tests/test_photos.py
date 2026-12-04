@@ -817,6 +817,7 @@ def test_a_quiz_question_and_a_flash_card_show_their_pictures(browser, site, tmp
     pg.click(".ast-cards .asc-next, .ast-cards .asc-nav >> nth=1")                                   # the second card: its picture is on the back
     pg.wait_for_timeout(500)
     assert pg.evaluate("document.querySelectorAll('.ast-cards .asc-back .aph-cf').length") == 1
+    pg.click(".ast-cards .ast-qb-done")                                                               # the deck blurs the page until it is done (quiz blur)
     pg.click(".ast-quiz .aph-q .aph-img")                                                             # a picture in a question opens large
     pg.wait_for_selector("#aph-lb img[src^='blob:']", timeout=8000)
     assert not pg.errs, pg.errs
