@@ -19,10 +19,10 @@ def _home():
 def test_the_homepage_sorts_private_projects_by_the_chosen_order():
     h = _home()
     assert "const SORT_KEY = 'alto-home-sort-v1'" in h
-    assert "[['viewed', 'Recently viewed'], ['added', 'Recently added'], ['alpha', 'Alphabetical']]" in h
+    assert "[['mine', 'My order'], ['viewed', 'Recently viewed'], ['added', 'Recently added'], ['alpha', 'Alphabetical']]" in h
     assert "sortProjects(byProject(pages" in h
     # one chip in row B under HOME, only worth showing when there is something to order
-    assert "homeSortable = projects.length > 1" in h
+    assert "homeSortable = projects.length > 1 ||" in h
     assert "if(homeSortable){" in h and "const sc = sortControl();" in h and "sc.classList.add('hr-ghost')" in h
     # a choice made elsewhere (another device or tab) redraws the list
     assert "window.addEventListener('alto-home-sort', redrawPrivate)" in h
