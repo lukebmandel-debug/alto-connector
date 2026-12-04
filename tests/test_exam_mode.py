@@ -228,8 +228,8 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     note.fill("the hypo's fact\nand a second line\nand a third" + "\nmore" * 8)
     assert note.bounding_box()["height"] > h0 + 40                    # the box grows with the note
     note.fill("the hypo's fact\nand a second line\nand a third")
-    nb, cb = note.bounding_box(), pg.locator("#alto-exam .ex-row").nth(1).locator(".ex-node").bounding_box()
-    assert nb["x"] > cb["x"] + cb["width"] - 1 and abs(nb["y"] - cb["y"]) < 2   # beside its node, not under it
+    nb, ab = note.bounding_box(), pg.locator("#alto-exam .ex-step").nth(1).locator(".ex-a").bounding_box()
+    assert nb["y"] >= ab["y"] + ab["height"] - 1                       # a written note shows in full under its step (CHAINREAD)
     # a second claim, kept beside the first
     pg.click("#alto-exam .ex-new")
     pg.keyboard.type("poke")
@@ -338,7 +338,7 @@ def test_several_considerations_and_the_other_side(webkit, page_file):
     tally = pg.inner_text("#alto-exam .ex-tally")
     assert "Beta ✓ 2" in tally and "Delta ✓" in tally
     leads = pg.evaluate("Array.from(document.querySelectorAll('#alto-exam .ex-lead > span:last-child')).map(e => e.textContent)")
-    assert "Alternatively" in leads and "On the other hand" in leads
+    assert "Alternatively" in leads and any(x.startswith("D\u2019s reply to step 1") for x in leads), leads
     # Esc steps back inside the other side (once Beta is in front again), then drops it; the button brings it back
     pg.keyboard.press("Alt+Digit2")
     pg.keyboard.press("Escape")
@@ -382,19 +382,19 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
         pg.keyboard.press("Enter")                              # Alpha: "Liable: Alpha" (tree leaf, case Able v. Baker)
     claim("Ann", "Bo")
     first = "#alto-exam .ex-node >> nth=0"
-    # every node leads with its element chip (the stage's), then its cases
-    assert "'char','alpha'" in pg.get_attribute(first + " >> .ex-chip >> nth=0", "onclick")
-    assert "'env','c1'" in pg.get_attribute(first + " >> .ex-chip >> nth=1", "onclick")
+    # a step lists its authorities (cases, Restatements); its own element is not repeated on every step (CHAINREAD)
+    assert pg.locator(first + " >> .ex-chip[data-k^='char:']").count() == 0
+    assert "'env','c1'" in pg.get_attribute(first + " >> .ex-auth .ex-chip >> nth=0", "onclick")
     assert pg.locator("#alto-exam .ex-see").count() == 0
     claim("Cy", "Bo")                                           # the same rule and case in a second claim: see above
     see = pg.locator("#alto-exam .ex-node .ex-see")
-    assert see.count() == 1 and "see above · Ann v. Bo: Poke, Alpha" in see.inner_text()
+    assert see.count() == 1 and "explained above · Ann v. Bo: Poke, Alpha" in see.inner_text()
     assert pg.locator("#alto-exam .ex-chip.ex-rep").count() == 1
     assert pg.locator("#alto-exam .ex-chip.ex-rep[onclick*=\"'char'\"]").count() == 0          # elements are never "see above"
     assert pg.locator("#alto-exam .ex-see-r").count() == 1                                   # the element's rule too
     see.click()                                                 # the jump: to the first claim, where it is explained
     assert "Ann v. Bo: Poke" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
-    assert "explained here (used 2×)" in pg.inner_text("#alto-exam .ex-node >> nth=0")
+    assert "explained here" not in pg.inner_text("#alto-exam .ex-node >> nth=0")   # no badge on the first use: later uses say "explained above" (CHAINREAD)
     out = pg.evaluate("window._altoExam.outline()")
     a, b = out.split("2. ")
     assert "Rule: Alpha rule in one line." in a and "Authorities: Able v. Baker\n" in a
@@ -403,7 +403,7 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
     pg.click("#alto-exam .ex-tab >> nth=1")
     pg.keyboard.press("Alt+Shift+ArrowLeft")
     assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("Cy v. Bo")
-    assert pg.locator("#alto-exam .ex-see").count() == 0 and "used 2×" in pg.inner_text("#alto-exam .ex-body")
+    assert pg.locator("#alto-exam .ex-see").count() == 0
     assert pg.evaluate("window._altoExam.outline()").startswith("1. Cy v. Bo: Poke")
     # a second consideration that reuses the case inside the same claim, then moved to the front
     pg.click("#alto-exam .ex-search")
@@ -464,8 +464,14 @@ def test_chips_in_use_fade_out_and_pages(webkit, page_file):
     pg.keyboard.press("Enter")                                  # Not Liable: Excused (Cole v. Dunn again)
     second = "#alto-exam .ex-node .ex-chip[data-k='env:c2']"
     assert "Poke, Alpha" in pg.get_attribute(second, "data-used")
-    pg.hover(second + " > span")
-    pg.wait_for_timeout(500)
+    pg.mouse.move(5, 5)                                         # off it first: a pointer already resting there sends no mouseover
+    for _ in range(2):                                          # a hover that lands mid-redraw gets one more try
+        pg.hover(second + " > span")
+        try:
+            pg.wait_for_function("(document.getElementById('alto-lbl-tip')||{}).innerText", timeout=2000)
+            break
+        except Exception:
+            pg.mouse.move(5, 5)
     tip = pg.inner_text("#alto-lbl-tip") if pg.locator("#alto-lbl-tip").count() else ""
     assert "p. 412" in tip and "used in P v. D: Poke, Alpha" in tip, tip
     out = pg.evaluate("window._altoExam.outline()")
@@ -572,7 +578,8 @@ def test_mock_exam_fixes(webkit, page_file):
     assert pg.evaluate(OPTS)[0] == "Liable: No Excuse"                    # whole words first
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
-    assert [x.strip() for x in pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-node .ex-t").all_inner_texts()] == ["Any excuse?", "Liable: No Excuse"]
+    assert [x.strip() for x in pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-node .ex-qt").all_inner_texts()] == ["Was there alpha?", "Any excuse?"]   # Q then A, each question once
+    assert [x.replace("\u2713", "").strip() for x in pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-node .ex-t").all_text_contents()] == ["No", "No"]
     pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).fill("my alpha note")
     pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1).press("Escape")           # Esc in a note: back to the search
     assert pg.evaluate("document.activeElement.className") == "ex-search"
@@ -863,8 +870,8 @@ def test_full_screen_columns(webkit, page_file):
     assert len(cols) == 3 and len({c[0] for c in cols}) == 1 and min(c[1] for c in cols) >= 340   # side by side, defense too
     now = pg.evaluate("document.querySelector('#alto-exam .ex-stage.now').offsetWidth")       # (CSS px: the page may be zoomed)
     assert now > min(c[1] for c in cols)                               # the open one a little wider
-    n = pg.evaluate("(() => { const a = document.querySelector('#alto-exam .ex-cols .ex-row'); const k = a.children; return k[1].getBoundingClientRect().top >= k[0].getBoundingClientRect().bottom - 1; })()")
-    assert n                                                            # the Note sits under its step
+    n = pg.evaluate("(() => { const s = document.querySelector('#alto-exam .ex-cols .ex-step'); const a = s.querySelector('.ex-a'), f = s.querySelector('.ex-note'); return f.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1; })()")
+    assert n                                                            # the note sits under its step
     cw = pg.evaluate("[document.querySelector('#alto-exam .ex-concl').getBoundingClientRect().width, document.querySelector('#alto-exam .ex-cols').getBoundingClientRect().width]")
     assert abs(cw[0] - cw[1]) < 4                                       # the conclusion spans the row
     assert pg.evaluate("(() => { const c = document.querySelector('#alto-exam .ex-cols'); return c.scrollWidth > c.clientWidth; })()")
@@ -1034,7 +1041,7 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     pg.keyboard.press("Enter")                                           # Not Liable: Delta Doubted
     out = pg.evaluate("window._altoExam.outline()")
     assert "On the other hand, Not Liable: Delta Doubted" in out and "D: was delta really shown?" in out
-    assert "(D\u2019s questions)" in out and "On the other hand \u00b7 D\u2019s questions" in pg.text_content("#alto-exam .ex-cons.alt .ex-lead")
+    assert "(D\u2019s questions)" in out and pg.text_content("#alto-exam .ex-cons.alt .ex-lead").startswith("D\u2019s reply to step 1")
     pg.evaluate("window.print = function(){}")
     pg.click("#alto-exam .ex-pdf")
     assert "D: was delta really shown?" in pg.inner_text("#alto-exam-print .xoth")
@@ -1228,12 +1235,16 @@ def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
     assert ans()[:3] == ["Yes", "No", ""] and pg.locator("#alto-exam .ex-pick .ex-o.bx").count() >= 3
     assert pg.locator("#alto-exam .ex-pick .ex-o.jy").count() == 1 and pg.locator("#alto-exam .ex-o.lean").count() == 0
     pg.click("#alto-exam .ex-pick .ex-o:has-text('Any excuse?')")          # No → the next question opens
+    assert pg.locator("#alto-exam .ex-stage.now .ex-abx").count() == 0      # a decided step's other answers wait behind "change"
+    pg.click("#alto-exam .ex-stage.now .ex-step .ex-chg")
     assert pg.locator("#alto-exam .ex-stage.now .ex-abx.on").inner_text() == "No"
     pg.click("#alto-exam .ex-pick .ex-o.jy")                               # Jury question: the lean picker, nothing picked yet
     assert pg.locator("#alto-exam .ex-o.lean").count() == 3 and pg.locator("#alto-exam .ex-stage.now .ex-node.jy").count() == 0
     pg.click("#alto-exam .ex-o.lean:has-text('Leans D')")
     ec = lambda: pg.evaluate("(() => { const e = document.querySelector('#alto-exam .ex-stage[data-pk$=\"|0\"] .ex-ec'); return e ? [e.className, e.querySelector('.ex-ecs').textContent, (e.querySelector('.ex-ecd') || {}).textContent || ''] : null; })()")
     assert ec() == ["ex-ec k-j", "Jury question · leans D", "Deciding answer: Any excuse? → Jury question"]
+    assert pg.text_content("#alto-exam .ex-out.j .ex-ok") == "Outcome · left to the jury at step 2"   # its own banner
+    pg.click("#alto-exam .ex-node.jy .ex-chg")
     pg.click("#alto-exam .ex-node.jy .ex-ln:has-text('P')")                 # the lean changes in place
     assert ec()[1] == "Jury question · leans P"
     pg.click("#alto-exam .ex-node.jy .ex-abx:has-text('Yes')")             # a different answer: the tree's own outcome
@@ -1334,4 +1345,43 @@ def test_not_in_dispute(webkit, tmp_path):
     pg.evaluate("window._altoExam.open()")
     assert not pg.is_checked(sec(1) + " .ex-nd input") and pg.is_checked(sec(2) + " .ex-nd input")   # kept across a reload
     assert not [e for e in errs if "phone/" not in e], errs
+    ctx.close()
+
+
+def test_chain_reads_as_numbered_q_and_a(webkit, tmp_path):
+    """Luke 2026-12-03: "i don't really understand what i'm looking at": numbered steps, each a Q and an A, "Then" folded away,
+    factors to weigh as one hollow step, the outcome in its own banner, notes as a quiet line until written."""
+    d = payload()
+    alpha = next(e for e in d["brief"]["entities"] if e["id"] == "alpha")["sections"][0]["tree"]["nodes"]
+    alpha[2].update(title="Excuses", edge="No")                                     # a named branch, not a question
+    alpha += [{"id": "w", "title": "Was it weighed?", "parent": "b", "edge": "Then"},
+              {"id": "v", "title": "Any excuse at all?", "parent": "w", "edge": "Weigh, then"}]
+    for x in alpha[3:5]:
+        x["parent"] = "v"
+    f = tmp_path / "chain.html"
+    b, nodes, conns = load_brief(copy.deepcopy(d))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")
+    for t in ("Excuses", "Was it weighed?", "Any excuse at all?", "Not Liable: Excused"):
+        pg.click(f"#alto-exam .ex-pick .ex-o:has-text('{t}')")
+    st = "#alto-exam .ex-stage[data-pk$='|0']"
+    steps = pg.evaluate(f"[...document.querySelectorAll(\"{st} .ex-step\")].map(s => [s.querySelector('.ex-sn').textContent, s.classList.contains('via'), (s.querySelector('.ex-qt')||{{}}).textContent, ((s.querySelector('.ex-t')||{{}}).textContent||'').replace('\\u2713','')])")
+    assert steps == [["1", False, "Was there alpha?", "Excuses"],            # the branch's own name; its edge is the reason
+                     ["2", True, "Was it weighed?", ""],                     # "Excuses → Then" folded; "Weigh, then": one hollow step
+                     ["3", False, "Any excuse at all?", "Yes"]], steps
+    assert pg.text_content(st + " .ex-step .ex-why") == "No"
+    assert pg.text_content(st + " .ex-out .ex-ok") == "Outcome · reached at step 3" and pg.text_content(st + " .ex-out .ex-ot2") == "Not Liable: Excused"
+    assert pg.locator(st + " .ex-legend").count() == 1 and pg.locator(st + " .ex-abx").count() == 0
+    n = pg.locator(st + " .ex-step .ex-note").first
+    assert n.get_attribute("placeholder") == "✎ note" and "has" not in (n.get_attribute("class") or "")
+    n.fill("a fact")
+    assert "has" in n.get_attribute("class") and "Note: a fact" in pg.evaluate("window._altoExam.outline()")
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Excuses → Then" not in out and "Was it weighed? → weighed" in out
+    assert not errs, errs
     ctx.close()
