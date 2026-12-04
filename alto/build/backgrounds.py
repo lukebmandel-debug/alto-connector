@@ -548,7 +548,7 @@ UI_JS = r"""(function(){
   function mark(){
     var cur=B.read(); if(B.isRetro(cur) && !(B.retro && B.retro())) cur=B.normal();     // (out of Retro a Retro ground's choice shows the normal one it keeps)
     var custom=/^c:[0-9a-f]{6}$/.test(cur);
-    tiles.forEach(function(t){ var id=t.getAttribute('data-bg')||'', on=id===cur || (id==='c:' && custom) || (id==='r:off' && !B.isRetro(cur));
+    tiles.forEach(function(t){ var id=t.getAttribute('data-bg')||'', on=id===cur || (id==='c:' && custom) || (id==='r:off' && (!B.isRetro(cur) || !B.get(cur)));
       t.classList.toggle('active',on); t.setAttribute('aria-pressed',on?'true':'false'); });
     if(customTile){ var h=custom ? '#'+cur.slice(2) : ''; customTile.classList.toggle('set', !!h); if(h) customTile.style.setProperty('--bg-custom', h); else customTile.style.removeProperty('--bg-custom'); if(customInput && h) customInput.value=h; }
     // (the Scene button is never marked for a chosen background: it looks like its neighbours in every style, lit only while its sheet is open, as they are. Luke 2026-11-29: "Stop making scene toggle different color/highlight everywhere")
