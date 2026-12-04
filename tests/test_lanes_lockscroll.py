@@ -182,6 +182,9 @@ def test_rows_open_centred_step_inside_their_bounds_and_close_back_to_the_parent
     r = key("ArrowDown")                                                 # a deeper row
     assert r["p"] == mid and r["open"][0] == mid and root in r["open"] and r["off"] <= 4, r
     row = r["row"]
+    pg.keyboard.press("Enter")                                           # (1204: a row steps by the wheel once Enter locks it; unlocked it pans)
+    pg.wait_for_timeout(500)
+    assert pg.evaluate("window._altoLanesKids.locked()") == mid
     seen = [r["kc"]]
     for _ in range(len(row) + 2):                                        # a swipe, one card; never out of the row
         _scroll(pg, 0, 30, 4)
@@ -197,6 +200,9 @@ def test_rows_open_centred_step_inside_their_bounds_and_close_back_to_the_parent
     assert set(got) <= set(row) and got[-1] == row[-1], (got, row)
     s = pg.evaluate(ST)
     assert s["path"] and min(s["path"]) > .95 and s["trail"][:2] == [root, mid], s
+    pg.keyboard.press("Escape")                                          # (1204: Esc lets the lock go first)
+    pg.wait_for_timeout(500)
+    assert not pg.evaluate("window._altoLanesKids.locked()")
     pg.keyboard.press("Escape")                                          # one level up, still enlarged
     pg.wait_for_timeout(1200)
     assert pg.evaluate("window._focusedNodeId") == mid and pg.evaluate("window._altoLanesKids.openList()") == [root]
