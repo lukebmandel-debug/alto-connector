@@ -50,7 +50,34 @@ html.mobile #detail-content .ds-sum:not(#_) p{font-size:16.5px}
 #detail-content .ds-contains .ol-d:not(#_){grid-column:2;font-size:1em;color:var(--text);margin-top:2px}
 #detail-content .ds-contains .ol-d [data-sd-type="env"]{font-style:italic;font-weight:600}
 html.mobile #detail-content .ds-box:not(#_){padding:12px 14px}
-@media print{#detail-content :is(.ds-card,.ds-box):not(#_){background:none}}
+#detail-content .ds-rows .doc-meta:not(#_){opacity:1;color:var(--muted);font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;margin:-4px 0 12px}
+#detail-content .ds-rows :is(.el-row,.doc-row,.doc-rel,.hc-row):not(#_){font:15.5px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;border:0;padding:0;margin:0;overflow-wrap:anywhere}
+#detail-content .ds-rows :is(.el-row,.doc-row,.doc-rel,.hc-row) ~ :is(.el-row,.doc-row,.doc-rel,.hc-row):not(#_){border-top:1px dashed color-mix(in srgb,var(--text) 16%,transparent);padding-top:10px;margin-top:10px}
+#detail-content .ds-rows :is(.doc-row-t,.hc-link):not(#_){font-weight:700}
+#detail-content .ds-rows :is(.doc-row-d,.hc-how):not(#_){opacity:1;font-size:1em;color:var(--text);margin-top:2px}
+#detail-content .ds-rows .doc-row-tag:not(#_){font-size:11px;color:var(--muted)}
+#detail-content .ds-rows [data-sd-type="env"]:not(#_){font-style:italic;font-weight:600}
+#detail-content .ds-concepts .el-row:not(#_){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:start;margin-left:0 !important}
+#detail-content .ds-concepts .el-row > div:first-child{display:contents}
+#detail-content .ds-concepts .el-row[data-d]:not([data-d="0"]):not(#_){padding-left:12px;border-left:2px solid color-mix(in srgb,var(--text) 14%,transparent)}
+#detail-content .ds-concepts .el-row[data-d="1"]:not(#_){margin-left:16px !important}
+#detail-content .ds-concepts .el-row[data-d="2"]:not(#_){margin-left:32px !important}
+#detail-content .ds-concepts .el-row[data-d="3"]:not(#_){margin-left:48px !important}
+#detail-content .ds-concepts .el-num:not(#_){grid-column:1;grid-row:1;min-width:0;margin:2px 0 0;font-size:11px;line-height:1.4;border:1px solid color-mix(in srgb,var(--text) 18%,transparent);border-radius:99px;padding:1px 7px;color:var(--muted)}
+#detail-content .ds-concepts .el-title:not(#_){grid-column:2;display:block;width:fit-content;max-width:100%;font-weight:700}
+#detail-content .ds-concepts .el-row > :not(div:first-child):not(#_){grid-column:2}
+#detail-content .ds-concepts .el-out:not(#_){margin:8px 0 0;padding:8px 12px;border-radius:8px;background:color-mix(in srgb,var(--text) 5%,transparent);border:1px solid color-mix(in srgb,var(--text) 9%,transparent);font-size:1em}
+#detail-content .ds-concepts .el-verdict:not(#_){display:block;width:fit-content;max-width:100%}
+#detail-content .ds-concepts .el-verdict:not(.el-liable):not(.el-not):not(#_){font-size:1em;font-weight:700;letter-spacing:0;text-transform:none}
+#detail-content .ds-concepts .el-out-d:not(#_){opacity:1}
+#detail-content .ds-concepts .el-cases:not(#_){margin-top:4px;font-size:.94em;opacity:1}
+html:is(.mobile,.phone-whole) #detail-content .ds-rows :is(.el-row,.doc-row,.doc-rel,.hc-row):not(#_){font-size:15px}
+html:is(.mobile,.phone-whole) #detail-content .ds-concepts .el-row[data-d="2"]:not(#_){margin-left:20px !important}
+html:is(.mobile,.phone-whole) #detail-content .ds-concepts .el-row[data-d="3"]:not(#_){margin-left:30px !important}
+html:is(.mobile,.phone-whole) #detail-content .ds-concepts .el-row[data-d="1"]:not(#_){margin-left:10px !important}
+html:is(.mobile,.phone-whole) #detail-content .ds-concepts .el-out:not(#_){padding:8px 10px}
+html:is(.mobile,.phone-whole) #detail-content .ds-concepts .el-row > :not(div:first-child):not(#_){grid-column:1 / -1}
+@media print{#detail-content :is(.ds-card,.ds-box):not(#_),#detail-content .ds-concepts .el-out:not(#_){background:none}}
 """
 
 JS = r"""
@@ -101,9 +128,10 @@ JS = r"""
     el.insertBefore(b,src||null);
   }
   function only(s,sel){ var k=s.children, n=0; for(var i=0;i<k.length;i++){ if(k[i].tagName==='H3'||(k[i].tagName==='P'&&!k[i].firstChild)) continue; if(!k[i].matches(sel)) return false; n++; } return n>0; }
-  function box(s){ // Contains rows, the Sits under trail and chip rows (Elements present, Cases): cards around them, contents untouched
+  function box(s){ // Contains rows, the Sits under trail, chip rows (Elements present, Cases) and list rows (Concepts with their debates, members, How they connect): cards around them, contents untouched
     var c=only(s,'.ol-row'), x=only(s,'.ol-trail')||only(s,'.char-chips');
-    [['ds-box',c||x],['ds-contains',c]].forEach(function(p){ var has=s.classList.contains(p[0]); if(p[1]&&!has) s.classList.add(p[0]); else if(!p[1]&&has) s.classList.remove(p[0]); });
+    var r=only(s,'.doc-meta,.el-row,.doc-row,.doc-rel,.hc-row')&&!!s.querySelector(':scope > :is(.el-row,.doc-row,.doc-rel,.hc-row)'), e=r&&!!s.querySelector(':scope > .el-row');
+    [['ds-box',c||x||r],['ds-contains',c],['ds-rows',r],['ds-concepts',e]].forEach(function(p){ var has=s.classList.contains(p[0]); if(p[1]&&!has) s.classList.add(p[0]); else if(!p[1]&&has) s.classList.remove(p[0]); });
   }
   function apply(){
     if(window._altoNoDetailStudy) return;

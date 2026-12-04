@@ -477,9 +477,10 @@ function _altoElementTree(members){
   var meta = '<div class="doc-meta">'+nCon+' '+nn+(nCon===1?'':'s')
     + (nOut ? ' &middot; '+nOut+' '+ot+(nOut===1?'':'s') : '') + '</div>';
   function depth(id){ var d = 0, seen = {}; while(par[id] && !seen[id]){ seen[id]=1; id = par[id]; d++; } return d; }
+  var d0 = Math.min.apply(null, rows.map(function(c){ return depth(c.id); }));
   return meta + rows.map(function(c){
-    var faint = !isM[c.id];
-    var h = '<div class="el-row" style="margin-left:'+(depth(c.id)*22)+'px'+(faint?';opacity:.7':'')+'">'
+    var faint = !isM[c.id], dd = depth(c.id);
+    var h = '<div class="el-row" data-d="'+Math.min(3, dd-d0)+'" style="margin-left:'+(dd*22)+'px'+(faint?';opacity:.7':'')+'">'
       + '<div><span class="el-num">'+(num[c.id]||'')+'</span>'
       + '<span class="alto-link el-title" data-sd-type="node" data-sd-id="'+c.id+'">'+(c.title||'')+'</span></div>'
       + (c.desc && !faint ? '<div class="doc-row-d">'+c.desc+'</div>' : '');
