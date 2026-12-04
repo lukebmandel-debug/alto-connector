@@ -2482,13 +2482,39 @@ function setHomeSort(v){
 }
 // A project is added when its first timeline was; viewed when any of its
 // timelines last was. Never-viewed projects follow the viewed ones, newest
-// first; every tie falls back to the name.
+// first; every tie falls back to the name. Nothing here reads when a page was
+// last published: publishing again must move nothing (Luke 2026-12-03).
+const byName = (a, b) => String(a || '').localeCompare(String(b || ''), undefined, { numeric: true, sensitivity: 'base' });
+// A project's cards stand by their titles (then their keys).
+function sortCards(items){
+  const t = p => p.heading || p.title || '';
+  return items.slice().sort((a, b) => byName(t(a), t(b)) || String(a.key).localeCompare(String(b.key)));
+}
+// Once the projects are on screen they hold their places: a later answer adds a new one where it
+// sorts and moves none of the others. A new choice of order, or coming Back, sorts afresh.
+let shownOrder = null;
+function holdOrder(groups){
+  const mode = homeSort();
+  if(shownOrder && shownOrder.mode === mode){
+    const at = n => shownOrder.names.indexOf(n);
+    const kept = groups.filter(g => at(g.name) >= 0).sort((a, b) => at(a.name) - at(b.name));
+    groups.forEach((g, i) => {
+      if(at(g.name) >= 0) return;
+      let j = 0;
+      for(let k = i - 1; k >= 0; k--){ const x = kept.indexOf(groups[k]); if(x >= 0){ j = x + 1; break; } }
+      kept.splice(j, 0, g);
+    });
+    groups = kept;
+  }
+  shownOrder = { mode: mode, names: groups.map(g => g.name) };
+  return groups;
+}
 function sortProjects(groups){
   const mode = homeSort();
-  const added = g => g.items.reduce((m, p) => Math.min(m, p.added || p.updatedAt || m), Infinity);
+  const added = g => g.items.reduce((m, p) => p.added ? Math.min(m || p.added, p.added) : m, 0);
   let LV = {}; try{ LV = JSON.parse(localStorage.getItem('alto-viewed-v1') || '{}') || {}; }catch(e){}   // (this browser's own view times, private_shell: the order is final at first paint)
   const viewed = g => g.items.reduce((m, p) => Math.max(m, p.viewedAt || 0, +LV[p.key] || 0), 0);
-  const nm = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' });
+  const nm = (a, b) => byName(a.name, b.name) || String(a.name).localeCompare(String(b.name));
   const cmp = mode === 'alpha' ? nm
     : mode === 'added' ? (a, b) => (added(b) - added(a)) || nm(a, b)
     : (a, b) => (viewed(b) - viewed(a)) || (added(b) - added(a)) || nm(a, b);
@@ -2573,6 +2599,8 @@ function redrawPrivate(){
   privateDrawn = '';
   drawPrivate(lastPrivatePages);
 }
+// Back can bring this page out of the browser's memory as it was left: draw it as a reload would.
+window.addEventListener('pageshow', e => { if(!e.persisted) return; shownOrder = null; redrawPrivate(); renderPrivate(); });
 window.addEventListener('alto-home-sort', redrawPrivate);       // another device chose
 window.addEventListener('storage', e => { if(e.key === SORT_KEY) redrawPrivate(); });   // another tab did
 
@@ -2709,7 +2737,7 @@ function drawPrivate(all){
     if(!pages || !pages.length) return;
     const group = slabGroup('private-group', 'Private');
     const found = [];
-    const projects = sortProjects(byProject(pages, pg => pg.project || pg.title || pg.heading || 'Untitled project'));
+    const projects = holdOrder(sortProjects(byProject(pages, pg => pg.project || pg.title || pg.heading || 'Untitled project')));
     homeSortable = projects.length > 1;
     projects.forEach(pj => {
     const { slab, grid } = projectSlab(pj.name, 'private-slab');
@@ -2720,7 +2748,7 @@ function drawPrivate(all){
     pen.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); altoRenameProject(pj.name); });
     slab.querySelector('.slab-kicker').appendChild(pen);
     group.appendChild(slab);
-    pj.items.forEach(pg => {
+    sortCards(pj.items).forEach(pg => {
       const el = document.createElement('a');
       el.className = 'course-tile live';
       el.href = privateHref(pg);
