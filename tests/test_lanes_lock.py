@@ -189,6 +189,8 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
     # (two fingers on a trackpad: a stream of small moves. A mouse wheel's notch is the line's: 2026-12-02, the scroll is the main line's
     # but on the dot you are on, and a notch travels off it)
+    pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)
+    pg.wait_for_timeout(1200)
     for _ in range(120):                                                       # far down: it stops at the branch's foot
         pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
@@ -282,6 +284,8 @@ def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
     pg.wait_for_timeout(1800)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)
+    pg.wait_for_timeout(1200)
     for _ in range(60):
         pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
@@ -395,7 +399,9 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
     side = pg.evaluate("(r) => document.getElementById('node-' + r).classList.contains('ln-sd-1') ? -1 : 1", root)
     into, back = ("ArrowDown", "ArrowUp") if side > 0 else ("ArrowUp", "ArrowDown")
     wheel(39.5 * side)                                                            # (a trackpad's stream; a mouse's notch travels the line)
-    assert abs(pg.evaluate(BR)["top"] - b["top"]) > 20                             # its branch scrolls
+    assert abs(pg.evaluate(BR)["top"] - b["top"]) < 1.5                            # not entered: the scroll is the main line's (Luke 2026-12-03)
+    pg.evaluate("(i) => window._altoLanesStep(i)", root)
+    pg.wait_for_timeout(1600)
     pg.keyboard.press(back)                                                       # the key away from the branch: never a hop to another line
     pg.wait_for_timeout(700)
     assert pg.evaluate(BR)["cur"] == root
@@ -412,11 +418,13 @@ def test_the_scroll_is_the_lines_until_you_are_on_a_dot_with_an_open_branch_and_
     h = pg.evaluate(BR)
     assert h["held"] and h["locked"] == root and h["kc"] == seen[-1], h
     for _ in range(40):
+        if pg.evaluate(BR)["kc"] == fams[root][0]:
+            break
         pg.keyboard.press(back)
-        pg.wait_for_timeout(120)
+        pg.wait_for_timeout(150)
     pg.wait_for_timeout(600)
     t = pg.evaluate(BR)
-    assert t["root"] == root and t["kc"] == fams[root][0] and t["seen"] and t["held"], t      # never past its first card
+    assert t["root"] == root and t["kc"] == fams[root][0] and t["seen"] and t["held"], t      # at its first card, still inside
     for _ in range(12):
         pg.evaluate(HWHEEL, [c[0], c[1], 60])
         pg.wait_for_timeout(8)

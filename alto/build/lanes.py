@@ -996,6 +996,7 @@ LANES_CSS = KEY_CSS + """
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-kid:not(.focused) .node-card{opacity:.1 !important;}
   html.alto-lanes:not(.mobile) #canvas.focus-mode #lanes-svg .ln-kids{opacity:.12;transition:opacity .3s;}
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node:not(.focused) .node-card :is(.ln-chip,.ln-otag){visibility:hidden;}
+  html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-path:not(.focused):not(#_) .node-card{opacity:1 !important;filter:none !important;}
   /* and no line label under the enlarged card's glass (no text under text): lanes.py underFocus() */
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world :is(.lu-chip,.lanes-tag,.lanes-box).ln-ufoc{visibility:hidden;}
   .node-card.ln-kid-dim{background:var(--surface) !important;border-top-color:var(--border) !important;}
@@ -1874,13 +1875,16 @@ function openFam(root, on){
   if(window._altoLanesCueLook) window._altoLanesCueLook();
 }
 window._altoLanesKids={open:function(id, on){ openFam(rootOf(id), on!==false); }, outline:function(id, on){ var r=rootOf(id); if(arguments.length>1) setOutline(r, on!==false); return outWant(r); }, outlineAll:function(on){ if(arguments.length) setOutAll(on!==false); return OUTALL; }, view:function(x){ if(arguments.length) setView(x==='expanded' || x===true); return EXPD ? 'expanded' : 'compact'; },
-  cursor:function(){ return KC; }, locked:function(){ return SL; }, lock:function(r){ setSL(r||''); }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); }, home:function(){ return kidHome(); },
+  cursor:function(){ return KC; }, locked:function(){ return SL; }, lock:function(r){ setSL(r||''); }, enter:function(r){ enterBranch(r); }, leave:function(){ leaveBranch(); }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); }, home:function(){ return kidHome(); },
   grown:function(){ return EXPD || Object.keys(OPEN).length>0; }};      /* (Extend's on while the board holds more than its main line: lanes_ext_js) */
-function setSL(r){ if(r===SL) return; SL=r; de.classList.toggle('ln-slock', !!r); }
+function setSL(r){ if(r===SL) return; SL=r; de.classList.toggle('ln-slock', !!r); if(window._altoLanesHere) window._altoLanesHere(); }
+function enterBranch(r){ if(!r || !famIds(r).length) return; if(!openNow(r)) openFam(r, true); goKid(kidsOfIn(r, r)[0] || famIds(r)[0], !!window._focusedNodeId); }
+function leaveBranch(){ var r=SL || (KC ? rootOf(KC) : ''); if(r) backToLine(r, !!window._focusedNodeId); }
 function clearKC(){ if(!KC) return; var n=document.getElementById('node-'+KC); if(n) n.classList.remove('ln-kc'); KC=''; }
 function setKC(id){
   clearKC(); var n=document.getElementById('node-'+id); if(!n) return;
-  KC=id; n.classList.add('ln-kc'); var c=n.querySelector('.node-card');
+  KC=id; n.classList.add('ln-kc'); if(isKid(id) && !de.classList.contains('phone-whole')) setSL(rootOf(id));      /* (on a card of a branch: inside it) */
+  var c=n.querySelector('.node-card');
   if(c){ if(!c.hasAttribute('tabindex')) c.setAttribute('tabindex','0'); try{ c.focus({preventScroll:true}); }catch(e){} }
   if(window._altoLanesShow && window._altoLanesShow(id)) return;      /* (the camera brings it into view inside its branch: lanes_nav.py) */
   try{ n.scrollIntoView({block:'nearest', inline:'nearest', behavior:(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) ? 'auto' : 'smooth'}); }catch(e){}
@@ -2617,9 +2621,8 @@ function kidKey(k, cur, enlarged){
     var f=famIds(root), i=f.indexOf(cur); if(f[i+1]) goKid(f[i+1], enlarged); return true;
   }
   /* back toward the line */
-  var held=SL===root;                                        // Enter holds the scroll in this branch: never past its first card (Esc lets go)
-  if(ol){ var pa=nestOf(cur); if(pa && pa!==root) goKid(pa, enlarged); else if(!held) backToLine(root, enlarged); return true; }
-  var f2=famIds(root), j=f2.indexOf(cur); if(j>0) goKid(f2[j-1], enlarged); else if(!held) backToLine(root, enlarged); return true;
+  if(ol){ var pa=nestOf(cur); if(pa && pa!==root) goKid(pa, enlarged); else backToLine(root, enlarged); return true; }      // the arrow back from the first card: out
+  var f2=famIds(root), j=f2.indexOf(cur); if(j>0) goKid(f2[j-1], enlarged); else backToLine(root, enlarged); return true;
 }
 document.addEventListener('keydown', function(e){
   if(!KG || !kidsOn() || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || de.classList.contains('alto-editing') || de.classList.contains('printing')) return;
@@ -2628,17 +2631,26 @@ document.addEventListener('keydown', function(e){
   var k=e.key, stop=function(){ e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); };
   var fid=window._focusedNodeId;
   if(k==='Escape' && (KC || SL) && !fid){ stop(); backToLine(SL || rootOf(KC), false); return; }
+  if(k==='Escape' && SL && fid && isKid(fid)){ stop(); leaveBranch(); return; }      /* (enlarged in a branch: back to its event on the line) */
   /* Enter (Luke 2026-12-02: "press enter to switch over to scrolling on the list/outline only and not beyond it. Press escape or go back
      to the main line to scroll normal on timeline again"): on a dot with its branch open, or on a card of the branch */
   if(k==='Enter' && !fid && (!ae || ae===document.body || (ae.classList && ae.classList.contains('node-card')))){
     var c0=KC || (window._altoLanesCurrent && window._altoLanesCurrent()), r0=c0 ? rootOf(c0) : '';
-    if(r0 && SL!==r0 && famIds(r0).length && openNow(r0)){ stop(); setSL(r0); if(!KC || rootOf(KC)!==r0) goKid(kidsOfIn(r0, r0)[0] || famIds(r0)[0], false); else if(window._altoLanesShow) window._altoLanesShow(KC); return; }
+    if(r0 && SL!==r0 && famIds(r0).length && openNow(r0)){ stop(); if(!KC || rootOf(KC)!==r0) enterBranch(r0); else setKC(KC); return; }
   }
   if(k!=='ArrowDown' && k!=='ArrowUp' && k!=='ArrowLeft' && k!=='ArrowRight') return;
   if(fid) return;                                           // an enlarged card: the engine's own arrows ask kidNav (below) where to go
   var cur=KC || (window._altoLanesCurrent && window._altoLanesCurrent()); if(!cur) return;
   if(kidKey(k, cur, false)) stop();
 }, true);
+/* the whole path stays lit (Luke 2026-12-03: "nexted nodes being more visible than the parent"): the main-line event the enlarged card's branch
+   hangs from, and every card between them */
+function litPath(){
+  var c=document.getElementById('canvas'), f=c && c.classList.contains('focus-mode') ? window._focusedNodeId : '', on={}, q=f, g=0;
+  while(q && nestOf(q) && g++<40){ q=nestOf(q); on['node-'+q]=1; }
+  document.querySelectorAll('#world .node.ln-path').forEach(function(n){ if(!on[n.id]) n.classList.remove('ln-path'); });
+  Object.keys(on).forEach(function(i){ var n=document.getElementById(i); if(n && !n.classList.contains('ln-path')) n.classList.add('ln-path'); });
+}
 /* the labels on the line (a unit's, a line's name, a box) the enlarged card stands over are hidden while it is enlarged */
 (function(){
   var t=0;
@@ -2648,7 +2660,7 @@ document.addEventListener('keydown', function(e){
       var q=r && e.getBoundingClientRect(), hit=!!(q && q.width && q.left<r.right+4 && r.left<q.right+4 && q.top<r.bottom+4 && r.top<q.bottom+4);
       if(e.classList.contains('ln-ufoc')!==hit) e.classList.toggle('ln-ufoc', hit); });
   }
-  function soon(){ clearTimeout(t); under(); t=setTimeout(under, 520); }
+  function soon(){ clearTimeout(t); under(); litPath(); t=setTimeout(under, 520); if(window._altoLanesHere) window._altoLanesHere(); }
   function hook(){ var c=document.getElementById('canvas'); if(!c || c._lnUf || !window.MutationObserver) return; c._lnUf=1;
     new MutationObserver(soon).observe(c, {attributes:true, attributeFilter:['class']});
     document.addEventListener('alto-focus', soon); c.addEventListener('scroll', function(){ if(c.classList.contains('focus-mode')) soon(); }, {passive:true}); }
@@ -2657,7 +2669,7 @@ document.addEventListener('keydown', function(e){
 })();
 /* the step bar's ‹ › (lanes_nav.py step()): inside an outline, through the branch in outline order; false = the line's own step */
 function kidStep(dir){
-  var cur=window._focusedNodeId || KC; if(!cur || !outRoot(cur)) return false;
+  var cur=window._focusedNodeId || KC; if(!cur || !(outRoot(cur) || (SL && isKid(cur)))) return false;
   var f=famIds(rootOf(cur)), i=f.indexOf(cur), n=f[i+(dir>0 ? 1 : -1)];
   if(n) goKid(n, !!window._focusedNodeId); return true;
 }
@@ -2677,7 +2689,7 @@ function kidHome(){
 /* search (and anything else that enlarges a card by its id) finds a child tucked behind its parent: the family opens first */
 window.addEventListener('load', function(){
   var ef=window.enterFocus; if(typeof ef==='function' && !ef._ln){
-    window.enterFocus=function(id){ if(KG && id && kidShut(id)) openFam(rootOf(id), true); var r=ef.apply(this, arguments); if(window._altoLanesUnderFocus) window._altoLanesUnderFocus(); return r; };
+    window.enterFocus=function(id){ if(KG && id && kidShut(id)) openFam(rootOf(id), true); if(KG && id && kidsOn() && !de.classList.contains('phone-whole')) setSL(isKid(id) ? rootOf(id) : ''); var r=ef.apply(this, arguments); clearKC(); var kn=KG && id && isKid(id) && document.getElementById('node-'+id); if(kn){ KC=id; kn.classList.add('ln-kc'); } litPath(); if(window._altoLanesUnderFocus) window._altoLanesUnderFocus(); return r; };
     window.enterFocus._ln=1; }
   /* the engine's own "is this shown" (its hops, an enlarged card's ← →) leaves a tucked child out */
   var sh=window._altoShown; if(!sh || !sh._lk){ var f2=function(id){ return !kidShut(id) && (!sh || sh.apply(this, arguments)); }; f2._lk=1; f2._ln=sh ? sh._ln : 1; window._altoShown=f2; }
