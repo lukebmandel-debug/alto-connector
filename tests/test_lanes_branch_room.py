@@ -66,7 +66,7 @@ def test_a_tall_branch_scrolls_clear_of_the_bars_both_ways(browser, page_file, s
     pg = browser.new_page(viewport={"width": size[0], "height": size[1]})
     pg.goto(page_file.as_uri())
     pg.wait_for_timeout(2600)
-    pg.evaluate("window._altoLanesKids.view('expanded')")
+    pg.evaluate("window._altoLanesKids.open('warning', true)")
     pg.wait_for_timeout(1500)
     assert pg.evaluate("document.getElementById('canvas').scrollHeight - document.getElementById('canvas').clientHeight") > 200   # taller than the window
     for _ in range(30):

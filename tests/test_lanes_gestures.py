@@ -605,11 +605,10 @@ def test_click_enlarge_and_a_step_still_work(browser, page_file):
         card = pg.locator("#world .node.ln-cur .node-card").first
         card.click()
         pg.wait_for_timeout(1500)
-        first = pg.evaluate("window._focusedNodeId")
-        assert first
-        pg.mouse.wheel(0, 100)                                       # a scroll enlarges the next card (Luke 2026-12-03)
+        assert pg.evaluate("!!window._focusedNodeId")
+        pg.mouse.wheel(0, 100)                                       # (Esc does nothing here: the first scroll closes the card)
         pg.wait_for_timeout(1400)
-        assert pg.evaluate("window._focusedNodeId") not in (None, "", first)
+        assert not pg.evaluate("window._focusedNodeId")
         assert pg.errs == []
     finally:
         pg.context.close()

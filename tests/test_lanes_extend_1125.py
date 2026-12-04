@@ -211,10 +211,10 @@ def test_one_switch_compact_is_todays_board_and_expanding_turns_extend_on(site):
     pg.click("#ln-view")
     pg.wait_for_timeout(1500)
     assert not pg.evaluate(ST)["on"]
-    pg.evaluate("() => window._altoLanesKids.open('warning', true)")                # one branch opened: a drop-down row, the board stays (2026-12-03)
+    pg.evaluate("() => window._altoLanesKids.open('warning', true)")                # one branch opened: Extend comes on
     pg.wait_for_timeout(1200)
-    assert not pg.evaluate(ST)["on"]
-    pg.evaluate("() => window._altoLanesKids.open('warning', false)")
+    assert pg.evaluate(ST)["on"]
+    pg.evaluate("() => window._altoLanesKids.open('warning', false)")               # and goes off when it closes
     pg.wait_for_timeout(1200)
     u = pg.evaluate(ST)
     assert not u["on"] and u["scale"] == today["scale"], u

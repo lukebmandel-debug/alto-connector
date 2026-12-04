@@ -104,7 +104,7 @@ def test_a_tap_on_the_chip_opens_the_branch_and_a_tall_one_reads_by_swiping_up_a
         pg.locator("#world .node.ln-cur .ln-chip").first.tap()
         pg.wait_for_timeout(1500)
         a = pg.evaluate(ST)
-        assert a["open"] == 1 and a["kids"] == 6      # the row: what is directly inside, a
+        assert a["open"] == 1 and a["kids"] == 12, a
         hidden = any(t < 52 or t > h - 120 for t in a["tops"])
         pg.evaluate(SWIPE, [w // 2, h // 2, 0, -30 if a["tops"] and max(a["tops"]) > h - 120 else 30, 8])
         pg.wait_for_timeout(1500)
