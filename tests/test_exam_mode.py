@@ -113,17 +113,74 @@ def test_a_page_without_exam_is_byte_identical():
     _, _, plain = built(exam=False)
     assert "alto-exam" not in plain and "_ALTO_EXAM" not in plain and "exam-toggle" not in plain
     _, _, on = built()
-    assert "window._ALTO_EXAM=" in on and 'id="alto-exam-js"' in on
+    assert "window._ALTO_EXAM=" in on and "id='alto-exam-css'" in on
     # the only differences: the Exam block, and the chip popup serving the Exam's chips (chip_card.block(exam=True))
-    i = on.index("<script>window._ALTO_EXAM=")
-    j = on.index("</script>", on.index('id="alto-exam-js"')) + len("</script>\n")
-    rest = on[:i] + on[j:]
+    rest = EXAM_BLOCK.sub("", on, count=1)
     from alto.build import chip_card
     if chip_card.block() not in plain:                         # a page with no chip labels or summaries: the popup comes with Exam
         rest = rest.replace(chip_card.block(True), "", 1)
     else:                                                      # else the popup carries Exam's hooks (exam pages only)
         rest = rest.replace(chip_card.block(True), chip_card.block(), 1)
     assert rest == plain
+
+
+# ── a share link carries no Exam (Luke 2026-12-04: "exam mode doesn't go with it ... Of course retain it on my end") ──────────────────
+
+EXAM_BLOCK = re.compile(r'<script id="alto-local-src">window\._ALTO_EXAM=[\s\S]*?</script>\n')
+SHARE_KEY = "czckq4utebcx5rvgdptrgt"
+TRACES = ("alto-exam", "_ALTO_EXAM", "_altoExam", "ex-ck", "ex-stage", "Exam")
+
+
+def _cloud_strip(html):
+    """What alto-cloud.js does to the owner's page when a share is made or updated: its own LOCAL_BLOCK pattern, read from the file."""
+    js = (ROOT / "alto" / "cloud" / "alto-cloud.js").read_text(encoding="utf-8")
+    pat = re.search(r"const LOCAL_BLOCK = /(.*?)/g;", js).group(1).replace("<\\/", "</")
+    empty = re.search(r"const LOCAL_EMPTY = '(.*?)';", js).group(1)
+    return re.sub(pat, lambda m: empty, html)
+
+
+def _shares(exam=True):
+    from alto.build.reidentify import reidentify
+    from alto.build.single_file import private_page
+    b, _, html = built(exam)
+    own = private_page(b, html)
+    return own, reidentify(own, SHARE_KEY), _cloud_strip(own)
+
+
+def test_a_share_carries_no_exam_and_the_owner_keeps_it():
+    own, py_share, js_share = _shares()
+    assert "window._ALTO_EXAM=" in own and "_altoExamHas" in own                     # the owner's page is untouched
+    for share in (py_share, js_share):
+        for t in TRACES:
+            assert t not in share, t
+    # nothing else goes: the share of an Exam page is the share of the same page without Exam, but for the emptied owner-only blocks
+    _, plain_share, _ = _shares(exam=False)
+    norm = lambda h: h.replace('<script id="alto-local-src">window._ALTO_LOCAL={};</script>\n', "").replace("if(!window._altoTipHide)", "")
+    a, b = norm(py_share), norm(plain_share)
+    if a != b:
+        from alto.build import chip_card
+        a = a.replace(chip_card.block(), "", 1)                  # an Exam page always has the chip popup; the plain page may have none
+    assert a == b
+
+
+def test_a_share_opens_without_exam_in_webkit(webkit, tmp_path):
+    """The owner's page has the Exam tab and panel; the share of it has neither, and its chips, pages and outline still work."""
+    own, share, _ = _shares()
+    seen = {}
+    for name, html in (("own", own), ("share", share)):
+        f = tmp_path / (name + ".html")
+        f.write_text(html, encoding="utf-8")
+        ctx, pg, errs = _open(webkit, f)
+        pg.evaluate("() => { const t = document.getElementById('notes-toggle'); if (t) t.click(); }")
+        pg.wait_for_timeout(500)
+        seen[name] = pg.evaluate("""() => ({ panel: !!document.getElementById('alto-exam'), css: !!document.getElementById('alto-exam-css'),
+            tab: !!document.querySelector('#fw-seg [data-m=ex]'), data: typeof window._ALTO_EXAM, tip: typeof window._altoTipHide,
+            cards: document.querySelectorAll('.node').length })""")
+        assert errs == [], (name, errs)
+        ctx.close()
+    assert seen["own"]["panel"] and seen["own"]["css"] and seen["own"]["tab"] and seen["own"]["data"] == "object"
+    assert not seen["share"]["panel"] and not seen["share"]["css"] and not seen["share"]["tab"] and seen["share"]["data"] == "undefined"
+    assert seen["share"]["tip"] == "function" and seen["share"]["cards"] == seen["own"]["cards"] > 0       # the chip popup and every card stay
 
 
 def test_no_network_in_the_feature():

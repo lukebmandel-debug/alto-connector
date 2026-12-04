@@ -203,7 +203,23 @@ def block(brief, nodes) -> str:
     t = table(brief, nodes) if brief is not None else None
     if not t:
         return ""
-    return ("<script>window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";</script>\n" + CSS + _lean(JS) + "\n")
+    # Owner-only (Luke 2026-12-04: "if i share a file that has exam mode in it, exam mode doesn't go with it"): data, style and script ride in
+    # ONE script tagged as the page's owner-only block (detail_extras.LOCAL_BLOCK_ID), which every share snapshot empties
+    # (reidentify.strip_local here, _reidentify in alto-cloud.js) — so a share link carries no Exam byte, while the owner's own page,
+    # preview and offline copy keep it whole. The style is put back where the <style> stood, just before this script.
+    css = CSS[CSS.index(">") + 1:CSS.rindex("</style>")]
+    js = _lean(JS)
+    js = js[js.index(">") + 1:js.rindex("</script>")]
+    return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
+            + "(function(){var s=document.createElement('style'),m=document.currentScript;s.id='alto-exam-css';s.textContent="
+            + js_json(css) + ";if(m&&m.parentNode)m.parentNode.insertBefore(s,m);else(document.head||document.documentElement).appendChild(s);})();"
+            + js + "</script>\n")
+
+
+def owner_open() -> str:
+    """The opening tag of an owner-only script: a share snapshot replaces the whole element with an empty _ALTO_LOCAL map."""
+    from .detail_extras import LOCAL_BLOCK_ID
+    return f'<script id="{LOCAL_BLOCK_ID}">'
 
 
 def _lean(js: str) -> str:
