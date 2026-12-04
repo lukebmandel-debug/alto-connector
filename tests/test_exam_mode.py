@@ -173,6 +173,8 @@ def test_a_share_opens_without_exam_in_webkit(webkit, tmp_path):
         ctx, pg, errs = _open(webkit, f)
         pg.evaluate("() => { const t = document.getElementById('notes-toggle'); if (t) t.click(); }")
         pg.wait_for_timeout(500)
+        pg.evaluate("() => { const b = document.querySelector('#fw-seg [data-m=ex]'); if (b) b.click(); }")      # the Exam tab, where there is one
+        pg.wait_for_timeout(500)
         seen[name] = pg.evaluate("""() => ({ panel: !!document.getElementById('alto-exam'), css: !!document.getElementById('alto-exam-css'),
             tab: !!document.querySelector('#fw-seg [data-m=ex]'), data: typeof window._ALTO_EXAM, tip: typeof window._altoTipHide,
             cards: document.querySelectorAll('.node').length })""")
