@@ -182,6 +182,31 @@ def webkit():
 OPTS = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o:not(.jy):not(.lean) .ex-ot')).map(e => e.textContent)"
 
 
+def _walk(pg, i=0):
+    """Element search (B-1203-ELEMSEARCH): the empty box lists nothing; ↓ gives the full list, whose "step by step" line walks that tree
+    from its first question (the answer boxes, chain and outcome of 1.9.460-462)."""
+    pg.locator("#alto-exam .ex-stage.now .ex-search").focus()
+    pg.keyboard.press("ArrowDown")
+    pg.locator("#alto-exam .ex-o.ex-walk").nth(i).click()
+
+
+def _first(pg):
+    """The tree's first answer, as ↓ Enter took it before element search: walk the tree, then its first option."""
+    _walk(pg)
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+
+
+def _excused(pg):
+    """Type "excuse": its one finding is the question "Any excuse?"; Enter loads it, its Yes box answers it (Not Liable: Excused)."""
+    pg.keyboard.type("excuse")
+    pg.keyboard.press("Enter")
+    pg.locator("#alto-exam .ex-grp").last.locator(".ex-pr.dec .ex-abx", has_text="Yes").click()
+
+
+FN = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o.ex-f .ex-fn')).map(e => e.textContent)"
+
+
 def _open(webkit, f, **kw):
     ctx = webkit.new_context(**({"viewport": {"width": 1400, "height": 900}} | kw))
     pg = ctx.new_page()
@@ -203,24 +228,28 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     assert pg.evaluate(OPTS) == ["Slight"]
     pg.keyboard.press("Enter")                                  # a claim: Slight (delta, beta, then the Dodge defense)
     pg.keyboard.press("Escape")                                 # skip the Theory step
+    assert pg.locator("#alto-exam .ex-stage.now .ex-o").count() == 0      # the element box lists nothing until he types (ELEMSEARCH)
+    _walk(pg)
     assert "delta root?" in pg.inner_text("#alto-exam .ex-stage.now").lower()
-    assert pg.evaluate(OPTS) == ["Liable: Delta", "Not Liable: Delta", "Not at issue"]   # only this stage's options
+    assert pg.evaluate(OPTS) == ["Liable: Delta", "Not Liable: Delta", "Not at issue here"]   # only this stage's options
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # Not Liable: Delta
-    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta", "Liable: Beta Met", "Not at issue"]
-    pg.keyboard.press("Escape")                                 # Esc undoes only inside the element in front of him (Beta now): nothing
+    _walk(pg)
+    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta", "Not at issue here"]
+    pg.keyboard.press("Escape")                                 # Esc undoes only inside the element in front of him (Beta now): the empty walk
     assert "delta root?" not in pg.inner_text("#alto-exam .ex-stage.now").lower()
     pg.keyboard.press("Alt+Digit1")                             # jump back to Delta (any element, any time), then undo there
     pg.keyboard.press("Escape")
-    assert "delta root?" in pg.inner_text("#alto-exam .ex-stage.now").lower()
+    assert "not liable: delta" not in pg.inner_text("#alto-exam .ex-stage.now").lower()
+    _walk(pg)
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # Liable: Delta
     pg.keyboard.type("beta met")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")                                  # the outcome card
-    assert pg.evaluate(OPTS) == ["Liable: Dodge Fails", "Not Liable: Dodged", "Defense not raised"]
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
+    assert pg.evaluate(FN) == ["Liable: Beta Met"]
+    pg.keyboard.press("Enter")                                  # the outcome card (one match: Enter takes it)
+    pg.keyboard.press("ArrowDown")                              # ↓ the full list
+    assert pg.evaluate(FN) == ["Liable: Dodge Fails", "Not Liable: Dodged", "Defense not raised"]
     pg.keyboard.press("Enter")
     assert pg.locator("#alto-exam .ex-done").count() == 1
     note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1)
@@ -235,13 +264,10 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")                                 # skip the Theory step
-    assert pg.evaluate(OPTS)[:3] == ["Liable: Alpha", "Any excuse?", "Liable: Alpha Shown"]
     pg.keyboard.type("excuse")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")                                  # a question: the next options are its branches
-    assert pg.evaluate(OPTS) == ["Not Liable: Excused", "Liable: No Excuse", "Not at issue here"]
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")
+    assert pg.evaluate(FN) == ["Any excuse?"]                   # its answers sit inside it (a step inside a match is not listed again)
+    pg.keyboard.press("Enter")                                  # a question: the group asks it, with its branches as boxes
+    pg.locator("#alto-exam .ex-grp .ex-pr.dec .ex-abx", has_text="Yes").click()   # Not Liable: Excused
     assert pg.locator("#alto-exam .ex-node.n .ex-chip", has_text="Cole v. Dunn").count() == 1   # the step's case chip
     # every claim survives a reload, and the outline lists them issue by issue
     pg.reload()
@@ -321,14 +347,15 @@ def test_several_considerations_and_the_other_side(webkit, page_file):
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")                                 # skip the Theory step
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")                                  # Delta: Liable: Delta
+    _first(pg)                                                  # Delta: Liable: Delta
     pg.keyboard.type("beta met")
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # Beta, first consideration: the card; on to the Dodge defense
-    assert "Defense not raised" in pg.evaluate(OPTS)
+    pg.keyboard.press("ArrowDown")
+    assert "Defense not raised" in pg.evaluate(FN)
     pg.keyboard.press("Alt+KeyA")                               # another consideration for Beta, the element just worked on
-    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta", "Liable: Beta Met"]   # its options again, no skip
+    _walk(pg)
+    assert pg.evaluate(OPTS) == ["Liable: Slight beta", "Not Liable: Slight beta"]   # its options again, no skip
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # Liable: Slight beta
     pg.keyboard.press("Alt+KeyO")                               # argue the other side of it
@@ -377,9 +404,7 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
         pg.keyboard.press("Enter")
         pg.keyboard.press("Escape")                                 # skip the Theory step
         pg.evaluate("([p, d]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input')); }", [p, d])
-        pg.click("#alto-exam .ex-search")
-        pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-        pg.keyboard.press("Enter")                              # Alpha: "Liable: Alpha" (tree leaf, case Able v. Baker)
+        _first(pg)                                              # Alpha: "Liable: Alpha" (tree leaf, case Able v. Baker)
     claim("Ann", "Bo")
     first = "#alto-exam .ex-node >> nth=0"
     # a step lists its authorities (cases, Restatements); its own element is not repeated on every step (CHAINREAD)
@@ -456,12 +481,12 @@ def test_chips_in_use_fade_out_and_pages(webkit, page_file):
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")                                 # skip the Theory step
+    _walk(pg)
+    pg.keyboard.type("excused")                                 # a step further down the walk, with the case already used
     assert pg.locator("#alto-exam .ex-o .ex-chip .ex-ck.used").count() >= 1
-    pg.keyboard.type("excuse")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")                                  # Not Liable: Excused (Cole v. Dunn again)
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")                                 # (the empty walk goes)
+    _excused(pg)                                                # Not Liable: Excused (Cole v. Dunn again)
     second = "#alto-exam .ex-node .ex-chip[data-k='env:c2']"
     assert "Poke, Alpha" in pg.get_attribute(second, "data-used")
     pg.mouse.move(5, 5)                                         # off it first: a pointer already resting there sends no mouseover
@@ -513,11 +538,7 @@ def test_a_chips_page_keeps_the_panel_as_it_was(webkit, page_file):
     pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
     pg.keyboard.press("Enter")                                  # a card with Cole v. Dunn
     pg.keyboard.press("Alt+KeyA")
-    pg.keyboard.type("excuse")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")
-    pg.keyboard.press("ArrowDown")                              # nothing is highlighted until ↑↓ (Enter never takes a branch by default)
-    pg.keyboard.press("Enter")                                  # a second consideration, so the panel scrolls
+    _excused(pg)                                                # a second consideration, so the panel scrolls
     pg.click("#alto-exam .ex-node .ex-chip[data-k='env:c2'] .ex-ck >> nth=1")       # leave one case out
     note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(0)
     note.click()
@@ -574,6 +595,7 @@ def test_mock_exam_fixes(webkit, page_file):
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")                                 # skip the Theory step
     # search reaches a step further down the tree; one match is taken by Enter, the question on the way is kept as its own step
+    _walk(pg)
     pg.keyboard.type("no excuse")
     assert pg.evaluate(OPTS)[0] == "Liable: No Excuse"                    # whole words first
     pg.keyboard.press("ArrowDown")
@@ -628,10 +650,8 @@ def test_mock_exam_fixes(webkit, page_file):
     pg.click("#alto-exam .ex-claim input >> nth=0")
     pg.keyboard.press("Enter")
     assert pg.evaluate("document.activeElement.className") == "ex-search"
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")                                            # Delta
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")                                            # Beta (Slight's own tree): its rule is Slight's, not Poke's
+    _first(pg)                                                            # Delta
+    _first(pg)                                                            # Beta (Slight's own tree): its rule is Slight's, not Poke's
     out = pg.evaluate("window._altoExam.outline()")
     assert "Rule: Beta rule in one line." in out and "Rule: Beta rule when poking." not in out and "(see above" not in out.split("2. ")[1].split("A. Delta")[0]
     # two more claims, then ⌥⇧→ on a tab moves it exactly one place
@@ -939,6 +959,7 @@ def test_a_linked_step_opens_in_its_element_once_and_goes_with_undo(webkit, tmp_
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")                                   # skip the Theory step
+    _walk(pg)                                                     # (a walk keeps 1.9.4xx links; a picked finding keeps them inside it)
     pg.keyboard.type("excuse")
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")                                    # Alpha: "Any excuse?" carries the link to Beta's step
@@ -958,6 +979,7 @@ def test_a_linked_step_opens_in_its_element_once_and_goes_with_undo(webkit, tmp_
     assert pg.evaluate(st) == ["0:b,n", "2L:q,qy", "1:s"]
     # the same step picked again (another consideration) adds nothing more
     pg.locator("#alto-exam .ex-stage", has=pg.locator(".ex-sh", has_text="Alpha")).locator(".ex-add").click()
+    _walk(pg)
     pg.keyboard.type("excuse")
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")
@@ -1031,9 +1053,9 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
-    assert "D: was delta really shown?" not in pg.evaluate(OPTS)          # never one of P's options
     pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")                                           # Delta: Liable: Delta
+    assert "D: was delta really shown?" not in pg.evaluate(FN)            # never one of P's options
+    _first(pg)                                                           # Delta: Liable: Delta
     pg.keyboard.press("Alt+KeyO")
     assert pg.evaluate(OPTS) == ["D: was delta really shown?", "Delta root?"]   # D's question, then the same question's other answer
     assert "D\u2019s questions" in pg.text_content("#alto-exam .ex-opts")                 # P's result was met: D argues
@@ -1061,6 +1083,7 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
+    _walk(pg)
     pg.keyboard.type("not liable delta")
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")                                           # Not Liable: Delta (D won)
@@ -1107,8 +1130,7 @@ def test_defense_tree_in_webkit_with_a_link_into_it(webkit, tmp_path):
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")                                          # Delta: Liable: Delta, which links to the waiver question
+    _first(pg)                                                          # Delta: Liable: Delta, which links to the waiver question
     assert "waiver test" in pg.inner_text("#alto-exam .ex-stage >> nth=2 >> .ex-from")
     pg.keyboard.press("Alt+Digit3")                                     # the Dodge defense
     o = pg.evaluate(OPTS)
@@ -1156,6 +1178,7 @@ def test_guide_opens_in_place_and_goes_into_the_outline(webkit, tmp_path):
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
+    _walk(pg)
     assert pg.locator("#alto-exam .ex-o.has-g").count() == 1 and pg.locator("#alto-exam .ex-guide").count() == 0   # closed: one line, as before
     pg.keyboard.press("ArrowDown")                                       # Liable: Delta
     pg.keyboard.press("ArrowRight")
@@ -1188,8 +1211,7 @@ def test_claim_check_bubble(webkit, page_file):
     cb = "#alto-exam .ex-tab[aria-selected=true] .ex-cb"
     st = lambda: pg.evaluate(f"(() => {{ const b = document.querySelector('{cb}'); return [b.className, b.title]; }})()")
     assert st() == ["ex-cb", "Not started"]
-    pg.keyboard.press("ArrowDown")
-    pg.keyboard.press("Enter")                                          # Delta decided
+    _first(pg)                                                          # Delta decided
     assert st() == ["ex-cb part", "1 of 3 decided"]
     pg.keyboard.press("Alt+Digit1")
     pg.keyboard.press("Escape")                                         # undo (in Delta) moves it back
@@ -1237,7 +1259,8 @@ def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
     pg.wait_for_selector("#alto-exam .ex-search")
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
-    pg.keyboard.press("Escape")                                          # Alpha: "Was there alpha?"
+    pg.keyboard.press("Escape")
+    _walk(pg)                                                            # Alpha: "Was there alpha?"
     ans = lambda: pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-pick .ex-o')].map(l => (l.querySelector('.ex-ans') || {}).textContent || '')")
     assert ans()[:3] == ["Yes", "No", ""] and pg.locator("#alto-exam .ex-pick .ex-o.bx").count() >= 3
     assert pg.locator("#alto-exam .ex-pick .ex-o.jy").count() == 1 and pg.locator("#alto-exam .ex-o.lean").count() == 0
@@ -1291,6 +1314,7 @@ def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
+    _walk(pg)
     pg.click("#alto-exam .ex-pick .ex-o:has-text('Alpha seen')")
     assert ec()[:2] == ["ex-ec k-gap", "Gap: your tree gives no outcome for this answer"]
     assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true] .ex-cb').title") == "Not started"
@@ -1304,6 +1328,7 @@ def test_answer_boxes_jury_and_conclusions(webkit, page_file, tmp_path):
     pg.fill("#alto-exam .ex-search", "poke")
     pg.press("#alto-exam .ex-search", "Enter")
     pg.press("#alto-exam .ex-search", "Escape")
+    _walk(pg)
     pg.click("#alto-exam .ex-pick .ex-o:has-text('Any excuse?')")
     h = pg.evaluate("Math.min(...[...document.querySelectorAll('#alto-exam .ex-abx')].map(b => b.offsetHeight))")
     assert h >= 34, h
@@ -1334,6 +1359,7 @@ def test_not_in_dispute(webkit, tmp_path):
     sec = lambda i: f"#alto-exam .ex-stage[data-pk$='|{i}']"
     assert pg.is_checked(sec(1) + " .ex-nd input") and pg.locator(sec(1) + ".nd .ex-cons").count() == 0   # Gamma starts not in dispute, folded
     assert pg.text_content(sec(1) + " .ex-ecs") == "Not in dispute (met)"
+    _walk(pg)
     pg.click("#alto-exam .ex-pick .ex-o:has-text('Liable: Alpha')")      # Alpha met; Gamma is skipped over: Beta opens next
     assert pg.locator(sec(2) + ".now").count() == 1
     cb = lambda: pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true] .ex-cb').title")
@@ -1374,6 +1400,7 @@ def test_chain_reads_as_numbered_q_and_a(webkit, tmp_path):
     pg.keyboard.type("poke")
     pg.keyboard.press("Enter")
     pg.keyboard.press("Escape")
+    _walk(pg)
     for t in ("Excuses", "Was it weighed?", "Any excuse at all?", "Not Liable: Excused"):
         pg.click(f"#alto-exam .ex-pick .ex-o:has-text('{t}')")
     st = "#alto-exam .ex-stage[data-pk$='|0']"
@@ -1391,4 +1418,153 @@ def test_chain_reads_as_numbered_q_and_a(webkit, tmp_path):
     out = pg.evaluate("window._altoExam.outline()")
     assert "Excuses → Then" not in out and "Was it weighed? → weighed" in out
     assert not errs, errs
+    ctx.close()
+
+
+# ── element search (B-1203-ELEMSEARCH): one-line findings; a picked finding loads its whole branch; one deciding answer ───────────────
+
+def _es_payload():
+    d = payload()
+    ents = {e["id"]: e for e in d["brief"]["entities"]}
+    ents["delta"]["sections"][0]["tree"] = {"nodes": [
+        {"id": "r", "title": "Delta root?"},
+        {"id": "l", "parent": "r", "edge": "Care", "title": "Liable: Delta Owed (invitee kind, §1)", "tone": "green", "counter": ["dq"],
+         "guide": ["Was the land open to the public?", {"q": "Was P there for its purpose?", "chips": ["c1"]}],
+         "links": [{"to": "beta", "step": "r", "label": "shared test"}]},
+        {"id": "l2", "parent": "r", "edge": "Care", "title": "Liable: Delta Owed (business invitee, §2)", "tone": "green", "counter": ["dq"],
+         "guide": ["Was P invited for business?"]},
+        {"id": "lic", "parent": "r", "edge": "Less care", "title": "Licensee: a permitted entrant", "guide": ["Was P a guest?"]},
+        {"id": "lq", "parent": "lic", "edge": "Then", "title": "Did D know of the danger?"},
+        {"id": "lqy", "parent": "lq", "edge": "Yes", "title": "Liable: Delta Owed", "tone": "green"},
+        {"id": "lqn", "parent": "lq", "edge": "No", "title": "Not Liable: No Delta", "tone": "red"},
+        {"id": "x", "parent": "r", "edge": "None", "title": "Not Liable: Delta", "tone": "red"},
+        {"id": "dq", "title": "D: what was P really, if not an invitee?"},
+        {"id": "dql", "parent": "dq", "edge": "A licensee", "title": "Not Liable: Licensee", "tone": "red", "guide": ["Was P a social guest?"]},
+        {"id": "dqt", "parent": "dq", "edge": "A trespasser", "title": "Not Liable: Trespasser", "tone": "red",
+         "guide": ["Was P there without permission?", "Did D not know P was there?"]}]}
+    return d
+
+
+ES_FN = "() => Array.from(document.querySelectorAll('#alto-exam .ex-o.ex-f .ex-fn')).map(e => e.textContent)"
+ES_Q = "() => Array.from(document.querySelectorAll('#alto-exam .ex-grp .ex-qt')).map(e => e.textContent)"
+ES_EC = "() => document.querySelector('#alto-exam .ex-stage.now .ex-ecs, #alto-exam .ex-stage .ex-ecs').textContent"
+
+
+def _es_page(webkit, tmp_path, **kw):
+    b, nodes, conns = load_brief(copy.deepcopy(_es_payload()))
+    f = tmp_path / "es.html"
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f, **kw)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.locator("#alto-exam .ex-search").focus()
+    pg.keyboard.type("slight")
+    pg.keyboard.press("Enter")
+    pg.keyboard.press("Escape")                                              # skip the Theory step: Delta is open
+    pg.locator("#alto-exam .ex-stage.now .ex-search").focus()
+    return ctx, pg, errs
+
+
+def _es_expected():
+    """Every question on the 'invitee kind' branch, read off the fixture tree: the path question, its guides, D's question and
+    every guide under D's answers, the shared test it links to, and the one deciding question."""
+    t = {n["id"]: n for n in _es_payload()["brief"]["entities"][3]["sections"][0]["tree"]["nodes"]}
+    g = lambda n: [x if isinstance(x, str) else x["q"] for x in n.get("guide", [])]
+    out = [t["r"]["title"]] + g(t["l"]) + [t["dq"]["title"]] + g(t["dql"]) + g(t["dqt"]) + ["Slight beta root?", "Invitee kind, §1?"]
+    return out
+
+
+def test_element_search_loads_the_whole_branch(webkit, tmp_path):
+    ctx, pg, errs = _es_page(webkit, tmp_path)
+    assert pg.locator("#alto-exam .ex-stage.now .ex-o").count() == 0                       # an empty box shows nothing
+    assert pg.locator("#alto-exam .ex-stage.now .ex-ehint").is_visible()
+    pg.keyboard.press("ArrowDown")                                                          # ↓ the full list: the tree's findings, one line each
+    full = pg.evaluate(ES_FN)
+    assert full[:4] == ["Invitee kind, §1", "Business invitee, §2", "Licensee", "Not Liable: Delta"] and full[-1] == "Not at issue"
+    pg.keyboard.press("Escape")
+    pg.keyboard.type("invitee")
+    assert pg.evaluate(ES_FN) == ["Invitee kind, §1", "Business invitee, §2"]               # D's question is never a finding
+    assert pg.locator("#alto-exam .ex-o.ex-f .ex-fk").first.text_content() == "9 questions"
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    grp = pg.locator("#alto-exam .ex-grp")
+    assert grp.count() == 1
+    seen = pg.evaluate(ES_Q)
+    assert seen == ["Delta root?", "Was the land open to the public?", "Was P there for its purpose?", "D: what was P really, if not an invitee?",
+                    "Slight beta root?", "Invitee kind, §1?"]                                # D's follow-ups wait for a tick
+    assert grp.locator(".ex-gsub", has_text="Also asked in Beta (shared test)").count() == 1    # the shared test sits inside the group
+    assert pg.locator("#alto-exam .ex-from").count() == 0                                   # and nowhere else
+    dq = grp.locator(".ex-pr.dq")
+    dq.locator(".ex-abx", has_text="A licensee").click()
+    assert "Was P a social guest?" in pg.evaluate(ES_Q) and "Was P there without permission?" not in pg.evaluate(ES_Q)
+    seen += pg.evaluate(ES_Q)
+    pg.locator("#alto-exam .ex-grp .ex-pr.dq .ex-abx", has_text="A trespasser").click()
+    q2 = pg.evaluate(ES_Q)
+    assert "Was P a social guest?" not in q2 and "Did D not know P was there?" in q2
+    assert set(seen + q2) == set(_es_expected()) and len(set(seen + q2)) == 9               # every question in that branch, nothing more
+    # only the deciding answer moves the element's conclusion
+    assert pg.evaluate(ES_EC) == "Open"
+    pg.locator("#alto-exam .ex-grp .ex-pr .ex-note").first.fill("public library")
+    assert pg.evaluate(ES_EC) == "Open"
+    dec = lambda lab: pg.locator("#alto-exam .ex-grp .ex-pr.dec .ex-abx", has_text=lab)
+    dec("Yes").click()
+    ec = pg.locator("#alto-exam .ex-stage .ex-ecs").first
+    assert ec.text_content() == "Met"
+    assert pg.locator("#alto-exam .ex-grp .ex-out.l", has_text="Liable: Delta Owed (invitee kind, §1)").count() == 1
+    pg.locator("#alto-exam .ex-grp .ex-pr.dq .ex-abx", has_text="A licensee").click()       # D's answer still moves nothing
+    assert ec.text_content() == "Met"
+    dec("No").click()
+    assert ec.text_content() == "Open"
+    dec("Jury question").click()
+    assert ec.text_content() == "Jury question · even"
+    pg.locator("#alto-exam .ex-grp .ex-pr.dec .ex-ln", has_text="P").first.click()
+    assert ec.text_content() == "Jury question · leans P"
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Invitee kind, §1? → Jury question (leans P)" in out and "Delta root? Note: public library" in out
+    # several picks stack: a second finding under it, then a finding with questions of its own walks them to an outcome
+    pg.evaluate("document.querySelector('#alto-exam .ex-stage .ex-open').click()")                    # back to Delta
+    box = pg.locator("#alto-exam .ex-stage.now .ex-search")
+    box.focus()
+    assert "Something else applies to Delta" in box.get_attribute("placeholder")
+    pg.keyboard.type("business")
+    pg.keyboard.press("Enter")                                                               # one match: Enter takes it
+    assert pg.locator("#alto-exam .ex-grp").count() == 2
+    assert pg.locator("#alto-exam .ex-grp").nth(1).locator(".ex-lead").text_content().endswith("Alternatively")
+    pg.locator("#alto-exam .ex-stage.now .ex-search").focus()
+    pg.keyboard.type("licensee")
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("Enter")
+    g3 = pg.locator("#alto-exam .ex-grp").nth(2)
+    assert g3.locator(".ex-gn").text_content() == "Licensee"
+    g3.locator(".ex-pr.dec .ex-abx", has_text="Yes").click()
+    g3 = pg.locator("#alto-exam .ex-grp").nth(2)
+    assert "Did D know of the danger?" in g3.inner_text()
+    g3.locator(".ex-ab .ex-abx", has_text="No").last.click()
+    assert pg.locator("#alto-exam .ex-grp").nth(2).locator(".ex-out.n", has_text="Not Liable: No Delta").count() == 1
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    assert pg.locator("#alto-exam .ex-grp").count() == 3                                     # kept across a reload
+    assert not errs, errs
+    ctx.close()
+
+
+def test_element_search_on_a_phone(webkit, tmp_path):
+    ctx, pg, errs = _es_page(webkit, tmp_path, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+                             user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    assert pg.evaluate("document.documentElement.classList.contains('mobile')")
+    assert pg.locator("#alto-exam .ex-stage.now .ex-o").count() == 0
+    pg.keyboard.type("invitee")
+    assert pg.evaluate(ES_FN) == ["Invitee kind, §1", "Business invitee, §2"]
+    li = pg.locator("#alto-exam .ex-o.ex-f").first.bounding_box()
+    assert li["x"] >= 0 and li["x"] + li["width"] <= 390
+    pg.locator("#alto-exam .ex-o.ex-f").first.click()
+    assert pg.locator("#alto-exam .ex-grp").count() == 1
+    yes = pg.locator("#alto-exam .ex-grp .ex-pr.dec .ex-abx", has_text="Yes")
+    bb = yes.bounding_box()
+    assert bb["height"] >= 34 and bb["x"] + bb["width"] <= 390
+    yes.click()
+    assert pg.locator("#alto-exam .ex-stage .ex-ecs").first.text_content() == "Met"
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollWidth <= document.querySelector('#alto-exam .ex-body').clientWidth + 1")
+    assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
