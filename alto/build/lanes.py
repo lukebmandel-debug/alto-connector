@@ -986,11 +986,27 @@ LANES_CSS = KEY_CSS + """
   html.alto-lanes:not(.mobile) #world .node.ln-has-kids:not(.ln-open){isolation:isolate;}
   html.alto-lanes:not(.mobile) #world .node.ln-has-kids:not(.ln-open):not(.focused)::before,
   html.alto-lanes:not(.mobile) #world .node.ln-has-kids:not(.ln-open):not(.focused)::after{content:'';position:absolute;z-index:-1;height:12px;background:var(--surface);
-    border:1px solid var(--border);pointer-events:none;}
+    border:1px solid var(--border);pointer-events:none;transition:opacity .25s ease;}
   html.alto-lanes:not(.mobile) #world .node.ln-sd1.ln-has-kids::before{left:9px;right:9px;bottom:-7px;border-radius:0 0 12px 12px;}
   html.alto-lanes:not(.mobile) #world .node.ln-sd1.ln-has-kids::after{left:18px;right:18px;bottom:-13px;border-radius:0 0 12px 12px;opacity:.6;}
   html.alto-lanes:not(.mobile) #world .node.ln-sd-1.ln-has-kids::before{left:9px;right:9px;top:-7px;border-radius:12px 12px 0 0;}
   html.alto-lanes:not(.mobile) #world .node.ln-sd-1.ln-has-kids::after{left:18px;right:18px;top:-13px;border-radius:12px 12px 0 0;opacity:.6;}
+  /* the slabs behind a card that holds more are drawn on its wrapper, so dimming the card left them at full strength, sticking out behind it (Luke
+     2026-12-03: "the non-enlarged nested nodes sticking out behind their parents"): wherever a card is dimmed, its slabs are gone */
+  html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-has-kids::before,
+  html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-has-kids::after,
+  html.alto-lanes:not(.mobile) #canvas.ln-dimline #world .node.ln-has-kids[data-ln]:not(.ln-on)::before,
+  html.alto-lanes:not(.mobile) #canvas.ln-dimline #world .node.ln-has-kids[data-ln]:not(.ln-on)::after,
+  html.alto-lanes:not(.mobile) #canvas.edge-hover #world .node.ln-has-kids:not(.edge-end)::before,
+  html.alto-lanes:not(.mobile) #canvas.edge-hover #world .node.ln-has-kids:not(.edge-end)::after,
+  html.alto-lanes.aed-linking:not(.mobile) #world .node.ln-has-kids.aed-link-no::before,
+  html.alto-lanes.aed-linking:not(.mobile) #world .node.ln-has-kids.aed-link-no::after,
+  html.af-on.alto-lanes:not(.mobile) #world .node.ln-has-kids.af-out::before,
+  html.af-on.alto-lanes:not(.mobile) #world .node.ln-has-kids.af-out::after,
+  html.alto-lanes:not(.mobile) #world .node.ln-has-kids.sp-done::before,
+  html.alto-lanes:not(.mobile) #world .node.ln-has-kids.sp-done::after,
+  html.alto-lanes:not(.mobile) #world .node.ln-has-kids:has(.node-card:is(.dimmed,.ent-dimmed,.rel-dimmed,.ln-kid-dim))::before,
+  html.alto-lanes:not(.mobile) #world .node.ln-has-kids:has(.node-card:is(.dimmed,.ent-dimmed,.rel-dimmed,.ln-kid-dim))::after{opacity:0 !important;}
   /* a card enlarged: a nested card never reads stronger than the parent it hangs from (Luke 2026-11-27, "the nested nodes in the background being
      more visible than their parents"): small and all title, at the parents' .14 they read darker, and their connectors stayed at full strength */
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-kid:not(.focused) .node-card{opacity:.1 !important;}
