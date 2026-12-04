@@ -307,7 +307,12 @@ def test_the_key_toward_the_branch_opens_it_steps_through_and_back_and_left_righ
     pg.keyboard.press(into)
     pg.wait_for_timeout(400)
     assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "warn-terms"
-    pg.keyboard.press("ArrowRight")                      # on along the line from the parent (a column)
+    pg.keyboard.press("ArrowRight")                      # inside a branch the arrows stay in it (Luke 2026-12-03: bounded to that region)
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "warn-terms"
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(900)
+    pg.keyboard.press("ArrowRight")                      # back on the line: on along it
     pg.wait_for_timeout(1500)
     assert pg.evaluate("()=>window._altoLanesKids.cursor()") == "" and pg.evaluate("()=>window._altoLanesCurrent()") == "great-storm"
     pg.evaluate("window._altoLanesKids.open('warning', false)")             # (Esc no longer tucks them away)
