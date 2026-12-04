@@ -483,6 +483,18 @@ function lockRange(){
   var lo=Math.max(0, Math.min(home, _lr[0]-B.t)), hi=Math.min(mt, Math.max(home, _lr[1]-B.b));
   if(M.ask!=null){ lo=Math.min(lo, M.ask); hi=Math.max(hi, M.ask); }      /* (the way back to the line, from the step bar: the height it asked for is within reach while you stay on this dot) */
   return [lo, Math.max(lo, hi)]; }
+/* free (B-1204-LANESREVERT, Board 2026-12-04): on the desktop, with any branch open (or Expanded), the wheel (a mouse's notch too),
+   the trackpad and a drag pan the board both ways as a page scrolls: no travel along the line, no settle onto an event */
+function freeOn(){ return LOCK && !phone() && on() && !_ov && !!M.pth && !!lockRange(); }
+function freePan(dx, dy){
+  var c=cv(); if(!c) return; if(!M.pth) resync(); if(!M.pth) return;
+  if(Math.abs((c.scrollHeight-c.clientHeight)-M.pth.mt)>1 || Math.abs((c.scrollWidth-c.clientWidth)-M.pth.ml)>1) resync();      /* (a branch opened or closed since: the board's real size) */
+  _shN++; if(_lhA){ cancelAnimationFrame(_lhA); _lhA=0; } if(M.raf) cancelAll();
+  var q=pathAt(M.u), x=Math.max(0, Math.min(M.pth.ml, q[0]+M.ox)), y=M.vy!=null ? M.vy : c.scrollTop;
+  var nx=Math.max(0, Math.min(M.pth.ml, x+dx)), ny=Math.max(0, Math.min(M.pth.mt, y+dy));
+  M.ask=null; M.ox+=nx-x; M.vy=ny; _trust=true; _drawn=null; draw();
+}
+window._altoLanesFree=function(){ return freeOn(); };      /* (for tests) */
 /* the room a branch's cards may scroll to (Luke 2026-12-02, Civil Procedure's lanes, a tall branch: "I can't scroll any higher ... can't fully
    see the top node"): the board runs under the bars, so its top card stops 20 px under the lowest of the top bar, the title and the chip
    rows, and its bottom card 20 px over the step bar and the minimap (band() alone kept 16 px from the window's top) */
@@ -874,6 +886,10 @@ function onWheel(e, forced){
   var gap=now-WH.last; WH.last=now;
   /* a trackpad's up and down moves the view up and down when the lanes do not all fit; a mouse's notch, or lanes that all fit, go along the line */
   var big=Math.max(Math.abs(dx),Math.abs(dy)), mouse=!!e.deltaMode || sfNotch(big) || (gap>=LONE && big>=40 && big===Math.round(big) && !(dx && dy));
+  if(!M.pth && LOCK && !phone()) resync();
+  if(freeOn()){ var fx=dx, fy=dy; if(e.shiftKey && !fx){ fx=fy; fy=0; }
+    if(mouse && sfNotch(big)){ fx=fx ? (fx>0?1:-1)*NOTCH_MIN : 0; fy=fy ? (fy>0?1:-1)*NOTCH_MIN : 0; }
+    var kf=zk(cv()); freePan(fx/kf, fy/kf); return; }      /* (free: the board pans, nothing travels or settles) */
   var mt0=cv().scrollHeight-cv().clientHeight;
   if(LOCK && !M.pth && !phone() && dy && !mouse) resync();      /* (the first move after the board changed: the branch's range is known before it is spent along the line) */
   var LR=LOCK ? lockRange() : null;
@@ -932,6 +948,8 @@ document.addEventListener('pointerdown', function(e){
   /* the background (a finger or a pen may set off from a card too: a tap is still a tap) */
   var bg=!(e.target.closest && e.target.closest((e.pointerType==='mouse' ? '.node-card,' : '')+'.lanes-tag,button,a,input,textarea,select,[contenteditable="true"]'));
   if(!bg){ if(M.raf){ prepare(true); M.input=performance.now(); } return; }   // a card: held still; its click enlarges it, or the settle goes on
+  if(!M.pth && LOCK && !phone()) resync();
+  if(freeOn()){ lnReset(); if(M.raf) cancelAll(); DR=M.drag={id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, ax:null, smp:[], free:1}; return; }      /* (free: the hand pans the board, no travel, no settle) */
   lnReset(); prepare(true);
   DR=M.drag={id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, ax:null, smp:[]};
   M.input=performance.now(); wake();
@@ -940,6 +958,7 @@ window.addEventListener('pointermove', function(e){
   if(!DR || e.pointerId!==DR.id || pnCount()>1 || _zg) return;
   var k=zk(cv()), tx=(e.clientX-DR.x)/k, ty=(e.clientY-DR.y)/k, now=performance.now();
   if(!DR.moved){ if(Math.abs(tx)+Math.abs(ty)<5) return; DR.moved=true; DR.ax=Math.abs(tx)>=.7*Math.abs(ty) ? 'x' : 'y'; cv().classList.add('ln-drag'); }
+  if(DR.free){ var kk=zk(cv()); freePan(-(e.clientX-DR.lx)/kk, -(e.clientY-DR.ly)/kk); DR.lx=e.clientX; DR.ly=e.clientY; return; }
   var LR=LOCK ? lockRange() : null, d, free=!phone() && M.pth && M.pth.mt>0 && (!LOCK || LR);
   if(free){ d=-(e.clientX-DR.lx)/k; var dv=-(e.clientY-DR.ly)/k; if(dv){ M.vy=Math.max(0,Math.min(M.pth.mt,(M.vy!=null ? M.vy : cv().scrollTop)+dv)); if(LR) M.vy=Math.max(LR[0], Math.min(LR[1], M.vy)); } }   // free: across along the line, up and down as far as the lanes go
   else if(phone() && LR && LR[1]-LR[0]>8 && DR.ax==='y'){ d=0; M.vy=Math.max(LR[0], Math.min(LR[1], (M.vy!=null ? M.vy : cv().scrollTop)-(e.clientY-DR.ly)/k)); }   /* a phone, the dot you are on has its branch open: up and down reads the branch (desktop: lockRange), across still travels */
@@ -952,6 +971,7 @@ window.addEventListener('pointermove', function(e){
 function dragEnd(e, fling){
   if(!DR || e.pointerId!==DR.id) return;
   var d=DR, now=performance.now(); DR=M.drag=null; cv().classList.remove('ln-drag');
+  if(d.free){ if(d.moved) _noClick=now; M.drag=null; return; }      /* (free: where the hand left it) */
   if(d.moved){
     _noClick=now;                                            // the drag's mouseup is not a click on what is under it
     var s=d.smp, a=s[0], b=s[s.length-1];

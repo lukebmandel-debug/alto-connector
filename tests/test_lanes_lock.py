@@ -260,6 +260,79 @@ SPINE = """() => { const c = document.getElementById('canvas').getBoundingClient
       const r = m.getBoundingClientRect(); return [(r.top + r.bottom) / 2 - c.top, c.height, m.getTotalLength ? 1 : 0]; }"""
 
 
+WH2 = """([x, y, dx, dy, mode, shift]) => { const t = document.elementFromPoint(x, y) || document.body;
+  t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: x, clientY: y, deltaX: dx, deltaY: dy, deltaMode: mode, shiftKey: shift})); }"""
+
+
+def _open_branch(site):
+    ctx, pg = _open(site, "tall")
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    pg.evaluate("(r) => window._altoLanesStep(r)", root)
+    pg.wait_for_timeout(1500)
+    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.wait_for_timeout(1800)
+    c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
+    return ctx, pg, c
+
+
+def test_with_a_branch_open_a_mouse_notch_scrolls_the_board_like_a_page(site):
+    """Board 2026-12-04 (B-1204-LANESREVERT): a branch open, a mouse wheel's notch scrolls the board up and down (shift: sideways), it does
+    not travel along the line; nothing open, the same notch still travels the line and the height stays the spine's."""
+    ctx, pg, c = _open_branch(site)
+    assert pg.evaluate("() => window._altoLanesFree()")
+    a = pg.evaluate(ST)
+    sg = -1 if a["top"] > a["mt"] / 2 else 1                                   # (towards the side with room)
+    for _ in range(3):
+        pg.evaluate(WH2, [c[0], c[1], 0, 3 * sg, 1, False])                   # three line-mode notches
+        pg.wait_for_timeout(120)
+    pg.wait_for_timeout(1200)
+    b = pg.evaluate(ST)
+    assert sg * (b["top"] - a["top"]) > 60 and abs(b["left"] - a["left"]) < 1.5 and b["cur"] == a["cur"], (a, b)   # down, not along
+    for _ in range(3):
+        pg.evaluate(WH2, [c[0], c[1], 0, 3, 1, True])                         # shift: sideways
+        pg.wait_for_timeout(120)
+    pg.wait_for_timeout(1200)
+    d = pg.evaluate(ST)
+    assert d["left"] > b["left"] + 60 and abs(d["top"] - b["top"]) < 1.5, (b, d)
+    pg.wait_for_timeout(800)
+    assert pg.evaluate(ST)["left"] == d["left"]                                 # left where it was put
+    pg.evaluate("() => document.querySelectorAll('#world .node.ln-open').forEach(n => window._altoLanesKids.open(n.id.slice(5), false))")
+    pg.wait_for_timeout(2000)
+    assert not pg.evaluate("() => window._altoLanesFree()")
+    e = pg.evaluate(ST)
+    pg.evaluate(WH2, [c[0], c[1], 0, 3, 1, False])                            # nothing open: a notch travels the line
+    pg.wait_for_timeout(1500)
+    f = pg.evaluate(ST)
+    assert abs(f["left"] - e["left"]) > 20 and f["cur"] != e["cur"], (e, f)
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
+def test_with_a_branch_open_sideways_trackpad_travel_never_settles_onto_an_event(site):
+    """Board 2026-12-04: a branch open, a trackpad's sideways stream stops where it stops (no settle, no snap); nothing open, 462's settle."""
+    ctx, pg, c = _open_branch(site)
+    for _ in range(9):
+        pg.evaluate(WH2, [c[0], c[1], 17.5, 0, 0, False])                     # a short stream: lands between two events
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(120)
+    a = pg.evaluate(ST)
+    pg.wait_for_timeout(1500)
+    b = pg.evaluate(ST)
+    assert a["left"] == b["left"] and a["top"] == b["top"] and b["cur"] == a["cur"], (a, b)      # nothing moved after the hand stopped
+    pg.evaluate("() => document.querySelectorAll('#world .node.ln-open').forEach(n => window._altoLanesKids.open(n.id.slice(5), false))")
+    pg.wait_for_timeout(2000)
+    for _ in range(9):
+        pg.evaluate(WH2, [c[0], c[1], 17.5, 0, 0, False])
+        pg.wait_for_timeout(16)
+    pg.wait_for_timeout(120)
+    e = pg.evaluate(ST)
+    pg.wait_for_timeout(1500)
+    f = pg.evaluate(ST)
+    assert abs(f["left"] - e["left"]) > 1.5, (e, f)                              # nothing open: the settle still takes it to an event
+    assert not pg._errs, pg._errs
+    ctx.close()
+
+
 def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     """The unit labels (slide buttons, 1.9.406) and the lock never fight: from deep in an open branch, a unit's label slides there and the
     view eases out of the branch's height to the spine's."""
