@@ -158,6 +158,7 @@ def test_no_text_sits_on_bare_scenery_art(webkit, site, page, size):
         items = pg.evaluate(_TEXTS)
         assert items, "no text found"
         free = [it for it in items if not it["plated"]]
+        print(f"{page} {size} {bid[8:]}: {len(items)} text boxes, {len(free)} unplated measured")
         if not free:
             continue
         hide = pg.add_style_tag(content=_HIDE)
