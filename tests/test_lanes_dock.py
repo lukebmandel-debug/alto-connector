@@ -131,3 +131,22 @@ def test_board_view_brings_the_board_back(site):
         assert pg.errs == []
     finally:
         pg.context.close()
+
+
+def test_search_and_menu_stay_clear_on_the_dock(site):
+    """Board review 2026-12-04: after the phone's idle fade (pmin-idle) the two buttons were .01 on the dock (frames 1 and 3). On the dock they stay."""
+    pg = _open(site, 390, 844)
+    try:
+        pg.evaluate("() => document.documentElement.classList.add('pmin-idle')")
+        pg.wait_for_timeout(900)
+        r = pg.evaluate("""() => ['pmin-find', 'hamburger-tab'].map(i => { const e = document.getElementById(i), b = e.getBoundingClientRect(), c = getComputedStyle(e);
+          const hit = document.elementFromPoint(b.left + b.width/2, b.top + b.height/2);
+          return [+c.opacity, Math.round(b.width), Math.round(b.height), !!(hit && e.contains(hit))]; })""")
+        for op, w, h, hit in r:
+            assert op == 1 and w >= 44 and h >= 44 and hit, r
+        pg.evaluate("() => window._altoLanesDock.set(false)")     # the board keeps the fade as it was
+        pg.wait_for_timeout(900)
+        assert pg.evaluate("() => +getComputedStyle(document.getElementById('hamburger-tab')).opacity") < .5
+    finally:
+        pg.context.close()
+

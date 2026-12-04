@@ -22,6 +22,9 @@ DOCK_CSS = r"""
   #lnd{ display:none; }
   html.phone-whole.alto-lanes.ln-dock:not(.detail-open):not(.alto-editing):not(.printing) #lnd{ display:block; }
   html.phone-whole.alto-lanes.ln-dock :is(#canvas,#lanes-nav,#ln-trail,#ln-mm):not(#_){ visibility:hidden !important; pointer-events:none !important; }
+  /* the search and MENU buttons ride the dock's bottom row: there they never fade with the phone's idle fade (phone_minimal.py), which otherwise
+     leaves them at .01 on the dock's glass (Board review 2026-12-04) */
+  html.pmin.pmin-idle.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#_):not(#_){ opacity:1 !important; }
   #lnd{ position:fixed; left:0; top:0; width:100%; height:100%; z-index:240;   /* (under the search and menu buttons, the drawer and every panel) */ pointer-events:none; color:var(--lnd-fg, var(--text));
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   html.rw #lnd{ position:absolute; }
