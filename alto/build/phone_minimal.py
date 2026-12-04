@@ -60,30 +60,33 @@ P :is(C) span X{display:none !important;}
 P :is(C) svg X{width:18px !important;height:18px !important;}
 html.pmin.alto-retro :is(C)X,html.pmin.sk-retro :is(C)X{border-radius:0 !important;}
 /* MENU stays on a detail page too (B-1204-PHONEDETAIL: Luke's "missing toggles": with it hidden a detail page had no way to the look, dark / light, background, filter,
-   map or "How to use"); MARK and NOTES stand on the right rail above it */
-P.detail-open :is(#hl-mode-btn,#notes-toggle)X{right:14px !important;left:auto !important;top:auto !important;transform:none !important;}
-P.detail-open #notes-toggle X{bottom:calc(70px + env(safe-area-inset-bottom,0px)) !important;}
-P.detail-open #hl-mode-btn X{bottom:calc(126px + env(safe-area-inset-bottom,0px)) !important;}
-/* off the edge, they are whole tiles: the engine draws them as edge tabs with no right side, which read as cut off at 14 pt in (Luke 2026-12-04) */
-P.detail-open :is(#hl-mode-btn,#notes-toggle)X{border-right:1px solid var(--border) !important;border-radius:6px !important;}
-P.detail-open:is(.alto-retro,.alto-holo) :is(#hl-mode-btn,#notes-toggle)X{border-radius:0 !important;}
-P.detail-open :is(#hl-mode-btn,#notes-toggle,#search-toggle)X{width:44px !important;min-width:44px !important;box-sizing:border-box !important;}   /* (one width down both sides, MENU's) */
-/* the foot row is a dock: the page's text stops above it and the dock carries the page's own ground on under Safari's bar (#pmin-dock, the script below;
-   --pm-dock is the row's height from the page box's foot, measured). Nothing in the row ever lies on the text (B-1204-PHONEDETAIL) */
-P.detail-open #detail-page X{bottom:var(--pm-dock,calc(72px + env(safe-area-inset-bottom,0px))) !important;padding-bottom:28px !important;}
+   map or "How to use").
+   On a detail page the toggles are edge tabs again, flush to the screen's sides as the phone had them before the at-rest design (B-1204-OVERFLOW, Luke: "still not
+   attached to the sides missing map and whatever used to be on top right"): MAP top-left and MENU top-right under the header or names strip (--pm-rtop, measured),
+   FIND bottom-left, MARK and NOTES bottom-right. The text keeps clear of them by even gutters (--pm-gut), never by a band; only the floating "Back to" (or the names
+   pill) is at the foot, and the text scrolls on under it to the screen's bottom */
+P.detail-open #minimap-toggle X{display:flex !important;}
+P.detail-open :is(#minimap-toggle,#search-toggle,#hamburger-tab,#hl-mode-btn,#notes-toggle)X{position:fixed !important;width:44px !important;min-width:44px !important;height:50px !important;min-height:0 !important;
+  margin:0 !important;padding:4px 0 !important;transform:none !important;box-sizing:border-box !important;flex-direction:column !important;align-items:center !important;justify-content:center !important;gap:3px !important;z-index:296 !important;}
+P.detail-open :is(#minimap-toggle,#search-toggle)X{left:env(safe-area-inset-left,0px) !important;right:auto !important;border-left:0 !important;border-radius:0 8px 8px 0 !important;}
+P.detail-open :is(#hamburger-tab,#hl-mode-btn,#notes-toggle)X{right:env(safe-area-inset-right,0px) !important;left:auto !important;border-right:0 !important;border-radius:8px 0 0 8px !important;}
+html.pmin.detail-open:is(.alto-retro,.alto-holo,.sk-retro) :is(#minimap-toggle,#search-toggle,#hamburger-tab,#hl-mode-btn,#notes-toggle)X{border-radius:0 !important;}
+P.detail-open :is(#minimap-toggle,#hamburger-tab)X{top:var(--pm-rtop,calc(60px + env(safe-area-inset-top,0px))) !important;bottom:auto !important;}
+P.detail-open :is(#search-toggle,#notes-toggle)X{top:auto !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;}
+P.detail-open #hl-mode-btn X{top:auto !important;bottom:calc(70px + env(safe-area-inset-bottom,0px)) !important;}
+P.detail-open #hamburger-tab span X{display:block !important;}
+/* the page box runs to the screen's foot (and on under Safari's bar where the page has that runway); its padding lets the last line scroll up clear of what floats at
+   the foot (--pm-dock: from the page box's foot to the top of "Back to", the names pill or the step bar, measured) */
+P.detail-open #detail-page X{padding-bottom:calc(var(--pm-dock,44px) + 28px) !important;}
 html.pmin.phone-whole.detail-open.pmin-dtop #detail-page X{top:var(--pm-dtop) !important;}
-#pmin-dock{display:none;}
-P.detail-open #pmin-dock X{display:block !important;}
-/* the Whole view's "Back to" pill: in the foot row between FIND and MENU */
+/* the Whole view's "Back to" pill: floating low between FIND and NOTES */
 html.pmin.phone-whole.detail-open #alto-back-prev X{top:auto !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;max-width:calc(100vw - 140px) !important;min-height:44px !important;box-sizing:border-box !important;}
 /* nothing reaches past the screen's sides: a closed drawer or NOTES panel waiting at +100vw made the body twice the screen's width, which Mobile Safari can take as the page's width */
 html.pmin:is(.mobile,.phone-whole) body X{overflow-x:clip !important;}
 P.detail-open #pmin-find X{display:none !important;}
-/* a detail page's own FIND (the engine's tab on the left edge, a third of the way up: it sat on the first letters of the text, always; sim1111h) joins the other two:
-   the bottom-left corner, 14 pt in, NOTES' mirror, and it fades with them while the page is read */
-P.detail-open #search-toggle X{left:14px !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;border-left:1px solid var(--border) !important;border-radius:6px !important;}
-P.detail-open:is(.alto-retro,.alto-holo) #search-toggle X{border-radius:0 !important;}
-html.pmin.mobile.detail-open #alto-back-prev X{max-width:calc(100vw - 140px) !important;}   /* (the pill between them: clear of FIND and of MENU) */
+/* it floats over the text now, so in Holographic (whose buttons are see-through) it has the panels' own near-opaque ground, never the words showing through it */
+html.pmin.alto-holo.detail-open #alto-back-prev X{background-color:var(--panel-glass-bg) !important;}
+html.pmin.mobile.detail-open #alto-back-prev X{max-width:calc(100vw - 140px) !important;}   /* (the pill between them: clear of FIND and of NOTES) */
 /* the horizontal timeline's step bar: low between the corners */
 /* (centred between the corner tiles, 70 px each side, and the island's insets; at most 360 px, so on its side it is a bar, not a 734 px rail) */
 html.pmin.phone-whole #lanes-nav X{left:50% !important;right:auto !important;width:min(360px,calc(100vw - 140px - var(--sh-left,0px) - var(--sh-right,0px))) !important;max-width:none !important;transform:translateX(-50%) !important;box-sizing:border-box !important;bottom:calc(18px + env(safe-area-inset-bottom,0px)) !important;}
@@ -94,9 +97,9 @@ WH #bldg-root .bl-head{font-size:12px !important;padding:8px 12px !important;max
 /* (sim1111h A2: the first tap after the fade was swallowed, 4 of 4. Safari's tap-to-click watches for content that a touch makes VISIBLE and, when clickable content
    appears, treats the touch as a hover and sends no click; to it "hidden" is display:none, visibility:hidden or opacity 0. The controls rest at .01, which no eye
    sees and Safari does not count as hidden, so waking them is not "content appearing" and the tap that wakes them also acts) */
-html.pmin :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#pal-mmap .pm-close)X{transition:opacity .6s ease !important;}
-html.pmin.pmin-idle :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#pal-mmap .pm-close)X{opacity:.01 !important;}
-@media (prefers-reduced-motion:reduce){html.pmin :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#pal-mmap .pm-close)X{transition:none !important;}}
+html.pmin :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#minimap-toggle,#pal-mmap .pm-close)X{transition:opacity .6s ease !important;}
+html.pmin.pmin-idle :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#minimap-toggle,#pal-mmap .pm-close)X{opacity:.01 !important;}
+@media (prefers-reduced-motion:reduce){html.pmin :is(C,#lanes-nav,#hl-mode-btn,#notes-toggle,#search-toggle,#minimap-toggle,#pal-mmap .pm-close)X{transition:none !important;}}
 /* the search sheet: full screen, its field pinned at the top */
 P.msearch-open #m-search X{position:fixed !important;top:0 !important;bottom:auto !important;left:0 !important;right:0 !important;transform:none !important;width:auto !important;max-width:none !important;
   height:calc(60px + env(safe-area-inset-top,0px)) !important;padding:env(safe-area-inset-top,0px) 12px 0 !important;border-radius:0 !important;z-index:9001 !important;opacity:1 !important;
@@ -288,9 +291,11 @@ html.pmin.alto-retro,html.pmin.alto-holo{--nb-hl:12px;}
 /* a detail page starts under the 52 pt header; "Back to" sits above the pill (its height, 44 or 52, is --nb-h) and never over it */
 html.pmin.mobile:not(.phone-whole).detail-open #detail-page@@{top:calc(52px + env(safe-area-inset-top,0px)) !important;}
 /* (the tiles now stand in the foot row, so the column no longer leaves room for them at the right: 20 pt each side, Luke 2026-11-29 "a bit more wide") */
-/* MARK and NOTES stand on the right rail (x 331-376 of 390), FIND on the left: the page's text starts 20 pt in and stops short of the rail (Luke 2026-11-29: the tiles stay anchored at the sides) */
-html.pmin:is(.mobile,.phone-whole).detail-open #detail-content@@{padding-right:calc(var(--pm-tools,52px) - 12px) !important;box-sizing:border-box !important;}
-html.pmin:is(.mobile,.phone-whole).detail-open #detail-page@@{padding-left:20px !important;padding-right:20px !important;}
+/* the edge tabs (44 pt) stand at both sides, so the text column has one gutter each side, 50 pt (B-1204-OVERFLOW: a 40 pt right reserve on #detail-content for the old
+   right rail, on top of the page's 20 pt, left the boxes 20 pt from the left and 60 pt from the right) */
+html.pmin:is(.mobile,.phone-whole).detail-open #detail-content@@{padding-right:0 !important;box-sizing:border-box !important;}
+html.pmin:is(.mobile,.phone-whole).detail-open #detail-page@@{padding-left:var(--pm-gut) !important;padding-right:var(--pm-gut) !important;}
+html.pmin{--pm-gut:calc(50px + max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)));}   /* (on its side, past the island too: one gutter both sides) */
 /* with "Back to Overview" showing (it is in #app, not a sibling of the page, so :has), the page's text starts 48 pt under that pill as it does under the header without it */
 html.pmin.mobile:not(.phone-whole).detail-open:has(#back-to-overview-bar.visible) #detail-page@@{padding-top:90px !important;}
 html.pmin.mobile:not(.phone-whole) #summary-wrap@@{top:calc(52px + env(safe-area-inset-top,0px)) !important;}
@@ -400,25 +405,22 @@ document.addEventListener('touchend',function(e){down=e.touches.length;wake();},
 document.addEventListener('touchcancel',function(e){down=e.touches.length;wake();},{capture:true,passive:true});
 ['pointerdown','keydown','wheel'].forEach(function(t){document.addEventListener(t,wake,{capture:true,passive:true});});
 if(rm.addEventListener)rm.addEventListener('change',wake);window.addEventListener('load',wake);
-/* the foot dock of a detail page (B-1204-PHONEDETAIL): the row's height (FIND, MENU and what stands between them: the names pill or "Back to") is measured
-   from the page box's foot into --pm-dock, the page's text stops above it, and #pmin-dock carries the page's own ground under the row and on through the runway
-   under Safari's bar; in the Whole view the page also starts under the names strip (--pm-dtop). Every write is skipped when it would change nothing */
-(function(){var dk=null,q=0;
+/* a detail page's measures (B-1204-PHONEDETAIL, B-1204-OVERFLOW): what floats at its foot ("Back to", the names pill, the step bar: never the edge tabs, which stand in
+   the gutters) is measured from the page box's foot into --pm-dock, and the page's bottom padding is that, so the last line scrolls up clear of it while the text
+   runs on under it to the screen's bottom (473's opaque dock band is gone); the edge tabs at the top stand just under the page box's top (--pm-rtop); in the Whole
+   view the page also starts under the names strip (--pm-dtop). Every write is skipped when it would change nothing */
+(function(){var q=0;
 function cssv(n,v){if(de.style.getPropertyValue(n)!==v){if(v)de.style.setProperty(n,v);else de.style.removeProperty(n);}}
 function seen(e){if(!e)return null;var c=getComputedStyle(e);if(c.display==='none'||c.visibility==='hidden')return null;var r=e.getBoundingClientRect();return r.width>2&&r.height>2?r:null;}
 function sync(){q=0;var dp=$('detail-page');if(!dp||!document.body)return;var on=de.classList.contains('detail-open');
  if(!on)return;
- var pc=getComputedStyle(dp),fx=pc.position==='fixed',cb=dp.offsetParent||document.body,R=fx?{top:0,bottom:innerHeight,left:0}:cb.getBoundingClientRect(),mid=R.top+(R.bottom-R.top)/2,t=1e9;
- ['search-toggle','hamburger-tab','node-nav-bar','alto-back-prev','lanes-nav'].forEach(function(i){var e=$(i);if(!e||dp.contains(e))return;var r=seen(e);if(r&&r.top>mid&&r.top<t)t=r.top;});
- if(t<1e9)cssv('--pm-dock',Math.max(0,Math.round(R.bottom-t+10))+'px');
- var nb=de.classList.contains('phone-whole')?seen($('node-nav-bar')):null,dt=nb&&nb.bottom<mid?Math.round(nb.bottom-R.top)+'px':'';
+ var D=dp.getBoundingClientRect(),mid=Math.min(D.top+(D.bottom-D.top)/2,innerHeight/2),t=1e9;
+ ['node-nav-bar','alto-back-prev','lanes-nav'].forEach(function(i){var e=$(i);if(!e||dp.contains(e))return;var r=seen(e);if(r&&r.top>mid&&r.top<t)t=r.top;});
+ cssv('--pm-dock',t<1e9?Math.max(0,Math.round(D.bottom-t+10))+'px':'');
+ var nb=de.classList.contains('phone-whole')?seen($('node-nav-bar')):null,dt=nb&&nb.bottom<mid?Math.round(nb.bottom-(dp.offsetParent&&getComputedStyle(dp).position!=='fixed'?dp.offsetParent.getBoundingClientRect().top:0))+'px':'';
  cssv('--pm-dtop',dt);if(de.classList.contains('pmin-dtop')!==!!dt)de.classList.toggle('pmin-dtop',!!dt);
- if(!dk){dk=document.createElement('div');dk.id='pmin-dock';dk.setAttribute('aria-hidden','true');}
- if(dp.nextSibling!==dk)dp.parentNode.insertBefore(dk,dp.nextSibling);
- var rw=!fx&&de.classList.contains('rw'),bf=pc.backdropFilter||pc.webkitBackdropFilter||'none',D=dp.getBoundingClientRect(),
-  css='position:'+(fx?'fixed':'absolute')+';left:'+Math.round(D.left-R.left)+'px;width:'+Math.round(D.width)+'px;top:auto;bottom:'+(rw?'-140px':'0')+';height:calc(var(--pm-dock,72px) + '+(rw?140:0)+'px);'
-  +'z-index:'+(pc.zIndex==='auto'?'0':pc.zIndex)+';pointer-events:none;background-color:'+pc.backgroundColor+';background-image:'+pc.backgroundImage+';-webkit-backdrop-filter:'+bf+';backdrop-filter:'+bf;
- if(dk._css!==css){dk._css=css;dk.style.cssText=css;}}
+ cssv('--pm-rtop',Math.max(0,Math.round(Math.max(D.top,nb&&nb.bottom<mid?nb.bottom:0)+8))+'px');
+}
 function soon(){if(!q)q=requestAnimationFrame(sync);}
 new MutationObserver(function(){soon();setTimeout(soon,400);}).observe(de,{attributes:true,attributeFilter:['class']});
 window.addEventListener('resize',soon);window.addEventListener('load',soon);window._altoPhoneMinDock=sync;})();
