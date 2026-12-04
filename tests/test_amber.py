@@ -345,3 +345,31 @@ def test_the_shut_info_button_shows_none_of_its_guide_in_any_background(webkit, 
         pg.wait_for_timeout(700)
     assert not errors, errors
     ctx.close()
+
+
+_TIP_JS = r"""(foc)=>{const cv=document.createElement('canvas').getContext('2d');
+  const rgb=c=>{cv.clearRect(0,0,1,1);cv.fillStyle='#000';cv.fillStyle=c;cv.fillRect(0,0,1,1);const a=cv.getImageData(0,0,1,1).data;return a};
+  const L=a=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(a[0])+.7152*f(a[1])+.0722*f(a[2])};
+  document.querySelectorAll('.node.focused').forEach(n=>n.classList.remove('focused'));
+  const node=document.querySelector('#world .node .node-card .node-footer').closest('.node'); if(foc) node.classList.add('focused');
+  const foot=node.querySelector('.node-footer'); let t=foot.querySelector('.chip-tip'); if(!t){ t=document.createElement('span'); t.className='chip-tip'; foot.appendChild(t); }
+  t.textContent='People v. Nunez (1984)'; t.classList.add('on'); t.style.opacity='1';
+  const c=getComputedStyle(t), bg=rgb(c.backgroundColor), fg=rgb(c.color); const a=L(bg), b=L(fg);
+  return {ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05), alpha:bg[3]/255, fg:c.color, bg:c.backgroundColor};}"""
+
+
+@pytest.mark.parametrize("dark", [True, False])
+@pytest.mark.parametrize("focused", [True, False])
+def test_a_case_chips_hover_name_reads_in_every_card_shape(webkit, site, dark, focused):
+    """The name a chip shows on hover lives inside its card, so the card shapes' own text rules reached it (dark on espresso on the chosen
+    card, Poster's ink on every card, cream on kraft): B-1204-CASEPOP. Every shape, both themes, the chosen card and the rest: >= 4.5:1 on a solid plate."""
+    ctx, pg, errors = _open(webkit, f"{site}/t.html", dark)
+    pg.evaluate("window._altoStyle.set('amber')")
+    pg.wait_for_timeout(500)
+    for bid, name, card, _sc, _ph in ab.AMBER_BGS:
+        pg.evaluate("window._altoBg.choose(%s)" % json.dumps(bid))
+        pg.wait_for_timeout(250)
+        r = pg.evaluate(_TIP_JS, focused)
+        assert r["alpha"] >= .95 and r["ratio"] >= 4.5, (name, card, dark, focused, r)
+    assert not errors, errors
+    ctx.close()
