@@ -56,6 +56,18 @@ def test_every_card_colour_pair_meets_wcag_aa():
     assert not bad, bad
 
 
+def test_the_alto_marks_inks_meet_a_graphics_floor_and_stay_warm():
+    bad = [(f, b, round(amber.contrast(f, b), 2)) for f, b, need in amber.BRAND_PAIRS if amber.contrast(f, b) < need]
+    assert not bad, bad
+    for t in amber.BRAND.values():
+        for v in t["clef"] + t["word"] + (t["head"], t["sheen"]):
+            r, g, b = (int(v[i:i + 2], 16) for i in (1, 3, 5))
+            assert b <= max(r, g), v
+    c = amber.css()
+    for gid in ("altoG", "altoG2", "altoWordG", "altoWordG2"):
+        assert f"html.alto-amber #{gid} stop:nth-child(1)" in c and f"html.alto-amber.dark #{gid} stop:nth-child(1)" in c
+
+
 def test_no_blue_and_no_leftover_tokens():
     c = amber.css()
     assert "html.alto-amber" in c and "html.alto-amber.dark" in c
@@ -268,6 +280,34 @@ def test_the_homepage_in_amber_reads(webkit, site, dark):
     res = pg.evaluate(AUDIT_JS)
     assert res["seen"] > 4, res
     assert not res["bad"], res["bad"][:8]
+    assert not errors, errors
+    ctx.close()
+
+
+# the clef and the wordmark take Amber's inks (B-1204-AMBERLOGO), on a computer and a phone, on the timeline and the homepage, and give
+# Classic's gradient back when the style goes
+MARKS_JS = r"""(()=>{const st=id=>{const s=document.querySelector('#'+id+' stop');return s?getComputedStyle(s).stopColor:null};
+ const h=document.querySelector('svg.brand-mark :not(.alto-ring)>path.alto-head');
+ return {g:st('altoG'),g2:st('altoG2'),w:st('altoWordG'),w2:st('altoWordG2'),head:h?getComputedStyle(h).fill:null}})()"""
+
+
+@pytest.mark.parametrize("dark", [True, False])
+@pytest.mark.parametrize("where", ["t", "h", "phone"])
+def test_the_alto_marks_wear_amber_and_give_classic_back(webkit, site, dark, where):
+    ctx, pg, errors = _open(webkit, f"{site}/{'h' if where == 'h' else 't'}.html", dark, phone=where == "phone")
+    before = pg.evaluate(MARKS_JS)
+    pg.evaluate("window._altoStyle.set('amber')")
+    pg.wait_for_timeout(900)
+    now = pg.evaluate(MARKS_JS)
+    b = amber.BRAND["dark" if dark else "light"]
+    rgb = lambda h: "rgb(%d, %d, %d)" % tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
+    assert now["g"] == now["g2"] == rgb(b["clef"][0]), now
+    assert now["w"] == now["w2"] == rgb(b["word"][0]), now
+    assert now["head"] == rgb(b["head"]), now
+    pg.evaluate("window._altoStyle.set('classic')")
+    pg.wait_for_timeout(600)
+    back = pg.evaluate(MARKS_JS)
+    assert (back["g"], back["w"]) == (before["g"], before["w"]), (before, back)
     assert not errors, errors
     ctx.close()
 
