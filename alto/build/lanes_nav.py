@@ -713,6 +713,7 @@ function popEl(){
   document.body.appendChild(_pop); return _pop;
 }
 function pop(){
+  count();
   var c=cv(), p=popEl(); if(!c || !p) return;
   var inR=region(), fid=window._focusedNodeId, root=inR || (fid ? '' : lockAt()), n=root && document.getElementById('node-'+root);
   var open=n && n.classList.contains('ln-has-kids') && (n.classList.contains('ln-open') || (window._altoLanesKids.view()==='expanded'));
@@ -721,16 +722,71 @@ function pop(){
   if(p.getAttribute('data-way')!==way){ p.setAttribute('data-way', way); p.innerHTML=inR ? 'Back to main line <kbd>Esc</kbd>' : 'Enter branch <kbd>Enter</kbd>'; }
   if(p.getAttribute('data-root')!==root) p.setAttribute('data-root', root);
   if(p.style.display!=='flex') p.style.display='flex';
-  var cr=c.getBoundingClientRect(), k=zk(c), B=lockBand(c), up=n.classList.contains('ln-sd-1');
-  /* under the open branch's parent (over it, above the line), in the gap before its first card; with a card enlarged, under that card */
-  var f=fid && document.querySelector('#node-'+fid+' .node-card'), q=(f||n.querySelector('.node-card')||n).getBoundingClientRect();
-  var pb=p.getBoundingClientRect(), z=(pb.width && p.offsetWidth) ? pb.width/p.offsetWidth : 1, w=pb.width, h=pb.height;
-  var x=f ? q.left+(q.width-w)/2 : q.right-w, y=f ? q.bottom+10 : (up ? q.top-h-1 : q.bottom+1);
-  var x0=cr.left+16, x1=cr.left+c.clientWidth*k-w-60, y0=cr.top+B.t*k, y1=cr.top+B.b*k-h;
-  x=Math.max(x0, Math.min(x1, x)); y=Math.max(y0, Math.min(y1, y));
-  var l=Math.round(x/z)+'px', t=Math.round(y/z)+'px'; if(p.style.left!==l) p.style.left=l; if(p.style.top!==t) p.style.top=t;
-  if(f && p._f!==fid){ p._f=fid; setTimeout(hereSoon, 650); setTimeout(hereSoon, 1300); } else if(!f) p._f='';
+  /* where nothing is covered: under the open branch's parent (over it, above the line) or under the enlarged card, else over it or beside it;
+     never on the card, the minimap, the step bar, the top bars or the Expanded offer */
+  var up=n.classList.contains('ln-sd-1'), f=fid && document.querySelector('#node-'+fid+' .node-card'), q=(f||n.querySelector('.node-card')||n).getBoundingClientRect();
+  var pb=p.getBoundingClientRect(), z=(pb.width && p.offsetWidth) ? pb.width/p.offsetWidth : 1, w=pb.width, h=pb.height, cx=q.left+(q.width-w)/2, cy=q.top+(q.height-h)/2;
+  var keep=['ln-mm','lanes-nav','ln-offer','title-text','nav','tab-rail'].map(function(i){ return shown(document.getElementById(i)); }).filter(Boolean);
+  if(f) keep.push(q);
+  var spots=f ? [[cx, q.bottom+8], [cx, q.top-h-8], [q.right+10, cy], [q.left-w-10, cy], [q.right+10, q.top], [q.left-w-10, q.top]]
+              : [[q.right-w, up ? q.top-h-1 : q.bottom+1], [q.right+10, cy], [q.left-w-10, cy]];
+  spots.push([innerWidth/2-w/2, (shown(document.getElementById('lanes-nav'))||{top:innerHeight-60}).top-h-8]);
+  var at=null; for(var i=0;i<spots.length && !at;i++){ var x=spots[i][0], y=spots[i][1];
+    if(x<8 || y<8 || x+w>innerWidth-8 || y+h>innerHeight-8) continue;
+    if(!keep.some(function(r){ return x<r.right+2 && r.left<x+w+2 && y<r.bottom+2 && r.top<y+h+2; })) at=spots[i]; }
+  at=at||spots[spots.length-1];
+  var l=Math.round(at[0]/z)+'px', t=Math.round(at[1]/z)+'px'; if(p.style.left!==l) p.style.left=l; if(p.style.top!==t) p.style.top=t;
 }
+/* inside a branch the step bar's counter says where you are in it; the line's own count comes back on leaving */
+var _cnt=false;
+function count(){
+  if(!R) return; var r=on() && !phone() ? region() : '';
+  if(!r){ if(_cnt){ _cnt=false; ui(current(), 0); } return; }
+  var K=window._altoLanesKids, fam=((geo().fams||{})[r])||[], cur=window._focusedNodeId || K.cursor(), o=document.querySelector('#node-'+r+' .node-order');
+  var a='Branch '+(o ? o.textContent+' · ' : '')+(Math.max(0, fam.indexOf(cur))+1), b=String(fam.length);
+  _cnt=true; if(R.n.textContent!==a) R.n.textContent=a; if(R.N.textContent!==b) R.N.textContent=b;
+}
+/* the enlarged card of a branch stands clear of the card it hangs from (Luke: the whole path lit, which means in view): moved down (up,
+   above the line) just far enough that the parent's title and the lines to the main line show; where that has no room, to the side */
+var _moved=null, _ro=null, _plT=[];
+function unmove(){ if(_moved){ _moved.style.translate=''; _moved=null; } shade(''); }
+function shade(v){ document.querySelectorAll('#world .alto-fshadow').forEach(function(s){ if(s.style.translate!==v) s.style.translate=v; }); }      /* (the engine's shadow under the card goes with it) */
+function clearParent(){
+  var fid=window._focusedNodeId, K=window._altoLanesKids, pa=(fid && K && !phone() && on() && K.nest(fid)) || '';
+  var n=pa ? document.getElementById('node-'+fid) : null;
+  if(_moved && _moved!==n) unmove();
+  if(!n) return;
+  var card=n.querySelector('.node-card'), pn=document.getElementById('node-'+pa), pc=pn && pn.querySelector('.node-card'), c=cv(); if(!card || !pc || !c) return;
+  var k=zk(c), off=(n.style.translate||'0px 0px').split(' '), ox=parseFloat(off[0])||0, oy=parseFloat(off[1])||0;
+  var q=card.getBoundingClientRect(), C={l:q.left-ox*k, r:q.right-ox*k, t:q.top-oy*k, b:q.bottom-oy*k}, P=pc.getBoundingClientRect();
+  var tt=pc.querySelector('.node-title'), T=tt ? tt.getBoundingClientRect() : P, up=n.classList.contains('ln-sd-1');
+  var hi=64, lo=innerHeight-60, e;
+  if((e=shown(document.getElementById('nav'))) && e.bottom<innerHeight/2) hi=Math.max(hi, e.bottom+8);
+  if((e=shown(document.getElementById('lanes-nav')))) lo=e.top-8;
+  lo-=40;      /* (the pop-up's room under the card) */
+  var dx=0, dy=up ? Math.min(0, P.top-10-C.b) : Math.max(0, T.bottom+10-C.t);
+  if(up ? C.t+dy<hi : C.b+dy>lo){
+    var rt=P.right+16-C.l, lt=P.left-16-C.r;
+    if(C.r+rt<=innerWidth-60) dx=Math.max(0, rt); else if(C.l+lt>=16) dx=Math.min(0, lt);
+    if(dx) dy=Math.max(Math.min(0, hi-C.t), Math.min(Math.max(0, lo-C.b), 0));
+    else dy=up ? Math.max(dy, Math.min(0, hi-C.t)) : Math.min(dy, Math.max(0, lo-C.b));
+  }
+  var nx=Math.round(dx/k), ny=Math.round(dy/k);
+  _moved=n;
+  shade(nx+'px '+ny+'px');
+  if(Math.abs(nx-ox)<2 && Math.abs(ny-oy)<2) return;
+  var v=nx+'px '+ny+'px';
+  if(!reduced() && n.animate) n.animate([{translate:(n.style.translate||'0px 0px')}, {translate:v}], {duration:220, easing:'ease-out'});
+  n.style.translate=v; setTimeout(function(){ hereSoon(); if(window._altoLanesUnder) window._altoLanesUnder(); }, 260);
+}
+function placeSoon(){
+  _plT.forEach(clearTimeout); _plT=[]; if(_moved && _moved.id!=='node-'+window._focusedNodeId) unmove();
+  [650, 1300].forEach(function(t){ _plT.push(setTimeout(function(){ clearParent(); hereSoon(); }, t)); });
+  var f=window._focusedNodeId && document.querySelector('#node-'+window._focusedNodeId+' .node-card');
+  if(_ro) _ro.disconnect(); if(f && window.ResizeObserver){ _ro=new ResizeObserver(function(){ _plT.push(setTimeout(function(){ clearParent(); hereSoon(); }, 450)); }); _ro.observe(f); }
+}
+window._altoLanesPlace=placeSoon;
+document.addEventListener('alto-focus', placeSoon);
 document.addEventListener('scroll', hereSoon, true);
 document.addEventListener('alto-focus', hereSoon);
 /* a branch card the keys moved to comes into view (lanes.py setKC): up and down inside the branch's own range, across by the camera's

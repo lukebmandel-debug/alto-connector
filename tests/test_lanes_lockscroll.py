@@ -55,6 +55,19 @@ WHEEL = """([dx, dy]) => { const t = document.elementFromPoint(innerWidth / 2, i
   t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, deltaX: dx, deltaY: dy, deltaMode: 0})); }"""
 
 
+CLEAR = """() => { const K = window._altoLanesKids, f = window._focusedNodeId, box = s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return r.width ? r : null; };
+  const hit = (a, b) => !!(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
+  const card = box('#node-' + f + ' .node-card'), p = box('#ln-branch-pop'), pa = K.nest(f);
+  return {title: pa ? hit(card, box('#node-' + pa + ' .node-title')) : false,
+          pop: ['#node-' + f + ' .node-card', '#ln-mm', '#lanes-nav', '#ln-offer'].filter(s => hit(p, box(s)))}; }"""
+
+
+def _clear_of(pg):
+    pg.wait_for_timeout(900)
+    got = pg.evaluate(CLEAR)
+    assert got == {"title": False, "pop": []}, got
+
+
 def _scroll(pg, dx, dy, n=14):
     for _ in range(n):
         pg.evaluate(WHEEL, [dx, dy])
@@ -117,6 +130,7 @@ def test_a_scroll_steps_the_enlarged_card_inside_its_region_with_the_path_lit(pa
     pg, root, fam = page
     pg.evaluate("(i) => window.enterFocus(i)", fam[0])
     pg.wait_for_timeout(1200)
+    _clear_of(pg)                                                              # the first child: its parent's title in view
     seen = [pg.evaluate(ST)]
     assert seen[0]["locked"] == root, seen
     for _ in range(len(fam) + 3):
@@ -128,7 +142,9 @@ def test_a_scroll_steps_the_enlarged_card_inside_its_region_with_the_path_lit(pa
     s = seen[-1]
     pg.screenshot(path=str(SHOTS / "lockscroll-5-enlarged-path-lit.png"))
     assert s["path"] and min(s["path"]) > 0.95, s                              # parent and every card between: fully lit
-    assert abs(s["mid"][0]) < 60, s
+    assert abs(s["mid"][0]) < 420, s                                           # centred, or moved aside off its parent
+    _clear_of(pg)
+    assert pg.inner_text("#lanes-nav .lnv-txt").startswith("Branch "), pg.inner_text("#lanes-nav .lnv-txt")
     pg.screenshot(path=str(SHOTS / "lockscroll-5-enlarged-path-lit.png"))
     for _ in range(len(fam) + 3):
         _scroll(pg, 0, -30, 4)
@@ -140,5 +156,6 @@ def test_a_scroll_steps_the_enlarged_card_inside_its_region_with_the_path_lit(pa
     pg.evaluate("(i) => window.enterFocus(i)", root)                           # on the main line: scroll goes event to event
     pg.wait_for_timeout(1200)
     _scroll(pg, 0, 30, 4)
+    assert not pg.inner_text("#lanes-nav .lnv-txt").startswith("Branch ")      # the line's own count again
     m = pg.evaluate(ST)
     assert m["f"] and m["f"] != root and m["f"] == m["fam"] and not m["locked"], m

@@ -2660,12 +2660,13 @@ function litPath(){
       var q=r && e.getBoundingClientRect(), hit=!!(q && q.width && q.left<r.right+4 && r.left<q.right+4 && q.top<r.bottom+4 && r.top<q.bottom+4);
       if(e.classList.contains('ln-ufoc')!==hit) e.classList.toggle('ln-ufoc', hit); });
   }
-  function soon(){ clearTimeout(t); under(); litPath(); t=setTimeout(under, 520); if(window._altoLanesHere) window._altoLanesHere(); }
+  function soon(){ clearTimeout(t); under(); litPath(); t=setTimeout(under, 520); if(window._altoLanesPlace) window._altoLanesPlace(); if(window._altoLanesHere) window._altoLanesHere(); }
   function hook(){ var c=document.getElementById('canvas'); if(!c || c._lnUf || !window.MutationObserver) return; c._lnUf=1;
     new MutationObserver(soon).observe(c, {attributes:true, attributeFilter:['class']});
     document.addEventListener('alto-focus', soon); c.addEventListener('scroll', function(){ if(c.classList.contains('focus-mode')) soon(); }, {passive:true}); }
   window.addEventListener('load', function(){ hook(); });
   window._altoLanesUnderFocus=soon;
+  window._altoLanesUnder=under;      /* (again once the card has stood clear of its parent: lanes_nav clearParent) */
 })();
 /* the step bar's ‹ › (lanes_nav.py step()): inside an outline, through the branch in outline order; false = the line's own step */
 function kidStep(dir){
@@ -2689,7 +2690,7 @@ function kidHome(){
 /* search (and anything else that enlarges a card by its id) finds a child tucked behind its parent: the family opens first */
 window.addEventListener('load', function(){
   var ef=window.enterFocus; if(typeof ef==='function' && !ef._ln){
-    window.enterFocus=function(id){ if(KG && id && kidShut(id)) openFam(rootOf(id), true); if(KG && id && kidsOn() && !de.classList.contains('phone-whole')) setSL(isKid(id) ? rootOf(id) : ''); var r=ef.apply(this, arguments); clearKC(); var kn=KG && id && isKid(id) && document.getElementById('node-'+id); if(kn){ KC=id; kn.classList.add('ln-kc'); } litPath(); if(window._altoLanesUnderFocus) window._altoLanesUnderFocus(); return r; };
+    window.enterFocus=function(id){ if(KG && id && kidShut(id)) openFam(rootOf(id), true); if(KG && id && kidsOn() && !de.classList.contains('phone-whole')) setSL(isKid(id) ? rootOf(id) : ''); var r=ef.apply(this, arguments); clearKC(); var kn=KG && id && isKid(id) && document.getElementById('node-'+id); if(kn){ KC=id; kn.classList.add('ln-kc'); } litPath(); if(window._altoLanesPlace) window._altoLanesPlace(); if(window._altoLanesUnderFocus) window._altoLanesUnderFocus(); return r; };
     window.enterFocus._ln=1; }
   /* the engine's own "is this shown" (its hops, an enlarged card's ← →) leaves a tucked child out */
   var sh=window._altoShown; if(!sh || !sh._lk){ var f2=function(id){ return !kidShut(id) && (!sh || sh.apply(this, arguments)); }; f2._lk=1; f2._ln=sh ? sh._ln : 1; window._altoShown=f2; }
