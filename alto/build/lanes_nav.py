@@ -500,7 +500,7 @@ function region(){ var K=window._altoLanesKids; return (K && K.locked && K.locke
 function branchBox(){
   var r=region(), c=cv(); if(!r || !c) return null;
   var cr=c.getBoundingClientRect(), k=zk(c), B=lockBand(c), mid=(B.t+B.b)/2, o={l0:Infinity, l1:-Infinity, t0:Infinity, t1:-Infinity};
-  document.querySelectorAll('#world .node.ln-kid').forEach(function(n){ if(lockFamOf(n.id.slice(5))!==r || n.classList.contains('ln-kid-shut') || getComputedStyle(n).display==='none') return;
+  document.querySelectorAll('#world .node.ln-kid').forEach(function(n){ var K=window._altoLanesKids, m=n.id.slice(5); if((K && K.drop && K.drop() ? K.nest(m) : lockFamOf(m))!==r || n.classList.contains('ln-kid-shut') || getComputedStyle(n).display==='none') return;
     var q=(n.querySelector('.node-card')||n).getBoundingClientRect(); if(!q.height) return;
     var x=c.scrollLeft+(q.left+q.width/2-cr.left)/k-c.clientWidth/2, y=c.scrollTop+(q.top+q.height/2-cr.top)/k-mid;
     o.l0=Math.min(o.l0,x); o.l1=Math.max(o.l1,x); o.t0=Math.min(o.t0,y); o.t1=Math.max(o.t1,y); });
@@ -552,7 +552,7 @@ function lockShow(root){
   if(reduced()){ M.vy=T; _drawn=null; draw(); return; }
   (function fr(){ _lsA=0; if(M.vy==null || M.drag) return; var dv=T-M.vy; if(Math.abs(dv)<.75){ M.vy=T; _drawn=null; draw(); return; }
     M.vy+=dv*.18; _drawn=null; draw(); _lsA=requestAnimationFrame(fr); })(); }
-function lockHome(force){ if(_lhA || M.vy==null) return;
+function lockHome(force){ if(_lhA || M.vy==null) return; if(!M.pth) resync(); if(!M.pth) return;
   (function fr(){ _lhA=0; if(M.vy==null || (!force && lockRange())) return; var c=cv(), g=M.gl, h=g ? pathAt(g.u1)[1]+g.oy1 : pathAt(M.u)[1]+M.oy, dv=h-M.vy;      /* (sliding: straight to where the slide ends, never over a rise of the path on the way and back) */
     if(g && !reduced() && Math.abs(dv)<.75){ M.vy=h; _lhA=requestAnimationFrame(fr); _drawn=null; draw(); return; }
     if(reduced() || Math.abs(dv)<.75){ M.vy=null; _drawn=null; draw(); return; }
@@ -562,7 +562,7 @@ if(LOCK){
   var _lrW=function(){ _lr=undefined; hereSoon(); var w=document.getElementById('world'), os=w ? w.querySelectorAll('.node.ln-open') : [], n=os.length;
     if(n!==_lrN){ var grew=n>_lrN, now={}, fresh=null; [].forEach.call(os, function(e){ now[e.id]=1; if(!_lrOpen[e.id]) fresh=e; }); _lrOpen=now; _lrN=n;
       if(M.pth){ _drawn=null; if(!lockRange()) lockHome(); else draw(); }
-      if(grew && fresh) setTimeout(function(){ lockShow(fresh); }, 360); } };
+      var KD=window._altoLanesKids; if(grew && fresh && !(KD && KD.drop && KD.drop() && !phone())) setTimeout(function(){ lockShow(fresh); }, 360); } };      /* (an open row has its own camera: one move) */
   var _lrO=function(){ var w=document.getElementById('world'); if(!w || w._lnLock || !window.MutationObserver) return; w._lnLock=1;
     new MutationObserver(_lrW).observe(w, {attributes:true, attributeFilter:['class'], subtree:true, childList:true}); };
   _lrO(); setTimeout(_lrO, 600); window.addEventListener('resize', function(){ _lr=undefined; });
@@ -675,7 +675,7 @@ function setCur(id){
   if(_cur===id) return;
   document.querySelectorAll('#world .node.ln-cur').forEach(function(n){ n.classList.remove('ln-cur'); });
   _cur=id; var n=id && document.getElementById('node-'+id); if(n) n.classList.add('ln-cur');
-  var K=window._altoLanesKids, sl=K && K.locked && K.locked(); if(sl && id && lockFamOf(id)!==sl && K.lock) K.lock('');      /* (back on the line at another dot: the timeline's scroll again) */
+  var K=window._altoLanesKids, sl=K && K.locked && K.locked(); if(sl && id && lockFamOf(id)!==lockFamOf(sl) && K.lock) K.lock('');      /* (back on the line at another dot: the timeline's scroll again) */
   here();
 }
 /* the dot tracker (Luke 2026-12-02: "we need a dot tracker on the line showing us where we are on the main line"): a ring round the dot of
@@ -691,58 +691,51 @@ function here(){
   if(h.getAttribute('data-id')!==id) h.setAttribute('data-id', id);
 }
 window._altoLanesHere=function(){ _lr=undefined; hereSoon(); };
-var _hereT=0; function hereSoon(){ if(_hereT) return; _hereT=requestAnimationFrame(function(){ _hereT=0; here(); pop(); }); }
-/* the way in and out, standing by the open branch: "Enter branch" on the dot you are on, "Back to main line" once inside */
-var _pop=null;
-function popEl(){
-  if(_pop || !document.body) return _pop;
+var _hereT=0; function hereSoon(){ if(_hereT) return; _hereT=requestAnimationFrame(function(){ _hereT=0; here(); trail(); }); }
+/* where you are in the open branches, as a thin trail under the top bars: each part goes back to that card */
+var _tr=null, _trK='';
+function trailEl(){
+  if(_tr || !document.body) return _tr;
   var st=document.createElement('style');
-  st.textContent='#ln-branch-pop{position:fixed;z-index:8050;display:none;align-items:center;gap:6px;height:26px;padding:0 10px;border:0;border-radius:13px;cursor:pointer;white-space:nowrap;'
-    +'font:700 12px/1 inherit;font-family:inherit;background:var(--accent);color:var(--surface,#fff);box-shadow:0 4px 14px rgba(0,0,0,.25)}'
-    +'html:not(.dark):not(.alto-retro):not(.alto-holo) #ln-branch-pop{color:#14122b}'
-    +'html:is(.alto-retro,.alto-holo) #ln-branch-pop{border-radius:0}'
-    +'#ln-branch-pop kbd{font:600 10px/1 inherit;font-family:inherit;border:1px solid currentColor;border-radius:4px;padding:2px 4px;opacity:.8}'
-    +'#ln-branch-pop:focus-visible{outline:2px solid var(--text);outline-offset:2px}'
-    +'html.mobile #ln-branch-pop,html.phone-whole #ln-branch-pop,html.detail-open #ln-branch-pop,html.printing #ln-branch-pop,html.alto-editing #ln-branch-pop{display:none !important}'
-    +'@media print{#ln-branch-pop{display:none !important}}';
+  st.textContent='#ln-trail{position:fixed;z-index:8050;display:none;align-items:center;gap:2px;left:50%;transform:translateX(-50%);max-width:min(760px,92vw);height:26px;padding:0 8px;border-radius:13px;white-space:nowrap;overflow:hidden;'
+    +'font-family:inherit;font-size:12px;line-height:1;background:var(--surface,#fff);border:1px solid var(--card-glass-border,var(--border));color:var(--muted);box-shadow:0 4px 14px rgba(0,0,0,.14)}'
+    +'#ln-trail button{font:inherit;background:none;border:0;padding:4px 5px;cursor:pointer;color:inherit;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:6px}'
+    +'#ln-trail button:last-child{color:var(--text);font-weight:700}'
+    +'#ln-trail button:hover{color:var(--text);text-decoration:underline}'
+    +'#ln-trail button:focus-visible{outline:2px solid var(--text);outline-offset:-2px}'
+    +'html:is(.alto-retro,.alto-holo) #ln-trail,html:is(.alto-retro,.alto-holo) #ln-trail button{border-radius:0}'
+    +'html.mobile #ln-trail,html.phone-whole #ln-trail,html.detail-open #ln-trail,html.printing #ln-trail,html.alto-editing #ln-trail{display:none !important}'
+    +'@media print{#ln-trail{display:none !important}}';
   document.head.appendChild(st);
-  _pop=document.createElement('button'); _pop.type='button'; _pop.id='ln-branch-pop';
-  _pop.addEventListener('mousedown', function(e){ e.stopPropagation(); }, true);
-  _pop.addEventListener('click', function(e){ e.stopPropagation(); var K=window._altoLanesKids; if(!K) return; _pop.blur();
-    if(_pop.getAttribute('data-way')==='out') K.leave(); else K.enter(_pop.getAttribute('data-root')); });
-  document.body.appendChild(_pop); return _pop;
+  _tr=document.createElement('nav'); _tr.id='ln-trail'; _tr.setAttribute('aria-label','Open branch');
+  _tr.addEventListener('mousedown', function(e){ e.stopPropagation(); }, true);
+  _tr.addEventListener('click', function(e){ e.stopPropagation(); var b=e.target.closest('button'), K=window._altoLanesKids; if(b && K) K.go(b.getAttribute('data-id')); });
+  document.body.appendChild(_tr); return _tr;
 }
-function pop(){
+function trail(){
   count();
-  var c=cv(), p=popEl(); if(!c || !p) return;
-  var inR=region(), fid=window._focusedNodeId, root=inR || (fid ? '' : lockAt()), n=root && document.getElementById('node-'+root);
-  var open=n && n.classList.contains('ln-has-kids') && (n.classList.contains('ln-open') || (window._altoLanesKids.view()==='expanded'));
-  if(!LOCK || !on() || _ov || phone() || !open || panelsOpen()){ if(p.style.display!=='none') p.style.display='none'; return; }
-  var way=inR ? 'out' : 'in';
-  if(p.getAttribute('data-way')!==way){ p.setAttribute('data-way', way); p.innerHTML=inR ? 'Back to main line <kbd>Esc</kbd>' : 'Enter branch <kbd>Enter</kbd>'; }
-  if(p.getAttribute('data-root')!==root) p.setAttribute('data-root', root);
-  if(p.style.display!=='flex') p.style.display='flex';
-  /* where nothing is covered: under the open branch's parent (over it, above the line) or under the enlarged card, else over it or beside it;
-     never on the card, the minimap, the step bar, the top bars or the Expanded offer */
-  var up=n.classList.contains('ln-sd-1'), f=fid && document.querySelector('#node-'+fid+' .node-card'), q=(f||n.querySelector('.node-card')||n).getBoundingClientRect();
-  var pb=p.getBoundingClientRect(), z=(pb.width && p.offsetWidth) ? pb.width/p.offsetWidth : 1, w=pb.width, h=pb.height, cx=q.left+(q.width-w)/2, cy=q.top+(q.height-h)/2;
-  var keep=['ln-mm','lanes-nav','ln-offer','title-text','nav','tab-rail'].map(function(i){ return shown(document.getElementById(i)); }).filter(Boolean);
-  if(f) keep.push(q);
-  var spots=f ? [[cx, q.bottom+8], [cx, q.top-h-8], [q.right+10, cy], [q.left-w-10, cy], [q.right+10, q.top], [q.left-w-10, q.top]]
-              : [[q.right-w, up ? q.top-h-1 : q.bottom+1], [q.right+10, cy], [q.left-w-10, cy]];
-  spots.push([innerWidth/2-w/2, (shown(document.getElementById('lanes-nav'))||{top:innerHeight-60}).top-h-8]);
-  var at=null; for(var i=0;i<spots.length && !at;i++){ var x=spots[i][0], y=spots[i][1];
-    if(x<8 || y<8 || x+w>innerWidth-8 || y+h>innerHeight-8) continue;
-    if(!keep.some(function(r){ return x<r.right+2 && r.left<x+w+2 && y<r.bottom+2 && r.top<y+h+2; })) at=spots[i]; }
-  at=at||spots[spots.length-1];
-  var l=Math.round(at[0]/z)+'px', t=Math.round(at[1]/z)+'px'; if(p.style.left!==l) p.style.left=l; if(p.style.top!==t) p.style.top=t;
+  var t=trailEl(), K=window._altoLanesKids; if(!t || !K || !K.drop) return;
+  var ids=[], open=K.openList();
+  if(open.length && LOCK && on() && !_ov && !phone() && K.drop() && !panelsOpen()){
+    ids=open.map(function(i){ var d=0, q=i; while(K.nest(q) && d<40){ q=K.nest(q); d++; } return [d, i]; }).sort(function(a,b){ return a[0]-b[0]; }).map(function(q){ return q[1]; });
+    var cur=window._focusedNodeId || K.cursor(); if(cur && K.nest(cur)===ids[ids.length-1]) ids.push(cur);
+  }
+  if(!ids.length){ if(t.style.display!=='none') t.style.display='none'; return; }
+  var names=ids.map(function(i){ var o=document.querySelector('#node-'+i+' .node-order'), h=document.querySelector('#node-'+i+' .node-title'); return ((o ? o.textContent.trim()+' ' : '')+(h ? h.textContent.trim() : i)); });
+  var key=ids.join('|')+names.join('|');
+  if(key!==_trK){ _trK=key; t.textContent=''; ids.forEach(function(i, n){ if(n){ var s=document.createElement('span'); s.setAttribute('aria-hidden','true'); s.textContent='\u203a'; t.appendChild(s); }
+    var b=document.createElement('button'); b.type='button'; b.setAttribute('data-id', i); b.textContent=names[n]; t.appendChild(b); }); }
+  if(t.style.display!=='flex') t.style.display='flex';
+  var low=36; [document.getElementById('title-text')].concat([].slice.call(document.querySelectorAll('#nav .nav-btn'))).forEach(function(e){ var q=shown(e); if(q && q.bottom<innerHeight/2) low=Math.max(low, q.bottom); });
+  var pb=t.getBoundingClientRect(), z=(pb.width && t.offsetWidth) ? pb.width/t.offsetWidth : 1, top=Math.round((low+4)/z)+'px'; if(t.style.top!==top) t.style.top=top;
 }
 /* inside a branch the step bar's counter says where you are in it; the line's own count comes back on leaving */
 var _cnt=false;
 function count(){
   if(!R) return; var r=on() && !phone() ? region() : '';
   if(!r){ if(_cnt){ _cnt=false; ui(current(), 0); } return; }
-  var K=window._altoLanesKids, fam=((geo().fams||{})[r])||[], cur=window._focusedNodeId || K.cursor(), o=document.querySelector('#node-'+r+' .node-order');
+  var K=window._altoLanesKids, cur=window._focusedNodeId || K.cursor(), o=document.querySelector('#node-'+r+' .node-order');
+  var fam=((geo().fams||{})[lockFamOf(r)])||[]; if(K.drop && K.drop()) fam=fam.filter(function(i){ return K.nest(i)===r; });
   var a='Branch '+(o ? o.textContent+' · ' : '')+(Math.max(0, fam.indexOf(cur))+1), b=String(fam.length);
   _cnt=true; if(R.n.textContent!==a) R.n.textContent=a; if(R.N.textContent!==b) R.N.textContent=b;
 }
@@ -792,18 +785,29 @@ document.addEventListener('alto-focus', hereSoon);
 /* a branch card the keys moved to comes into view (lanes.py setKC): up and down inside the branch's own range, across by the camera's
    own offset, eased; the camera stays the path's (the browser's scrollIntoView fought it and left the card under the step bar) */
 var _shN=0;
-window._altoLanesShow=function(id){
+window._altoLanesShow=function(id, row){
+  if(!on() || _ov || phone() || !cv() || window._focusedNodeId || !document.querySelector('#node-'+id+' .node-card')) return false;
+  var me=++_shN;      /* (two frames on: the new layout's own handlers have run, and this is the one move) */
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ if(me===_shN) showNow(id, row); }); });
+  return true;
+};
+function showNow(id, row){
   var c=cv(), n=document.querySelector('#node-'+id+' .node-card'); if(!on() || _ov || phone() || !c || !n || window._focusedNodeId) return false;
-  if(!M.pth) resync(); if(!M.pth) return false;
+  if(M.raf) cancelAll(); resync(); if(!M.pth) return false;      /* (the board may have just been laid out again: from where the view really is) */
   _lr=undefined; _lrK=null; hereSoon();
   var r=n.getBoundingClientRect(), cr=c.getBoundingClientRect(), k=zk(c), B=lockBand(c), t=(r.top-cr.top)/k, b=(r.bottom-cr.top)/k, l=(r.left-cr.left)/k, rt=(r.right-cr.left)/k;
   var dv=(t+b)/2-(B.t+B.b)/2, dh=(l+rt)/2-c.clientWidth/2;      /* (each step centres the card it lands on) */
-  if(Math.abs(dv)<.5 && Math.abs(dh)<.5) return true;
-  var v0=M.vy!=null ? M.vy : c.scrollTop, v1=Math.max(0, Math.min(M.pth.mt, v0+dv)), o0=M.ox, o1=M.ox+dh, t0=performance.now(), me=++_shN;
+  if(row && row.length>1){      /* (a row just opened: all of it, centred, where it fits) */
+    var a0=1e9, a1=-1e9; row.forEach(function(i){ var q=document.querySelector('#node-'+i+' .node-card'); if(!q) return; var x=q.getBoundingClientRect(); a0=Math.min(a0, (x.left-cr.left)/k); a1=Math.max(a1, (x.right-cr.left)/k); });
+    if(a1-a0<=c.clientWidth-40) dh=(a0+a1)/2-c.clientWidth/2;
+  }
+  if(Math.abs(dv)<24) dv=0;      /* (along a row the height stands: a few px of band change would nudge it down and back) */
+  if(!dv && Math.abs(dh)<.5) return true;
+  var v0=c.scrollTop, v1=Math.max(0, Math.min(M.pth.mt, v0+dv)), o0=M.ox, o1=M.ox+dh, t0=performance.now(), me=++_shN;
   (function fr(now){ if(me!==_shN || !M.pth) return; var p=reduced() ? 1 : Math.min(1, (now-t0)/240), f=1-Math.pow(1-p, 3);
     M.vy=v0+(v1-v0)*f; M.ox=o0+(o1-o0)*f; M.ask=p<1 ? M.vy : null; _drawn=null; draw(); if(p<1) requestAnimationFrame(fr); })(t0);
   return true;
-};
+}
 /* the deliberate steps (← → Space PageUp PageDown Home End, the rail's buttons): one
    event each, each landing before the next starts (the engine's _hop): up to three
    wait their turn, a held key's repeat adds at most one */
@@ -996,6 +1000,7 @@ function onWheel(e, forced){
   if(LOCK && !M.pth && !phone() && dy && !mouse) resync();      /* (the first move after the board changed: the branch's range is known before it is spent along the line) */
   var LR=LOCK ? lockRange() : null;
   var SLK=LOCK && window._altoLanesKids && window._altoLanesKids.locked && window._altoLanesKids.locked();      /* (inside a branch: the scroll is its list / outline only) */
+  if(SLK && !phone() && window._altoLanesKids.drop && window._altoLanesKids.drop()){ rowWheel(dx, dy, e.timeStamp); return; }
   if(SLK && !phone()){
     var bx=branchBox(), kk=zk(cv()); if(mouse){ if(sfNotch(big)){ dx=dx ? (dx>0?1:-1)*NOTCH_MIN : 0; dy=dy ? (dy>0?1:-1)*NOTCH_MIN : 0; } }
     if(bx && !dx && bx.t1-bx.t0<2){ dx=dy; dy=0; }      /* (a branch set out in one row: a mouse's wheel goes along it) */
@@ -1025,6 +1030,10 @@ function onWheel(e, forced){
   } else if(WH.cand){ if(WH.cand.held && WH.cand.s===s) d+=s*WH.cand.held; WH.cand=null; }
   addTravel(d, soft);
 }
+/* in an open row the wheel and trackpad step card to card, with the engine's own swipe recogniser (one swipe or notch, one step) */
+var _rowSw=null;
+function rowStep(d){ var K=window._altoLanesKids, cur=K && K.cursor(); if(cur && K.nest(cur)) K.step(/e/.test(d) || d==='s' ? 1 : -1); }
+function rowWheel(dx, dy, ts){ if(!_rowSw && window._altoMakeSwipeNav) _rowSw=window._altoMakeSwipeNav(rowStep); if(_rowSw) _rowSw.wheel(dx, dy, ts); }
 /* only the canvas holds the wheel: everywhere else Safari keeps scrolling off the main thread */
 function hookWheel(){ var c=cv(); if(!c || c._lnWheel) return; c._lnWheel=1; c.addEventListener('wheel', onWheel, {passive:false}); }
 /* editing: the old free scroll, a mouse wheel going sideways (shift: up and down) */
@@ -1547,6 +1556,7 @@ function enlargedGate(e){
    normal"): the outline's own one-swipe-one-hop, bounded to the region — on the main line to the next / previous event, in a branch among its cards */
 window._altoLanesScrollNav=function(id, dir){
   var K=window._altoLanesKids, kid=K && K.nest && K.nest(id);
+  if(kid && K.drop && K.drop()) return K.sib(id, (/e/.test(dir) || dir==='s') ? 1 : -1);      /* (a scroll stays in its row) */
   if(kid){ var d4=dir.charAt(0), t=K.nav(id, d4); return (t && K.nest(t)) ? t : id; }
   var way=/e/.test(dir) ? 1 : /w/.test(dir) ? -1 : dir.charAt(0)==='s' ? 1 : -1; return neighbour(id, way) || id;
 };
@@ -1817,6 +1827,8 @@ function relaid(first){
   /* a re-layout (a resize, an edit) keeps the view on the event the steps were on */
   if(M.raf){ M.stale=true; ui(current(),0); return; }        // mid-travel: tick carries on from the view as it is
   M.pth=null; _fit=null;
+  var KR=window._altoLanesKids, kc=KR && KR.drop && KR.drop() && KR.cursor();
+  if(!first && !turned && !phone() && kc && KR.nest(kc)){ resync(); ui(current(),0); return; }      /* (in an open row: the row's own camera has it, lanes.py setKC) */
   /* a phone opens on the first event, as one tap on Next would leave it: at the start of time the first card ran off the right edge of a 402 pt screen
      (x 185 to 475, audit row F1), because the camera cannot centre an event that near the start. Not when the page opened somewhere of its own (a link to a card). */
   if(first && phone() && on() && !window._focusedNodeId && !(window.__altoHash ? window.__altoHash() : location['hash']) && !cv().scrollLeft){ var f0=stops().ids[0]; if(f0){ glideTo(f0,{instant:true}); ui(f0,0); return; } }

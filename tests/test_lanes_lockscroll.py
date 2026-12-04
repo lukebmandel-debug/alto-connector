@@ -1,8 +1,8 @@
 """Locked scrolling and nested branches (Luke 2026-12-03: "I just want it to work like a normal outline, but boudning the scrolling only
 in that region. If cards start being enlarged, scrolling enlarges the next card in that direction like normal").
 
-The scroll walks the main line only until a branch is entered (a click on its card, the arrows, or the pop-up by the open branch); inside,
-it stays among that branch's cards. A scroll with a card enlarged steps it, bounded the same way. The path to a focused card stays lit.
+Compact view (Luke 2026-12-03, drop-down rows): an open branch is a row under its card; the scroll steps along that row only, one card a
+swipe, one camera move a step. In the Expanded view the scroll stays among the branch's cards. A scroll with a card enlarged steps it, bounded the same way. The path to a focused card stays lit.
 
 Offline, silent: the repo's lanes fixture (tests/lanes_print_fixture.py), desktop WebKit."""
 import sys
@@ -41,7 +41,7 @@ def site():
     s.shutdown()
 
 
-ST = """() => { const K = window._altoLanesKids, c = document.getElementById('canvas'), p = document.getElementById('ln-branch-pop');
+ST = """() => { const K = window._altoLanesKids, c = document.getElementById('canvas'), p = document.getElementById('ln-trail');
   const fam = id => { let x = id, n = 0; while (x && K.nest(x) && n++ < 20) x = K.nest(x); return x; };
   const f = window._focusedNodeId || '', kc = K.cursor(), id = f || kc, n = id && document.querySelector('#node-' + id + ' .node-card');
   const r = n && n.getBoundingClientRect(), pr = p && p.getBoundingClientRect(), nav = document.getElementById('lanes-nav').getBoundingClientRect();
@@ -49,7 +49,7 @@ ST = """() => { const K = window._altoLanesKids, c = document.getElementById('ca
   const path = []; let q = f; while (q && K.nest(q)) { q = K.nest(q); path.push(op(document.querySelector('#node-' + q + ' .node-card'))); }
   return {f, kc, fam: fam(id), locked: K.locked(), left: c.scrollLeft, top: c.scrollTop, cur: window._altoLanesCurrent(), path,
     mid: r ? [Math.round(r.left + r.width / 2 - innerWidth / 2), Math.round(r.top + r.height / 2 - innerHeight / 2)] : null,
-    pop: p && getComputedStyle(p).display !== 'none' ? {way: p.dataset.way, root: p.dataset.root, clear: pr.bottom <= nav.top && pr.right <= innerWidth} : null}; }"""
+    trail: p && getComputedStyle(p).display !== 'none' ? [...p.querySelectorAll('button')].map(b => b.dataset.id) : []}; }"""
 
 WHEEL = """([dx, dy]) => { const t = document.elementFromPoint(innerWidth / 2, innerHeight / 2) || document.body;
   t.dispatchEvent(new WheelEvent('wheel', {bubbles: true, cancelable: true, clientX: innerWidth / 2, clientY: innerHeight / 2, deltaX: dx, deltaY: dy, deltaMode: 0})); }"""
@@ -57,15 +57,15 @@ WHEEL = """([dx, dy]) => { const t = document.elementFromPoint(innerWidth / 2, i
 
 CLEAR = """() => { const K = window._altoLanesKids, f = window._focusedNodeId, box = s => { const e = document.querySelector(s); if (!e || getComputedStyle(e).display === 'none') return null; const r = e.getBoundingClientRect(); return r.width ? r : null; };
   const hit = (a, b) => !!(a && b && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1);
-  const card = box('#node-' + f + ' .node-card'), p = box('#ln-branch-pop'), pa = K.nest(f);
+  const card = box('#node-' + f + ' .node-card'), p = box('#ln-trail'), pa = K.nest(f);
   return {title: pa ? hit(card, box('#node-' + pa + ' .node-title')) : false,
-          pop: ['#node-' + f + ' .node-card', '#ln-mm', '#lanes-nav', '#ln-offer'].filter(s => hit(p, box(s)))}; }"""
+          trail: ['#node-' + f + ' .node-card', '#ln-mm', '#lanes-nav', '#ln-offer'].filter(s => hit(p, box(s)))}; }"""
 
 
 def _clear_of(pg):
     pg.wait_for_timeout(900)
     got = pg.evaluate(CLEAR)
-    assert got == {"title": False, "pop": []}, got
+    assert got == {"title": False, "trail": []}, got
 
 
 def _scroll(pg, dx, dy, n=14):
@@ -93,37 +93,6 @@ def page(site):
     yield pg, root, fams[root]
     assert not errs, errs
     ctx.close()
-
-
-def test_the_scroll_stays_on_the_line_until_a_branch_is_entered_then_inside_it(page, tmp_path):
-    pg, root, fam = page
-    a = pg.evaluate(ST)
-    assert a["pop"] == {"way": "in", "root": root, "clear": True} and not a["locked"], a
-    pg.screenshot(path=str(SHOTS / "lockscroll-1-enter-button.png"))
-    _scroll(pg, 0, 12, 5)                                              # not entered: a scroll travels the line, never up or down
-    b = pg.evaluate(ST)
-    assert abs(b["top"] - a["top"]) < 1.5 and b["left"] > a["left"] + 20, (a, b)
-    pg.evaluate("(i) => window._altoLanesStep(i)", root)
-    pg.wait_for_timeout(1800)
-    pg.click("#ln-branch-pop")
-    pg.wait_for_timeout(900)
-    c = pg.evaluate(ST)
-    assert c["locked"] == root and c["kc"] in fam and c["pop"]["way"] == "out", c
-    assert abs(c["mid"][0]) < 40 and abs(c["mid"][1]) < 90, c          # the card it lands on is centred
-    pg.screenshot(path=str(SHOTS / "lockscroll-2-entered.png"))
-    for d in (60, -60):                                                # to either end, and no further
-        _scroll(pg, d, d, 60)
-        e1 = pg.evaluate(ST)
-        _scroll(pg, d, d, 10)
-        e2 = pg.evaluate(ST)
-        assert abs(e1["left"] - e2["left"]) < 1.5 and abs(e1["top"] - e2["top"]) < 1.5, (e1, e2)
-        assert e2["locked"] == root and e2["cur"] in [root] + fam, e2
-    pg.screenshot(path=str(SHOTS / "lockscroll-3-branch-end.png"))
-    pg.click("#ln-branch-pop")
-    pg.wait_for_timeout(1800)
-    f = pg.evaluate(ST)
-    assert not f["locked"] and not f["kc"] and f["cur"] == root and f["pop"]["way"] == "in", f
-    pg.screenshot(path=str(SHOTS / "lockscroll-4-back.png"))
 
 
 def test_a_scroll_steps_the_enlarged_card_inside_its_region_with_the_path_lit(page):
@@ -159,3 +128,84 @@ def test_a_scroll_steps_the_enlarged_card_inside_its_region_with_the_path_lit(pa
     assert not pg.inner_text("#lanes-nav .lnv-txt").startswith("Branch ")      # the line's own count again
     m = pg.evaluate(ST)
     assert m["f"] and m["f"] != root and m["f"] == m["fam"] and not m["locked"], m
+
+
+# ── Compact: drop-down rows, on the Civ-Pro-sized fixture (nested up to 3 deep) ──
+ROW = """() => { const K = window._altoLanesKids, kc = K.cursor(), p = kc && K.nest(kc), c = document.getElementById('canvas');
+  const row = p ? [...document.querySelectorAll('#world .node.ln-kid:not(.ln-kid-shut)')].map(n => n.id.slice(5)).filter(i => K.nest(i) === p) : [];
+  const box = i => document.querySelector('#node-' + i + ' .node-card').getBoundingClientRect(), r = kc && box(kc), pr = p && box(p);
+  return {kc, p, row, open: K.openList(), dx: r ? Math.round(r.left + r.width / 2 - innerWidth / 2) : null, below: r ? Math.abs(r.top - pr.top) > 30 : null,
+    off: p ? Math.round(Math.abs((Math.min(...row.map(i => box(i).left)) + Math.max(...row.map(i => box(i).right))) / 2 - (pr.left + pr.right) / 2)) : null,
+    parentOp: p ? +getComputedStyle(document.querySelector('#node-' + p + ' .node-card')).opacity : 1, left: c.scrollLeft, top: c.scrollTop}; }"""
+MOVES = """() => { const c = document.getElementById('canvas'); window._mv = []; const t0 = performance.now();
+  (function f() { window._mv.push([c.scrollLeft, c.scrollTop]); if (performance.now() - t0 < 900) requestAnimationFrame(f); })(); }"""
+
+
+def _one_move(pg):
+    """the camera's way to where it ends never turns back: one eased move, no second one"""
+    mv = pg.evaluate("window._mv")
+    for ax in (0, 1):
+        v = [m[ax] for m in mv]
+        d = [b - a for a, b in zip(v, v[1:]) if abs(b - a) > 1.5]
+        assert all(x > 0 for x in d) or all(x < 0 for x in d), (pg.evaluate("[window._altoLanesKids.cursor(), window._altoLanesCurrent()]"), ax, [x for i, x in enumerate(v) if not i or x != v[i - 1]])
+
+
+def test_rows_open_centred_step_inside_their_bounds_and_close_back_to_the_parent(site):
+    b, base = site
+    ctx = b.new_context(viewport={"width": 1440, "height": 900})
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(f"{base}/civ.html", wait_until="load")
+    pg.wait_for_timeout(3000)
+    pg.evaluate("() => document.querySelector('#ln-offer button:last-child')?.click()")
+    root, mid = pg.evaluate("""() => { const K = window._altoLanesKids, ids = Object.keys(window._ALTO_LANES.ev);
+      const all = ids.filter(i => K.nest(i) && K.nest(K.nest(i)) && !K.nest(K.nest(K.nest(i)))), deep = all[all.length >> 1];      /* mid-timeline: no row is held at the page's left edge */ const m = K.nest(deep); return [K.nest(m), m]; }""")
+    pg.evaluate("(i) => window._altoLanesStep(i)", root)
+    pg.wait_for_timeout(1600)
+
+    def key(k):
+        pg.evaluate(MOVES)
+        pg.keyboard.press(k)
+        pg.wait_for_timeout(1100)
+        _one_move(pg)
+        return pg.evaluate(ROW)
+
+    r = key("ArrowDown")
+    assert r["p"] == root and r["kc"] == r["row"][0] and r["below"] and r["off"] <= 4 and r["parentOp"] > .95, r
+    if r["kc"] == mid:                                                    # (a row just opened is centred whole: step off and back)
+        key("ArrowRight")
+        r = key("ArrowLeft")
+    while r["kc"] != mid:
+        r = key("ArrowRight")
+    assert abs(r["dx"]) < 40, r                                          # each step centres its card
+    r = key("ArrowDown")                                                 # a deeper row
+    assert r["p"] == mid and r["open"][0] == mid and root in r["open"] and r["off"] <= 4, r
+    row = r["row"]
+    seen = [r["kc"]]
+    for _ in range(len(row) + 2):                                        # a swipe, one card; never out of the row
+        _scroll(pg, 0, 30, 4)
+        seen.append(pg.evaluate(ROW)["kc"])
+    assert seen[:len(row)] == row and set(seen[len(row):]) == {row[-1]}, (seen, row)
+    pg.evaluate("(i) => window.enterFocus(i)", row[0])                   # enlarged: the same, bounded to the row
+    pg.wait_for_timeout(1200)
+    _clear_of(pg)
+    got = []
+    for _ in range(len(row) + 1):
+        _scroll(pg, 0, 30, 4)
+        got.append(pg.evaluate("window._focusedNodeId"))
+    assert set(got) <= set(row) and got[-1] == row[-1], (got, row)
+    s = pg.evaluate(ST)
+    assert s["path"] and min(s["path"]) > .95 and s["trail"][:2] == [root, mid], s
+    pg.keyboard.press("Escape")                                          # one level up, still enlarged
+    pg.wait_for_timeout(1200)
+    assert pg.evaluate("window._focusedNodeId") == mid and pg.evaluate("window._altoLanesKids.openList()") == [root]
+    pg.evaluate("exitFocus()")
+    pg.wait_for_timeout(1200)
+    pg.click(f"#ln-trail button[data-id='{root}']")                      # the trail: back to the line, the row folded
+    pg.wait_for_timeout(1200)
+    r = pg.evaluate(ROW)
+    assert not r["kc"] and not r["open"] and pg.evaluate("window._altoLanesCurrent()") == root, r
+    assert not pg.evaluate("!!document.getElementById('ln-branch-pop')")
+    assert not errs, errs
+    ctx.close()
