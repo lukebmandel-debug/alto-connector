@@ -378,7 +378,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
             + tree_block(trees or {}) + study_block_for(brief, study or {}) + photos_block(*(photos or ({}, {}))) + figures_block(figures or {}, css=".dl-box{" not in html)
             + columns_block(columns or {})
             + study_plan_block(brief, nodes)
-            + chip_card.with_card(chip_labels.block(brief) + chip_summaries.tip_block(brief), exam=bool(exam_mode.table(brief, nodes)))
+            + chip_card.with_card(chip_labels.block(brief) + chip_summaries.tip_block(brief), exam=bool(exam_mode.table(brief, nodes)), brief=brief)
             + manual_edit(brief, nodes) + print_views(brief) + study_sheet(brief) + exam_mode.block(brief, nodes)
             + backgrounds.ui_block("This " + _bg_noun(brief), rail=True) + unit_numbers.panel_block() + hover_lines.block() + unit_keys.block()
             + (focus_holes.block() if brief.mode != "palace" else "")   # Focus mode: no line through a faded card (Luke 2026-12-03)
