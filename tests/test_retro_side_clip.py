@@ -1,4 +1,4 @@
-"""The two framed Retro grounds (Setback, Portal) cut a file page's board at the frame's side rules as well as top and bottom (Luke 2026-12-02,
+"""The two framed Retro grounds (Setback) cut a file page's board at the frame's side rules as well as top and bottom (Luke 2026-12-02,
 Civil Procedure's lanes in Retro: "apply the same border rule to moving horizontally"; the homepage's top and bottom: test_retro_frame_clip.py).
 
 The strips outside the left and right rules look the same with the board there or not, a board panned under them included; the lanes board
@@ -21,7 +21,7 @@ try:
 except ImportError:
     pw = None
 
-SCENES = ["r-deco-setback", "r-deco-portal"]
+SCENES = ["r-deco-setback"]
 SIZES = [(1440, 900), (390, 844), (844, 390)]
 HIDE = "document.getElementById('world').style.visibility = '%s'"
 

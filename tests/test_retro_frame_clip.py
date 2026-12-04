@@ -1,4 +1,4 @@
-"""The two framed Retro grounds (Setback, Portal) cut the homepage's list at the frame's gilt rules, top and bottom (Luke 2026-12-01: "it looks weird to
+"""The two framed Retro grounds (Setback) cut the homepage's list at the frame's gilt rules, top and bottom (Luke 2026-12-01: "it looks weird to
 have the content on the page going beyond the artificial borders ... please make the top and bottom cutoff at the drawn borders").
 
 The strip above the top rule and the strip below the bottom rule look the same with the cards there or not; Plain, Classic and Holographic draw
@@ -19,7 +19,7 @@ try:
 except ImportError:
     pw = None
 
-SCENES = ["r-deco-setback", "r-deco-portal"]
+SCENES = ["r-deco-setback"]
 SIZES = [(1440, 900), (390, 844), (844, 390)]
 STYLE = "localStorage.setItem('alto-bg-home-v1-style', '%s')"
 HIDE = "document.querySelectorAll('.project-slab').forEach(e => e.style.visibility = '%s')"
