@@ -2831,6 +2831,11 @@ LANES_JS += MM_HOME_JS + NAV_JS
 LANES_CSS += LT_CSS
 LANES_JS += LT_JS
 
+# a phone: one card to read and a thumb dock to move (lanes_dock.py; html.phone-whole only, the desktop never runs it)
+from .lanes_dock import DOCK_CSS, DOCK_JS  # noqa: E402
+LANES_CSS += DOCK_CSS
+LANES_JS += DOCK_JS
+
 
 # ── Extend on a horizontal timeline (Luke 2026-11-25: "i'll accept your recs", the mock X5bdNtnEKbRMgjoBmCUtSU) ──
 # Only on a page whose owner turned Extend on (brief.extend): such a page carries this variant of LANES_JS, and
