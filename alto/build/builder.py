@@ -364,6 +364,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
     from .study_sheet import study_sheet
     from .history_nav import history_nav
     from .phone import card_block
+    from .detail_study import block as detail_study
     table = dx.autolink_table(brief)
     # Sources with a copy on the author's computer (empty when none have one).
     local, local_warnings = dx.local_sources(brief)
@@ -386,7 +387,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
             + (chip_bar.block() if brief.mode != "palace" else "")   # the header chips: one line that scrolls
             + select_guard.block()
             + title_tab.block(format_symbols.key_of(brief))
-            + card_block(phone_mode(brief)) + history_nav())   # last: the outermost wrapper of showDetail / showTimeline
+            + detail_study() + card_block(phone_mode(brief)) + history_nav())   # last: the outermost wrapper of showDetail / showTimeline
     at = html.rfind("</body>")
     if at < 0:
         raise VerifyError(["page has no </body> for the detail extras"])
