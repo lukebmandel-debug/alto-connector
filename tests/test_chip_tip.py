@@ -1,4 +1,5 @@
 """Chip hover summaries (Luke 2026-12-01): opt-in per page, the one-line summary under the chip's name in the card's hover label."""
+import os
 import sys
 from pathlib import Path
 
@@ -281,5 +282,45 @@ def test_the_card_is_ten_percent_bigger_than_the_label_bubble_was(tmp_path):
         css = pg.evaluate("(()=>{var s=getComputedStyle(document.getElementById('alto-lbl-tip'));return [s.fontSize,s.maxWidth,s.paddingLeft]})()")
         assert css[0] == "13.2px" and css[2] == "11px", css
         pg.screenshot(path=str(tmp_path / "card.png"))
+        assert not errs, errs
+        b.close()
+
+
+def _paged(summary=""):
+    d = _both_kinds()
+    for v in d["brief"]["axes"][0]["values"]:
+        if v["id"] == "carbolic":
+            v["cite"] = {"p": "412"}
+            if summary:
+                v["summary"] = summary
+    return _build(d)[0]
+
+
+@pytest.mark.parametrize("look", ["desk", "dark", "retro", "holo", "touch"])
+def test_a_chip_with_a_casebook_page_shows_it_on_the_ordinary_popup(tmp_path, look):
+    html = _paged()                                     # no summaries, no labels, no Exam: the page alone gets the popup
+    assert '_ALTO_CHIPPG={"env:carbolic":"412"}' in html and "_ALTO_CHIPPG=" not in _page(False, "")
+    with sync_api.sync_playwright() as p:
+        b, pg, errs = _open(p, tmp_path, html, **({"has_touch": True} if look == "touch" else {}))
+        if look in ("retro", "holo"):               # the style's class on the page, as its hosted script sets it
+            pg.evaluate("l => document.documentElement.classList.add('alto-' + l)", look)
+        if look == "dark":
+            pg.evaluate("document.documentElement.classList.add('dark')")
+        if look == "touch":
+            chip = pg.locator(".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[title*='Carbolic'], "
+                              ".node-card .node-footer :is(.csym-btn,.esym-btn,.tsym-btn)[data-tip*='Carbolic']").first
+            chip.scroll_into_view_if_needed()
+            pg.wait_for_timeout(500)
+            chip.tap()
+            pg.wait_for_timeout(700)
+            assert not pg.evaluate("!!document.querySelector('#detail-page.visible')")     # the first tap shows, it does not open
+        else:
+            chip = _hover(pg)
+        t = chip.evaluate(TIP)
+        assert t and "Carbolic" in t["text"] and "p. 412" in t["text"], t
+        shot = {"desk": "rstpage-desk.png", "touch": "rstpage-touch.png"}.get(look)
+        out = Path.home() / "Desktop/Terrarium/Alto/ORG/notes-art"
+        if shot and os.environ.get("RSTPAGE_SHOTS") and out.is_dir():
+            pg.screenshot(path=str(out / shot))
         assert not errs, errs
         b.close()
