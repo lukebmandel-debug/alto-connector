@@ -473,7 +473,8 @@ function lockWho(){ var K=window._altoLanesKids, a=[K && K.locked && K.locked(),
 function lockRange(){
   if(!LOCK || !M.pth) return null;
   if(!phone()){      /* the region (Luke 2026-12-03: "work like a normal outline, but bounding the scrolling only in that region"): the main line, or the branch entered */
-    var bx=branchBox(); if(!bx){ if(M.ask==null) return null; var h0=pathAt(M.u)[1]+M.oy; return [Math.max(0, Math.min(h0, M.ask)), Math.min(M.pth.mt, Math.max(h0, M.ask))]; }
+    var bx=branchBox(); if(!bx && freeMode()) return M.gl ? null : [0, M.pth.mt];      /* (branches open, no lock: the whole board's height; a step along the line goes home) */
+    if(!bx){ if(M.ask==null) return null; var h0=pathAt(M.u)[1]+M.oy; return [Math.max(0, Math.min(h0, M.ask)), Math.min(M.pth.mt, Math.max(h0, M.ask))]; }
     var ya=bx.t0, yb=bx.t1; if(M.ask!=null){ ya=Math.min(ya, M.ask); yb=Math.max(yb, M.ask); }
     return [Math.max(0, ya), Math.max(0, Math.min(M.pth.mt, yb))]; }
   var who=lockWho(); if(who!==_lrK){ _lrK=who; _lr=undefined; M.ask=null; }
@@ -514,6 +515,20 @@ function branchPan(dx, dy){
   var nx=held(x, dx, Math.max(0,bx.l0), Math.min(M.pth.ml,bx.l1)), ny=held(y, dy, Math.max(0,bx.t0), Math.min(M.pth.mt,bx.t1));
   M.ask=null; M.ox+=nx-x; M.vy=ny; _drawn=null; draw();
 }
+/* free (Luke 2026-12-04: "bring back free scrolling with nested branches open on desktop ... lock in on a specific branch by pressing enter"):
+   on the desktop, with a branch open and no row locked by Enter, the wheel, the trackpad and a drag pan the board both ways, as a page
+   scrolls (a trackpad's own momentum and all). No settle and no stepping; the event you are on and the lit path stay as they were */
+function freeMode(){ if(!LOCK || phone() || !on() || _ov) return false; var K=window._altoLanesKids;
+  return !!(K && K.drop && K.drop() && !(K.locked && K.locked()) && K.openList && K.openList().length); }
+function freePan(dx, dy){
+  var c=cv(); if(!c) return; if(!M.pth) resync(); if(!M.pth) return;
+  if(Math.abs((c.scrollHeight-c.clientHeight)-M.pth.mt)>1 || Math.abs((c.scrollWidth-c.clientWidth)-M.pth.ml)>1) resync();      /* (a row opened or closed since: the board's real size) */
+  _shN++; if(_lhA){ cancelAnimationFrame(_lhA); _lhA=0; } if(M.raf) cancelAll();
+  var q=pathAt(M.u), x=Math.max(0, Math.min(M.pth.ml, q[0]+M.ox)), y=M.vy!=null ? M.vy : c.scrollTop;
+  var nx=Math.max(0, Math.min(M.pth.ml, x+dx)), ny=Math.max(0, Math.min(M.pth.mt, y+dy));
+  M.ask=null; M.ox+=nx-x; M.vy=ny; _trust=true; _drawn=null; draw();
+}
+window._altoLanesFree=function(){ return freeMode(); };      /* (for tests) */
 function lockEdges(){      /* the branch's top and bottom in scrollTop px (they do not move as the view scrolls) */
   var c=cv(), w=document.getElementById('world'); if(!c || !w) return null;
   var K=window._altoLanesKids, ex=K && K.view && K.view()==='expanded', roots=[].slice.call(w.querySelectorAll('.node.ln-has-kids.ln-open'));
@@ -691,7 +706,7 @@ function here(){
   if(h.getAttribute('data-id')!==id) h.setAttribute('data-id', id);
 }
 window._altoLanesHere=function(){ _lr=undefined; hereSoon(); };
-var _hereT=0; function hereSoon(){ if(_hereT) return; _hereT=requestAnimationFrame(function(){ _hereT=0; here(); trail(); }); }
+var _hereT=0; function hereSoon(){ if(_hereT) return; _hereT=requestAnimationFrame(function(){ _hereT=0; here(); trail(); lockPill(); }); }
 /* where you are in the open branches, as a thin trail under the top bars: each part goes back to that card */
 var _tr=null, _trK='';
 function trailEl(){
@@ -728,6 +743,40 @@ function trail(){
   if(t.style.display!=='flex') t.style.display='flex';
   var low=36; [document.getElementById('title-text')].concat([].slice.call(document.querySelectorAll('#nav .nav-btn'))).forEach(function(e){ var q=shown(e); if(q && q.bottom<innerHeight/2) low=Math.max(low, q.bottom); });
   var pb=t.getBoundingClientRect(), z=(pb.width && t.offsetWidth) ? pb.width/t.offsetWidth : 1, top=Math.round((low+4)/z)+'px'; if(t.style.top!==top) t.style.top=top;
+}
+/* the lock pill (Luke 2026-12-04, the Board's addition 1): while Enter holds a row, the path to it and the way out; a click lets it go */
+var _lp=null, _lpK='';
+function lockPill(){
+  var K=window._altoLanesKids, r=(K && K.locked && LOCK && on() && !_ov && !phone() && K.drop && K.drop() && !panelsOpen()) ? K.locked() : '';
+  if(!r){ if(_lp && _lp.style.display!=='none') _lp.style.display='none'; return; }
+  if(!_lp){
+    var st=document.createElement('style');
+    st.textContent='#ln-lock{position:fixed;z-index:8050;display:none;align-items:center;gap:6px;left:50%;transform:translateX(-50%);max-width:min(640px,92vw);height:26px;padding:0 11px 0 9px;border-radius:13px;white-space:nowrap;overflow:hidden;cursor:pointer;'
+      +'font:inherit;font-size:12px;line-height:1;background:var(--surface,#fff);color:var(--text);border:1px solid color-mix(in srgb,var(--accent) 55%,var(--card-glass-border,var(--border)));box-shadow:0 4px 14px rgba(0,0,0,.14)}'
+      +'#ln-lock svg{flex:none;width:12px;height:12px;color:var(--accent)}#ln-lock .lp-p{overflow:hidden;text-overflow:ellipsis;font-weight:700}#ln-lock .lp-x{color:var(--muted)}'
+      +'#ln-lock:hover .lp-x{color:var(--text);text-decoration:underline}#ln-lock:focus-visible{outline:2px solid var(--text);outline-offset:2px}'
+      +'html:is(.alto-retro,.alto-holo) #ln-lock{border-radius:0}'
+      +'html.mobile #ln-lock,html.phone-whole #ln-lock,html.detail-open #ln-lock,html.printing #ln-lock,html.alto-editing #ln-lock{display:none !important}'
+      +'@media print{#ln-lock{display:none !important}}';
+    document.head.appendChild(st);
+    _lp=document.createElement('button'); _lp.type='button'; _lp.id='ln-lock'; _lp.title='Unlock (Enter or Esc)';
+    _lp.addEventListener('mousedown', function(e){ e.stopPropagation(); }, true);
+    _lp.addEventListener('click', function(e){ e.stopPropagation(); var KK=window._altoLanesKids; if(KK && KK.lock) KK.lock(''); });
+    document.body.appendChild(_lp);
+  }
+  var ids=[r], g=0; while(K.nest(ids[0]) && g++<40) ids.unshift(K.nest(ids[0]));
+  var names=ids.map(function(i, n){ var o=document.querySelector('#node-'+i+' .node-order'), h=document.querySelector('#node-'+i+' .node-title'), ot=o ? o.textContent.trim() : '';
+    return (n && ot) ? ot : (h ? h.textContent.trim() : i); });
+  var key=names.join('|');
+  if(key!==_lpK){ _lpK=key; _lp.textContent='';
+    _lp.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor"/><path d="M3.8 5.5V4a2.2 2.2 0 0 1 4.4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>');
+    var p=document.createElement('span'); p.className='lp-p'; p.textContent=names.join(' \u203a '); _lp.appendChild(p);
+    var x=document.createElement('span'); x.className='lp-x'; x.textContent='\u00b7 Enter to exit'; _lp.appendChild(x);
+    _lp.setAttribute('aria-label', 'Locked on '+names.join(', ')+'. Press Enter or Esc, or click, to unlock'); }
+  if(_lp.style.display!=='flex') _lp.style.display='flex';
+  var t=_tr && _tr.style.display!=='none' ? _tr.getBoundingClientRect() : null, low=t ? t.bottom+6 : 40;
+  if(!t){ [document.getElementById('title-text')].concat([].slice.call(document.querySelectorAll('#nav .nav-btn'))).forEach(function(e){ var q=shown(e); if(q && q.bottom<innerHeight/2) low=Math.max(low, q.bottom+4); }); }
+  var pb=_lp.getBoundingClientRect(), z=(pb.width && _lp.offsetWidth) ? pb.width/_lp.offsetWidth : 1, top=Math.round(low/z)+'px'; if(_lp.style.top!==top) _lp.style.top=top;
 }
 /* inside a branch the step bar's counter says where you are in it; the line's own count comes back on leaving */
 var _cnt=false;
@@ -836,6 +885,7 @@ function run(dir, src){
   if(!nx){ if(from && (from!==_cur || moved(cv()))) glideTo(from,{step:true}); return; }      // the end: rest on the last one
   de.classList.add('ln-stepped');
   _busy=true;
+  if(freeMode() && M.vy!=null){ if(_lhA){ cancelAnimationFrame(_lhA); _lhA=0; } lockHome(true); }      /* (a step from a panned board: one eased move, the height with it) */
   glideTo(nx, {step:true}, function(){ _busy=false; var q=_q.shift(); if(q) run(q[0], q[1]); });
   if(src==='key') focusCard(nx);
 }
@@ -1001,6 +1051,7 @@ function onWheel(e, forced){
   var LR=LOCK ? lockRange() : null;
   var SLK=LOCK && window._altoLanesKids && window._altoLanesKids.locked && window._altoLanesKids.locked();      /* (inside a branch: the scroll is its list / outline only) */
   if(SLK && !phone() && window._altoLanesKids.drop && window._altoLanesKids.drop()){ rowWheel(dx, dy, e.timeStamp); return; }
+  if(!SLK && freeMode()){ if(mouse && sfNotch(big)){ dx=dx ? (dx>0?1:-1)*NOTCH_MIN : 0; dy=dy ? (dy>0?1:-1)*NOTCH_MIN : 0; } var kf=zk(cv()); freePan(dx/kf, dy/kf); return; }      /* (free: the board pans, nothing steps) */
   if(SLK && !phone()){
     var bx=branchBox(), kk=zk(cv()); if(mouse){ if(sfNotch(big)){ dx=dx ? (dx>0?1:-1)*NOTCH_MIN : 0; dy=dy ? (dy>0?1:-1)*NOTCH_MIN : 0; } }
     if(bx && !dx && bx.t1-bx.t0<2){ dx=dy; dy=0; }      /* (a branch set out in one row: a mouse's wheel goes along it) */
@@ -1063,6 +1114,7 @@ document.addEventListener('pointerdown', function(e){
   /* the background (a finger or a pen may set off from a card too: a tap is still a tap) */
   var bg=!(e.target.closest && e.target.closest((e.pointerType==='mouse' ? '.node-card,' : '')+'.lanes-tag,button,a,input,textarea,select,[contenteditable="true"]'));
   if(!bg){ if(M.raf){ prepare(true); M.input=performance.now(); } return; }   // a card: held still; its click enlarges it, or the settle goes on
+  if(freeMode()){ lnReset(); if(M.raf) cancelAll(); DR=M.drag={id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, ax:null, smp:[], free:1}; return; }      /* (free: the hand pans the board, no travel, no settle) */
   lnReset(); prepare(true);
   DR=M.drag={id:e.pointerId, x:e.clientX, y:e.clientY, lx:e.clientX, ly:e.clientY, moved:false, ax:null, smp:[]};
   M.input=performance.now(); wake();
@@ -1071,6 +1123,7 @@ window.addEventListener('pointermove', function(e){
   if(!DR || e.pointerId!==DR.id || pnCount()>1 || _zg) return;
   var k=zk(cv()), tx=(e.clientX-DR.x)/k, ty=(e.clientY-DR.y)/k, now=performance.now();
   if(!DR.moved){ if(Math.abs(tx)+Math.abs(ty)<5) return; DR.moved=true; DR.ax=Math.abs(tx)>=.7*Math.abs(ty) ? 'x' : 'y'; cv().classList.add('ln-drag'); }
+  if(DR.free){ freePan(-(e.clientX-DR.lx)/k, -(e.clientY-DR.ly)/k); DR.lx=e.clientX; DR.ly=e.clientY; return; }
   var LR=LOCK ? lockRange() : null, d, free=!phone() && M.pth && M.pth.mt>0 && (!LOCK || LR);
   if(LOCK && !phone() && region()){ branchPan(-(e.clientX-DR.lx)/k, -(e.clientY-DR.ly)/k); d=0; }
   else if(free){ d=-(e.clientX-DR.lx)/k; var dv=-(e.clientY-DR.ly)/k; if(dv){ M.vy=Math.max(0,Math.min(M.pth.mt,(M.vy!=null ? M.vy : cv().scrollTop)+dv)); if(LR) M.vy=Math.max(LR[0], Math.min(LR[1], M.vy)); } }   // free: across along the line, up and down as far as the lanes go
@@ -1084,6 +1137,7 @@ window.addEventListener('pointermove', function(e){
 function dragEnd(e, fling){
   if(!DR || e.pointerId!==DR.id) return;
   var d=DR, now=performance.now(); DR=M.drag=null; cv().classList.remove('ln-drag');
+  if(d.free){ if(d.moved) _noClick=now; return; }
   if(d.moved){
     _noClick=now;                                            // the drag's mouseup is not a click on what is under it
     var s=d.smp, a=s[0], b=s[s.length-1];
