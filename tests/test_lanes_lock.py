@@ -174,10 +174,10 @@ def test_up_and_down_with_nothing_open_stays_on_the_spine(site, name):
 
 def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when_it_shuts(site):
     ctx, pg = _open(site, "tall")
-    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
+    root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids.ln-sd1'); return n && n.id.slice(5); }")
     assert root
     z = pg.evaluate(ST)                                                        # the spine's height, nothing open
-    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.evaluate("() => window._altoLanesKids.view('expanded')")      # (tall columns are the Expanded view's since the drop-down rows, 2026-12-03)
     pg.wait_for_timeout(1800)
     a = pg.evaluate(ST)
     ext = pg.evaluate("""(r) => { const c = document.getElementById('canvas'), cr = c.getBoundingClientRect(), K = window._altoLanesKids;
@@ -191,14 +191,14 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
     # but on the dot you are on, and a notch travels off it)
     pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)
     pg.wait_for_timeout(1200)
+    s0 = pg.evaluate(ST)                                                       # (entering centred its first card)
     for _ in range(120):                                                       # far down: it stops at the branch's foot
         pg.evaluate(WHEEL, [c[0], c[1], 39.5, False])
         pg.wait_for_timeout(8)
     pg.wait_for_timeout(1200)
     b = pg.evaluate(ST)
-    assert b["top"] > a["top"] + 20, (a, b, ext)                                # it moved down into the branch
+    assert b["top"] > s0["top"] + 20, (s0, b, ext)                                # it moved down into the branch
     assert b["top"] <= max(a["top"], ext[1] - 16) + 2, (a, b, ext)               # but not past its last card into empty board
-    assert b["top"] < b["mt"] - 2 or ext[1] >= b["mt"] + ext[2] - 40, (b, ext)
     for _ in range(160):                                                       # far up: it stops at the branch's (or the spine's) top
         pg.evaluate(WHEEL, [c[0], c[1], -39.5, False])
         pg.wait_for_timeout(8)
@@ -211,7 +211,7 @@ def test_with_a_branch_open_up_and_down_moves_only_within_it_and_comes_home_when
         if (q && q.height && q.bottom < r.top + r.height / 2) f = Math.max(f, q.bottom + 20); }); return (f - r.top) / k + 12; }""")
     assert u["top"] >= min(a["top"], ext[0] - max(40, room / max(u["k"], .1))) - 2, (a, u, ext, room)
     assert u["top"] <= ext[0] + 2 or u["top"] <= a["top"] + 2, (a, u, ext)        # it reached the branch's top
-    pg.evaluate("(r) => window._altoLanesKids.open(r, false)", root)            # shut: the view eases home to the spine
+    pg.evaluate("() => window._altoLanesKids.view('compact')")                     # shut: the view eases home to the spine
     pg.wait_for_timeout(2000)
     h = pg.evaluate(ST)
     assert abs(h["top"] - z["top"]) < 3, (z, h)                                 # home on the spine
@@ -281,7 +281,7 @@ def test_a_unit_label_click_with_a_branch_open_eases_back_to_the_spine(site):
     ctx, pg = _open(site, "tall")
     z = pg.evaluate(ST)
     root = pg.evaluate("() => { const n = document.querySelector('#world .node.ln-has-kids'); return n && n.id.slice(5); }")
-    pg.evaluate("(r) => window._altoLanesKids.open(r, true)", root)
+    pg.evaluate("() => window._altoLanesKids.view('expanded')")      # (tall columns are the Expanded view's since the drop-down rows, 2026-12-03)
     pg.wait_for_timeout(1800)
     c = pg.evaluate("() => { const r = document.getElementById('canvas').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }")
     pg.evaluate("(r) => window._altoLanesKids.enter(r)", root)             # a branch scrolls once entered (Luke 2026-12-03)

@@ -1930,7 +1930,8 @@ function kidsOfAll(p){ return famIds(rootOf(p)).filter(function(k){ return nestO
 /* open a card's row and go to its first entry; the camera takes the whole row where it fits */
 function openRow(p, enlarged){
   if(CAP){ CAP.t=kidsOfAll(p)[0]||famIds(p)[0]; CAP.open=p; return; }
-  openFam(p, true); var ids=kidsOfAll(p); if(!ids.length) return; goKid(ids[0], enlarged, ids);
+  if(dropMode() || !openNow(p)) openFam(p, true);      /* (every branch is out already in the Expanded view: opening again would move it) */
+  var ids=kidsOfAll(p); if(!ids.length) return; goKid(ids[0], enlarged, dropMode() ? ids : null);
 }
 /* close the row a card is in (or, on its parent, the row under it): back to the parent */
 function closeRow(p, enlarged){
