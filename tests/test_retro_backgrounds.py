@@ -1,4 +1,4 @@
-"""Retro's own backgrounds, the Art Deco scenes (alto/build/retro_backgrounds.py; Luke 2026-11-27 replaced "Green Light"): offered only in
+"""Retro's own backgrounds, Setback and Plain (alto/build/retro_backgrounds.py; Luke 2026-12-04 kept only those two): offered only in
 Retro and never on a System, kept per timeline, hosted (the page grows by nothing), and every part of them low enough inside the content band
 that Retro's gold and cream text keep WCAG AA (4.5:1), with the gilt frame 20 px off the window's edge."""
 import json
@@ -33,16 +33,16 @@ def outline():
 
 IDS = list(rb.SCENES)
 FIRST = IDS[0]
-NAMES = {"r-deco-setback": "Setback", "r-deco-portal": "Portal", "r-scene-conservatory": "Conservatory", "r-scene-aerodrome": "Aerodrome",
-         "r-scene-marina": "Marina", "r-scene-cliff": "Cliff Cinema", "r-scene-lobby": "Grand Lobby", "r-scene-station": "Mountain Station",
-         "r-scene-pool": "Diving Pool", "r-scene-terrace": "Terrace"}
-PATTERNS = [k for k in IDS if rb.SCENES[k].get("kind") != "scenery"]     # Setback, Portal: AA across the whole content band
-SCENERY = list(rb.SCENERY_IDS)                                             # the eight nights: a scrimmed reading column instead
+NAMES = {"r-deco-setback": "Setback"}
+PATTERNS = IDS                                                             # Setback: AA across the whole content band
+# Luke 2026-12-04: only Plain and Setback stay; these are the retired ids (Green Light, Portal, the eight nights) a saved choice may still name
+RETIRED = ["r-" + "green-light", "r-deco-portal", "r-scene-conservatory", "r-scene-aerodrome", "r-scene-marina", "r-scene-cliff", "r-scene-lobby",
+           "r-scene-station", "r-scene-pool", "r-scene-terrace"]
 
 
-def test_the_deco_scenes_group_retro_kind_h_light_and_dark_alike_and_green_light_is_gone():
+def test_setback_is_the_one_retro_scene_kind_h_light_and_dark_alike_and_the_rest_are_gone():
     e = rb.client_entries()
-    assert FIRST == "r-deco-setback" and set(IDS) <= set(NAMES) and "r-" + "green-light" not in e
+    assert IDS == ["r-deco-setback"] and FIRST == IDS[0] and not set(RETIRED) & set(e) and not hasattr(rb, "SCENERY_IDS")
     for k, v in e.items():
         assert v["g"] == "Retro" and v["k"] == "h" and v["n"] == NAMES[k] and v["l"] == v["d"]
         assert f"var({rb.SCENES[k]['var']})" in v["l"]["b"] and "linear-gradient" in v["l"]["b"]
@@ -64,22 +64,10 @@ def test_the_scenes_ride_in_the_hosted_script_not_the_page(outline):
     assert "--rt-gl" not in retro.ASSET
 
 
-def test_the_eight_nights_ride_once_each_under_the_reading_scrim_and_the_grain():
-    """Luke 2026-12-03 ("good for now on retro, release"): eight scenery grounds, one per picture he sent. Each picture is in the hosted
-    sheet once (not once per framing), under the reading-column scrim (.5 at the middle of a wide window, an even .46 veil on an upright
-    phone) and the grain; the scrim is in every framing's drawing too, so what the tests measure is what the window shows."""
+def test_the_hosted_script_is_light_once_the_nights_and_portal_are_gone(outline):
     import gzip
-    css = rb.css_vars()
-    assert len(SCENERY) == 8 and len(set(rb.SCENES[k]["var"] for k in SCENERY)) == 8
-    for k in SCENERY:
-        v = rb.SCENES[k]["var"]
-        assert css.count(f"{v}s:url(") == 1 and css.count(f"var({v}s) {rb.SCENES[k]['focal']} / cover") == 3
-        for fr in rb.FRAMINGS:
-            d = rb.svg(k, fr)
-            assert 'id="scr"' in d and "<image" not in d and "blur" not in d.lower()
-            assert len(gzip.compress(d.encode(), 9)) < 15 * 1024
-    assert "rgba(3,4,10,0.5) 50%" in css and "linear-gradient(rgba(3,4,10,0.46),rgba(3,4,10,0.46))" in css and css.count("--rt-grain:url(") == 1
-    assert len(gzip.compress(retro.ASSET.encode(), 9)) < 90 * 1024          # the hosted script, gzipped (1.9.459: 28 KB; the nights add ~44)
+    assert not any(k in retro.ASSET for k in RETIRED) and "--rt-grain" not in retro.ASSET and "--rt-dp" not in retro.ASSET
+    assert len(gzip.compress(retro.ASSET.encode(), 9)) < 40 * 1024
 
 
 def test_the_sheet_paints_the_chosen_ground_through_retros_layer():
@@ -269,18 +257,30 @@ def test_retro_has_a_plain_choice_that_turns_its_ground_off_and_gives_classic_it
     ctx.close()
 
 
-def test_a_page_that_chose_green_light_gets_the_first_deco_scene(browser, site):
-    """Green Light is retired (Luke 2026-11-27); a timeline that had it chosen opens in Retro on the first Deco scene, not on nothing."""
+@pytest.mark.parametrize("old", RETIRED)
+def test_a_page_whose_saved_choice_is_a_retired_ground_shows_plain_and_keeps_its_stored_choice(browser, site, old):
+    """Luke 2026-12-04: Portal, the eight nights and Green Light are gone; a page that had one chosen shows Plain in Retro (no error, no blank
+    ground, Plain marked) and the stored choice is read, never rewritten."""
     ctx = browser.new_context(viewport={"width": 1400, "height": 900})
     pg = ctx.new_page()
+    errors = []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
     pg.goto(site + "/t.html")
     pg.wait_for_timeout(400)
     pg.evaluate("localStorage.clear()")
-    pg.evaluate("window._altoBg.choose('r-' + 'green-light')")
+    pg.evaluate("window._altoBg.choose(%r)" % old)
     pg.evaluate("window._altoStyle.set('retro')")
     pg.wait_for_timeout(600)
-    assert pg.evaluate("window._altoBgId") == FIRST
-    assert pg.evaluate("document.documentElement.classList.contains('alto-bg-h')")
+    stored = pg.evaluate("JSON.stringify(Object.entries(localStorage).filter(e => /bg/.test(e[0])).sort())")
+    assert old in stored
+    cls = "document.documentElement.classList"
+    assert not pg.evaluate(cls + ".contains('alto-bg-h')") and not pg.evaluate(cls + ".contains('alto-bg')")
+    assert pg.evaluate("getComputedStyle(document.getElementById('page-bg')).backgroundColor") == "rgb(0, 0, 0)"   # Retro's own black, not blank
+    pg.click("#bg-toggle")
+    pg.wait_for_timeout(400)
+    assert pg.evaluate("[...document.querySelectorAll('#bg-panel .bg-tile.active')].filter(t => t.offsetParent).map(t => t.dataset.bg)") == ["r:off"]
+    assert pg.evaluate("JSON.stringify(Object.entries(localStorage).filter(e => /bg/.test(e[0])).sort())") == stored
+    assert not errors, errors
     ctx.close()
 
 
@@ -335,8 +335,8 @@ HOME_STYLE = "localStorage.setItem('alto-bg-home-v1-style', '%s')"
 @pytest.mark.parametrize("page", ["h", "r"])
 @pytest.mark.parametrize("size", [(1440, 900), (390, 844)], ids=["d1440", "p390"])
 def test_the_homepage_and_reports_offer_retros_grounds_and_draw_the_chosen_one(browser, site, page, size):
-    """Luke 2026-11-29 ("where are the retro backgrounds?" / "Yes, add them"): in Retro the homepage's and the Reports page's Background panel lists Setback,
-    Portal and Plain, a chosen ground is drawn behind the page, and Classic and Holographic are as they were."""
+    """Luke 2026-11-29 ("where are the retro backgrounds?" / "Yes, add them"): in Retro the homepage's and the Reports page's Background panel lists Setback
+    and Plain, a chosen ground is drawn behind the page, and Classic and Holographic are as they were."""
     ctx = browser.new_context(viewport={"width": size[0], "height": size[1]})
     pg = ctx.new_page()
     errors = []
@@ -349,7 +349,7 @@ def test_the_homepage_and_reports_offer_retros_grounds_and_draw_the_chosen_one(b
     assert pg.evaluate(cls + ".contains('alto-retro')")
     _open_bg(pg)
     shown = "[...document.querySelectorAll('#bg-panel .bg-tile')].filter(t => t.offsetParent).map(t => t.dataset.bg)"
-    assert pg.evaluate(shown) == IDS + ["r:off"]                          # Setback, Portal, Plain: not "plain black, nothing to choose"
+    assert pg.evaluate(shown) == IDS + ["r:off"]                          # Setback, Plain: not "plain black, nothing to choose"
     assert "plain black" not in pg.evaluate("document.getElementById('bg-panel').innerText")
     pg.click(f'.bg-tile[data-bg="{FIRST}"]')
     pg.wait_for_timeout(500)
