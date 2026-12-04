@@ -92,7 +92,8 @@ def head_block(hl_key: str, brief) -> str:
          if getattr(brief, "unit_numbers", "") in CHOICES else None)
     js = (HEAD_JS.replace("__KEY__", json.dumps(key_of(hl_key))).replace("__BRIEF__", json.dumps(b))
           .replace("__SEL__", json.dumps(SEL)))
-    return OWNER_EMPTY + '<script id="alto-un-head">' + _lean(js) + "</script>"
+    from .unit_no import head_script      # a unit's own number (Act.number): nothing when no unit has one
+    return OWNER_EMPTY + '<script id="alto-un-head">' + _lean(js) + "</script>" + head_script(brief)
 
 
 def stamp_owner(page_html: str, choice) -> str:

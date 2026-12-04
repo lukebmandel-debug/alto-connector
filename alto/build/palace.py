@@ -33,7 +33,7 @@ import copy
 import math
 import re
 
-from .brief import BriefError
+from .brief import BriefError, unit_nos
 from .key_toggle import KEY_CSS, KEY_JS
 from .palace_directions import DIR_CSS, DIR_JS
 from .palace_pan import PAN_JS
@@ -262,16 +262,17 @@ def structure(b, nodes):
     return units, floors, of
 
 
-def numbers(units, floors, fn=None) -> dict:
+def numbers(units, floors, fn=None, unit_nos=None) -> dict:
     """"3.4" for the 4th building of section 3; "3.4-2" for its 2nd floor up (fn: a tower's floors
     carry their real floor number instead, "3.1-17")."""
     num = {}
     fn = fn or {}
     for a, ids in enumerate(units):
+        u = unit_nos[a] if unit_nos and a < len(unit_nos) else a + 1   # a unit's own number (brief.unit_nos)
         for k, bid in enumerate(ids):
-            num[bid] = f"{a + 1}.{k + 1}"
+            num[bid] = f"{u}.{k + 1}"
             for j, f in enumerate(floors.get(bid, [])):
-                num[f] = f"{a + 1}.{k + 1}-{fn.get(f, j + 1)}"
+                num[f] = f"{u}.{k + 1}-{fn.get(f, j + 1)}"
     return num
 
 
@@ -309,7 +310,7 @@ def palace_stub(b, nodes) -> str:
     units, floors, of = structure(b, nodes)
     par = {n.id: n.parent for n in nodes if n.parent}
     return ("\nwindow._ALTO_PALACE=" + js_json({"none": 1, "fl": floors, "of": of,
-                                                "num": numbers(units, floors), "par": par},
+                                                "num": numbers(units, floors, None, unit_nos(b)), "par": par},
                                                separators=(",", ":")) + ";")
 
 
@@ -319,7 +320,7 @@ def palace_data(b, nodes) -> str:
     data = unpack(pal["data_z"]) if pal.get("data_z") else None
     units, floors, of = structure(b, nodes)
     tw, fn = tower_data(b, units, floors)          # towers: {hub: {n, top}}, {floor: its real number}
-    num = numbers(units, floors, fn)
+    num = numbers(units, floors, fn, unit_nos(b))
     par = {n.id: n.parent for n in nodes if n.parent}
     if not data:
         return ("\nwindow._ALTO_PALACE=" + js_json({"none": 1, "fl": floors, "of": of, "num": num,

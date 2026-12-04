@@ -1734,12 +1734,13 @@ def _unit_name(s: str) -> str:
 
 def world_data(b, nodes) -> str:
     """window._ALTO_WORLD: what the hosted renderer needs from the page (the map itself is hosted, world_geo.py)."""
+    from .brief import unit_nos
     from .palace import numbers, structure
     from .sanitize import js_json
     from .world_geo import gazetteer
     from .world_plan import plan
     units, floors, _of = structure(b, nodes)
-    num = numbers(units, floors)
+    num = numbers(units, floors, None, unit_nos(b))
     p = plan(b, nodes)
     C = gazetteer()["countries"]
     out = {}

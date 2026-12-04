@@ -1459,10 +1459,11 @@ def resolved(b, nodes) -> dict:
 
 def building_data(b, nodes) -> str:
     """window._ALTO_BUILDING: what the hosted renderer needs from the page (the plan itself is the hosted file, named by its hash)."""
+    from .brief import unit_nos
     from .palace import numbers, structure
     from .sanitize import js_json
     units, floors, _of = structure(b, nodes)
-    num = numbers(units, floors)
+    num = numbers(units, floors, None, unit_nos(b))
     r = resolved(b, nodes)
     bd = b.building or {}
     by = {n.id: n for n in nodes}
