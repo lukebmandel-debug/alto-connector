@@ -55,6 +55,12 @@ touching another card: a drop there lands in the nearest free spot (dashed
 outlines show it while the card is held) and an arrow key stops short. The
 room kept is layout.ROOM, the same as make_room and separate keep, so the
 build lands every card exactly where the page showed it.
+What is let go lands where it was let go (B-1204-EDITDRAG): the offset stored is
+corrected until the page's own layout puts the card on that spot, and a single
+card held on others is nudged the least way clear of them (16 px). With Card on
+(or Option in Branch) a card is only placed, never re-filed under the card it is
+held on. Without Extend the cards stay on the page and the board never opens
+sideways (_altoKeepX, _altoSides); with it the board opens to reach them.
 
 A solar outline (layout 'solar', alto/build/solar.py) places every circle from
 its place in the outline, so there is no dragging or sizing there, a card cannot
@@ -1191,7 +1197,7 @@ MANUAL_JS = r"""<script id="alto-manual">
   function placeMoved(R, h, shift, slide){
     var T = plan(); if(!T || !MOVED.length || !PLAN0) return;
     var R0 = window._altoTreeCalc(h, null, Object.assign({}, T, {acts: PLAN0}), null); if(!R0) return;
-    var gap = T.row_gap || 40, P = (OUT && OUT.parent) || {};
+    var gap = T.row_gap || 40, P = (OUT && OUT.parent) || {}, y0 = Object.assign({}, R.y), x0 = Object.assign({}, R.x), acts = {};
     if(shift === undefined) shift = T.shift;
     if(slide === undefined) slide = T.slide;
     MOVED.forEach(function(mv){
@@ -1211,10 +1217,17 @@ MANUAL_JS = r"""<script id="alto-manual">
         var ox = 0, oy = 0, c = i;
         while(c && inS[c]){ var s = shift && shift[c]; if(s){ ox += s[0]; oy += s[1]; } if(c === mv.id) break; c = P[c]; }
         var sl = slide && slide[i]; if(sl){ ox += sl[0]; oy += sl[1]; }
-        R.y[i] = cand + (R0.y[i] - h[i] / 2 - minT) + h[i] / 2 + oy; R.x[i] = R0.x[i] + dx + ox; });
+        R.y[i] = cand + (R0.y[i] - h[i] / 2 - minT) + h[i] / 2 + oy; R.x[i] = window._altoKeepX ? window._altoKeepX(R0.x[i] + dx + ox, wOf(i), R0.x[i] + dx) : R0.x[i] + dx + ox; });
       Object.keys(R.etx).forEach(function(k){ var c = k.split('|')[1];
         if(c === mv.id) delete R.etx[k]; else if(inS[c] && R0.etx[k] != null) R.etx[k] = R0.etx[k] + dx; });
+      S.forEach(function(i){ acts[NODE_ACT[i]] = 1; });
     });
+    /* No card hung under another lands on one (B-1204-EDITDRAG: Luke's M'Naghten, re-filed under Durham then dragged,
+       was drawn over it once the cards around moved): touching cards are set apart, as the layout does after a drag
+       (_altoSeparate); the page saves what it then shows (snapAt) and the rebuild keeps it. */
+    Object.keys(acts).forEach(function(a){ a = +a;
+      var ids = Object.keys(R.y).filter(function(i){ return NODE_ACT[i] === a && h[i] != null && y0[i] != null; });
+      window._altoSeparate(R.y, R.x, h, T.w || {}, ids, y0, x0, P, T.room || gap); });
   }
   // Swaps, until the next build lays them out: a card and its parent trade
   // places; children in a new order each take the place of the one that had
@@ -1511,7 +1524,8 @@ MANUAL_JS = r"""<script id="alto-manual">
     if(kind === 'pg' && id === 'extend' && p.length === 2){
       return {kind:'card', get:function(){ return EXT ? 1 : 0; },
         set:function(v){ EXT = !!v; window._ALTO_EXTEND_PAGE = EXT ? 1 : 0; extSync(); if(window._altoExtLook) window._altoExtLook();
-          if((window._ALTO_TREE_PLAN_ON || window._altoLanesExtOn) && window._altoExtView) window._altoExtView(EXT, true); }};
+          if((window._ALTO_TREE_PLAN_ON || window._altoLanesExtOn) && window._altoExtView) window._altoExtView(EXT, true);
+          else if(plan()) relayoutSoon(); }};      // (off: the cards come back onto the page and its side room closes)
     }
     if(kind === 'sz' && p.length === 2){
       if(!srcNode(id)) return null;
@@ -1607,7 +1621,7 @@ MANUAL_JS = r"""<script id="alto-manual">
     solarSync();
     try{ initLayout(); if(window._applyActiveFilters) window._applyActiveFilters(); }catch(e){}
     try{ if(window._altoFilterRefresh && window._altoChipOn && window._altoChipOn()) window._altoFilterRefresh(); }catch(e){}
-    decorateCanvas(); paintPick();
+    decorateCanvas(); paintPick(); snapSoon();
   }
   if(overlay()){
     requestAnimationFrame(function(){ requestAnimationFrame(function(){ requestAnimationFrame(relayout); }); });
@@ -1643,11 +1657,47 @@ MANUAL_JS = r"""<script id="alto-manual">
     Object.keys(out).forEach(function(k){ if(out[k] && out[k].done && (out[k].t || 0) < cut) delete out[k]; });
     return {v:1, ops: out};
   }
+  /* Where the page shows the cards of each unit laid out by hand, for the rebuild (B-1204-EDITDRAG): while a drag or a
+     structural change is waiting to be folded in, every save carries `pl|at`, {card: [x, y, dx, dy(, w)]}: each card's
+     place before its own and its ancestors' shifts (x on the board, y down from its unit's top), those shifts and its
+     width, for every card of the units those changes touch. The connector keeps it as placement `at`, which the layout uses instead of its own place, so the
+     rebuilt page (whose tree the fold may have changed) lands every card where this page showed it. */
+  var LAYK = /^(p\|[^|]+\|(shift|slide)|rp\||so\||sx\||nn\||nd\||sz\|)/;
+  function snapAt(){
+    try{
+      var T = plan(), G = window._altoTreeGeo;
+      if(!T || !G || isSolar() || PHONE || root.classList.contains('mobile') || typeof NODES === 'undefined' || typeof window._altoTreeCalc !== 'function') return;
+      var units = {}, any = false;
+      Object.keys(STORE.ops).forEach(function(k){ var o = STORE.ops[k]; if(!o || o.done || k === 'pl|at' || !LAYK.test(k) || same(o.v, o.b)) return; any = true;
+        var p = k.split('|'), ids = [p[1]];
+        if(p[0] === 'rp' && typeof o.v === 'string') ids.push(o.v);
+        if(p[0] === 'so' && Array.isArray(o.v)) ids = ids.concat(o.v);
+        if(p[0] === 'nn' && o.v && o.v.p) ids.push(o.v.p);
+        ids.forEach(function(i){ if(NODE_ACT[i] != null) units[NODE_ACT[i]] = 1; }); });
+      var cur = STORE.ops['pl|at'];
+      if(!any){ if(cur && !cur.done && cur.v){ STORE.ops['pl|at'] = {b: null, v: null, t: Date.now()}; wr(); return true; } return false; }   // (all undone: nothing to keep)
+      var R = window._altoTreeCalc(G.h); if(!R || !R.starts) return;
+      var off = R.off || {}, snap = {}, n = 0;
+      NODES.forEach(function(nd){ var i = nd.id, a = NODE_ACT[i]; if(!units[a] || G.y[i] == null || G.x[i] == null || R.starts[a] == null || cardGone(i)) return;
+        var o = off[i] || [0, 0], r = function(v){ return Math.round(v * 10) / 10; };
+        snap[i] = [r(G.x[i] - o[0]), r(G.y[i] - o[1] - R.starts[a]), r(o[0]), r(o[1])];
+        // (and its width: the rebuild may give a card that gained or lost cards under it another, and so another height)
+        if(T.w && T.w[i]) snap[i].push(T.w[i]); n++; });
+      if(!n) return false;
+      if(cur && !cur.done && same(cur.v, snap)) return false;
+      STORE.ops['pl|at'] = {b: null, v: snap, t: Date.now()}; wr(); return true;
+    }catch(e){ return false; }
+  }
+  // (the page is laid out again after a change is saved too — its cards grow edit controls, fonts arrive: the
+  // snapshot follows what is on screen, and goes with a save of its own when it moved)
+  var snapT = 0;
+  function snapSoon(){ clearTimeout(snapT); snapT = setTimeout(function(){ if(editing() && snapAt()) push(); }, 400); }
   function push(now, done){
     clearTimeout(pushT);
     var c = cloud(); if(!c || !c.user || typeof c.putEdits !== 'function'){ setStatus('offline'); if(done) done(); return; }
     setStatus('saving');
     pushT = setTimeout(function(){
+      snapAt();                                     // (after the change is laid out: the page as it now stands)
       c.getEdits(TID).then(function(remote){
         STORE = merge(STORE, remote); wr();
         return c.putEdits(TID, STORE);
@@ -4214,7 +4264,7 @@ MANUAL_JS = r"""<script id="alto-manual">
     function dw(i){ var v = (T.w && T.w[i]) || 270; return v === 270 ? 290 : v; }
     ids = ids.filter(function(i){ return G.y[i] != null && G.h[i] != null; }); ids.forEach(function(i){ inM[i] = 1; });
     var others = Object.keys(G.y).filter(function(i){ return !inM[i] && NODE_ACT[i] === a && G.h[i] != null && document.getElementById('node-' + i); });
-    var lo = -1e9, hi = 1e9, top = -1e9, ut = Infinity, P = (OUT && OUT.parent) || {}, gap = T.row_gap || 40;
+    var lo = -1e9, hi = 1e9, top = -1e9, ut = Infinity, P = (OUT && OUT.parent) || {}, gap = T.row_gap || 40, BX = window._altoBoardX && window._altoBoardX();
     var mL = Infinity, mR = -Infinity, mT = Infinity, mB = -Infinity;
     others.forEach(function(o){ ut = Math.min(ut, G.y[o] - G.h[o] / 2); });
     ids.forEach(function(m){
@@ -4224,9 +4274,12 @@ MANUAL_JS = r"""<script id="alto-manual">
         Z.push([G.x[o] - G.x[m] - hx, G.x[o] - G.x[m] + hx, G.y[o] - G.y[m] - hy, G.y[o] - G.y[m] + hy]); });
     });
     if(!isFinite(ut)) top = Math.min(top, 0);             // a whole unit: never higher than it is
+    // Extend off: the cards stay on the page (Luke 2026-12-04: "extend only works if activated"); one already past
+    // its edge may come back in, never go further out
+    if(!EXT && !UNITS() && BX && isFinite(mL)){ lo = Math.min(0, BX[0] - mL); hi = Math.max(0, BX[1] - mR); }
     top = Math.min(top, 0);
-    // no limit either side, Extend on or off (Luke 2026-11-25, Torts: "I could not drag a node beyond the canvas"):
-    // off, the board opens that way (_altoSides); on, the card's unit row reaches it (EDGE_GLUE)
+    // Extend on: no limit either side (Luke 2026-11-25, Torts: "I could not drag a node beyond the canvas"): the board
+    // opens that way (_altoSides), or the card's unit row reaches it (EDGE_GLUE). Off: the page's edges (above)
     // offsets are stored whole: every candidate is one that stays clear once rounded
     var ox = old[0] - Math.round(old[0]), oy = old[1] - Math.round(old[1]);
     function dn(v, o){ return Math.floor(v + o + 1e-6) - o; } function up(v, o){ return Math.ceil(v + o - 1e-6) - o; }
@@ -4278,12 +4331,14 @@ MANUAL_JS = r"""<script id="alto-manual">
       }};
   }
   // Where cards held on open board land, {at, push?, snap?, slid?, edge?, no?, home?}: where they are held; touching
-  var SNAP = 60;
+  var SNAP = 60, NUDGE_GAP = 16;
   function landing(d){
     var S = d.S, ox = d.old[0] - Math.round(d.old[0]), oy = d.old[1] - Math.round(d.old[1]);
     if(Math.abs(d.wx) < 8 && Math.abs(d.wy) < 8) return {at: [0, 0], home: 1};
     var x = S.whole(Math.min(S.hi, Math.max(S.lo, d.wx)), ox), y = S.whole(Math.max(S.top, d.wy), oy), edge = Math.abs(x - d.wx) > 30 ? 1 : 0;
     if(S.free(x, y, S.room)) return {at: [x, y], edge: edge};
+    // one card held on others: the nearest spot clear of them, NUDGE px apart (never rows away, never back home)
+    if(d.ids.length === 1){ var q = S.near(x, y, NUDGE_GAP) || S.near(x, y, S.room); if(q) return {at: q, snap: 1, edge: edge}; }
     var n = S.near(x, y, Math.max(S.room, (plan() || {}).row_gap || 40)) || S.near(x, y, S.room);
     var far = n && (n[0] || n[1]) ? Math.sqrt((n[0] - x) * (n[0] - x) + (n[1] - y) * (n[1] - y)) : Infinity;
     if(far <= SNAP) return {at: n, snap: 1};
@@ -4416,6 +4471,9 @@ MANUAL_JS = r"""<script id="alto-manual">
   function startDrag(d, alt){
     d.on = true; if(cur) endField(true);
     d.mode = modeFor(d.id, alt); d.n = subtree(d.id).length - 1;
+    // the bar's Card (or Option in Branch): the card is placed where it is let go, never re-filed under a card it is
+    // held on (B-1204-EDITDRAG: a leaf is moved as a 'tree', so a drop near another card used to file it there)
+    d.place = (MOVE === 'card') !== !!alt;
     d.ids = d.mode === 'card' ? [d.id] : subtree(d.id);
     d.els = d.ids.map(function(i){ return document.getElementById('node-' + i); }).filter(Boolean);
     var f = field('p|' + d.id + '|' + (d.mode === 'card' ? 'slide' : 'shift')); d.old = (f && f.get()) || [0, 0];
@@ -4455,7 +4513,7 @@ MANUAL_JS = r"""<script id="alto-manual">
       if(sc.scrollLeft !== l0) more = true;
       else more = true; }                                                                    // (the board opens further that way: below)
     // held at the screen's left edge with the board at its left end: the board opens further, a step a frame
-    d.least = !UNITS() && u < 0 && sc.scrollLeft <= 0 && d.S ? (window._altoSideX || [0])[0] - u : 0;
+    d.least = EXT && !UNITS() && u < 0 && sc.scrollLeft <= 0 && d.S ? (window._altoSideX || [0])[0] - u : 0;
     if(d.least){ var G = window._altoTreeGeo; window._altoSides(G, G.h, d.ext && d.ext[0], d.ext && d.ext[1], d.least); }
     heldAt(d);
     preview(d); dragTip(d);
@@ -4469,14 +4527,33 @@ MANUAL_JS = r"""<script id="alto-manual">
       var was = f.get() || [0, 0]; sh[o] = [was[0], was[1] + own]; });
     return [sh, sl];
   }
+  /* The page laid out with the held cards where they land, and the offset that puts them there (LD.fit). What is dropped
+     lands where it was let go (B-1204-EDITDRAG): the page's own passes (make-room, separate, a card hung under another
+     card, its unit's rows) can carry an offset somewhere else than the same offset added on screen, so the offset is
+     corrected until the layout puts the card on its landing, to the px. */
+  function fitLayout(d, LD){
+    var G = window._altoTreeGeo, at = LD.at.slice(), R = null; LD.fit = at;
+    if(!G || G.x[d.id] == null) return null;
+    var want = [G.x[d.id] + LD.at[0], G.y[d.id] + LD.at[1]];
+    for(var k = 0; k < 5; k++){
+      var H = hintsWith(d, {at: at, push: LD.push}); try{ R = layoutAll(G.h, H[0], H[1]); }catch(e){ R = null; }
+      if(!R || R.x[d.id] == null) return R;
+      LD.fit = at;
+      var ex = want[0] - R.x[d.id], ey = want[1] - R.y[d.id];
+      if(Math.abs(ex) < 0.5 && Math.abs(ey) < 0.5) break;
+      at = [at[0] + ex, at[1] + ey];
+    }
+    return R;
+  }
   // On screen while held: the page as the drop leaves it (on a card: showTent; on open board: the held cards where
   function preview(d){
-    var t = d.mode === 'tree' && !d.free && d.B && OUT ? target(d) : null;
+    var t = d.mode === 'tree' && !d.free && !d.place && d.B && OUT ? target(d) : null;
     if(!t) d.tg = null;
     if(t){ showTent(d, t); d.land = {at: [0, 0], st: t}; holdEdges(); return; }
     if(TENT) hideTent(d, true);
     var G = window._altoTreeGeo, R = null, LD = d.S ? landing(d) : {at: [d.wx, d.wy]}, L = LD.at; d.land = LD;
-    if(G && d.S){ var H = hintsWith(d, LD); try{ R = layoutAll(G.h, H[0], H[1]); }catch(e){ R = null; } }
+    if(G && d.S && !LD.no && !LD.home) R = fitLayout(d, LD);
+    else if(G && d.S){ var H = hintsWith(d, LD); try{ R = layoutAll(G.h, H[0], H[1]); }catch(e){ R = null; } }
     // the board reaches as far as the held cards and their landing, either side
     if(R && d.S && !UNITS()){ d.ext = [d.S.box[0] + Math.min(d.wx, L[0]), d.S.box[1] + Math.max(d.wx, L[0])]; window._altoSides(R, G.h, d.ext[0], d.ext[1], d.least); }
     var at = LD.no || LD.home ? [d.wx, d.wy] : L, held = Math.round(at[0]) + 'px ' + Math.round(at[1]) + 'px';
@@ -4521,7 +4598,8 @@ MANUAL_JS = r"""<script id="alto-manual">
     var hk = d.mode === 'card' ? 'slide' : 'shift', f = field('p|' + d.id + '|' + hk);
     var LD = cancel === true || !f ? null : d.S ? landing(d) : {at: [d.wx, d.wy]}, L = LD && !LD.no && !LD.home && LD.at;
     if(L && UNITS()) window._altoShowId = d.id;                              // (the unit row is scrolled to show where it landed)
-    var ok = L && commitMove(d.id, hk, f, L[0], L[1], false, LD.push);
+    if(L && d.S) fitLayout(d, LD);
+    var F = L && (LD.fit || L), ok = L && commitMove(d.id, hk, f, F[0], F[1], false, LD.push);
     if(ok && !UNITS()) setTimeout(function(){                                   // (dropped at the window's edge on a board that opened: scrolled into view)
       var c = document.querySelector('#node-' + d.id + ' .node-card'), sc = d.sc || document.getElementById('canvas'); if(!c || !sc) return;
       var rl = document.getElementById('tab-rail'), rr = rl && rl.getBoundingClientRect(), W = rr && rr.width && rr.left < window.innerWidth ? rr.left : window.innerWidth;

@@ -930,7 +930,7 @@ def fold(store, uid, tid) -> "dict | None":
             pl = brief.get("placement") or {}
             if cid in pl:
                 h = {kk: vv for kk, vv in pl[cid].items()
-                     if kk not in ("shift", "slide", "x", "dx", "y", "dy", "tier", "float", "order")}
+                     if kk not in ("shift", "slide", "at", "x", "dx", "y", "dy", "tier", "float", "order")}
                 brief["placement"] = {**pl, cid: h}
                 touched["brief"] = True
             touched["nodes"].add(cid)
@@ -965,7 +965,7 @@ def fold(store, uid, tid) -> "dict | None":
         # dragged to, or set by hand, belonged to its old place
         pl = brief.get("placement") or {}
         h = {kk: vv for kk, vv in (pl.get(cid) or {}).items()
-             if kk not in ("shift", "slide", "x", "dx", "y", "dy", "tier", "float", "order")}
+             if kk not in ("shift", "slide", "at", "x", "dx", "y", "dy", "tier", "float", "order")}
         h["order"] = len(kid_of.get(v, [])) + 1
         brief["placement"] = {**pl, cid: h}
         touched["brief"] = True
@@ -1019,7 +1019,7 @@ def fold(store, uid, tid) -> "dict | None":
         pl = brief.get("placement") or {}
         if cid in pl:
             brief["placement"] = {**pl, cid: {kk: vv for kk, vv in pl[cid].items()
-                                              if kk not in ("shift", "slide", "x", "dx", "y", "dy", "tier", "float", "order")}}
+                                              if kk not in ("shift", "slide", "at", "x", "dx", "y", "dy", "tier", "float", "order")}}
             touched["brief"] = True
         written.append(k)
         to_unit.append({"id": cid, "unit": t})
@@ -1060,7 +1060,7 @@ def fold(store, uid, tid) -> "dict | None":
             if (pl.get(cid) or {}).get(kk) is not None:
                 hp[kk] = pl[cid][kk]
         for hh in (hc, hp):
-            for kk in ("shift", "slide", "x", "dx", "y", "dy", "tier", "float", "order"):
+            for kk in ("shift", "slide", "at", "x", "dx", "y", "dy", "tier", "float", "order"):
                 hh.pop(kk, None)
         pl[cid], pl[v] = hc, hp
         for lst in ([x if x != v else cid for x in up], [x if x != cid else v for x in sib], mine):
@@ -1226,7 +1226,7 @@ def fold(store, uid, tid) -> "dict | None":
                                                     "newtree", "newtreef", "newunit", "unitname",
                                                     "newchip", "reparent", "unitmove", "unitdel",
                                                     "newaxis", "axisdel", "chipdel", "cardsize")
-               and not k.startswith(("nn|", "nu|", "nl|", "ne|", "rp|", "so|", "sx|", "ua|", "ud|", "na|", "xa|", "xe|", "sz|", "w|"))]
+               and not k.startswith(("nn|", "nu|", "nl|", "ne|", "rp|", "so|", "sx|", "ua|", "ud|", "na|", "xa|", "xe|", "sz|", "w|", "pl|"))]
     for k in sorted(singles, key=lambda k: (0 if kinds[k] == "flags" else 1, live[k].get("t") or 0)):
         o = live[k]
         t = _target(k, brief, by_id, conns)
@@ -1857,6 +1857,43 @@ def fold(store, uid, tid) -> "dict | None":
     from .build.brief import settle_unit_numbers
     if settle_unit_numbers(brief.get("acts") or []):
         touched["brief"] = True              # a unit's own number (Act.number) kept as the page showed it
+
+    # Where the owner's page showed the cards of every unit laid out by hand (manual_edit.py snapshots it with each
+    # save while drags or structural changes are pending): each card's place before its shifts, which the layout
+    # then uses instead of its own (placement `at`), so the rebuilt page lands every card where the page showed it,
+    # whatever the fold did to the tree (B-1204-EDITDRAG, Luke's Criminal Law: cards re-filed and dragged in one
+    # session moved hundreds of px on the rebuild).
+    from .build.brief import PLACE_WIDTHS
+    for k in [k for k in live if k == "pl|at"]:
+        v = live[k].get("v")
+        if brief.get("mode") != "outline" or brief.get("layout") == "solar" or not isinstance(v, dict):
+            already.append(k)
+            continue
+        pl, n_ = brief.setdefault("placement", {}), 0
+        for cid, at in v.items():
+            if (cid not in by_id or cid in removed or not isinstance(at, (list, tuple)) or len(at) not in (2, 4, 5)
+                    or not all(isinstance(q, (int, float)) and not isinstance(q, bool) for q in at)):
+                continue
+            nv = [round(float(q), 1) for q in at[:4]]
+            if len(nv) == 4 and not nv[2] and not nv[3]:
+                nv = nv[:2]
+            h = dict(pl.get(cid) or {})
+            if h.get("at") != nv:
+                h["at"] = nv
+                n_ += 1
+            # its width as the page drew it (a card that gained or lost cards under it is laid out another width)
+            if len(at) == 5 and PLACE_WIDTHS[0] <= at[4] <= PLACE_WIDTHS[1] and h.get("w") != round(at[4]):
+                h["w"] = round(at[4])
+                n_ += 1
+            pl[cid] = h
+        if n_:
+            written.append(k)
+            touched["brief"] = True
+        else:
+            already.append(k)
+        if not pl:
+            brief.pop("placement", None)
+
     if written:
         # the result must still build; if it does not, nothing is written
         from .build.builder import load_brief, stored_brief
