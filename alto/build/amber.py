@@ -188,7 +188,9 @@ CARD_CSS = r"""
   X.am-c-b #world .node.focused .node-card *:not(#_):not(#__):not(#___){color:#fff2dc !important;-webkit-text-fill-color:#fff2dc !important;border-color:rgba(255,242,220,.55) !important;}
   X.am-c-b #river-svg path:not(#_):not(#__){stroke-width:2.6px !important;}
   X.am-c-b:not(.mobile) :is(#nav .nav-btn,#search-btn,#info-btn,#mode-toggle,#account-btn,#alto-edit-pill,#tab-rail button,.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:#e8d2ab !important;color:#2a1b12 !important;border-color:#2a1b12 !important;box-shadow:3px 3px 0 rgba(8,4,2,.35) !important;}
-  X.am-c-b:not(.mobile) :is(#nav .nav-btn *,#search-btn *,#info-btn *,#mode-toggle *,#account-btn *,#alto-edit-pill *,#tab-rail button *):not(#_):not(#__){color:#2a1b12 !important;opacity:1 !important;}
+  X.am-c-b:not(.mobile) :is(#nav .nav-btn *,#search-btn *,#mode-toggle *,#account-btn *,#alto-edit-pill *,#tab-rail button *,#info-btn #info-icon,#info-btn #info-icon *):not(#_):not(#__){color:#2a1b12 !important;opacity:1 !important;}
+  /* (the guide inside #info-btn takes the ink but NOT opacity:1: its own opacity:0 is what hides it while the button is a shut 35px circle; forcing 1 showed the "M" of "Making it" at the circle's foot) */
+  X.am-c-b:not(.mobile) :is(#info-btn #info-content,#info-btn #info-content *):not(#_):not(#__){color:#2a1b12 !important;}
   X.am-c-b:not(.mobile){--am-pill:#e8d2ab;}
   X.am-c-b .phase-label:not(#_):not(#__):not(#___){background:#b4471f !important;border:0 !important;border-radius:0 999px 999px 0 !important;}
   X.am-c-b :is(.phase-label,.phase-label *):not(#_):not(#__):not(#___){color:#fff2dc !important;}
