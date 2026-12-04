@@ -38,6 +38,9 @@ def _g(o, k, d=None):
     return o.get(k, d) if isinstance(o, dict) else getattr(o, k, d)
 
 
+_DAMAGES = re.compile(r"^damages?(?:$|[-_])", re.I)
+
+
 def check(exam) -> None:
     """Shape only (brief validation); card ids are checked against the nodes by the tool and skipped at build."""
     from .brief import BriefError
@@ -47,8 +50,8 @@ def check(exam) -> None:
         raise BriefError(f"exam: {{claims: [{{card, elements?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
     for c in exam["claims"]:
         if not isinstance(c, dict) or not isinstance(c.get("card"), str) or not c["card"]:
-            raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], defenses?: [node ids]}")
-        for k in ("elements", "defenses"):
+            raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], defenses?: [node ids], undisputed?: [chip ids]}")
+        for k in ("elements", "defenses", "undisputed"):
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
 
@@ -163,7 +166,11 @@ def table(brief, nodes) -> dict | None:
             # the claim's own rule line: the "met or not" section of the tree it uses, else the one that names the claim; never another tort's
             rl = [r for r, sc, _ in rules.get(el, []) if pick and sc == pick[0][1]] or [k for k, _ in best(rules.get(el, []))]
             cards = [[n.id, ctx(n)] for n in inside if side(n) and el in (n.entity_ids or [])]
-            stages.append({"e": el, "t": ents[el].name, "r": rl[0] if rl else "", "tr": pick, "cd": cards})
+            st = {"e": el, "t": ents[el].name, "r": rl[0] if rl else "", "tr": pick, "cd": cards}
+            # starts "Not in dispute" (Luke 2026-12-03: damages is never in dispute, just mentioned): the claim's own list, else a damages element by id
+            if el in (spec.get("undisputed") or []) or ("undisputed" not in spec and _DAMAGES.match(el)):
+                st["nd"] = 1
+            stages.append(st)
         dfs = []
         groups = [by[x] for x in spec.get("defenses") or [] if x in by]
         if not groups:
@@ -373,6 +380,48 @@ html.mobile .ex-next{font-size:15px !important;padding:13px 14px;}
 html.mobile .ex-head{flex-wrap:wrap;row-gap:8px;} html.mobile .ex-head .ex-x{order:1;} html.mobile .ex-head .ex-btn{order:2;}
 .ex-concl{margin:6px 0 10px 22px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
 .ex-cv{margin-bottom:6px;} .ex-cn{width:100%;}
+/* answer boxes (Luke 2026-12-03): a question's answers as tick boxes; Jury question opens a lean picker */
+.ex-bx{flex:none;display:inline-block;width:13px;height:13px;border:1.6px solid color-mix(in srgb,var(--text) 45%,transparent);border-radius:3.5px;margin-right:7px;vertical-align:-2px;background:var(--bg,transparent);}
+.ex-o.bx,.ex-o.lean{display:flex;flex-wrap:wrap;align-items:baseline;} .ex-ah{flex:none;display:inline-flex;align-items:baseline;} .ex-o.bx .ex-ot,.ex-o.lean .ex-ot{flex:1 1 0;min-width:0;}
+.ex-o.bx>.ex-os,.ex-o.bx>.ex-chips,.ex-o.bx>.ex-guide,.ex-o.lean>.ex-os{flex:1 0 100%;padding-left:20px;box-sizing:border-box;} .ex-o.bx.on .ex-bx,.ex-o.bx:hover .ex-bx{border-color:var(--exc,var(--text));}
+.ex-ans{font-weight:700;margin-right:6px;letter-spacing:.01em;}
+.ex-o.jy .ex-ot{font-weight:600;color:#8a5a00;} html.dark .ex-o.jy .ex-ot{color:#f0b54a;}
+.ex-o.jy.jo .ex-bx{background:#d08a00;border-color:#d08a00;}
+.ex-o.lean{margin-left:22px;padding-top:5px;padding-bottom:5px;}
+.ex-lnb{display:inline-block;width:11px;height:11px;border-radius:50%;border:1.6px solid currentColor;margin-right:7px;vertical-align:-1px;opacity:.7;}
+.ex-o.ln-p .ex-ot{color:#1e8e4e;} .ex-o.ln-d .ex-ot{color:#c0392b;} html.dark .ex-o.ln-p .ex-ot{color:#5fd391;} html.dark .ex-o.ln-d .ex-ot{color:#ff8a7a;}
+.ex-ab{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 4px;align-items:center;}
+.ex-abx{display:inline-flex;align-items:center;font:inherit;font-size:12px;line-height:1.25;padding:3px 9px 3px 6px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;text-align:left;max-width:100%;}
+.ex-abx .ex-bx{width:12px;height:12px;margin-right:6px;}
+.ex-abx:hover:not(:disabled){border-color:color-mix(in srgb,var(--text) 40%,transparent);}
+.ex-abx.on{font-weight:700;border-color:var(--exc,var(--text));background:color-mix(in srgb,var(--exc,var(--text)) 9%,transparent);cursor:default;}
+.ex-abx.on .ex-bx{background:var(--exc,var(--text));border-color:var(--exc,var(--text));position:relative;}
+.ex-abx.on .ex-bx::after{content:"";position:absolute;left:3.2px;top:.4px;width:3px;height:6.5px;border:solid #fff;border-width:0 1.8px 1.8px 0;transform:rotate(45deg);}
+.ex-abx.l.on{--exc:#1e8e4e;} .ex-abx.n.on{--exc:#c0392b;} .ex-abx.jy.on{--exc:#d08a00;}
+.ex-abx:disabled{opacity:.6;cursor:default;}
+.ex-lean{display:inline-flex;align-items:center;gap:3px;margin-left:2px;padding:2px 3px 2px 8px;border-radius:999px;background:color-mix(in srgb,#d08a00 12%,transparent);}
+.ex-lc{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8a5a00;margin-right:2px;} html.dark .ex-lc{color:#f0b54a;}
+.ex-ln{font:inherit;font-size:11.5px;padding:2px 9px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--text);cursor:pointer;}
+.ex-ln.on{background:#d08a00;color:#fff;font-weight:700;}
+.ex-node.jy{border-left-color:#d08a00;}
+html.mobile .ex-abx{font-size:14px;padding:7px 12px 7px 9px;min-height:36px;} html.mobile .ex-ln{font-size:14px;padding:7px 12px;}
+html.mobile .ex-o.lean{margin-left:14px;}
+/* an element's conclusion, worked out from its answers, with a note beside it */
+.ex-nd{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:600;cursor:pointer;width:max-content;max-width:100%;}
+.ex-nd input{width:15px;height:15px;margin:0;accent-color:#1e8e4e;cursor:pointer;}
+html.mobile .ex-nd{font-size:14px;min-height:36px;} html.mobile .ex-nd input{width:20px;height:20px;}
+.ex-ndh{font-size:12px;color:var(--muted);margin:2px 0 0;font-style:italic;}
+.ex-ec.k-nd{border-style:solid;border-color:color-mix(in srgb,#1e8e4e 35%,transparent);} .ex-ec.k-nd .ex-ecs{color:#1e8e4e;} html.dark .ex-ec.k-nd .ex-ecs{color:#5fd391;}
+.ex-ec{display:flex;gap:8px;align-items:flex-start;margin:8px 0 4px 0;padding:7px 9px;border-radius:10px;border:1px dashed var(--border);}
+.ex-ecv{flex:1 1 55%;min-width:0;font-size:12.5px;} .ex-ec .ex-en{flex:1 1 45%;min-width:0;}
+.ex-ecl{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:7px;}
+.ex-ecs{font-weight:700;} .ex-ecd{color:var(--muted);font-size:11.5px;margin-top:2px;}
+.ex-ec.k-l{border-style:solid;border-color:color-mix(in srgb,#1e8e4e 45%,transparent);} .ex-ec.k-l .ex-ecs{color:#1e8e4e;}
+.ex-ec.k-n{border-style:solid;border-color:color-mix(in srgb,#c0392b 45%,transparent);} .ex-ec.k-n .ex-ecs{color:#c0392b;}
+.ex-ec.k-j{border-style:solid;border-color:color-mix(in srgb,#d08a00 50%,transparent);} .ex-ec.k-j .ex-ecs{color:#8a5a00;}
+.ex-ec.k-gap .ex-ecs{color:#c0392b;font-weight:600;}
+html.dark .ex-ec.k-l .ex-ecs{color:#5fd391;} html.dark .ex-ec.k-n .ex-ecs{color:#ff8a7a;} html.dark .ex-ec.k-j .ex-ecs{color:#f0b54a;}
+html.mobile .ex-ec,html.ex-full .ex-cols .ex-ec{flex-direction:column;align-items:stretch;} html.mobile .ex-ec .ex-en,html.ex-full .ex-cols .ex-ec .ex-en{width:100%;flex:none;min-height:34px;height:auto;}
 .ex-ck{position:relative;}
 html.mobile .ex-ck::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);}   /* a 34px tap target around the bubble */
 .ex-ck.on{background:currentColor;-webkit-text-fill-color:#fff;}
@@ -494,6 +543,8 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xc i{font-style:normal;opacity:.75;margin-left:2pt;} #alto-exam-print .xc.xr{opacity:.5;filter:grayscale(1);border-style:dashed;}
   #alto-exam-print .xnote{break-inside:avoid;margin-top:3pt;padding:3pt 6pt;background:#fff8dc;border-left:2.5pt solid #e0b43a;border-radius:2pt;font-size:9.5pt;color:#3d3420;}
   #alto-exam-print .xconc{display:inline-block;font-weight:700;font-size:9.5pt;border-radius:999px;padding:0 8pt;margin-left:12pt;background:#eef0f4;}
+  #alto-exam-print .xec{break-inside:avoid;margin:4pt 0 2pt 12pt;font-size:9.5pt;} #alto-exam-print .xec small{color:#5a6478;margin-left:4pt;}
+  #alto-exam-print .xec.k-l b{color:#145c32;} #alto-exam-print .xec.k-n b{color:#8e2318;} #alto-exam-print .xec.k-j b{color:#8a5a00;}
   #alto-exam-print .xverd{break-inside:avoid;margin:6pt 0 0;padding:6pt 10pt;border:1.5pt solid #1d2230;border-radius:6pt;font-size:10.5pt;}
   #alto-exam-print .xverd>b{text-transform:uppercase;font-size:8.5pt;letter-spacing:.06em;color:#5a6478;margin-right:4pt;}
 }
@@ -610,15 +661,23 @@ JS = r"""<script id="alto-exam-js">
   // every later use is "see above". Elements themselves never are.
   function citeable(c, p, si){ return pickChips(c, p, si, false).filter(function(q){ return p.k !== 'q' || q[0] === 'theme'; }); }
   // the claim in one line, from the results he picked (never anything else): which element fails, what is still open, which defense bars it
+  // the claim's conclusion rolls up from its elements' (a jury question names its lean; a gap is never counted as met)
   function verdict(c){
-    var st = stages(c), fail = [], open = [], bars = [], keeps = [], skip = [];
-    st.forEach(function(s, i){ var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null, sd = pickSide(o);
-      if(s.k === 'e'){ if(!o) open.push(s.s.t); else if(sd === 'n') fail.push(s.s.t); else if(o.k === 's') skip.push(s.s.t); }
-      else if(o && sd === 'n') bars.push(s.s.t); else if(o && sd === 'l' && o.k !== 's') keeps.push(s.s.t + ': ' + resTitle(o)); });
+    var st = stages(c), fail = [], open = [], gap = [], bars = [], jury = [], keeps = [], skip = [], nd = [];
+    st.forEach(function(s, i){ var oc = outcome(c, i), o = oc.o, t = s.s.t;
+      if(oc.k === 'nd'){ nd.push(t); return; }   // the outcome reads from the disputed elements alone
+      if(oc.k === 'open'){ if(s.k === 'e') open.push(t); return; }
+      if(oc.k === 'gap'){ gap.push(t); return; }
+      if(oc.k === 'j'){ jury.push((s.k === 'd' ? 'Defense: ' : '') + t + ' (' + (oc.ln ? leanTxt(oc.ln) : 'even') + ')'); return; }
+      if(s.k === 'e'){ if(oc.k === 'n') fail.push(t); else if(oc.k === 's') skip.push(t); }
+      else if(oc.k === 'n') bars.push(t); else if(oc.k === 'l') keeps.push(t + ': ' + resTitle(o)); });
+    var ndT = nd.length ? ' (not in dispute: ' + nd.join(', ') + ')' : '';
     if(fail.length) return CON + ': ' + fail.join(', ') + ' not met';
-    if(open.length) return 'Open: ' + open.join(', ') + ' still to decide';
+    if(open.length || gap.length) return 'Open: ' + open.concat(gap).join(', ') + ' still to decide' + (gap.length ? ' (no outcome in your tree for ' + gap.join(', ') + ')' : '');
     if(bars.length) return CON + ': ' + bars.join(', ') + ' bars the claim';
-    return PRO + ': every element ' + (skip.length ? 'at issue ' : '') + 'met' + (skip.length ? ' (not at issue: ' + skip.join(', ') + ')' : '') + (keeps.length ? '; ' + keeps.join('; ') : '');
+    if(jury.length){ var ls = jury.map(function(x){ return /leans P\)$/.test(x) ? 'p' : /leans D\)$/.test(x) ? 'd' : 'e'; }), all = ls.every(function(x){ return x === ls[0]; });
+      return 'Jury question: ' + jury.join(', ') + (all && ls[0] !== 'e' ? '; leans ' + (ls[0] === 'p' ? PRO : CON) : '') + '; every other element ' + (skip.length ? 'at issue ' : '') + 'met' + ndT; }
+    return PRO + ': every element ' + (skip.length ? 'at issue ' : '') + 'met' + (skip.length ? ' (not at issue: ' + skip.join(', ') + ')' : '') + ndT + (keeps.length ? '; ' + keeps.join('; ') : '');
   }
   function reuse(){
     var first = {}, inst = {}; USED = {};
@@ -672,8 +731,8 @@ JS = r"""<script id="alto-exam-js">
     var b = c.cur != null ? bById(c, c.cur) : null;
     if(b && !bdone(b)) return {s:b.s, b:b};
     var st = stages(c);
-    if(c.at != null && st[c.at]){ var o2 = c.br.filter(function(x){ return x.s === c.at && !bdone(x); })[0]; return {s:c.at, b:o2 || null}; }   // the element he chose (Luke: skip around freely)
-    for(var i = 0; i < st.length; i++) if(!stageDone(c, i) || c.br.some(function(x){ return x.s === i && x.lk && !bdone(x); })){
+    if(c.at != null && st[c.at] && !ndOf(c, c.at)){ var o2 = c.br.filter(function(x){ return x.s === c.at && !bdone(x); })[0]; return {s:c.at, b:o2 || null}; }   // the element he chose (Luke: skip around freely)
+    for(var i = 0; i < st.length; i++) if(ndOf(c, i)) continue; else if(!stageDone(c, i) || c.br.some(function(x){ return x.s === i && x.lk && !bdone(x); })){
       var open = c.br.filter(function(x){ return x.s === i && !bdone(x); })[0];
       return {s:i, b:open || null};
     }
@@ -681,7 +740,7 @@ JS = r"""<script id="alto-exam-js">
   }
   // an element tab, heading, Open button, ⌥1-9 or a theory's → opens that element straight away, closing the Theory step if it is open
   // (Luke 2026-12-03: elements only opened from the "Done" pill)
-  function goStage(c, i){ var st = stages(c); if(!st[i]) return; c.at = i; c.cur = null; c.thd = true; save(); sel = -1; draw(true); }
+  function goStage(c, i){ var st = stages(c); if(!st[i]) return; if(ndOf(c, i)){ toast(st[i].s.t + ' is not in dispute: untick it to work on it'); return; } c.at = i; c.cur = null; c.thd = true; save(); sel = -1; draw(true); }
   function toElements(c){ c.thd = true; save(); sel = -1; draw(true); }
   function latest(c){ var best = null, t = -1; c.br.forEach(function(b){ var l = last(b); if(l && own(b) > 0 && l.t > t){ t = l.t; best = b; } }); return best; }
   function addCons(c, s){ REDO[c.u] = []; var b = {id:++c.n, s:s, picks:[]}; c.br.push(b); c.cur = b.id; save(); sel = -1; draw(true); }
@@ -716,7 +775,56 @@ JS = r"""<script id="alto-exam-js">
     save(); sel = -1; draw(true);
   }
   function pickSide(p){ if(!p) return ''; if(p.k === 'c') return cardSide(card(p.id)); if(p.k === 't'){ var n = tnode(p.key, p.n); return n ? nodeSide(n) : ''; } return ''; }
-  function resTitle(p){ return !p ? 'open' : p.k === 's' ? 'Not at issue' : p.k === 'c' ? ((card(p.id) || {}).title || '') : ((tnode(p.key, p.n) || {}).t || ''); }
+  function leanTxt(ln){ return ln === 'p' ? 'leans P' : ln === 'd' ? 'leans D' : 'no lean'; }
+  function resTitle(p){ return !p ? 'open' : p.k === 's' ? 'Not at issue' : p.k === 'j' ? 'Jury question (' + leanTxt(p.ln) + ')' : p.k === 'c' ? ((card(p.id) || {}).title || '') : ((tnode(p.key, p.n) || {}).t || ''); }
+  // an element's conclusion, worked out from its answers (Luke 2026-12-03): met / not met / a jury question and its lean / not at issue;
+  // still a question → open; a result the tree gives no side → a gap, never guessed
+  // an element not in dispute: met without its questions (folded away), noted in a line; damages starts so (stage nd, exam_mode.table)
+  function ndOf(c, i){ var s = stages(c)[i]; if(!s || s.k !== 'e') return false; return c.nd && c.nd[i] != null ? !!c.nd[i] : !!s.s.nd; }
+  function setNd(c, i, on){ c.nd = c.nd || {}; c.nd[i] = on ? 1 : 0; if(on && c.at === i) c.at = null; if(on){ var b = c.cur != null ? bById(c, c.cur) : null; if(b && b.s === i) c.cur = null; }
+    save(); var y = body.scrollTop; draw(false); body.scrollTop = y; }
+  function outcome(c, i){ if(ndOf(c, i)) return {k:'nd'}; var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null;
+    if(!o){ var pend = c.br.filter(function(b){ return b.s === i && !b.of && last(b) && last(b).k === 'q'; })[0], lq = pend && last(pend);
+      return {k:'open', q:lq ? tnode(lq.key, lq.n) : null}; }
+    if(o.k === 's') return {k:'s', o:o}; if(o.k === 'j') return {k:'j', o:o, ln:o.ln || ''};
+    var sd = pickSide(o); return {k:sd || 'gap', o:o}; }
+  function decided(oc){ return oc.k !== 'open' && oc.k !== 'gap'; }   // not in dispute counts as decided (met)
+  function ocTxt(s, oc){ var d = s.k === 'd';
+    return oc.k === 'nd' ? 'Not in dispute (met)' : oc.k === 'l' ? (d ? 'Does not bar the claim' : 'Met') : oc.k === 'n' ? (d ? 'Bars the claim' : 'Not met') : oc.k === 's' ? (d ? 'Not raised' : 'Not at issue')
+      : oc.k === 'j' ? 'Jury question · ' + (oc.ln ? leanTxt(oc.ln) : 'even') : oc.k === 'gap' ? 'Gap: your tree gives no outcome for this answer' : 'Open'; }
+  function decider(oc){ var o = oc.o; if(!o) return oc.q ? oc.q.t + ' (still to answer)' : '';
+    if(o.k === 'j'){ var q = tnode(o.key, o.n); return q ? q.t + ' → Jury question' : ''; }
+    if(o.k === 't'){ var tn = tnode(o.key, o.n), par = tn && tn.p ? tnode(o.key, tn.p) : null; return par ? par.t + ' → ' + (tn.e || tn.t) : tn ? tn.t : ''; }
+    return o.k === 'c' ? ((card(o.id) || {}).title || '') : ''; }
+  // a question's answers as boxes: one per branch the tree gives it (its edge, "Yes" / "No", else the branch's own words), and Jury question
+  var JOPEN = {};
+  function ansOf(key, qid){ return kidsOf(key, qid).map(function(k){ return {n:k, lab:k.e || k.t, leaf:!kidsOf(key, k.i).length}; }); }
+  // the answer to a question already taken, changed in the trail: what came after it closes (Undo brings it back)
+  function reanswer(c, b, i, np){
+    var was = snap(c), old = b.picks[i];
+    b.picks.slice(i).forEach(function(x){ if(x.f) STASH[pkey(c, b, x)] = x.f; });
+    b.picks.splice(i); var p = {}; for(var k in np) p[k] = np[k]; p.f = old && old.f || ''; p.t = ++c.n; b.picks.push(p);
+    c.cur = p.k === 'q' ? b.id : null; if(p.k === 'q') c.at = b.s; REDO[c.u] = []; save(); sel = -1; draw(true);
+    toast('Answer changed', 'Undo', function(){ var x = JSON.parse(was); c.br = x.br; c.cur = x.cur; c.n = x.n; save(); draw(true); });
+  }
+  function boxRow(c, b, i, key, qid, p){
+    var row = el('div', 'ex-ab'), live = i >= (b.k0 || 0);   // steps carried in from another element's test stay as they are
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Answer');
+    function bx(lab, on, cls, fn, tip){ var t = el('button', 'ex-abx' + (on ? ' on' : '') + (cls ? ' ' + cls : '')); t.type = 'button';
+      t.appendChild(el('span', 'ex-bx')); t.appendChild(el('span', '', lab)); t.setAttribute('aria-pressed', on ? 'true' : 'false'); if(tip) t.title = tip;
+      if(live && fn) t.onclick = function(e){ e.stopPropagation(); fn(); }; else t.disabled = !live; row.appendChild(t); return t; }
+    ansOf(key, qid).forEach(function(a){ var on = p.k !== 'j' && p.n === a.n.i;
+      bx(a.lab, on, a.leaf ? nodeSide(a.n) : '', on ? null : function(){ reanswer(c, b, i, {k:a.leaf ? 't' : 'q', key:key, n:a.n.i}); }, a.n.e ? a.n.t : ''); });
+    var jy = p.k === 'j';
+    bx('Jury question', jy, 'jy', jy ? null : function(){ reanswer(c, b, i, {k:'j', key:key, n:qid, ln:''}); }, 'A question of fact for the jury');
+    if(jy){ var lw = el('span', 'ex-lean'); lw.appendChild(el('span', 'ex-lc', 'Leans'));
+      [['p', 'P'], ['d', 'D'], ['', 'Neither']].forEach(function(x){ var t = el('button', 'ex-ln' + ((p.ln || '') === x[0] ? ' on' : ''), x[1]); t.type = 'button';
+        t.setAttribute('aria-pressed', (p.ln || '') === x[0] ? 'true' : 'false'); t.title = x[0] ? 'Leans toward ' + (x[0] === 'p' ? 'the plaintiff' : 'the defendant') : 'No lean either way';
+        if(live) t.onclick = function(e){ e.stopPropagation(); if((p.ln || '') === x[0]) return; if(x[0]) p.ln = x[0]; else delete p.ln; save(); var y = body.scrollTop; draw(false); body.scrollTop = y; };
+        else t.disabled = true; lw.appendChild(t); });
+      row.appendChild(lw); }
+    return row;
+  }
   // ── the options at the step you are at ──
   function options(c, query){
     var a = active(c), out = []; if(!a) return out;
@@ -725,9 +833,13 @@ JS = r"""<script id="alto-exam-js">
       var par = parentId ? tnode(key, parentId) : null;
       kidsOf(key, parentId).forEach(function(n){
         var leaf = !kidsOf(key, n.i).length;
-        out.push({g:group, lab:n.t, sub:(n.e ? n.e : ''), side:leaf ? nodeSide(n) : '', q:n.q || [], txt:(n.x || '') + ' ' + (par ? par.t : ''),
+        out.push({g:group, lab:n.t, ans:n.e || '', bx:1, side:leaf ? nodeSide(n) : '', q:n.q || [], txt:(n.x || '') + ' ' + (n.e || '') + ' ' + (par ? par.t : ''),
           p:{k:leaf ? 't' : 'q', key:key, n:n.i}});
       });
+      if(parentId && kidsOf(key, parentId).length){ var jk = key + '|' + parentId;   // every question can be left to the jury, with its lean
+        out.push({g:group, lab:'Jury question', sub:JOPEN[jk] ? '' : 'a question of fact: then say which way it leans', bx:1, jy:jk, side:'', q:[], txt:'jury fact lean', p:{k:'x'}});
+        if(JOPEN[jk]) [['p', 'Leans P', 'toward the plaintiff'], ['d', 'Leans D', 'toward the defendant'], ['', 'No lean', 'even']].forEach(function(x){
+          out.push({g:group, lab:x[1], sub:x[2], lean:x[0] || 'e', side:'', q:[], txt:'jury lean', p:{k:'j', key:key, n:parentId, ln:x[0]}}); }); }
     }
     // a search reaches the steps further down the same trees too (the Hand formula behind "Did D violate a statute? → No → …"):
     // picking one walks the questions on the way, each as its own step
@@ -827,7 +939,7 @@ JS = r"""<script id="alto-exam-js">
     S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
   // a claim's progress (Luke 2026-12-03: "a check bubble to each claim so user knows when they have completed it"): every element and
   // defense with a result or marked not at issue is complete
-  function prog(c){ var st = stages(c), n = 0; st.forEach(function(s, i){ if(mainsDone(c, i).length) n++; }); return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }
+  function prog(c){ var st = stages(c), n = 0; st.forEach(function(s, i){ if(decided(outcome(c, i))) n++; }); return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }
   function bubble(c){ var g = prog(c), b = el('span', 'ex-cb' + (g.ok ? ' ok' : g.n ? ' part' : ''), g.ok ? '\u2713' : '');
     var t = g.ok ? 'Complete' : g.n ? g.n + ' of ' + g.t + ' decided' : 'Not started'; b.title = t; b.setAttribute('role', 'img'); b.setAttribute('aria-label', t);
     if(!g.ok && g.n) b.style.setProperty('--p', Math.round(g.n / g.t * 100) + '%'); return b; }
@@ -859,9 +971,12 @@ JS = r"""<script id="alto-exam-js">
   }
   function nodeEl(c, p, si, b, i, R){
     var n = el('div', 'ex-node'), side = pickSide(p), pk = b ? c.u + '|' + b.id + '|' + i : '', ri = R && pk ? R['p|' + pk] : null, rep = ri && ri.rep;
-    if(p.k === 'q' || p.k === 't'){
+    if(p.k === 'j'){   // left to the jury: the question, its answer boxes with Jury question ticked, and the lean
+      var jq = tnode(p.key, p.n); n.appendChild(el('div', 'ex-q', jq ? jq.t : '')); if(jq && b) n.appendChild(boxRow(c, b, i, p.key, p.n, p));
+      n.appendChild(el('div', 'ex-t', 'Jury question · ' + (p.ln ? leanTxt(p.ln) : 'no lean'))); n.classList.add('jy');
+    } else if(p.k === 'q' || p.k === 't'){
       var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
-      if(par){ n.appendChild(el('div', 'ex-q', par.t)); if(tn.e) n.appendChild(el('span', 'ex-edge', tn.e)); }
+      if(par){ n.appendChild(el('div', 'ex-q', par.t)); if(b) n.appendChild(boxRow(c, b, i, p.key, par.i, p)); else if(tn.e) n.appendChild(el('span', 'ex-edge', tn.e)); }
       n.appendChild(el('div', 'ex-t', tn ? tn.t : '')); if(p.k === 'q') n.classList.add('q');
       if(tn && tn.x && p.k === 't' && !rep) n.appendChild(el('div', 'ex-x2', tn.x));
     } else if(p.k === 'c'){
@@ -945,8 +1060,9 @@ JS = r"""<script id="alto-exam-js">
       else if(c && !inp.value && opts.length === 1 && opts[0].skip) ul.appendChild(el('li', 'ex-none', 'Your outline has no options for this step. Note the facts and move on.'));
       opts.forEach(function(o, i){
         if(o.g !== g && o.g){ g = o.g; ul.appendChild(el('li', 'ex-g', g)); } else if(!o.g && g !== ''){ g = ''; }
-        var li = el('li', 'ex-o' + (o.side ? ' ' + o.side : '') + (i === sel ? ' on' : '')); li.setAttribute('role', 'option');
+        var li = el('li', 'ex-o' + (o.side ? ' ' + o.side : '') + (o.bx ? ' bx' : '') + (o.jy ? ' jy' + (JOPEN[o.jy] ? ' jo' : '') : '') + (o.lean ? ' lean ln-' + o.lean : '') + (i === sel ? ' on' : '')); li.setAttribute('role', 'option');
         var gk = guideOf(o), ot = el('div', 'ex-ot', o.lab);
+        if(o.bx || o.lean){ var ah = el('span', 'ex-ah'); ah.appendChild(el('span', o.lean ? 'ex-lnb' : 'ex-bx')); if(o.ans) ah.appendChild(el('b', 'ex-ans', o.ans)); li.appendChild(ah); }   // the box, the answer it gives, then where it leads
         if(gk){ var open = !!GOPEN[gk.k], gb = el('button', 'ex-gt', open ? '\u25be' : '\u25b8'); gb.type = 'button'; gb.tabIndex = -1;
           gb.setAttribute('aria-expanded', open ? 'true' : 'false'); gb.setAttribute('aria-label', (open ? 'Hide' : 'Show') + ' guiding questions');
           gb.title = 'Guiding questions (\u2192 / Space to open, \u2190 to close)';
@@ -971,6 +1087,7 @@ JS = r"""<script id="alto-exam-js">
       if(!o){ toast(opts.length ? '↑↓ to choose, then Enter' : 'Nothing matches here: Esc clears the search'); return; }
       if(o.claim){ var u = 'c' + Date.now().toString(36); S.claims.push({u:u, c:o.claim, p:NP.p || '', d:NP.d || '', n:0, cur:null, br:[], th:[], thd:false}); NP = {}; S.cur = u; save(); sel = -1; draw(true); return; }
       if(o.th){ addTheory(c, o); return; }
+      if(o.jy){ var jo = !JOPEN[o.jy]; if(jo) JOPEN[o.jy] = 1; else delete JOPEN[o.jy]; var y = ul.scrollTop; fill(); ul.scrollTop = y; if(jo){ sel = Math.min(sel + 1, opts.length - 1); } mark(); return; }   // the lean picker, in place
       var a = active(c); if(!a) return;
       var b = a.b; if(!b){ b = {id:++c.n, s:a.s, picks:[]}; c.br.push(b); }
       (o.p.via || []).forEach(function(id){ b.picks.push({k:'q', key:o.p.key, n:id, f:restore(c, b, {k:'q', key:o.p.key, n:id}), t:++c.n}); });   // the questions on the way
@@ -1054,9 +1171,9 @@ JS = r"""<script id="alto-exam-js">
         at3.onclick = function(){ c.thd = false; save(); sel = -1; draw(true); }; body.appendChild(at3); }
       var ty = el('div', 'ex-tally');
       st.forEach(function(s, i){ var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null, sd = pickSide(o), cnt = md.length > 1 ? ' ' + md.length : '';
-        var t = el('button', (sd || (o ? 'dec' : 'todo')) + (a && i === a.s ? ' cur' : ''), s.s.t + (sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o ? ' •' : '') + cnt);
+        var t = el('button', (sd || (o ? 'dec' : 'todo')) + (a && i === a.s ? ' cur' : ''), s.s.t + (ndOf(c, i) ? ' ✓' : sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o && o.k === 'j' ? ' ⚖' : o ? ' ?' : '') + cnt);
         t.type = 'button'; t.onclick = function(){ goStage(c, i); };
-        t.title = (sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o ? 'Decided' : '') + (cnt ? ' · ' + md.length + ' considerations' : ''); ty.appendChild(t); });
+        t.title = (sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o && o.k === 'j' ? resTitle(o) : o ? 'No outcome in your tree' : '') + (cnt ? ' · ' + md.length + ' considerations' : ''); ty.appendChild(t); });
       body.appendChild(ty);
       var cols = el('div', 'ex-cols');   // the stages; full screen lays them out as columns (Luke 2026-12-03, option b)
       st.forEach(function(s, i){
@@ -1072,7 +1189,8 @@ JS = r"""<script id="alto-exam-js">
         var rr = R['r|' + c.u + '|' + i]; sec.setAttribute('data-pk', 's|' + c.u + '|' + i);
         if(rr && rr.rep){ var rs = el('button', 'ex-see ex-see-r', 'rule \u2191 see above'); rs.type = 'button'; rs.title = 'This element\u2019s rule is set out at ' + rr.rep.where; rs.onclick = function(){ jump(rr.rep); }; sh.appendChild(rs); }
         sec.appendChild(sh);
-        var list = inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;
+        var ndi = ndOf(c, i), list = ndi ? [] : inStage(c, i), mains = list.filter(function(b){ return !b.of; }), k = 0;   // not in dispute: its questions fold away
+        if(ndi){ sec.classList.add('nd'); var fh = el('div', 'ex-ndh', 'Not in dispute: its questions are folded away. Mention it in a line below.'); sec.appendChild(fh); }
         list.forEach(function(b){
           var lead = b.of ? 'On the other hand' + (sideLab(c, b) ? ' \u00b7 ' + sideLab(c, b) : '') : (k++ ? 'Alternatively' : (mains.length > 1 ? 'Consideration 1' : ''));
           var box2 = el('div', 'ex-cons' + (b.of ? ' alt' : '')); box2.setAttribute('data-b', b.id);
@@ -1103,7 +1221,19 @@ JS = r"""<script id="alto-exam-js">
           sec.appendChild(box2);
         });
         if(thd && now && !a.b){ var nb = el('div', 'ex-cons' + (list.length ? '' : ' first')); if(list.length) nb.appendChild(el('div', 'ex-lead', 'Alternatively')); inp = drawPicker(c, nb); sec.appendChild(nb); }
-        if(done && !(a && a.s === i)){ var add = el('button', 'ex-act ex-add', '+ Add consideration'); add.type = 'button'; add.title = 'Argue this element another way too (⌥A)';
+        var oc = outcome(c, i), en = (c.en || {})[i] || '';
+        if(list.length || en || s.k === 'e'){   // the element's own conclusion, worked out from the answers, with a note beside it
+          var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+          if(s.k === 'e'){ var ndl = el('label', 'ex-nd'), ndc = el('input'); ndc.type = 'checkbox'; ndc.checked = ndi; ndc.setAttribute('aria-label', s.s.t + ' not in dispute');
+            (function(i){ ndc.onchange = function(){ setNd(c, i, ndc.checked); }; })(i);
+            ndl.appendChild(ndc); ndl.appendChild(el('span', '', 'Not in dispute')); ndl.title = 'Met without working through its questions; say so in the note'; ecv.appendChild(ndl); }
+          ecv.appendChild(el('span', 'ex-ecs', ocTxt(s, oc))); var dc = decider(oc); if(dc) ecv.appendChild(el('div', 'ex-ecd', (oc.o ? 'Deciding answer: ' : 'Open: ') + dc));
+          var ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = 'Note on this conclusion'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
+          (function(ef, i){ function g(){ ef.style.height = 'auto'; ef.style.height = Math.max(ef.scrollHeight + 2, 34) + 'px'; }
+            ef.oninput = function(){ c.en = c.en || {}; if(ef.value) c.en[i] = ef.value; else delete c.en[i]; save(); g(); };
+            ef.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); home(); } }; setTimeout(g, 0); })(ef, i);
+          ec.appendChild(ecv); ec.appendChild(ef); sec.appendChild(ec); }
+        if(done && !ndi && !(a && a.s === i)){ var add = el('button', 'ex-act ex-add', '+ Add consideration'); add.type = 'button'; add.title = 'Argue this element another way too (⌥A)';
           add.onclick = function(){ addCons(c, i); }; sec.appendChild(add); }
         cols.appendChild(sec);
       });
@@ -1157,12 +1287,17 @@ JS = r"""<script id="alto-exam-js">
       H.push('</header>');
       stages(c).forEach(function(s, i){
         var list = inStage(c, i).filter(function(b){ return b.picks.length; }), md = mainsDone(c, i), L0 = String.fromCharCode(65 + i);
-        var first = md.length ? bres(md[0]) : (list[0] ? bres(list[0]) : null), concl = list.length ? resTitle(first) : '[not analysed]', sd = pickSide(first);
+        if(ndOf(c, i)) list = [];
+        var first = md.length && !ndOf(c, i) ? bres(md[0]) : (list[0] ? bres(list[0]) : null), oc = outcome(c, i), concl = oc.k === 'nd' ? 'Not in dispute' : list.length ? resTitle(first) + (oc.k === 'gap' ? ' (no outcome in your tree)' : '') : '[not analysed]', sd = pickSide(first);
         var more = md.length > 1 ? ' (+' + (md.length - 1) + ' more)' : '', ch = s.k === 'e' ? reg('char')[s.s.e] : null;
         L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' — ' + concl + more);
-        H.push('<section class="xel' + sideCls(sd) + (list.length ? '' : ' xna') + '" style="--ec:' + esc((ch && ch.color) || '#5a6478') + '"><h3><span class="xl0">' + L0 + '</span>' + (ch && ch.symbol ? ch.symbol : '')
+        H.push('<section class="xel' + sideCls(sd) + (list.length || oc.k === 'nd' ? '' : ' xna') + '" style="--ec:' + esc((ch && ch.color) || '#5a6478') + '"><h3><span class="xl0">' + L0 + '</span>' + (ch && ch.symbol ? ch.symbol : '')
           + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + '<span class="xres">' + esc(concl + more) + '</span></h3>');
-        body(); H.push('</section>');
+        body(); var en = ((c.en || {})[i] || '').trim();
+        if(list.length && !(oc.k === 's' && list.length === 1)){ var dc = decider(oc); L.push('      Element conclusion: ' + ocTxt(s, oc) + (dc && oc.o ? ' (' + dc + ')' : ''));
+          H.push('<div class="xec k-' + oc.k + '"><b>Conclusion</b> ' + esc(ocTxt(s, oc)) + (dc && oc.o ? ' <small>' + esc(dc) + '</small>' : '') + '</div>'); }
+        if(en){ L.push('      Note: ' + en.replace(/\s*\n\s*/g, '\n            ')); H.push(noteH(en)); }
+        H.push('</section>');
         function body(){
         if(!list.length) return;
         function notes(b, pad){ b.picks.forEach(function(p){ if(p.f && p.f.trim()){ var x = 'Note: ' + p.f.trim().replace(/\s*\n\s*/g, '\n' + pad + '      ');
@@ -1185,6 +1320,8 @@ JS = r"""<script id="alto-exam-js">
             if(p.k === 'c'){ var kc = card(p.id); if(kc){ if(rep) app.push(kc.title + ' (see above)'); else if(kc.desc) app.push(kc.desc);
               cardChips(kc).forEach(function(q){ if(q[0] !== 'char') cite(q, pk, p); });
               ns = cardSide(kc); nh = '<div class="xt">' + esc(kc.title) + '</div>' + (rep ? '<div class="xsee">↑ see above · ' + esc(rep.where) + '</div>' : kc.desc ? '<div class="xx">' + esc(kc.desc) + '</div>' : ''); } }
+            if(p.k === 'j'){ var jq = tnode(p.key, p.n); if(jq){ app.push(jq.t + ' → ' + resTitle(p) + (rep ? ' (see above)' : ''));
+              nh = '<div class="xq">' + esc(jq.t) + '</div><div class="xt"><span class="xedge">Jury</span> ' + esc(p.ln ? leanTxt(p.ln) : 'no lean') + '</div>'; } }
             if(p.k === 'q' || p.k === 't'){ var tn = tnode(p.key, p.n), par = tn && tn.p ? tnode(p.key, tn.p) : null;
               if(par) app.push(par.t + ' → ' + (tn.e || tn.t) + (rep ? ' (see above)' : '')); if(p.k === 't' && tn && tn.x && !rep) app.push(tn.x);
               var cons = tn && tn.gd && tn.gd.length && !rep ? 'Considered: ' + tn.gd.map(function(x){ return x[0]; }).join('; ') : '';
