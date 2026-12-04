@@ -159,6 +159,41 @@ CHROME_CSS = r"""
   /* printing stays the engine's black on white */
 """
 
+# ── Alto's own marks in Amber (B-1204-AMBERLOGO; Luke 2026-12-04: "why was no amber design made for alto glyph and logo?"): the same clef and
+# wordmark, re-inked as Retro and Holographic do it, but through the marks' own gradients (their <stop>s take Amber's colours, so every rule
+# that already picks altoG or altoG2, the pale pair, picks Amber's) and in both themes. Dark: lit amber, cream at the top-left running to
+# burnt orange, the clef's arrowhead the one burnt-orange accent, a soft amber glow (light is Amber's material). Light: espresso to burnt
+# umber on the kraft, the arrowhead burnt orange, a cream edge under each stroke like a pressed mark. BRAND_PAIRS holds each ink against the
+# ground it stands on (3:1, a graphic's floor). The hover outline (hover_lines.py) and the lanes' bare-mark halo keep their own rules. ──
+BRAND = {
+    "dark": {"clef": ("#fff0d6", "#ffd59c", "#f6b46e", "#f0a35e", "#e8803f"), "word": ("#fff0d6", "#ffd59c", "#f6b46e", "#e8803f"),
+             "head": "#ea6a2a", "sheen": "#fff6e6"},
+    "light": {"clef": ("#2a1b12", "#3d2316", "#5a2a12", "#6e270d", "#8a3314"), "word": ("#2a1b12", "#3d2316", "#6e270d", "#8a3314"),
+              "head": "#9a3a17", "sheen": "#fff3e0"},
+}
+BRAND_PAIRS = [(c, TOKENS[t][g], 3.0) for t in ("dark", "light") for g in ("bg", "sf")
+               for c in BRAND[t]["clef"] + BRAND[t]["word"] + (BRAND[t]["head"],)]
+
+
+def _brand_css() -> str:
+    out = []
+    for theme, sel in (("light", "X"), ("dark", "X.dark")):
+        b = BRAND[theme]
+        for gid, key in (("altoG", "clef"), ("altoG2", "clef"), ("altoWordG", "word"), ("altoWordG2", "word")):
+            out += [f"  {sel} #{gid} stop:nth-child({i + 1}){{stop-color:{c} !important;}}" for i, c in enumerate(b[key])]
+        out.append(f"  {sel} svg.brand-mark :not(.alto-ring)>path.alto-head:not(#_){{fill:{b['head']} !important;stroke:{b['head']} !important;}}")
+        out.append(f"  {sel} svg.brand-mark g[stroke=\"#fff\"]:not(#_){{stroke:{b['sheen']} !important;}}")
+    out += [
+        "  X svg.brand-mark g[stroke=\"#fff\"]:not(#_){opacity:.32;}",
+        "  X.dark svg.brand-mark g[stroke=\"#fff\"]:not(#_){opacity:.42;}",
+        "  X:not(.ln-under) svg:is(.brand-mark,.brand-word):not(#_):not(#__){filter:drop-shadow(0 1px 0 rgba(255,243,224,.55)) !important;opacity:1 !important;}",
+        "  X.dark:not(.ln-under) svg:is(.brand-mark,.brand-word):not(#_):not(#__){filter:drop-shadow(0 0 1px rgba(28,21,18,.9)) drop-shadow(0 0 7px rgba(240,163,94,.36)) !important;}",
+        # an Amber scene runs under the bar (alto-bg-h): a lit ceiling can sit right behind the marks, so each keeps a halo of the other theme's ground (Retro's black halo, in Amber's own espresso and cream)
+        "  X.alto-bg-h:not(.ln-under) svg:is(.brand-mark,.brand-word):not(#_):not(#__){filter:drop-shadow(0 0 1px rgba(255,243,224,.85)) drop-shadow(0 0 3px rgba(255,243,224,.45)) !important;}",
+        "  X.dark.alto-bg-h:not(.ln-under) svg:is(.brand-mark,.brand-word):not(#_):not(#__){filter:drop-shadow(0 0 1px #1c1512) drop-shadow(0 0 2.5px rgba(28,21,18,.95)) drop-shadow(0 0 7px rgba(28,21,18,.75)) !important;}",
+    ]
+    return "\n".join(out) + "\n"
+
 # ── the card's three shapes (Luke's pairs: the background chosen decides; data-amc on <html>) ──
 CARD_CSS = r"""
   /* A  Lit panel: a backlit panel, soft inner glow, a large radius; the chosen card glows amber all over */
@@ -240,7 +275,7 @@ def _phone_css() -> str:
 def css() -> str:
     """Every format's Amber rules, as the hosted script adds them."""
     sel = "html.alto-amber"
-    body = (CHROME_CSS + CARD_CSS).replace("GRAIN", _ab.GRAIN)
+    body = (CHROME_CSS + _brand_css() + CARD_CSS).replace("GRAIN", _ab.GRAIN)
     body = body + "\n" + _cards_for_enlarged(CARD_CSS)
     toks = (f"  {sel}:not(#_){{color-scheme:light;{_vars(TOKENS['light'])}}}\n"
             f"  {sel}.dark:not(#_){{color-scheme:dark;{_vars(TOKENS['dark'])}}}\n")
