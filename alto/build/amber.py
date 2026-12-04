@@ -205,7 +205,7 @@ CARD_CSS = r"""
   X #world .node.focused .node-card:not(#_):not(#__):not(#___){background:radial-gradient(120% 100% at 50% 100%,#ffd9a8,#f0a35e) #f0a35e !important;border-color:#ffd9a8 !important;
     box-shadow:0 0 0 5px rgba(240,163,94,.28),0 0 46px 8px rgba(240,163,94,.55) !important;}
   /* (the chosen card's text is dark on its glow in both themes: the light theme's title read faint here in the mocks) */
-  X:not(.am-c-b):not(.am-c-c) #world .node.focused .node-card *:not(#_):not(#__):not(#___){color:#2a140a !important;-webkit-text-fill-color:#2a140a !important;opacity:1 !important;}
+  X:not(.am-c-b):not(.am-c-c) #world .node.focused .node-card *:not(.chip-tip):not(#_):not(#__):not(#___){color:#2a140a !important;-webkit-text-fill-color:#2a140a !important;opacity:1 !important;}
   X:not(.am-c-b):not(.am-c-c) #world .node.focused .node-card :is(.csym-btn,.tsym-btn,.esym-btn,.ln-chip):not(#_):not(#__):not(#___){color:#2a140a !important;border-color:rgba(42,20,10,.4) !important;}
   X.am-c-a #lanes-svg .ln-main:not(#_):not(#__),X.am-c-a #lanes-svg circle.ln-dot:not(#_):not(#__){-webkit-filter:drop-shadow(0 0 4px rgba(240,163,94,.7));filter:drop-shadow(0 0 4px rgba(240,163,94,.7));}
   X.am-c-a #lanes-svg circle.ln-dot:not(#_):not(#__){fill:#ffd9a8 !important;stroke:#f0a35e !important;}
@@ -255,6 +255,9 @@ CARD_CSS = r"""
   X.am-c-c #lanes-svg circle.ln-dot:not(#_):not(#__){fill:var(--am-bg) !important;stroke:var(--am-tx) !important;stroke-width:1.2px !important;}
   X.am-c-c #alto-exam :is(input,.ex-search):not(#_):not(#__):not(#___){background:transparent !important;border:1px solid rgba(var(--am-wire),.55) !important;border-radius:26px 8px !important;}
   X.am-c-c #alto-exam :is(.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:transparent !important;border:1px solid rgba(var(--am-wire),.55) !important;}
+  /* a chip's hover name sits inside its card, so the cards' own text rules (dark ink on the chosen card, Poster's ink everywhere, cream on the chosen Poster) reached it: it was dark on espresso
+     or cream on kraft and unreadable. It is its own cream plate with its own ink in every shape and theme; the id chain out-ranks every `.node-card *` rule above. */
+  X #world .node .node-card .chip-tip:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--am-sf) !important;color:var(--am-tx) !important;-webkit-text-fill-color:var(--am-tx) !important;border:1px solid rgba(var(--am-wire),.5) !important;}
 """
 
 
