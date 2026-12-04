@@ -100,10 +100,9 @@ JS = r"""
     Array.prototype.slice.call(el.childNodes).forEach(function(n){ if(n!==src) b.appendChild(n); });
     el.insertBefore(b,src||null);
   }
-  var MORE=__MORE__; try{ var v=localStorage.getItem('alto-ds-more'); if(v!==null) MORE=v==='1'; }catch(e){}
   function only(s,sel){ var k=s.children, n=0; for(var i=0;i<k.length;i++){ if(k[i].tagName==='H3'||(k[i].tagName==='P'&&!k[i].firstChild)) continue; if(!k[i].matches(sel)) return false; n++; } return n>0; }
-  function box(s){ // Contains rows always; the trail and chip rows only when MORE
-    var c=only(s,'.ol-row'), x=MORE&&(only(s,'.ol-trail')||only(s,'.char-chips'));
+  function box(s){ // Contains rows, the Sits under trail and chip rows (Elements present, Cases): cards around them, contents untouched
+    var c=only(s,'.ol-row'), x=only(s,'.ol-trail')||only(s,'.char-chips');
     [['ds-box',c||x],['ds-contains',c]].forEach(function(p){ var has=s.classList.contains(p[0]); if(p[1]&&!has) s.classList.add(p[0]); else if(!p[1]&&has) s.classList.remove(p[0]); });
   }
   function apply(){
@@ -130,11 +129,6 @@ JS = r"""
 """
 
 
-# Sits under, Elements present and Cases as cards too: off until Luke picks
-# (B-1203-CONTAINS); localStorage alto-ds-more = '1' / '0' overrides it per viewer.
-MORE = False
-
-
 def block() -> str:
-    js = JS.replace("__MORE__", "true" if MORE else "false")
-    return '<style id="alto-detail-study-css">' + CSS + '</style><script id="alto-detail-study">' + js + '</script>'
+    # Sits under, Elements present and Cases are cards too (Luke picked "All in cards", B-1203-CONTAINS-PICK)
+    return '<style id="alto-detail-study-css">' + CSS + '</style><script id="alto-detail-study">' + JS + '</script>'
