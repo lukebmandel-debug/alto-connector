@@ -17,7 +17,7 @@ SECTIONS = [
     {"h": "Summary", "t": "An offer invites assent; the offeree may close the deal by accepting it."},
     {"h": "Class notes", "prov": "notes", "t":
         '<span class="ns-item"><i>Lucy v. Zehmer</i>: a jest is still an offer if it reasonably looks serious. ' + SRC + '</span>'
-        '<span class="ns-item">Restatement (2nd) §24 defines the offer: a manifestation of willingness to bargain. ' + SRC + '</span>'
+        '<span class="ns-item">Restatement (2nd) §24 Offer Defined, a long title that runs well past seventy characters: a manifestation of willingness to bargain. ' + SRC + '</span>'
         '<span class="ns-item">No colon here, just a long plain note line about advertisements and rewards.</span>'},
     {"h": "Holding", "t": "<ul><li>Bound: the court enforced the sale under FRE 606(b) and Rule 12(b)(6)</li><li>Takeaway: objective theory wins</li></ul>"},
     {"h": "Discussion", "t": "Mansfield rule: courts can't use jurors' affidavits (Rules 59 & 61) to overturn a verdict. A second sentence follows here."},

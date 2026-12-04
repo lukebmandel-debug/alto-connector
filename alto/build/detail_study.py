@@ -27,16 +27,20 @@ CSS = r"""
 #detail-content .ds-card .ns-item::before{content:none}
 #detail-content .ds-card > :is(ul,ol):has(> li.ds-line){list-style:none;padding:0}
 #detail-content .ds-card .ns-item + .ns-item,#detail-content .ds-card > :is(ul,ol) > li.ds-line + li{border-top:1px dashed color-mix(in srgb,var(--text) 16%,transparent);padding-top:10px;margin-top:10px}
-#detail-content .ds-term{display:block;font-weight:700}
-#detail-content .ds-term.ds-case{font-style:italic}
+#detail-content .ds-card .ds-body{display:block;min-width:0}
+#detail-content .ds-card .ds-term{display:block;font-weight:700}
+#detail-content .ds-card li.ds-line :is(ul,ol){padding-left:1.25em;margin:.35em 0 0}
+#detail-content .ds-card li.ds-line li{margin:0 0 .3em}
+#detail-content .ds-card .ds-term.ds-case{font-style:italic}
 #detail-content .ds-card .ns-src:not(#_){grid-column:2;grid-row:1;margin:2px 0 0;font-size:.62em;border:1px solid color-mix(in srgb,var(--text) 18%,transparent);border-radius:99px;padding:1px 7px;line-height:1.5}
-#detail-content .ds-cite{font-size:.85em;color:var(--muted)}
+#detail-content .ds-card .ds-cite{font-size:.85em;color:var(--muted)}
 #detail-content .ds-sum:not(#_){background:transparent;border:0;padding:0 2px}
 #detail-content .ds-sum:not(#_) > h3{display:none}
 #detail-content .ds-sum:not(#_) p{font:600 18px/1.45 Georgia,"Times New Roman",serif}
 #detail-content .ds-call:not(#_){border-color:color-mix(in srgb,var(--theme-color) 45%,transparent);background:color-mix(in srgb,var(--theme-color) 9%,color-mix(in srgb,var(--surface) 72%,transparent))}
 #detail-content .ds-call:not(#_) > h3{color:var(--theme-color)}
 html.mobile #detail-content .ds-card:not(#_){padding:12px 14px;font-size:15px}
+html.mobile #detail-content .ds-sum:not(#_) p{font-size:16.5px}
 @media print{#detail-content .ds-card:not(#_){background:none;break-inside:avoid}}
 """
 
@@ -47,9 +51,10 @@ JS = r"""
   var NOTXT='a,button,.alto-link,.char-chip,.ns-src,.ds-cite,h3,.sec-prov,script,style';
   function add(el,c){ if(!el.classList.contains(c)) el.classList.add(c); }
   function head(s){ var h=s.querySelector(':scope > h3'); if(!h) return ''; var t=''; h.childNodes.forEach(function(n){ if(!(n.nodeType===1&&n.classList.contains('sec-prov'))) t+=n.textContent; }); return t.trim(); }
-  function blocky(s){ // a section of words: its own paragraphs or lists, not chips, trees or outline rows
-    if(s.querySelector('.char-chips,.ol-row,[class*="dt-"],.dl-box,canvas,svg:not(.sec-prov svg)')) return false;
-    return !!s.querySelector(':scope > p, :scope > ul, :scope > ol');
+  function blocky(s){ // a section of words only: its heading, then paragraphs or lists; never chips, trees, trails or rows
+    var k=s.children, n=0;
+    for(var i=0;i<k.length;i++){ var t=k[i].tagName; if(t==='H3') continue; if(t!=='P'&&t!=='UL'&&t!=='OL') return false; if(k[i].querySelector('.char-chips,.ol-row,svg,canvas,img,button')) return false; n++; }
+    return n>0;
   }
   function cites(root){
     var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:function(n){ return n.parentElement.closest(NOTXT)?2:1; }}), ns=[];
@@ -90,10 +95,8 @@ JS = r"""
     if(window._altoNoDetailStudy) return;
     var root=document.getElementById('detail-content'); if(!root) return;
     root.querySelectorAll('.detail-section').forEach(function(s){
-      if(s.hasAttribute('data-ds')&&!s.querySelector('p:not([data-ds]),li:not([data-ds])')) return;
-      var h=head(s);
-      if(!s.hasAttribute('data-ds')){ s.setAttribute('data-ds','1'); if(!blocky(s)) return;
-        add(s,'ds-card'); if(SUM.test(h)) add(s,'ds-sum'); if(CALL.test(h)) add(s,'ds-call'); }
+      if(!blocky(s)){ ['ds-card','ds-sum','ds-call'].forEach(function(c){ if(s.classList.contains(c)) s.classList.remove(c); }); return; }
+      var h=head(s); add(s,'ds-card'); if(SUM.test(h)) add(s,'ds-sum'); if(CALL.test(h)) add(s,'ds-call');
       if(!s.classList.contains('ds-card')) return;
       s.querySelectorAll(':scope > p:not([data-ds]), :scope > :is(ul,ol) > li:not([data-ds])').forEach(function(p){
         if(p.tagName==='LI'){ add(p,'ds-line'); line(p); }
@@ -104,7 +107,7 @@ JS = r"""
   }
   window._altoDetailStudy=apply;
   var prev=window.showDetail;
-  if(typeof prev==='function') window.showDetail=function(){ var r=prev.apply(this,arguments); try{ apply(); }catch(e){} return r; };
+  if(typeof prev==='function') window.showDetail=function(){ var r=prev.apply(this,arguments); try{ apply(); }catch(e){} requestAnimationFrame(function(){ try{ apply(); }catch(e){} }); return r; };
   var c=document.getElementById('detail-content'), q=0;
   if(c&&window.MutationObserver) new MutationObserver(function(){ if(q) return; q=requestAnimationFrame(function(){ q=0; try{ apply(); }catch(e){} }); }).observe(c,{childList:true,subtree:true});
 })();
