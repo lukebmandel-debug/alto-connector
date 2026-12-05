@@ -1325,6 +1325,28 @@ PATCHES = [
 # while zoomed (its stylesheet hides sideways overflow, so that is forced on).
 # Nothing behind the glass moves. Phones (focus mode off) get a two-finger
 # pinch on either panel. A panel resets when it closes or changes item.
+#
+# Detail pages (B-1205-DETAILZOOM, Luke: "zooming in on detail pages could use
+# some help to feel normal and any part of the page"). What was wrong:
+#  * only a pinch whose target was inside #detail-page reached the page; over
+#    the title bar, unit chips, node bar, Back or the side rail it fell through
+#    to focus mode, which enlarged a card on the hidden timeline behind it;
+#  * a horizontal timeline's (lanes_nav) and a palace's own capture handlers
+#    could take the gesture first;
+#  * in Safari the shared wheel listener is passive unless a card is enlarged,
+#    so a ctrl+scroll also scrolled the page and the zoom slid off the pointer;
+#  * on a phone the pinch existed only on html.mobile pages: the whole-view
+#    phone page (phone.py) stops iOS's own pinch and handles two fingers only
+#    on the board, so its detail pages could not zoom at all; and on html.mobile
+#    the item swipe took a pinch's sideways drift or a zoomed page's sideways
+#    pan as a swipe to the next item (touch-action pan-y forbade that pan too);
+#  * ANY change to #detail-content's children reset the zoom (snap back), not
+#    only a move to another item; and ⌘± jumped in one step.
+# Now, while a detail page is open (and no Overview over it), window-capture
+# listeners registered before every format's own take ctrl+wheel, Safari's
+# gesture events and ⌘± from anywhere on the screen; the two-finger pinch runs
+# on every touch page; the item swipe stands down for two fingers and while
+# zoomed; the zoom resets only when the item changes; ⌘± glides.
 _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
 /* ── Alto: pinch-zoom a reading panel on its own (engine_patches.py,
    overview-zooms-alone). Works on the open Overview and on detail pages.
@@ -1341,9 +1363,18 @@ _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
   function byId(id){ return document.getElementById(id); }
   function isOpen(p){ var w=byId(p.wrap); return !!(w && w.classList.contains(p.open)); }
   function panelAt(t){
-    for(var i=0;i<PANELS.length;i++){ var p=PANELS[i];
-      if(isOpen(p) && t && t.closest && t.closest('#'+p.wrap)) return p; }
-    return null;
+    var s=PANELS[0]; if(isOpen(s) && t && t.closest && t.closest('#'+s.wrap)) return s;
+    return detailOpen() ? PANELS[1] : null;              // an open detail page owns a pinch anywhere on the screen
+  }
+  function detailOpen(){ return isOpen(PANELS[1]) && !isOpen(PANELS[0]); }
+  function itemKey(){ return (window._currentDetailType||'')+':'+(window._currentDetailId||''); }
+  var ka=0;
+  function glide(p, nk){                                 // ⌘± : a short glide about the middle of the panel, not a jump
+    cancelAnimationFrame(ka); var w=byId(p.wrap); if(!w) return;
+    var r=w.getBoundingClientRect(), cx=r.left+w.clientWidth/2, cy=r.top+w.clientHeight/2;
+    var k0=p.k, k1=Math.max(MIN,Math.min(MAX,nk)), t0=performance.now(), ms=matchMedia('(prefers-reduced-motion: reduce)').matches?1:180;
+    (function fr(t){ var q=Math.min(1,(t-t0)/ms), e=1-Math.pow(1-q,3);
+      set(p, Math.exp(Math.log(k0)+(Math.log(k1)-Math.log(k0))*e), cx, cy); if(q<1) ka=requestAnimationFrame(fr); })(t0);
   }
   function activePanel(){ for(var i=0;i<PANELS.length;i++) if(isOpen(PANELS[i])) return PANELS[i]; return null; }
   // While zoomed, the scaled box spans the panel's full width, like a page: the
@@ -1370,8 +1401,8 @@ _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
   function reset(p){
     var el=byId(p.inner), w=byId(p.wrap);
     if(el){ el.style.transform=''; unwiden(p, el); }
-    if(w) w.style.removeProperty('overflow-x');
-    p.k=1;
+    if(w){ w.style.removeProperty('overflow-x'); w.style.removeProperty('touch-action'); room(p, w, el, 1); }
+    p.k=1; if(p===PANELS[1]) window._altoDetailZoomed=false;
   }
   // Where the text starts on screen, and the screen px per content px. Measured
   // on the content itself: the Overview slides in with a transform, so its own
@@ -1380,21 +1411,46 @@ _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
     var r=el.getBoundingClientRect(), cs=getComputedStyle(el), vs=r.width/el.offsetWidth||1;
     return {x:r.left+(parseFloat(cs.paddingLeft)||0)*vs, y:r.top+(parseFloat(cs.paddingTop)||0)*vs, vs:vs};
   }
+  // WebKit sizes a scroller's scroll range from the content's UNscaled box until
+  // a later frame, so a scroll written in the same frame as the scale was cut
+  // short at the old edge: the words slid out from under the fingers and the
+  // far side could not be reached. A hidden spacer as big as the scaled content
+  // gives the range at once (it is layout, read synchronously).
+  function room(p, w, el, k){
+    var r=w.querySelector(':scope > .alto-zoom-room');
+    if(k<=1.002){ if(r) r.remove(); return; }
+    if(!r){ r=document.createElement('div'); r.className='alto-zoom-room'; r.setAttribute('aria-hidden','true');
+      r.style.cssText='position:absolute;left:0;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none;';
+      if(getComputedStyle(w).position==='static') w.style.position='relative';
+      w.appendChild(r); }
+    var cs=getComputedStyle(w);
+    r.style.width=Math.ceil(el.offsetLeft+el.offsetWidth*k)+'px';
+    r.style.height=Math.ceil(el.offsetTop+el.offsetHeight*k+(parseFloat(cs.paddingBottom)||0))+'px';
+  }
   function set(p, nk, cx, cy){
     var w=byId(p.wrap), el=byId(p.inner); if(!w||!el||!el.offsetWidth) return;
     nk=Math.max(MIN,Math.min(MAX,nk)); if(Math.abs(nk-p.k)<0.002) return;
     if(cx==null){ cx=window.innerWidth/2; cy=window.innerHeight/2; }   // keyboard: middle of the screen
     var on=nk>1.002;
+    if(on && p.k<=1.002) p.key=itemKey();                            // the item this zoom belongs to
     if(on) widen(p, el, w);
     var b=textBox(el), lx=(cx-b.x)/b.vs, ly=(cy-b.y)/b.vs;           // text px under the fingers
     p.k=nk;
     el.style.transformOrigin='0 0';
     el.style.transform=on?'scale('+p.k+')':'';
-    if(on) w.style.setProperty('overflow-x','auto','important');      // pan sideways, not just up and down
-    else { w.style.removeProperty('overflow-x'); unwiden(p, el); }
+    room(p, w, el, p.k);
+    if(on){ w.style.setProperty('overflow-x','auto','important');     // pan sideways, not just up and down
+      w.style.setProperty('touch-action','pan-x pan-y','important'); }  // (a phone's detail page is pan-y only)
+    else { w.style.removeProperty('overflow-x'); w.style.removeProperty('touch-action'); unwiden(p, el); }
+    if(p===PANELS[1]) window._altoDetailZoomed=on;                    // the item swipe stands down while zoomed
     var b2=textBox(el), z=b2.vs/p.k;
-    w.scrollLeft+=(b2.x+lx*b2.vs-cx)/z;                               // put those words back under the fingers
-    w.scrollTop+=(b2.y+ly*b2.vs-cy)/z;
+    // put those words back under the fingers; the browser keeps a scroll in
+    // whole px, so the fraction it drops is carried to the next step (else a
+    // long pinch creeps off the point by a px or so per step)
+    var bx=(p.fx!=null && Math.abs(p.fx-w.scrollLeft)<3) ? p.fx : w.scrollLeft;
+    var by=(p.fy!=null && Math.abs(p.fy-w.scrollTop)<3) ? p.fy : w.scrollTop;
+    p.fx=bx+(b2.x+lx*b2.vs-cx)/z; p.fy=by+(b2.y+ly*b2.vs-cy)/z;
+    w.scrollLeft=p.fx; w.scrollTop=p.fy;
   }
   window._altoOverviewZoom={
     wheel:function(e){ var p=panelAt(e.target); if(!p) return false; e.preventDefault(); set(p, p.k*Math.exp(-e.deltaY*0.01), e.clientX, e.clientY); return true; },
@@ -1403,15 +1459,40 @@ _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
       if(!g) return false; set(g, g0*e.scale, e.clientX, e.clientY); return true;
     },
     gestureEnd:function(){ var was=!!g; g=null; return was; },
-    key:function(e){ var p=activePanel(); if(!p) return false; set(p, e.key==='0'?1:(e.key==='-'?p.k/1.25:p.k*1.25)); return true; }
+    key:function(e){ var p=activePanel(); if(!p) return false; glide(p, e.key==='0'?1:(e.key==='-'?p.k/1.25:p.k*1.25)); return true; }
   };
+  // ── an open detail page owns every zoom gesture, wherever the pointer is ──
+  // Window capture, registered before focus mode and every format's own
+  // handlers (a horizontal timeline, a palace), so none of them sees it.
+  function own(e){ e.preventDefault(); e.stopImmediatePropagation(); }
+  // Registered once, so it stays first. Safari pinches with gesture events,
+  // so there it is passive (the canvas keeps scrolling off the main thread,
+  // wheel-passive-in-safari) and only stops the event; Blink's pinch is a
+  // ctrl+wheel, which it must cancel or the browser zooms the whole page.
+  var wPassive=!!window.GestureEvent;
+  function dWheel(e){
+    if(!e.ctrlKey || !detailOpen()) return;
+    if(!wPassive) e.preventDefault(); e.stopImmediatePropagation();
+    if(g) return;                                                     // Safari's own pinch is already scaling
+    var m=e.deltaMode===1?4:e.deltaMode===2?100:1, dy=Math.max(-50,Math.min(50,e.deltaY*m));   // (a line: Firefox sends 3 a notch)
+    set(PANELS[1], PANELS[1].k*Math.exp(-dy*0.01), e.clientX, e.clientY);
+  }
+  window.addEventListener('wheel', dWheel, {passive:wPassive, capture:true});
+  window.addEventListener('gesturestart', function(e){ if(!detailOpen()) return; own(e); cancelAnimationFrame(ka); g=PANELS[1]; g0=g.k; }, {passive:false, capture:true});
+  window.addEventListener('gesturechange', function(e){ if(!detailOpen()){ g=null; return; } own(e); if(g) set(g, g0*e.scale, e.clientX, e.clientY); }, {passive:false, capture:true});
+  window.addEventListener('gestureend', function(e){ if(!g && !detailOpen()) return; own(e); g=null; }, {passive:false, capture:true});
+  window.addEventListener('keydown', function(e){
+    if(!(e.metaKey||e.ctrlKey) || ['-','=','+','0'].indexOf(e.key)<0 || !detailOpen()) return;
+    own(e); var p=PANELS[1]; glide(p, e.key==='0'?1:(e.key==='-'?p.k/1.25:p.k*1.25));
+  }, true);
   // reset on close, and when the detail page moves to another item
   PANELS.forEach(function(p){
     var w=byId(p.wrap), el=byId(p.inner); if(!w||!window.MutationObserver) return;
     new MutationObserver(function(){ if(!isOpen(p) && p.k!==1) reset(p); }).observe(w,{attributes:true,attributeFilter:['class']});
-    if(el && p.wrap==='detail-page') new MutationObserver(function(){ if(p.k!==1) reset(p); }).observe(el,{childList:true});
+    // only another item resets it: the page re-rendering its own parts (a tree, a quiz, the edits layer) must not snap it back
+    if(el && p.wrap==='detail-page') new MutationObserver(function(){ if(p.k!==1 && itemKey()!==p.key) reset(p); }).observe(el,{childList:true});
   });
-  if(!document.documentElement.classList.contains('mobile')) return;
+  // two fingers on any touch screen: html.mobile pages and the whole-view phone page alike (phone.py leaves a detail page's touches to this)
   function dist(t){ return Math.hypot(t[0].clientX-t[1].clientX, t[0].clientY-t[1].clientY); }
   document.addEventListener('touchstart',function(e){ if(e.touches.length===2){ tp=panelAt(e.target); if(tp){ d0=dist(e.touches); t0=tp.k; } } },{passive:true});
   document.addEventListener('touchmove',function(e){
@@ -1420,12 +1501,19 @@ _OVERVIEW_ZOOM_SCRIPT = """<script id="alto-overview-zoom">
     set(tp, t0*dist(e.touches)/d0, (e.touches[0].clientX+e.touches[1].clientX)/2, (e.touches[0].clientY+e.touches[1].clientY)/2);
   },{passive:false});
   document.addEventListener('touchend',function(e){ if(e.touches.length<2){ d0=0; tp=null; } },{passive:true});
+  document.addEventListener('touchcancel',function(){ d0=0; tp=null; },{passive:true});
   ['gesturestart','gesturechange'].forEach(function(ev){
     document.addEventListener(ev,function(e){ if(panelAt(e.target)) e.preventDefault(); },{passive:false});
   });
 })();
 </script>
 """
+_OVZ_SWIPE_OLD = ("    detailPage.addEventListener('touchmove', function(e){\n"
+                  "      if(!_detDrag) return;\n")
+_OVZ_SWIPE_NEW = ("    detailPage.addEventListener('touchmove', function(e){\n"
+                  "      if(!_detDrag) return;\n"
+                  "      if(e.touches.length>1 || window._altoDetailZoomed){ _detDrag=null; return; }"
+                  "  // a pinch, or a pan across a zoomed page: not a swipe to the next item\n")
 _OVZ_SCRIPT_OLD = '<script id="alto-focus-mode">'
 _OVZ_SCRIPT_NEW = _OVERVIEW_ZOOM_SCRIPT + _OVZ_SCRIPT_OLD
 
@@ -1473,6 +1561,8 @@ PATCHES += [
      "new": _OVZ_GEND_NEW, "count": 1},
     {"name": "overview-zooms-alone-keyboard", "old": _OVZ_KEY_OLD,
      "new": _OVZ_KEY_NEW, "count": 1},
+    {"name": "overview-zooms-alone-detail-swipe", "old": _OVZ_SWIPE_OLD,
+     "new": _OVZ_SWIPE_NEW, "count": 1},
     {"name": "copy-overview-toggle-label", "old": _COPY_OVERVIEW_TITLE_OLD,
      "new": _COPY_OVERVIEW_TITLE_NEW, "count": 1},
     {"name": "copy-overview-default-section", "old": _COPY_OVERVIEW_SECTION_OLD,
