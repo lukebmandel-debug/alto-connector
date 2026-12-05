@@ -116,7 +116,14 @@ CHROME_CSS = r"""
   X #nav .nav-group-label:not(#_):not(#__){background:var(--am-ac) !important;color:var(--am-on) !important;border-color:transparent !important;border-radius:999px !important;letter-spacing:.2em;}
   X:not(.mobile) :is(#search-btn,#info-btn,#mode-toggle,#account-btn,#overview-toggle,#notes-toggle,#filter-toggle,#bg-toggle,#claude-toggle,#alto-edit-pill,#lanes-nav,.cb-arrow,#tab-rail button):not(#_):not(#__){
     background:var(--am-sf) !important;color:var(--am-tx) !important;border-color:rgba(var(--am-wire),.3) !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
-  X :is(.csym-btn,.esym-btn,.tsym-btn,.ln-chip):not(#_):not(#__){background:transparent !important;color:var(--am-ac) !important;border:1px solid rgba(var(--am-wire),.3) !important;border-radius:999px !important;}
+  X :is(.csym-btn,.esym-btn,.tsym-btn):not(#_):not(#__){background:transparent !important;color:var(--am-ac) !important;border:1px solid rgba(var(--am-wire),.3) !important;border-radius:999px !important;}
+  /* a horizontal timeline card's "▾ n inside" tab (and its outline tag) hangs off the card over the scene: a see-through pill there was amber ink on
+     whatever lay under it, near invisible (Luke 2026-12-05: "the list pop out things on each event are too hard to see"). It is a filled pill now, lit
+     like the chip bar's chosen button (ac with on: 9.8:1 light, 8.7:1 dark); the Poster card is the same kraft by day and night, so its tab is the
+     Poster's own orange with cream (4.9:1). The id chain out-ranks every `.node-card *` ink rule. */
+  X #world .node .node-card .ln-chip:not(#_):not(#__):not(#___):not(#____){background:var(--am-ac) !important;color:var(--am-on) !important;-webkit-text-fill-color:var(--am-on) !important;border:1px solid var(--am-ac) !important;border-radius:999px !important;}
+  X #world .node .node-card .ln-otag:not(#_):not(#__):not(#___):not(#____){background:var(--am-ac) !important;color:var(--am-on) !important;-webkit-text-fill-color:var(--am-on) !important;}
+  X.am-c-b #world .node .node-card :is(.ln-chip,.ln-otag):not(#_):not(#__):not(#___):not(#____){background:#b4471f !important;border-color:#b4471f !important;color:#fff2dc !important;-webkit-text-fill-color:#fff2dc !important;}
   /* the name: a plate hung from the top edge, lit along its foot (a computer; a phone keeps its full bar) */
   X:not(.mobile) #title-bar #title-text:not(#_):not(#__){background:var(--am-sf) !important;color:var(--am-tx) !important;border-radius:0 0 22px 22px !important;letter-spacing:.08em;
     box-shadow:inset 0 -10px 18px -12px var(--am-ac) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
