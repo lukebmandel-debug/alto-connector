@@ -699,6 +699,17 @@ window._altoLanesShow=function(id){
     M.vy=v0+(v1-v0)*f; M.ox=o0+(o1-o0)*f; _drawn=null; draw(); if(p<1) requestAnimationFrame(fr); })(t0);
   return true;
 };
+/* the outline / list order the card numbers follow (NODE_ORDER: each event, then its branch, depth first), the cards on the board only
+   (a shut branch's children are skipped): an enlarged card's scroll and ← → go one along it (B-1205-LANESENLARGE) */
+function outlineNext(id, dir){
+  var O=(typeof NODE_ORDER!=='undefined' && NODE_ORDER.length) ? NODE_ORDER : null; if(!O) return null;
+  var sh=window._altoShown, i=O.indexOf(id); if(i<0) return null;
+  for(var j=i+dir; j>=0 && j<O.length; j+=dir){ var x=O[j], n=document.getElementById('node-'+x);
+    if(!n || n.style.display==='none' || n.classList.contains('dimmed') || (sh && !sh(x))) continue;
+    if(n.offsetParent===null && getComputedStyle(n).position!=='fixed') continue;
+    return x; }
+  return null;
+}
 /* the deliberate steps (← → Space PageUp PageDown Home End, the rail's buttons): one
    event each, each landing before the next starts (the engine's _hop): up to three
    wait their turn, a held key's repeat adds at most one */
@@ -748,9 +759,10 @@ function focusCard(id){
 var _navPrev=window._altoLanesNav;
 window._altoLanesNav=function(id, dir){
   if(!geo() || de.classList.contains('mobile')) return null;
+  if(window._altoByScroll){ var w=/e/.test(dir) ? 1 : /w/.test(dir) ? -1 : dir==='s' ? 1 : -1, o=outlineNext(id, w); if(o){ setCur(o); _trust=true; ui(o,0); } return o || id; }
   var KK=window._altoLanesKids, kt=(KK && KK.nav) ? KK.nav(id, dir) : undefined;      /* (a branch's own rules first: lanes.py kidNav) */
   if(kt!==undefined) return kt;
-  var r=(dir==='e'||dir==='w') ? neighbour(id, dir==='e'?1:-1) : (_navPrev ? _navPrev(id, dir) : null);
+  var r=(dir==='e'||dir==='w') ? ((window._focusedNodeId && outlineNext(id, dir==='e'?1:-1)) || neighbour(id, dir==='e'?1:-1)) : (_navPrev ? _navPrev(id, dir) : null);
   if(r && window._focusedNodeId){ setCur(r); _trust=true; ui(r,0); }     // the engine is hopping the enlarged card there
   return r;
 };
@@ -903,6 +915,10 @@ function onWheel(e, forced){
   if(gap>GESTURE){ WH.ax=null; WH.sx=WH.sy=0; }
   WH.sx+=Math.abs(dx); WH.sy+=Math.abs(dy);
   if(!WH.ax && WH.sx+WH.sy>=4) WH.ax=WH.sx>=WH.sy ? 'x' : 'y';
+  /* (Luke 2026-12-05: "If I get it to do one, it will stop recognizing the other until i try hard enough": a trackpad's inertia keeps the
+     gesture alive, so the first axis held. A turn to the other axis takes over at once) */
+  else if(WH.ax==='x' && Math.abs(dy)>=3 && Math.abs(dy)>2*Math.abs(dx)){ WH.ax='y'; WH.sx=0; WH.sy=Math.abs(dy); }
+  else if(WH.ax==='y' && Math.abs(dx)>=3 && Math.abs(dx)>2*Math.abs(dy)){ WH.ax='x'; WH.sy=0; WH.sx=Math.abs(dx); }
   var d=WH.ax==='x' ? dx : WH.ax==='y' ? dy : (Math.abs(dx)>=Math.abs(dy) ? dx : dy);
   if(!d) return;
   prepare(false);
@@ -1429,7 +1445,7 @@ function lzCool(){ var t=Date.now(); if(t<_lzCd) return false; _lzCd=t+520; retu
 function lzIn(x, y){ var c=cv(), r=c && c.getBoundingClientRect(); if(x==null || (!x && !y)){ x=r ? r.left+r.width/2 : innerWidth/2; y=r ? r.top+r.height/2 : innerHeight/2; }
   var id=lzNearest(x, y); if(!id || !window.enterFocus || id===window._focusedNodeId) return; cancelAll(); window.enterFocus(id); }
 function lzOut(){ if(window._focusedNodeId && window.exitFocus) window.exitFocus(); }
-var _gzUntil=0, _eg=null, _gs=false, EGAP=260;
+var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1;
 /* ENLARGED CARD vs ZOOM / SCROLL (Luke: "enlarging nodes vs. zooming in"). While a card is enlarged, a scroll or a pinch never zooms or moves the line
    under it: the first of a gesture closes the card (the engine's own flight back, so the line is exactly where it was) and nothing else; the rest
    of that gesture is swallowed. Phones keep the engine's pattern. */
@@ -1448,6 +1464,14 @@ window.addEventListener('wheel', function(e){
     var m0=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1; _lzAcc+=e.deltaY*m0; if(Math.abs(_lzAcc)<16) return;
     var a0=_lzAcc; _lzAcc=0; if(!lzCool()) return;
     if(a0<0) lzIn(e.clientX, e.clientY); else lzOut();
+    return; }
+  /* an enlarged card (Luke 2026-12-05: "Scrolling from enlarged node ... just scrolls away instead of navigating to the next node"): a wheel or
+     trackpad gesture goes one card along the outline order, never scrolls the board; the engine's swipe recogniser makes one gesture one
+     step (its inertia tail is not a second one). Phones keep theirs. */
+  if(LOCK && !phone() && window._focusedNodeId && !e.ctrlKey && !e.metaKey && !panelsOpen() && !(window._altoWheelOwn && window._altoWheelOwn(e))){
+    e.preventDefault(); e.stopImmediatePropagation(); _eg=null;
+    var sn=window._altoSwipeNav; if(sn && sn.wheel && e.timeStamp!==_snT){ _snT=e.timeStamp; var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1;
+      window._altoByScroll=1; try{ sn.wheel(e.deltaX*m1, e.deltaY*m1, e.timeStamp); } finally{ window._altoByScroll=0; } }
     return; }
   if((inC || window._focusedNodeId || _eg) && enlargedGate(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(!inC) return;

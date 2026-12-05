@@ -142,7 +142,11 @@ def test_a_click_enlarges_the_card_and_the_keys_and_the_step_bar_move_it(browser
         pg.wait_for_timeout(1300)
         assert pg.evaluate(FOCUS) == S[2], label
         pg.mouse.move(30, 520)                                                   # (off the card: over a card's own scrolling text the wheel scrolls the text)
-        pg.mouse.wheel(0, 100)                                                   # the first scroll closes the card (Esc does nothing here)
+        nx = pg.evaluate("(id) => NODE_ORDER[NODE_ORDER.indexOf(id) + 1]", S[2])
+        pg.mouse.wheel(0, 100)                                                   # a scroll goes on to the next card in the outline order (B-1205-LANESENLARGE)
+        pg.wait_for_timeout(1300)
+        assert pg.evaluate(FOCUS) == nx, label
+        pg.evaluate("() => window.exitFocus()")
         pg.wait_for_timeout(900)
         assert pg.evaluate(FOCUS) is None, label
         assert pg.evaluate("document.querySelectorAll('#world .node-card.alto-sf').length") == 0     # back to the small card
