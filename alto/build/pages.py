@@ -17,6 +17,7 @@ from .sanitize import js_json
 from .runway import runway_script
 from . import phone_shell
 from .search import HOME_ROW_JS, sx_block
+from . import search_keep
 
 from ..engine import template as engine_template
 
@@ -351,7 +352,7 @@ def build_home(projects: list[dict]) -> str:
                     "b.type = 'button'; b.className = 'sm-pick'; b.dataset.print = ch[0]; " + _PS_TAG, 1, "print sketches tag")
     template = _rep(template, '<div id="projects-wrap"></div>', '<div id="projects-wrap"></div>' + _HOME_LEGAL, 1, "home legal footer")
     template = _rep(template, _HOME_RW_HEAD_OLD, _HOME_RW_HEAD_NEW, 1, "home runway (head)")
-    template = _rep(template, _HOME_RW_TAIL_OLD, sx_block(HOME_ROW_JS) + _BG_UI + home_bar.block() + tile_hold.block() + _HOME_RW_TAIL_NEW, 1,
+    template = _rep(template, _HOME_RW_TAIL_OLD, sx_block(HOME_ROW_JS) + search_keep.block() + _BG_UI + home_bar.block() + tile_hold.block() + _HOME_RW_TAIL_NEW, 1,
                     "home runway (script)")
     # the cards (home_look.py): the strip is the timeline's own unit colours
     template = home_look.swap_bin(template)
@@ -399,7 +400,7 @@ def build_reports(courses: list[dict], default_course: str) -> str:
     template = _rep(template, _REPORTS_RW_HEAD_OLD, _REPORTS_RW_HEAD_NEW, 1, "reports runway (head)")
     # the page's own "</body>" also appears inside a JS string (the print
     # document it assembles), so anchor on the closing pair
-    template = _rep(template, "</body>\n</html>", _BG_UI + runway_script() + "</body>\n</html>", 1,
+    template = _rep(template, "</body>\n</html>", search_keep.block() + _BG_UI + runway_script() + "</body>\n</html>", 1,
                     "reports runway (script)")
     regions = {"course_meta": course_meta_const(courses)}
     tokens = {"default_course":
