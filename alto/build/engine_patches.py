@@ -318,13 +318,42 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
     var w=document.getElementById('world'); if(!w) return;
     x=_devPx(x); y=_devPx(y);
     if(x===_pan.x && y===_pan.y) return;
+    var was=_pan.x||_pan.y;
     _pan.x=x; _pan.y=y;
     var sl=document.getElementById('glass-slab'), el=sl && w.contains(sl) ? [w,sl] : [w];   // (the slab its own copy: lanes.py makes the pan not inherited)
     el.forEach(function(e){
       if(!x && !y){ e.style.removeProperty('--pan-x'); e.style.removeProperty('--pan-y'); return; }
       e.style.setProperty('--pan-x',x+'px'); e.style.setProperty('--pan-y',y+'px'); });
+    if(!x && !y) _panRoom(false); else if(!was) _panRoom(true);
   }
   window._altoPan=function(){ return {x:_pan.x, y:_pan.y}; };
+  /* The pan is a translate, and a translated board changes how far the canvas
+     can scroll: panned right or down it scrolls further, panned left or up it
+     scrolls less. A fly that read the canvas's scroll range mid-pan aimed at a
+     scroll the canvas then could not keep — a card enlarged after another one
+     at the far side landed off to the side (by the old pan), and one near the
+     page's end landed low (the canvas clamped the scroll back by the pan)
+     (Luke, 2026-12-05: "the search taking you to nodes on main page isn't
+     working very well at all"). So the range is read at rest (no pan) and
+     kept, and while the board is panned a 1px marker at that range's far
+     corner holds the canvas's scroll range where it was. */
+  var _ext=null, _room=null;
+  function _scrollMax(){
+    var cv=document.getElementById('canvas'), cw=cv.clientWidth, ch=cv.clientHeight;
+    if(!_pan.x && !_pan.y) _ext={w:cv.scrollWidth, h:cv.scrollHeight, cw:cw, ch:ch};
+    var e=(_ext && _ext.cw===cw && _ext.ch===ch) ? _ext : {w:cv.scrollWidth-Math.max(0,_pan.x), h:cv.scrollHeight-Math.max(0,_pan.y)};
+    return {x:Math.max(0,e.w-cw), y:Math.max(0,e.h-ch)};
+  }
+  function _panRoom(on){
+    var cv=document.getElementById('canvas');
+    if(!on || !_ext || !cv){ if(_room && _room.parentNode) _room.parentNode.removeChild(_room); return; }
+    if(!_room){
+      _room=document.createElement('div'); _room.id='alto-pan-room'; _room.setAttribute('aria-hidden','true');
+      _room.style.cssText='position:absolute;width:1px;height:1px;visibility:hidden;pointer-events:none;';
+    }
+    _room.style.left=(_ext.w-1)+'px'; _room.style.top=(_ext.h-1)+'px';
+    if(_room.parentNode!==cv) cv.appendChild(_room);
+  }
   /* The fades' duration (see the --alto-fly CSS): set for this focus change,
      back to 250ms once it has landed. Running transitions keep the duration
      they started with, so resetting early never cuts one short. */
@@ -588,8 +617,8 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
     if(window._altoFocusShift){ var _fs=window._altoFocusShift(el); if(_fs) a={x:a.x+_fs[0], y:a.y+_fs[1]}; }   // a Memory Palace: centre the card and its building together
     if(el._sfs) a={x:a.x+el._sfs[0], y:a.y+el._sfs[1]};
     var qx=_scrollAxis('scrollLeft'), qy=_scrollAxis('scrollTop');
-    var tl=qx.stop(_clamp(Math.round(a.x-cw/2),0,Math.max(0,canvas.scrollWidth-cw)));
-    var tt=qy.stop(_clamp(Math.round(a.y-ch/2),0,Math.max(0,canvas.scrollHeight-ch)));
+    var M=_scrollMax(), tl=qx.stop(_clamp(Math.round(a.x-cw/2),0,M.x));
+    var tt=qy.stop(_clamp(Math.round(a.y-ch/2),0,M.y));
     var px=-(a.x-(tl+cw/2)), py=-(a.y-(tt+ch/2));
     var dx=(tl-qx.at())-(px-_pan.x), dy=(tt-qy.at())-(py-_pan.y);
     return _flyMs(Math.sqrt(dx*dx+dy*dy));
@@ -964,8 +993,8 @@ _FLY_SCROLL_NEW = """    // Where the card sits on the board at rest (_canvasXY 
     if(window._altoFocusShift){ var _fs=window._altoFocusShift(el); if(_fs){ ax+=_fs[0]; ay+=_fs[1]; } }   // a Memory Palace: centre the card and its building together (palace.py, RISE)
     if(el._sfs && el.classList.contains('focused')){ ax+=el._sfs[0]; ay+=el._sfs[1]; }
     var qx=_scrollAxis('scrollLeft'), qy=_scrollAxis('scrollTop');
-    var tl=qx.stop(_clamp(Math.round(ax-cw/2),0,Math.max(0,canvas.scrollWidth-cw)));
-    var tt=qy.stop(_clamp(Math.round(ay-ch/2),0,Math.max(0,canvas.scrollHeight-ch)));
+    var M=_scrollMax(), tl=qx.stop(_clamp(Math.round(ax-cw/2),0,M.x));   // the range at rest, not as the pan has it (_scrollMax)
+    var tt=qy.stop(_clamp(Math.round(ay-ch/2),0,M.y));
     // What scrolling cannot cover (the board fits the window's width, and
     // stops at its ends) the board is PANNED by (_setPan): the whole scene
     // moves as one piece, like a camera, and the card only grows where it

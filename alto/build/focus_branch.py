@@ -176,7 +176,8 @@ JS = r"""(function(){
   var btn=null, last='', seen=0, shownFor=null;
   function build(){
     if(btn) return;
-    btn=document.createElement('button'); btn.id='af-btn'; btn.type='button'; btn.setAttribute('data-tip',TIP); btn.setAttribute('aria-label',TIP); btn.title=TIP; btn.innerHTML=__BTN__;
+    btn=document.createElement('button'); btn.id='af-btn'; btn.type='button'; btn.setAttribute('data-not-chrome','');   /* it rides beside the enlarged card: never a bar the next card must fit under (engine_patches _chromeRects) */
+    btn.setAttribute('data-tip',TIP); btn.setAttribute('aria-label',TIP); btn.title=TIP; btn.innerHTML=__BTN__;
     var ex=document.createElement('button'); ex.id='af-exit'; ex.type='button'; ex.title='Exit focus (Esc)';
     ex.innerHTML=__X__+'<span>Exit focus</span><span class="af-who"></span><span class="af-esc">Esc</span>';
     document.body.appendChild(btn); document.body.appendChild(ex);
