@@ -935,13 +935,15 @@ LANES_CSS = KEY_CSS + """
   .node-card .lanes-when:empty{display:none;}
   /* the most compact boards (the fit in LANES_JS): a card shows its title only, the labels are smaller, and at
      the last the cards are drawn smaller; a card opened (enlarged) is whole again */
-  html.ln-compact:not(.mobile) #world .node:not(.focused) .node-card:not(.focused) .node-desc,
-  html.ln-compact:not(.mobile) #world .node:not(.focused) .node-card:not(.focused) .node-footer,
-  html.ln-compact:not(.mobile) #world .node:not(.focused) .node-card:not(.focused) .node-summary{display:none !important;}
-  html.ln-compact:not(.mobile) #world .node:not(.focused) .node-card:not(.focused){padding:9px 14px;width:auto;max-width:250px;}
-  html.ln-compact:not(.mobile) #world .node:not(.focused) .node-card:not(.focused) .node-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* (.ln-going: the card an enlarged-to-enlarged step leaves keeps its enlarged face while it shrinks home, engine_patches _release; the
+     compact face came back at once, a full-size strip that flashed before shrinking, B-1205-LANESSWIPE) */
+  html.ln-compact:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused) .node-desc,
+  html.ln-compact:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused) .node-footer,
+  html.ln-compact:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused) .node-summary{display:none !important;}
+  html.ln-compact:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused){padding:9px 14px;width:auto;max-width:250px;}
+  html.ln-compact:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused) .node-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   html.ln-compact:not(.mobile) .lanes-tag{font-size:10px;padding:1px 8px;}
-  html.ln-cz:not(.mobile) #world .node:not(.focused) .node-card:not(.focused){zoom:var(--ln-cz,1);}
+  html.ln-cz:not(.mobile) #world .node:not(.focused):not(.ln-going) .node-card:not(.focused){zoom:var(--ln-cz,1);}
   html.ln-cz:not(.mobile) .lanes-tag{font-size:calc(10px * var(--ln-cz,1));padding:calc(1px * var(--ln-cz,1)) calc(8px * var(--ln-cz,1));border-width:1px;}
   html.ln-cz:not(.mobile) .lanes-gap{font-size:calc(11px * var(--ln-cz,1));}
   html.ln-cz:not(.mobile) #lanes-svg .ln-main-halo{stroke-width:calc(26px * var(--ln-cz,1));}
@@ -959,11 +961,11 @@ LANES_CSS = KEY_CSS + """
   /* child nodes (node.nest): tucked behind the parent in the Compact view, outline-style beyond it in the Expanded */
   html.alto-lanes:not(.mobile) #world .node.ln-kid-shut{display:none !important;}
   html.alto-lanes:not(.mobile) #world .node.ln-kid{z-index:7;}
-  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused) .node-card:not(.focused){width:var(--kw,220px) !important;min-width:0 !important;max-width:var(--kw,220px) !important;height:60px !important;
+  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused){width:var(--kw,220px) !important;min-width:0 !important;max-width:var(--kw,220px) !important;height:60px !important;
     box-sizing:border-box;padding:8px 12px !important;overflow:hidden;}
-  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused) .node-card:not(.focused) :is(.node-desc,.node-footer,.node-summary,.lanes-when,.lanes-fchips){display:none !important;}
-  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused) .node-card:not(.focused) .node-tag{font-size:10px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused) .node-card:not(.focused) .node-title{font-size:13px;line-height:1.2;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;}
+  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) :is(.node-desc,.node-footer,.node-summary,.lanes-when,.lanes-fchips){display:none !important;}
+  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) .node-tag{font-size:10px;margin:0 0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) .node-title{font-size:13px;line-height:1.2;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;}
   #lanes-svg .ln-kidline{stroke:color-mix(in srgb,var(--accent) 78%,var(--text));stroke-width:2;fill:none;stroke-opacity:.9;stroke-linecap:round;}
   #lanes-svg .ln-kiddot{fill:var(--accent);fill-opacity:.9;}
   #lanes-svg .ln-kidline{transition:stroke-width .15s, stroke-opacity .15s;}
@@ -1014,7 +1016,7 @@ LANES_CSS = KEY_CSS + """
      more visible than their parents"): small and all title, at the parents' .14 they read darker, and their connectors stayed at full strength */
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node.ln-kid:not(.focused) .node-card{opacity:.1 !important;}
   html.alto-lanes:not(.mobile) #canvas.focus-mode #lanes-svg .ln-kids{opacity:.12;transition:opacity .3s;}
-  html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node:not(.focused) .node-card :is(.ln-chip,.ln-otag){visibility:hidden;}
+  html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node:not(.focused):not(.ln-going) .node-card :is(.ln-chip,.ln-otag){visibility:hidden;}
   /* and no line label under the enlarged card's glass (no text under text): lanes.py underFocus() */
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world :is(.lu-chip,.lanes-tag,.lanes-box).ln-ufoc{visibility:hidden;}
   .node-card.ln-kid-dim{background:var(--surface) !important;border-top-color:var(--border) !important;}

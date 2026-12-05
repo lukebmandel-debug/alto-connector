@@ -139,6 +139,10 @@ _FOCUS_CSS_NEW = """html:not(.mobile) .node.focused .node-card{
   -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
 }
 html:not(.mobile) #world{ translate:var(--pan-x,0px) var(--pan-y,0px); }
+/* the pan is written every frame of a glide (_setPan); inherited, it re-styled every card and line under #world each frame (Torts in
+   WebKit: 50-85 ms glide frames, 17-20 without). Not inherited on every page now, not just lanes; _setPan gives the slab its own copy
+   (B-1205-LANESSWIPE) */
+@property --pan-x{syntax:'*';inherits:false;} @property --pan-y{syntax:'*';inherits:false;}
 /* The page's name and the filter chips stand over the board: their glass let a dimmed card's words read through them while a card is enlarged
    (Board 2026-11-27, contracts d1440: no text under text). Each one solid on its own (the chips, their group names, the x that winds them in,
    the name's pill), never the row as one band: Classic in the page's own surface, the other two looks in their hosted sheets (holo.py, retro.py: a hosted look's rules never ride in the page). */
@@ -377,7 +381,9 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
   function _scaleAt(card,base,k){
     if(card._zk==null){ card.style.setProperty('will-change','transform'); card.style.setProperty('transform-origin','50% 50%'); }
     card._zk=k; var sf=card._sf, s=sf ? (k*_sfG(sf,k))/(base*_sfG(sf,base)) : k/base, t=Math.abs(s-1)<1e-4 ? 'none' : 'scale('+s.toFixed(5)+')';
-    if(card.style.transform!==t) card.style.setProperty('transform',t);
+    /* important: the stylesheet's .node.focused .node-card{transform:none !important} beat the plain inline scale, so the card being enlarged
+       popped to full size on its first frame and never grew (B-1205-LANESSWIPE) */
+    if(card.style.transform!==t || card.style.getPropertyPriority('transform')!=='important') card.style.setProperty('transform',t,'important');
     _shadowSync(card.parentNode);
   }
   /* enlarge-safe-box: see engine_patches.py (_SAFE_BOX_NOTE) */
@@ -536,16 +542,16 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
     var card=_cardOf(p), z0=card ? _zkOf(card) : 1, fx=p._fx||0, fy=p._fy||0, s0=performance.now(), warm=false;
     if(p._rel) cancelAnimationFrame(p._rel);
     _quietShadow(card,FOCUS_MS); _focusShadow(p,null);
-    var sc=_lnScale(card) && z0>1.0005; if(sc){ _setZoom(card,z0); _scaleAt(card,z0,z0); }
+    var sc=_lnScale(card) && z0>1.0005; if(sc){ p.classList.add('ln-going'); _setZoom(card,z0); _scaleAt(card,z0,z0); }   // (ln-going: lanes.py keeps the enlarged face till it lands)
     function step(ts){
-      if(p.classList.contains('focused')){ p._rel=null; return; }   // focused again mid-way
+      if(p.classList.contains('focused')){ p._rel=null; p.classList.remove('ln-going'); return; }   // focused again mid-way
       if(warm){ warm=false; p._rel=requestAnimationFrame(step); return; }
       if(s0===null) s0=ts;
       var t=Math.min(1,(ts-s0)/FOCUS_MS), e=_altoEase(t);   // in step with the glide
       if(sc) _scaleAt(card, z0, z0+(1-z0)*e); else _setZoom(card, z0+(1-z0)*e);
       _place(p, fx*(1-e), fy*(1-e));
       if(t<1) p._rel=requestAnimationFrame(step);
-      else { p._rel=null; _place(p,0,0); _setZoom(card,1); }
+      else { p._rel=null; _place(p,0,0); p.classList.remove('ln-going'); _setZoom(card,1); }
     }
     p._rel=requestAnimationFrame(step);
   }
