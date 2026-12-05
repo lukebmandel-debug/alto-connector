@@ -402,8 +402,8 @@ NOTES_V2 = r"""<style id="alto-notes-v2-css">
     return {pre:'', post:''};
   }
   function applyHighlight(color){
-    var sel = window.getSelection(), range = null;
-    if(window._pendingHlRange){ range = window._pendingHlRange; window._pendingHlRange = null; }   // phones: the range was taken off the screen already
+    var sel = window.getSelection(), range = null, pend = !!window._pendingHlRange;
+    if(pend){ range = window._pendingHlRange; window._pendingHlRange = null; }   // phones: the range was taken off the screen already
     else if(sel && sel.rangeCount) range = sel.getRangeAt(0);
     if(!range) return null;
     var quote = range.toString().trim();
@@ -421,7 +421,17 @@ NOTES_V2 = r"""<style id="alto-notes-v2-css">
     reload();
     if(!mobile() && typeof window._showHlDot === 'function'){ try { window._showHlDot(); } catch(e){} }
     showPop(h.id);
+    if(!pend) keepSelected(h.id);
     return h.id;
+  }
+  /* A selection the page turned into a highlight stays SELECTED (Luke, 2026-12-05: "copy paste doesn't seem to work, it only allows
+     highlighting of text"): the text is re-selected over its new marks, so Cmd+C, Edit > Copy and the right-click Copy still copy it.
+     Selecting the same marks again makes no second highlight (the mark guard above). The phone highlighter pen keeps its own way. */
+  function keepSelected(id){
+    var ms = document.querySelectorAll('mark[data-hl-id="' + id + '"]'), sel = window.getSelection();
+    if(!ms.length || !sel) return;
+    try { var r = document.createRange(), z = ms[ms.length - 1]; r.setStart(ms[0], 0); r.setEnd(z, z.childNodes.length);
+      sel.removeAllRanges(); sel.addRange(r); } catch(e){}
   }
   function addNoteToSelection(){
     var s = window.getSelection();

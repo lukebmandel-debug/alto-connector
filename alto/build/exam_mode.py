@@ -1747,7 +1747,7 @@ JS = r"""<script id="alto-exam-js">
   }
   function build(){
     if(box) return;
-    box = el('aside'); box.id = 'alto-exam'; box.setAttribute('aria-label', 'Exam');
+    box = el('aside'); box.id = 'alto-exam'; box.setAttribute('aria-label', 'Exam'); box.setAttribute('data-alto-select', '');   // its text selects and copies (select_guard opt-in; Luke 2026-12-05)
     var hd = el('div', 'ex-head'); hd.appendChild(el('span', 'ex-h', 'Exam'));
     var cp = el('button', 'ex-btn', 'Copy outline'); cp.type = 'button'; cp.onclick = copy; cp.title = 'Every claim’s tree as an issue-by-issue outline, to paste into your answer';
     var pr = el('button', 'ex-btn ex-pdf', 'Download PDF'); pr.type = 'button'; pr.onclick = print; pr.title = 'Your completed trees as a colour PDF: choose Save as PDF in the print dialog';
