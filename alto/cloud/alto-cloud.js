@@ -211,6 +211,10 @@
       if (!configured) throw new Error('sync not configured');
       await ready; return _sharePush(pageKey, title, false);
     },
+    shareUpdateAll: async (step) => {
+      if (!configured) throw new Error('sync not configured');
+      await ready; return _shareUpdateAll(step);
+    },
     shareRevoke: async (pageKey) => {
       if (!configured) throw new Error('sync not configured');
       await ready; return _shareRevoke(pageKey);
@@ -310,6 +314,10 @@
   const SHARE_TID = /^s-[a-km-np-z2-9]{22}$/;
   const _unKey = (tid) => (tid && !SHARE_TID.test(tid)) ? `alto-hl-${tid}-un` : null;
   let UN_KEY = _unKey(TID);
+  // This timeline's style, 'classic' | 'retro' | 'holo' | 'amber' (backgrounds.py SK), a bare string, with the time it was
+  // picked kept beside it (-style-t) so the newest pick wins across devices. A share has none of its own to sync: _lookStamp.
+  const _syKey = (tid) => (tid && !SHARE_TID.test(tid)) ? `alto-hl-${tid}-style` : null;
+  let SY_KEY = _syKey(TID);
   let META_KEY = TID ? `alto-cloud-meta-v3-${TID}` : 'alto-cloud-meta-v3';
   const RP_CAP = 25, TOMB_CAP = 800, TRASH_CAP = 200;
 
@@ -608,6 +616,23 @@
           }
         }
 
+        /* ---- this timeline's style (the newest pick wins; none = Classic) ---- */
+        if (SY_KEY) {
+          let ls = null;
+          { const v = origGet(SY_KEY); if (LOOK_STYLES.includes(v)) ls = { v, t: Number(origGet(SY_KEY + '-t')) || 1 }; }
+          let rs = remoteMain && remoteMain.styleAt ? { v: String(remoteMain.style || ''), t: Number(remoteMain.styleAt) || 0 } : null;
+          const syOk = (o) => !!o && LOOK_STYLES.includes(o.v) && isFinite(o.t) && o.t > 0 && o.t < Date.now() + 864e5;
+          if (ls && !syOk(ls)) ls = null;
+          if (rs && !syOk(rs)) rs = null;
+          if (ls && (!rs || ls.t > rs.t)) {
+            await setDoc(mainRef, { style: ls.v, styleAt: ls.t, updatedAt: serverTimestamp() }, { merge: true });
+          } else if (rs && (!ls || rs.t > ls.t)) {
+            const S = window._altoStyle || window._altoStyleC;
+            if (S && S.set) { try { S.set(rs.v); } catch (e) {} }
+            origSet(SY_KEY, rs.v); origSet(SY_KEY + '-t', String(rs.t));
+          }
+        }
+
         /* ---- highlights ---- */
         // A note still being typed (the "+" placeholder, flagged `pending`) stays
         // on this device until it is saved: other devices never see an empty note
@@ -728,6 +753,8 @@
     // (another tab signed someone in or out) must not write that data.
     if (this === localStorage && _blocked(k)) return;
     nativeSet.call(this, k, v);
+    if (this === localStorage && SY_KEY && k === SY_KEY) { try { nativeSet.call(localStorage, SY_KEY + '-t', String(Date.now())); } catch (e) {} }
+    if (this === localStorage && cloud.user && SY_KEY && k === SY_KEY) requestSync('local-change');
     if (this === localStorage && cloud.user && (k === HL_KEY || k === TR_KEY || k === FW_KEY || k === ST_KEY || k === RP_KEY || k === TH_KEY || k === SORT_KEY || k === ORDER_KEY || k === HBG_KEY || (BG_KEY && k === BG_KEY) || (CH_KEY && k === CH_KEY) || (UN_KEY && k === UN_KEY))) requestSync('local-change');
   };
 
@@ -1274,6 +1301,30 @@
     const js = 'window._ALTO_UN_OWNER=' + (pick && _unOk(pick) ? JSON.stringify({ v: pick.v, t: Math.floor(pick.t) }) : 'null') + ';';
     return html.replace(UN_OWNER, () => '<script id="alto-un-owner">' + js + '</script>');
   }
+  // The owner's look for a page (Luke 2026-12-05): its style and its background are a share's STARTING look. Only these
+  // two values leave, each checked against a closed shape; a background from the owner's own imported pictures ('u:...')
+  // never does. The stamp writes only the share's own keys, in the frame's own storage, and steps aside once the viewer
+  // picks for themselves (their pick no longer equals the last stamp, -look0). Mirrors alto/build/share_look.py.
+  const LOOK_STYLES = ['classic', 'retro', 'holo', 'amber'];
+  const LOOK_BG = /^(?:|[a-z0-9-]{1,40}|c:[0-9a-f]{6})$/;
+  const LOOK_BLOCK = /<script id="alto-look-owner">[\s\S]*?<\/script>/g;
+  function _lookOf(style, bg) {
+    return { s: LOOK_STYLES.includes(style) ? style : '',
+             b: (bg && typeof bg.v === 'string' && LOOK_BG.test(bg.v)) ? bg.v : null };
+  }
+  function _lookStamp(html, shareKey, style, bg) {
+    if (!/^[a-km-np-z2-9]{22}$/.test(String(shareKey || ''))) throw new Error('bad share key');
+    const o = _lookOf(style, bg), k = 'alto-hl-s-' + shareKey;
+    const js = '(function(o,k){try{var L=localStorage,p={};try{p=JSON.parse(L.getItem(k+"-look0")||"{}")||{};}catch(e){}' +
+      'var s=L.getItem(k+"-style");if(o.s&&(s===null||s===p.s))L.setItem(k+"-style",o.s);' +
+      'var b=null;try{b=JSON.parse(L.getItem(k+"-bg")||"null");}catch(e){}' +
+      'if(o.b!==null&&(!b||b.v===p.b))L.setItem(k+"-bg",JSON.stringify({v:o.b,t:0}));' +
+      'L.setItem(k+"-look0",JSON.stringify(o));}catch(e){}})(' + JSON.stringify(o) + ',' + JSON.stringify(k) + ');';
+    html = html.replace(LOOK_BLOCK, '');
+    const tag = '<script id="alto-look-owner">' + js + '</script>';
+    const i = html.indexOf('<head>');
+    return i >= 0 ? html.slice(0, i + 6) + tag + html.slice(i + 6) : tag + html;
+  }
   function _identityOf(html) {
     const m = /var COURSE_ID = '([^']*)';/.exec(html || '');
     return m ? m[1] : '';
@@ -1423,6 +1474,19 @@
       }
       html = _unStamp(html, pick);
     } catch (e) { console.warn('[AltoCloud] unit numbers', e); }
+    // The owner's look (style + background): the newest of this device's and the account's.
+    {
+      const tid = _identityOf(master); let style = '', bg = null;
+      if (tid) {
+        let st = 0, d = null;
+        try { const v = origGet(`alto-hl-${tid}-style`); if (LOOK_STYLES.includes(v)) { style = v; st = Number(origGet(`alto-hl-${tid}-style-t`)) || 1; } } catch (e) {}
+        try { const l = JSON.parse(origGet(`alto-hl-${tid}-bg`) || 'null'); if (l && typeof l.v === 'string') bg = { v: l.v, t: Number(l.t) || 0 }; } catch (e) {}
+        try { const r = await getDoc(doc(db, 'users', u.uid, 'tl', tid)); d = r.exists() ? r.data() : null; } catch (e) {}
+        if (d && d.styleAt && LOOK_STYLES.includes(d.style) && Number(d.styleAt) > st) style = d.style;
+        if (d && d.bgAt && (!bg || Number(d.bgAt) > bg.t)) bg = { v: String(d.bg || ''), t: Number(d.bgAt) };
+      }
+      html = _lookStamp(html, shareKey, style, bg);
+    }
     let wasRefs = [];
     if (existing) { try { const was = await _getShare(existing); wasRefs = _picRefsOf(was && was.html); } catch (e) {} }
     // the owner's claim to the link comes first (the pictures' rules check it)
@@ -1438,6 +1502,70 @@
       await setDoc(doc(db, 'users', u.uid, 'pagemeta', pageKey), { shareKey }, { merge: true });
     }
     return { shareKey, reused: false, pictures };
+  }
+
+  // "Update every shared copy": each of this account's OWN pages that has a link is pushed again, the same key and the
+  // same access (_sharePush reuses page.shareKey; _putShare writes only shares this account owns). One at a time.
+  async function _shareUpdateAll(step) {
+    const u = auth.currentUser;
+    if (!u) throw new Error('not signed in');
+    const mine = (await _listPages()).filter(p => p.shareKey && !p.binned);
+    let done = 0, failed = 0;
+    for (const p of mine) {
+      try { await _sharePush(p.key, p.title, false); done++; } catch (e) { failed++; console.warn('[AltoCloud] update shared copy', p.key, e); }
+      try { if (step) step(done + failed, mine.length, done, failed); } catch (e) {}
+    }
+    return { total: mine.length, done, failed };
+  }
+
+  // The homepage's share menu (home_template.html altoShareMenu) gains "Update every shared copy…" wherever it offers
+  // "Update shared copy". One confirm, then progress and a done count, all inside that dialog.
+  function _wireUpdateAll(box) {
+    if (!box || box.querySelector('.sm-all') || !box.querySelector('button[data-a="push"]')) return;
+    const btn = document.createElement('button');
+    btn.className = 'sm-all'; btn.textContent = 'Update every shared copy\u2026';
+    const anchor = box.querySelector('button[data-a="revoke"]');
+    box.insertBefore(btn, anchor || box.querySelector('.sm-status'));
+    btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const status = box.querySelector('.sm-status');
+      const note = box.querySelector('.sm-note');
+      const kids = Array.prototype.slice.call(box.querySelectorAll('button'));
+      kids.forEach(k => { k.disabled = true; });
+      status.textContent = 'Counting your shared copies\u2026';
+      let n = 0;
+      try { n = (await cloud.listPages()).filter(p => p.shareKey && !p.binned).length; }
+      catch (err) { status.textContent = 'Did not work: ' + ((err && err.message) || err); kids.forEach(k => { k.disabled = false; }); return; }
+      kids.forEach(k => { k.style.display = 'none'; });
+      if (note) note.textContent = 'This sends each of your ' + n + (n === 1 ? ' shared copy' : ' shared copies') +
+        ' again as it is now, in the style and background you gave it. The links and who can open them stay the same.';
+      status.textContent = '';
+      const row = document.createElement('div'); row.className = 'sm-row sm-all-row';
+      const go = document.createElement('button'); go.className = 'sm-confirm'; go.textContent = 'Update all ' + n;
+      const no = document.createElement('button'); no.className = 'sm-quiet'; no.textContent = 'Cancel';
+      row.appendChild(go); row.appendChild(no);
+      box.insertBefore(row, status);
+      if (!n) go.disabled = true;
+      no.addEventListener('click', (ev) => { ev.stopPropagation(); const sc = box.parentNode; if (sc && sc.remove) sc.remove(); });
+      go.addEventListener('click', async (ev) => {
+        ev.stopPropagation();
+        go.disabled = true; no.disabled = true;
+        status.textContent = 'Updating 0 of ' + n + '\u2026';
+        try {
+          const r = await cloud.shareUpdateAll((i, t) => { status.textContent = 'Updating ' + i + ' of ' + t + '\u2026'; });
+          status.textContent = 'Done: ' + r.done + ' of ' + r.total + ' updated' + (r.failed ? ', ' + r.failed + ' did not work' : '') + '.';
+        } catch (err) { status.textContent = 'Did not work: ' + ((err && err.message) || err); }
+        no.textContent = 'Close'; no.disabled = false; no.className = '';
+      });
+    });
+  }
+  if (typeof window.altoShareMenu === 'function' || document.documentElement.classList.contains('alto-home')) {
+    try {
+      new MutationObserver((ms) => {
+        for (const m of ms) for (const nd of m.addedNodes)
+          if (nd && nd.nodeType === 1 && nd.classList && nd.classList.contains('share-scrim') && cloud.user) _wireUpdateAll(nd.querySelector('.share-menu'));
+      }).observe(document.body || document.documentElement, { childList: true });
+    } catch (e) {}
   }
 
   async function _shareRevoke(pageKey) {
@@ -1901,6 +2029,7 @@
     if (!tid || tid === TID) return false;
     TID = tid; cloud.tid = tid;
     HL_KEY = `alto-hl-${tid}`; RP_KEY = `alto-rp-${tid}`; TR_KEY = `alto-hl-${tid}-trash`; FW_KEY = `alto-hl-${tid}-fw`; ST_KEY = `alto-hl-${tid}-st`; BG_KEY = `alto-hl-${tid}-bg`; CH_KEY = `alto-hl-${tid}-chips`; UN_KEY = _unKey(tid);
+    SY_KEY = _syKey(tid);
     META_KEY = `alto-cloud-meta-v3-${tid}`;
     meta = loadMeta();
     if (cloud.user) subscribeTl(cloud.user);
