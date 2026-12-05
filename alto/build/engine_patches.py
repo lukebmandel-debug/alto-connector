@@ -3405,3 +3405,28 @@ _PRINT_CROP_NEW = _PRINT_CROP_OLD + (
 PATCHES += [
     {"name": "print-crop-body-width", "old": _PRINT_CROP_OLD, "new": _PRINT_CROP_NEW, "count": 1},
 ]
+
+
+# ── the detail page meets the prev/next bar: no see-through gap ─────────────
+# The page started 39px under --nav-bottom while the bar is 36px tall, so a 3px strip of the background art showed between
+# them (Luke, 2026-12-05, Amber: "there shouldn't be a gap there to begin with, if you want a gap, put a line, not empty
+# space"). The page now starts at the bar's own foot, and the bar carries the separation as a hairline drawn on itself
+# (inset, in the theme's --nav-seam), so nothing behind ever shows between the two.
+# Classic light: a detail page's title and glyph wear the card's colour, and the pale ones (sky, teal, peach, gold) fell to 1.4-2.3:1 on
+# the light page (Luke 2026-12-05, of Amber light: "page label is too washed out in light mode"; Classic light measured the same). Each keeps
+# its hue and chroma, its OKLCH lightness capped at .47 (4.5:1 or better on the light page for every unit colour). Dark mode, Amber (its
+# hosted script works the colour out on its own plate), Retro and Holographic (their own title inks) are untouched.
+_TITLE_INK = ("html:not(.dark):not(.alto-amber):not(.alto-retro):not(.alto-holo) #detail-content .detail-header :is(.detail-name,.detail-symbol){\n"
+              "  -webkit-text-fill-color: oklch(from currentColor min(l, 0.47) c h);\n}\n"
+              "html:not(.dark):not(.alto-amber):not(.alto-retro):not(.alto-holo) #detail-content .detail-header .detail-symbol > *{\n"
+              "  color: oklch(from currentColor min(l, 0.47) c h);\n}\n")
+_DP_GAP_OLD = ("  top: calc(var(--nav-bottom, 127px) + 39px) !important;  /* flush under the prev/next nav bar (36px bar + 3px) */\n"
+               "  padding-top:18px !important;   /* was 48 — kill the big gap before the title */\n}\n")
+_DP_GAP_NEW = ("  top: calc(var(--nav-bottom, 127px) + 36px) !important;  /* flush under the prev/next nav bar (36px): no strip of background between */\n"
+               "  padding-top:18px !important;   /* was 48 — kill the big gap before the title */\n}\n"
+               "html:not(.mobile) #node-nav-bar.visible{\n"
+               "  box-shadow: 0 -1.25px 0 var(--nav-seam), inset 0 -1.25px 0 var(--nav-seam) !important;  /* the dividing line is drawn, never a gap */\n}\n"
+               + _TITLE_INK)
+PATCHES += [
+    {"name": "detail-page-meets-node-nav-bar", "old": _DP_GAP_OLD, "new": _DP_GAP_NEW, "count": 1},
+]
