@@ -164,6 +164,11 @@ CHROME_CSS = r"""
   X .project-slab:not(#_){-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   /* the detail page: Classic's layout on a solid plate of the theme */
   X #detail-page:not(#_):not(#__){background:rgba(var(--am-bgrgb),.97) !important;}
+  /* the prev/next bar meets the page with a drawn hairline in Amber's own wire, never a gap (Luke 2026-12-05) */
+  X:not(.mobile):not(#_){--nav-seam:rgba(var(--am-wire),.3);}
+  /* the title and glyph in their kind's hue at 4.5:1 on the plate (the hosted script works out --am-ink-l/-d; none written when the colour reads) */
+  X:not(.dark) #detail-content .detail-header :is(.detail-name,.detail-symbol)[style*="--am-ink-l"]:not(#_):not(#__){color:var(--am-ink-l) !important;}
+  X.dark #detail-content .detail-header :is(.detail-name,.detail-symbol)[style*="--am-ink-d"]:not(#_):not(#__){color:var(--am-ink-d) !important;}
   X #detail-page :is(h1,h2,h3,.detail-title):not(#_){font-family:var(--am-disp) !important;}
   /* printing stays the engine's black on white */
 """
@@ -329,7 +334,30 @@ function bgs(on){
   U.body.insertBefore(s, at); if(U.mark) U.mark();
 }
 function redraw(){ try{ if(typeof window.drawLines==='function') window.drawLines(); if(typeof window.redrawConnections==='function') window.redrawConnections(); window.dispatchEvent(new Event('resize')); }catch(e){} }
-var wired=0;
+// a detail page's title and its glyph wear the card's kind colour; on Amber's tan or dark plate a pale or deep kind colour fades into it
+// (Luke 2026-12-05: "page label is too washed out in light mode"). Each keeps its hue, its lightness moved until it reads at 4.5:1 on
+// the plate of each mode, deepened for light, lifted for dark, written as --am-ink-l/-d that only Amber's rules read (Classic untouched).
+var PLATE=__PLATE__;
+function rgbOf(c){ var m=/rgba?\(([^)]+)\)/.exec(c||''); if(!m) return null; var v=m[1].split(/[ ,\/]+/).filter(Boolean).map(parseFloat); return v.length>=3 && !(v[3]===0) ? v.slice(0,3) : null; }
+function lumOf(c){ return c.reduce(function(s,x,i){ x/=255; x=x<=0.03928 ? x/12.92 : Math.pow((x+0.055)/1.055,2.4); return s+x*[0.2126,0.7152,0.0722][i]; },0); }
+function ratio(a,b){ var x=lumOf(a), y=lumOf(b); return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
+function hsl(c){ var r=c[0]/255,g=c[1]/255,b=c[2]/255,M=Math.max(r,g,b),m=Math.min(r,g,b),l=(M+m)/2,d=M-m,h=0,s=0;
+  if(d){ s=d/(1-Math.abs(2*l-1)); h=M===r ? ((g-b)/d)%6 : M===g ? (b-r)/d+2 : (r-g)/d+4; h*=60; if(h<0) h+=360; } return [h,s,l]; }
+function rgbFrom(h,s,l){ var C=(1-Math.abs(2*l-1))*s, X=C*(1-Math.abs((h/60)%2-1)), m=l-C/2, k=Math.floor(h/60)%6, t=[[C,X,0],[X,C,0],[0,C,X],[0,X,C],[X,0,C],[C,0,X]][k];
+  return t.map(function(v){ return Math.round((v+m)*255); }); }
+function reach(c,bg,dir){ if(ratio(c,bg)>=4.5) return null; var q=hsl(c), l=q[2], o=c;
+  for(var i=0;i<100 && ratio(o,bg)<4.5;i++){ l=Math.max(0,Math.min(1,l+dir*0.01)); o=rgbFrom(q[0],q[1],l); } return 'rgb('+o.join(',')+')'; }
+function setP(e,n,v){ if(v==null){ if(e.style.getPropertyValue(n)) e.style.removeProperty(n); } else if(e.style.getPropertyValue(n)!==v) e.style.setProperty(n,v); }
+function ink(){
+  if(!r.classList.contains('alto-amber')) return;
+  var dc=document.getElementById('detail-content'); if(!dc) return;
+  [].forEach.call(dc.querySelectorAll('.detail-header :is(.detail-name,.detail-symbol)'), function(e){
+    var src=e.style.color; if(!src) return; if(e._amSrc===src) return; e._amSrc=src;
+    var c=rgbOf(getComputedStyle(e).color); if(!c) return;
+    setP(e,'--am-ink-l',reach(c,PLATE.light,-1)); setP(e,'--am-ink-d',reach(c,PLATE.dark,1));
+  });
+}
+var wired=0, mo=null;
 function on(){
   if(!st){ st=document.createElement('style'); st.id='alto-amber-css'; st.textContent=CSS; }
   if(!st.parentNode) (document.head||r).appendChild(st);
@@ -337,6 +365,8 @@ function on(){
   if(!wired){ wired=1; window.addEventListener('alto-bg-painted', painted); window.addEventListener('alto-bg', function(){ setTimeout(painted,0); }); }
   var B=window._altoBg; if(B && B.apply && !B.auto){ busy=1; try{ B.apply(); }finally{ busy=0; } }
   painted(); redraw();
+  if(!mo && window.MutationObserver){ var dc=document.getElementById('detail-content'); if(dc){ mo=new MutationObserver(ink); mo.observe(dc,{childList:true,subtree:true}); } }
+  ink();
 }
 function off(){
   if(!r.classList.contains('alto-amber')) return;
@@ -348,7 +378,7 @@ function off(){
 window._altoAmber={on:on, off:off};
 })();"""
 
-ASSET = _rt._slim(JS.replace("__CSS__", _json.dumps(css())).replace("__BGS__", _json.dumps(_ab.client_entries(), separators=(",", ":"))))
+ASSET = _rt._slim(JS.replace("__PLATE__", _json.dumps({m: [int(x) for x in TOKENS[m]["bgrgb"].split(",")] for m in ("light", "dark")})).replace("__CSS__", _json.dumps(css())).replace("__BGS__", _json.dumps(_ab.client_entries(), separators=(",", ":"))))
 V = _hashlib.sha256(ASSET.encode("utf-8")).hexdigest()[:10]
 PATH = f"/{FOLDER}/alto-amber-{V}.js"
 GUARD = "_altoAmber"
