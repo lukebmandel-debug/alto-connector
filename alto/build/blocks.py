@@ -34,6 +34,7 @@ from .palace import PALACE_CSS, PALACE_JS, palace_data, palace_js, palace_css, p
 from .palace_doors import DOORS_CSS, DOORS_JS, axis_index_glue as palace_index_glue
 from .filter_panel import FILTER_PANEL_GLUE, RAIL_CSS, RAIL_GLUE, filter_panel_css
 from .mobile_chrome import MSEARCH_PANEL_CSS, MSEARCH_PANEL_GLUE
+from .search_keep import JS as SEARCH_KEEP_JS
 
 # "How they connect": a node's steps to the nodes after it, and a sub-chip's steps
 # through the nodes it is named in. Authored text uses the same markup, whose
@@ -1602,7 +1603,7 @@ def timeline_blocks(b: Brief, nodes: list[Node], positions, heights,
         orders += ("\nvar REL_NODES={" + ",".join(
             f"{js_str(k)}:{json.dumps(sorted(rel_nodes.get(k, set())))}"
             for k, _lbl, _sw in rel_key_items) + "};" + REL_FILTER_GLUE)
-    orders += "\n" + RAIL_GLUE + "\n" + MSEARCH_PANEL_GLUE + UNIT_GLUE
+    orders += "\n" + RAIL_GLUE + "\n" + MSEARCH_PANEL_GLUE + SEARCH_KEEP_JS + UNIT_GLUE
     # Always there, empty or not: manual edit mode can add the first filter.
     # With no sections the panel draws no tab.
     orders += ("\nvar FILTER_SECTIONS=" + js_json(filter_sections) + ";"
