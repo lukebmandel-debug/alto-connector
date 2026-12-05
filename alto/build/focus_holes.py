@@ -8,7 +8,10 @@ While `#canvas.focus-mode` is on (an enlarged card, or a held branch), each line
 timeline's #lanes-svg, the System's #solar-svg — gets an SVG mask with a hole where every other card stands: the lines stay dimmed and
 stop at the card's edge, and the card keeps its faded glass look (an opaque base would turn every faded card into a bright tile).
 The holes follow the cards: the mask is redrawn on the next frame after focus starts or moves, a line layer is redrawn, or the
-window resizes; off focus (and on a phone's card layout) the layers are as before, and left untouched: a class write on a line
+window resizes. While the view glides (an enlarge, a step from one enlarged card to the next) the mask is LIFTED and put back when
+the glide has landed (B-1205-LANESSWIPE, Luke 2026-12-05: "moving between enlarged nodes on torts outline ... started feeling
+glitchy"): WebKit re-renders a masked path every frame the board moves, and with a mask on every line (Torts: 339 paths) each glide
+frame took 410-500 ms in WebKit. The engine's own cuts (blocks.py syncCuts) keep the lines off the faded cards meanwhile; off focus (and on a phone's card layout) the layers are as before, and left untouched: a class write on a line
 layer with nothing to undo is still a mutation, and in WebKit it cost the System its way back from a detail page opened mid-flight.
 """
 
@@ -41,22 +44,34 @@ JS = r"""(function(){
         h.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + hh.toFixed(1) + '" rx="' + rad + '" fill="#000"/>');
       });
       mk.innerHTML = h.join('');
-      if(!s.classList.contains('af-holed')){ s.style.setProperty('--af-holes', 'url(#' + id + '-afh)'); s.classList.add('af-holed'); }   /* (once: a write the board would hear) */
+      if(performance.now() < still) return;      /* gliding: back on when it lands (lift) */
+      if(!s.style.getPropertyValue('--af-holes')) s.style.setProperty('--af-holes', 'url(#' + id + '-afh)');
+      if(!s.classList.contains('af-holed')) s.classList.add('af-holed');   /* (once a glide: a write the board would hear) */
     });
     setTimeout(function(){ mine = false; }, 0);
   }
   function soon(){ if(!raf) raf = requestAnimationFrame(punch); }
+  /* a glide starts: lift the mask now (an MO callback, before the frame paints), put it back once it has landed */
+  var still = 0, landT = 0;
+  function lift(){
+    still = performance.now() + (window._altoFlyMs || 420) + 60;
+    IDS.forEach(function(id){ var s = document.getElementById(id); if(s && s.classList.contains('af-holed') && s.style.getPropertyValue('--af-holes')){ mine = true; s.style.removeProperty('--af-holes'); } });
+    setTimeout(function(){ mine = false; }, 0);
+    clearTimeout(landT); landT = setTimeout(soon, still - performance.now() + 10);
+  }
   window._altoFocusHoles = {redraw: punch};
-  new MutationObserver(function(){ soon(); setTimeout(soon, 420); }).observe(cv, {attributes: true, attributeFilter: ['class']});
+  var wasFocus = cv.classList.contains('focus-mode');
+  new MutationObserver(function(){ var f = cv.classList.contains('focus-mode'); if(f && !wasFocus) lift(); wasFocus = f; soon(); setTimeout(soon, 420); }).observe(cv, {attributes: true, attributeFilter: ['class']});
   var w = document.getElementById('world');
   if(w) new MutationObserver(function(list){
     if(mine || !cv.classList.contains('focus-mode')) return;
     for(var i = 0; i < list.length; i++){
       var t = list[i].target;
       if(t.closest && t.closest('defs.af-holes')) continue;
+      if(list[i].type === 'attributes' && t.classList && t.classList.contains('node') && t.classList.contains('focused') !== (list[i].oldValue || '').split(' ').indexOf('focused') >= 0){ lift(); soon(); return; }   /* a step: the view glides */
       if(list[i].type === 'attributes' ? (t.classList && t.classList.contains('node')) : !!(t.closest && t.closest('#river-svg,#lanes-svg,#solar-svg'))){ soon(); setTimeout(soon, 420); return; }
     }
-  }).observe(w, {attributes: true, attributeFilter: ['class'], subtree: true, childList: true});
+  }).observe(w, {attributes: true, attributeFilter: ['class'], attributeOldValue: true, subtree: true, childList: true});
   window.addEventListener('resize', soon);
 })();"""
 

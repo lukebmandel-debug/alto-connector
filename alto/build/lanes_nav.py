@@ -759,7 +759,6 @@ function focusCard(id){
 var _navPrev=window._altoLanesNav;
 window._altoLanesNav=function(id, dir){
   if(!geo() || de.classList.contains('mobile')) return null;
-  if(window._altoByScroll){ var w=/e/.test(dir) ? 1 : /w/.test(dir) ? -1 : dir==='s' ? 1 : -1, o=outlineNext(id, w); if(o){ setCur(o); _trust=true; ui(o,0); } return o || id; }
   var KK=window._altoLanesKids, kt=(KK && KK.nav) ? KK.nav(id, dir) : undefined;      /* (a branch's own rules first: lanes.py kidNav) */
   if(kt!==undefined) return kt;
   var r=(dir==='e'||dir==='w') ? ((window._focusedNodeId && outlineNext(id, dir==='e'?1:-1)) || neighbour(id, dir==='e'?1:-1)) : (_navPrev ? _navPrev(id, dir) : null);
@@ -1446,6 +1445,50 @@ function lzIn(x, y){ var c=cv(), r=c && c.getBoundingClientRect(); if(x==null ||
   var id=lzNearest(x, y); if(!id || !window.enterFocus || id===window._focusedNodeId) return; cancelAll(); window.enterFocus(id); }
 function lzOut(){ if(window._focusedNodeId && window.exitFocus) window.exitFocus(); }
 var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1;
+/* SWIPING FROM ENLARGED CARD TO ENLARGED CARD (B-1205-LANESSWIPE, Luke 2026-12-05: "swiping from enlarged event to enlarged event in horizontal
+   timeline is really glitchy"). Like flicking through photos: one swipe = one card, in its direction.
+   enSwipe: one recogniser for a Mac trackpad's stream (pure, event timeStamps only). A gesture is a run of events < GAP ms apart. Its first
+   TRAVEL px step once. After that the stream is the same swipe's finger and then its inertia tail, which never steps: only a NEW finger
+   does, seen as the speed (two-event mean) having fallen to under half its peak and then climbing back DIP x / +RISE px above that low,
+   or jumping JUMP x above its low of the last WIN ms (a flick on a tail that has not died down yet), then AGAIN px on, at least
+   REGAP ms after the step (a fluctuating slow drag is one swipe). A turn against the last step (inertia never
+   turns) starts a new swipe at once. Direction: the larger axis of the travel; → and ↓ go on, ← and ↑ back. A small vertical wobble
+   (< TRAVEL in all) is nothing.
+   enStep: the steps queue (at most two wait) and each starts when the last has landed, so a card is never re-targeted mid-glide (that
+   snapped the half-grown card to full size and back) and two never grow at once. ← → (the engine's _hop) already queue. */
+var enSwipe=(function(){
+  var GAP=120, TRAVEL=42, AGAIN=30, REGAP=240, DIP=1.6, RISE=7, JUMP=2.2, WIN=150, wt=[], wm=[];
+  var lastT=-1e9, ax=0, ay=0, fired=false, hopT=-1e9, hopS=0, m1=0, sm=0, peak=0, low=1e9, arm=false, rx=0, ry=0, turn=0;
+  function sgn(x, y){ return Math.abs(x)>=Math.abs(y) ? (x>0?1:x<0?-1:0) : (y>0?1:-1); }
+  function reset(){ ax=ay=0; fired=false; m1=sm=peak=0; low=1e9; arm=false; rx=ry=0; turn=0; wt.length=wm.length=0; }
+  function go(d, ts){ fired=true; hopT=ts; hopS=d; peak=sm; low=sm; arm=false; ax=ay=0; enStep(d); }
+  return {wheel:function(dx, dy, ts){
+    if(ts-lastT>GAP) reset();
+    lastT=ts;
+    var m=Math.abs(dx)+Math.abs(dy); sm=(m+m1)/2; m1=m;
+    if(!fired){ ax+=dx; ay+=dy; if(Math.abs(ax)+Math.abs(ay)>=TRAVEL) go(sgn(ax, ay), ts); return; }
+    var s=sgn(dx, dy);
+    if(s && s!==hopS && m>=4){ if(++turn>=2){ reset(); ax=dx; ay=dy; } return; }    // (inertia never turns: a new swipe the other way)
+    turn=0;
+    while(wt.length && wt[0]<ts-WIN){ wt.shift(); wm.shift(); }
+    var lo=Math.min.apply(null, wm.concat([sm]));
+    if(!arm && low<1e9 && ts-hopT>=REGAP && ((low<=peak/2 && sm>=Math.max(low*DIP, low+RISE)) || sm>=Math.max(lo*JUMP, lo+2*RISE))){ arm=true; rx=0; ry=0; }
+    wt.push(ts); wm.push(sm);
+    if(sm>=peak){ peak=sm; low=sm; } else if(sm<low) low=sm;
+    if(!arm) return;
+    rx+=dx; ry+=dy;
+    if(Math.abs(rx)+Math.abs(ry)>=AGAIN) go(sgn(rx, ry), ts);
+  }};
+})();
+window._altoEnSwipe=enSwipe;   // for tests
+var _enQ=[], _enBusy=0;
+function enStep(d){
+  if(_enBusy){ if(_enQ.length<2) _enQ.push(d); return; }
+  var fid=window._focusedNodeId; if(!fid || !window.enterFocus){ _enQ.length=0; return; }
+  var o=outlineNext(fid, d); if(!o){ _enQ.length=0; return; }
+  setCur(o); _trust=true; ui(o,0); _enBusy=1; window.enterFocus(o);
+  setTimeout(function(){ _enBusy=0; var q=_enQ.shift(); if(q) enStep(q); }, (window._altoFlyMs||420)+40);   // the next waits for this glide to land
+}
 /* ENLARGED CARD vs ZOOM / SCROLL (Luke: "enlarging nodes vs. zooming in"). While a card is enlarged, a scroll or a pinch never zooms or moves the line
    under it: the first of a gesture closes the card (the engine's own flight back, so the line is exactly where it was) and nothing else; the rest
    of that gesture is swallowed. Phones keep the engine's pattern. */
@@ -1470,8 +1513,7 @@ window.addEventListener('wheel', function(e){
      step (its inertia tail is not a second one). Phones keep theirs. */
   if(LOCK && !phone() && window._focusedNodeId && !e.ctrlKey && !e.metaKey && !panelsOpen() && !(window._altoWheelOwn && window._altoWheelOwn(e))){
     e.preventDefault(); e.stopImmediatePropagation(); _eg=null;
-    var sn=window._altoSwipeNav; if(sn && sn.wheel && e.timeStamp!==_snT){ _snT=e.timeStamp; var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1;
-      window._altoByScroll=1; try{ sn.wheel(e.deltaX*m1, e.deltaY*m1, e.timeStamp); } finally{ window._altoByScroll=0; } }
+    if(e.timeStamp!==_snT){ _snT=e.timeStamp; var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1; enSwipe.wheel(e.deltaX*m1, e.deltaY*m1, e.timeStamp); }
     return; }
   if((inC || window._focusedNodeId || _eg) && enlargedGate(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(!inC) return;
