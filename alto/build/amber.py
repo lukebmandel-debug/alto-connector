@@ -17,9 +17,12 @@ hosted path), fetched only by a page set to Amber.
 THE CONTRAST FLOOR. Every pair of tokens text can meet (PAIRS) is held to WCAG AA by tests/test_amber.py, light and dark, and the browser
 audit there measures every piece of text on a real page. Text never sits on a scene: cards, chips, bars and panels are solid plates.
 
-Fonts. The brief names Jost (display) and Newsreader (text); the Board chose to carry them as data: URIs inside this hosted script (the CSP
-already allows `font-src data:`). FONT_DIR is where their Latin-subset woff2 files go; with none there the stacks fall back to the
-geometric and book faces every Apple device has (Futura, Avenir Next; Iowan Old Style, Charter, Georgia).
+Fonts. The brief names Jost (display) and Newsreader (text). Their Latin-subset woff2 files (OFL 1.1, licence texts beside them in
+alto/assets/amber_fonts; from Google Fonts' own latin slices) ride as data: URIs inside THIS hosted script, never in a page (the CSP
+already allows `font-src data:`; the script is fetched only by a page set to Amber). Variable uprights cover every weight the rules
+reach (Jost 400-800, Newsreader 300-700) and Newsreader's italic is real; Jost's italic is left to the browser's slant (it is an oblique
+face anyway). File names say the face: <family>-<weight or lo_hi>[-italic].woff2. The stacks keep the geometric and book faces every
+Apple device has (Futura, Avenir Next; Iowan Old Style, Charter, Georgia) behind them, and font-display:swap.
 """
 from __future__ import annotations
 
@@ -57,16 +60,17 @@ CARD_PAIRS = [
 
 DISP = '"Jost","Futura","Avenir Next","Century Gothic",system-ui,sans-serif'
 BODY = '"Newsreader","Iowan Old Style","Charter","Georgia",serif'
-FONT_DIR = _Path(__file__).with_name("amber_fonts")     # jost-400.woff2, jost-500.woff2, newsreader-400.woff2 ... (Latin subset)
+FONT_DIR = _Path(__file__).resolve().parent.parent / "assets" / "amber_fonts"   # jost-400_800.woff2, newsreader-300_700.woff2, newsreader-400-italic.woff2
 
 
 def _faces() -> str:
     out = []
     if FONT_DIR.is_dir():
         for p in sorted(FONT_DIR.glob("*.woff2")):
-            fam, _, w = p.stem.partition("-")
-            out.append("@font-face{font-family:%s;font-weight:%s;font-style:normal;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2');}"
-                       % (_json.dumps(fam.capitalize()), w or "400", _b64.b64encode(p.read_bytes()).decode("ascii")))
+            fam, w, *rest = p.stem.split("-") + ["400"]
+            out.append("@font-face{font-family:%s;font-weight:%s;font-style:%s;font-display:swap;src:url(data:font/woff2;base64,%s) format('woff2');}"
+                       % (_json.dumps(fam.capitalize()), w.replace("_", " "), "italic" if "italic" in rest else "normal",
+                          _b64.b64encode(p.read_bytes()).decode("ascii")))
     return "\n".join(out)
 
 

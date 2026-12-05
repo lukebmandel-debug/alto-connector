@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "alto-connector"
-version = "1.9.488"
+version = "1.9.489"
 description = "Build interactive outlines, timelines and memory palaces from your own materials — an MCP connector for Claude"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -51,6 +51,8 @@ include = ["alto*"]
   "assets/tex/*.png",
   "assets/tex/NOTICE",
   "assets/holo_video/*.mp4",
+  "assets/amber_fonts/*.woff2",
+  "assets/amber_fonts/OFL-*.txt",
   "assets/gfx/*.ktx2",
   "assets/gfx/*.wasm",
   "assets/gfx/*.js",

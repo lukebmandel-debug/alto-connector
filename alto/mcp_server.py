@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.488"
+__version__ = "1.9.489"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
