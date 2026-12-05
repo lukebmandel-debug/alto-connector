@@ -411,3 +411,70 @@ def test_the_unit_plates_nest_in_the_unit_bar_s_rounded_ends(webkit, site, dark,
         assert abs(tab["rad"][0] - (tab["R"] - tab["inL"] / tab["z"])) <= 2, (name, tab)        # the curves run parallel: inner = bar radius less the inset
     assert not errors, errors
     ctx.close()
+
+
+GAP_JS = """(()=>{const nb=document.getElementById('node-nav-bar'),dp=document.getElementById('detail-page');
+ const a=nb.getBoundingClientRect(),b=dp.getBoundingClientRect();
+ return {shown:nb.classList.contains('visible'),barBottom:a.bottom,dpTop:b.top,shadow:getComputedStyle(nb).boxShadow,seam:getComputedStyle(document.documentElement).getPropertyValue('--nav-seam').trim()};})()"""
+
+
+@pytest.mark.parametrize("width", [1960, 1440])
+@pytest.mark.parametrize("style", ["amber", "classic", "retro"])
+@pytest.mark.parametrize("dark", [True, False])
+def test_the_detail_page_meets_the_prev_next_bar_with_no_gap(webkit, site, dark, style, width):
+    """Luke 2026-12-05, Amber dark: "what is up with the bright line in between part of forward/back navigation bar and detail page label?"
+    then "there shouldn't be a gap there to begin with, if you want a gap, put a line, not empty space". The page started 3px under the
+    bar and the background art showed through that strip. The page now starts at the bar's foot, at any scroll, and the line is drawn."""
+    ctx = webkit.new_context(viewport={"width": width, "height": 1000})
+    pg = ctx.new_page()
+    pg.goto(f"{site}/t.html")
+    pg.wait_for_timeout(600)
+    pg.evaluate("localStorage.clear()")
+    pg.evaluate("document.documentElement.classList.toggle('dark', %s)" % ("true" if dark else "false"))
+    if style != "classic":
+        pg.evaluate("window._altoStyle.set(%s)" % json.dumps(style))
+        pg.wait_for_timeout(400)
+    pg.evaluate("(()=>{const n=[...document.querySelectorAll('#world .node')];showDetail('node',n[3].id.replace(/^node-/,''))})()")
+    pg.wait_for_timeout(700)
+    for scroll in (0, 400):
+        pg.evaluate("document.getElementById('detail-page').scrollTop=%d" % scroll)
+        pg.wait_for_timeout(150)
+        m = pg.evaluate(GAP_JS)
+        assert m["shown"], m
+        assert -1.5 <= m["dpTop"] - m["barBottom"] <= 0.5, (style, dark, width, scroll, m)       # no see-through strip between them
+    if style == "amber":
+        assert "inset" in m["shadow"], m                                                          # the separation is a drawn hairline
+        assert m["seam"].replace(" ", "") == "rgba(%s,.3)" % amber.TOKENS["dark" if dark else "light"]["wire"].replace(" ", ""), m
+    ctx.close()
+
+
+KIND_COLOURS = ["#4a9eff", "#e8a87c", "#a78bfa", "#f43f5e", "#10b981", "#fb923c", "#94a3b8", "#7dd3fc", "#8888aa", "#2dd4bf", "#d4a017", "#ffffff", "#1a1a2e"]
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_the_detail_title_and_glyph_read_on_amber_s_plate_in_every_kind_colour(webkit, site, dark):
+    """Luke 2026-12-05, Civ Pro "Federal Arbitration Act" (RULE) in Amber light: "page label is too washed out in light mode, please fix".
+    The title and its glyph keep their kind's hue and reach 4.5:1 on the detail page's plate, light and dark; Classic keeps the colour."""
+    ctx, pg, errors = _open(webkit, f"{site}/t.html", dark)
+    pg.evaluate("window._altoStyle.set('amber')")
+    pg.wait_for_timeout(400)
+    plate = "#%02x%02x%02x" % tuple(int(x) for x in amber.TOKENS["dark" if dark else "light"]["bgrgb"].split(","))
+    get = ("(()=>{const f=e=>'#'+getComputedStyle(e).color.match(/[\\d.]+/g).slice(0,3).map(v=>(+v).toString(16).padStart(2,'0')).join('');"
+           "return [f(document.querySelector('#detail-content .detail-name')),f(document.querySelector('#detail-content .detail-symbol'))];})()")
+    for c in KIND_COLOURS:
+        pg.evaluate("(c)=>{NODES[3].color=c;showDetail('node',NODES[3].id)}", c)
+        pg.wait_for_timeout(120)
+        for got in pg.evaluate(get):
+            assert amber.contrast(got, plate) >= 4.5, (c, got, round(amber.contrast(got, plate), 2))
+    pg.evaluate("window._altoStyle.set('classic')")
+    pg.wait_for_timeout(300)
+    pg.evaluate("(c)=>{NODES[3].color=c;showDetail('node',NODES[3].id)}", "#e8a87c")
+    pg.wait_for_timeout(120)
+    assert pg.evaluate(get)[0] == "#e8a87c"                                                   # Classic's own colour, the hue kept
+    if not dark:                                                                             # Classic light deepens only the ink drawn
+        fill = pg.evaluate("(()=>{const c=getComputedStyle(document.querySelector('#detail-content .detail-name')).webkitTextFillColor;"
+                           "const c2=document.createElement('canvas').getContext('2d');c2.fillStyle=c;c2.fillRect(0,0,1,1);"
+                           "return '#'+[...c2.getImageData(0,0,1,1).data].slice(0,3).map(v=>v.toString(16).padStart(2,'0')).join('');})()")
+        assert amber.contrast(fill, "#ffffff") >= 4.5 and amber.contrast(fill, "#e3e3ea") >= 3.5, fill
+    assert not errors, errors
+    ctx.close()
