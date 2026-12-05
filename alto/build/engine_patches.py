@@ -215,6 +215,16 @@ html:not(.mobile) #world .alto-fshadow{
 /* a fitted enlarged card (enlarge-safe-box): its text scrolls inside it */
 #world .node .node-card.alto-sf:not(#_){ overflow-x:hidden !important; overflow-y:auto !important; overscroll-behavior:contain; }
 #world .node.focused .node-card.alto-sf:not(#_) .node-desc{ display:block !important; -webkit-line-clamp:unset !important; line-clamp:none !important; overflow:visible !important; }
+/* an enlarged card cuts no words (Luke 2026-12-05, "why are you cutting off text in a node?"): its whole summary (a small card's
+   line clamp, e.g. the horizontal timeline's 3 lines, is lifted) and every chip's whole name, wrapping inside the chip, its tags beside it.
+   The card grows to hold them; past the window it scrolls inside (alto-sf above, the phone's fit). Small cards keep their clamp and ellipsis.
+   (The horizontal timeline's enlarged box and its summary clamp are lanes.py's own; only the chips are set here for it.) */
+html:not(.alto-lanes) #world .node.focused .node-card:not(#_):not(#__) .node-desc{ -webkit-line-clamp:unset !important; line-clamp:none !important; max-height:none !important; overflow:visible !important; text-overflow:clip !important; }
+#world .node.focused .node-card:not(#_):not(#__) .node-footer{ flex-wrap:wrap !important; overflow:visible !important; }
+#world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn){ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; height:auto !important; min-height:26px; max-width:100% !important; overflow-wrap:break-word; }
+html.mobile #world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn){ min-height:30px; }
+#world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn):has(>.alto-lbl-nm,>.sol-nm){ flex-wrap:nowrap; padding-top:3px !important; padding-bottom:3px !important; line-height:1.25 !important; text-align:left; }
+#world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn)>:is(.alto-lbl-nm,.sol-nm){ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; flex:0 1 auto; min-width:0; overflow-wrap:break-word; }
 """
 
 # ── enlarge-safe-box (Luke, 2026-11-13) ─────────────────────────────────────
@@ -2966,7 +2976,7 @@ _NOTIP_FN_NEW = (
     "  window._altoChipNoTip=function(chip,label){\n"
     "    var norm=function(s){ return String(s||'').replace(/\\s+/g,' ').trim().toLowerCase(); };\n"
     "    if(!norm(chip.textContent) || norm(chip.textContent).indexOf(norm(label))<0) return false;\n"
-    "    var w=chip.querySelector(':scope > .sol-nm')||chip;   // (a System disc's named chip keeps its words in .sol-nm, which takes the ellipsis)\n"
+    "    var w=chip.querySelector(':scope > .sol-nm, :scope > .alto-lbl-nm')||chip;   // (a System disc's named chip keeps its words in .sol-nm, a labelled chip in .alto-lbl-nm; that box takes the ellipsis)\n"
     "    return w.scrollWidth<=w.clientWidth+1;   // name fully visible\n"
     "  };\n"
     "  document.addEventListener('mouseover', function(e){")
