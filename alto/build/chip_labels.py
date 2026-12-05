@@ -24,6 +24,9 @@ CSS = r"""
 .alto-lbl.star:not(#_){color:var(--star,#c58a00);background:color-mix(in srgb,var(--star,#c58a00) 18%,transparent);text-transform:none;}
 html.dark .alto-lbl.star:not(#_){--star:#f0c040;}
 [data-lbl]{-webkit-touch-callout:none;}
+[data-lbl]:has(>.alto-lbl-nm):not([hidden]):not(#_){display:inline-flex !important;align-items:center;min-width:0;text-overflow:clip !important;}
+[data-lbl]>.alto-lbl-nm:not(#_){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+[data-lbl]>.alto-lbl:not(#_){flex:none;}
 .alto-lbl-key:not(#_){display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;box-sizing:border-box;margin:12px 0 26px;padding:0;font-size:13px;line-height:1.3;color:var(--muted,inherit);max-width:100%;}
 .alto-lbl-key .lk{display:inline-flex;align-items:center;gap:0;}
 .alto-lbl-key .alto-lbl{margin:0 .5em 0 0;font-size:.8em;color:var(--text,inherit);}
@@ -69,10 +72,19 @@ JS = r"""
     var key=tags.join(' '), have=el.getAttribute('data-lbl');
     if(have===key&&el.querySelector(':scope>.alto-lbl')) return;
     el.querySelectorAll(':scope>.alto-lbl').forEach(function(x){ x.remove(); });
+    nameBox(el);
     tags.forEach(function(l){ var b=document.createElement('i'); b.className='alto-lbl'+(l===STAR?' star':''); b.textContent=l; b.setAttribute('aria-hidden','true'); el.appendChild(b); });
     el.setAttribute('data-lbl',key);
     var t=el.getAttribute('title'); if(t!=null&&!el.hasAttribute('data-tn')){ el.setAttribute('data-tn',t); el.removeAttribute('title'); }
     el.setAttribute('aria-label',(el.getAttribute('data-tn')||el.textContent.replace(/[^\w\s.’'&-]/g,'').trim())+', '+tags.map(function(l){ return l+(means[l]?' = '+means[l]:''); }).join(', '));
+  }
+  /* the chip's own words go in one box that takes the ellipsis, so a long name is cut and its tags never are (Luke 2026-12-05: "always make
+     the case tag show up"). A System disc's words already sit in .sol-nm; a detail page's heading wraps rather than cuts. */
+  function nameBox(el){
+    if(el.classList.contains('detail-name')||el.querySelector(':scope>.sol-nm')) return;
+    var tx=[].filter.call(el.childNodes,function(n){ return n.nodeType===3&&n.nodeValue.trim(); }); if(!tx.length) return;
+    var nm=el.querySelector(':scope>.alto-lbl-nm'); if(!nm){ nm=document.createElement('span'); nm.className='alto-lbl-nm'; el.insertBefore(nm,tx[0]); }
+    tx.forEach(function(n){ nm.appendChild(n); });
   }
   function scan(){
     document.querySelectorAll('[onclick*="showDetail(\'"],.csym-btn,.esym-btn,.tsym-btn,.doc-row-t[data-sd-type]').forEach(function(el){ var t=tagsOf(el); if(t.length) badge(el,t); });
@@ -96,6 +108,7 @@ JS = r"""
   }
   function clear(){ document.querySelectorAll('.alto-lbl-key').forEach(function(k){ k.remove(); });
     document.querySelectorAll('[data-lbl]').forEach(function(el){ el.querySelectorAll(':scope>.alto-lbl').forEach(function(b){ b.remove(); }); el.removeAttribute('data-lbl'); el.removeAttribute('aria-label');
+      el.querySelectorAll(':scope>.alto-lbl-nm').forEach(function(nm){ while(nm.firstChild) el.insertBefore(nm.firstChild,nm); nm.remove(); });
       var t=el.getAttribute('data-tn'); if(t!=null){ el.setAttribute('title',t); el.removeAttribute('data-tn'); } }); }
   function refresh(){ if(window._altoTipHide) window._altoTipHide(); clear(); scan(); }
   function clean(l){ l=String(l||'').trim(); if(l===STAR) return STAR; return l.replace(/[^0-9A-Za-z]/g,'').slice(0,2).toUpperCase(); }
