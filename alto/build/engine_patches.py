@@ -309,8 +309,10 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
     x=_devPx(x); y=_devPx(y);
     if(x===_pan.x && y===_pan.y) return;
     _pan.x=x; _pan.y=y;
-    if(!x && !y){ w.style.removeProperty('--pan-x'); w.style.removeProperty('--pan-y'); return; }
-    w.style.setProperty('--pan-x',x+'px'); w.style.setProperty('--pan-y',y+'px');
+    var sl=document.getElementById('glass-slab'), el=sl && w.contains(sl) ? [w,sl] : [w];   // (the slab its own copy: lanes.py makes the pan not inherited)
+    el.forEach(function(e){
+      if(!x && !y){ e.style.removeProperty('--pan-x'); e.style.removeProperty('--pan-y'); return; }
+      e.style.setProperty('--pan-x',x+'px'); e.style.setProperty('--pan-y',y+'px'); });
   }
   window._altoPan=function(){ return {x:_pan.x, y:_pan.y}; };
   /* The fades' duration (see the --alto-fly CSS): set for this focus change,
@@ -325,7 +327,20 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
   function _flyMs(dist){ return Math.round(Math.max(420, Math.min(560, 400+0.1*dist))); }
   var FOCUS_MS=420, UNFOCUS_MS=340;
   function _cardOf(el){ return (el && el.querySelector) ? el.querySelector('.node-card') : null; }
-  function _setZoom(card,k){ if(!card) return; card.style.zoom = (k>1.0005) ? String(k) : ''; _sfBox(card,k); _shadowSync(card.parentNode); }
+  function _setZoom(card,k){ if(!card) return; if(card._zk!=null){ card._zk=null; card.style.removeProperty('transform'); card.style.removeProperty('will-change'); }
+    card.style.zoom = (k>1.0005) ? String(k) : ''; _sfBox(card,k); _shadowSync(card.parentNode); }
+  /* The lanes page (B-1205-LANESENLARGE, Luke: "why is the frame rate movement of nodes enlarging so bad"): a zoom ramp re-lays-out and
+     re-wraps the card every frame (WebKit: 20-45ms frames). There the card is laid out ONCE at the larger of the two sizes and the ramp is a
+     transform scale on its own layer (<= 1, so the text is drawn at its final size); the last frame swaps back to the plain zoom. A safe box
+     (_sf: its box grows by _sfG with the zoom) is the same shape at every k, so it scales by the same one number. */
+  function _zkOf(card){ return card._zk!=null ? card._zk : (parseFloat(card.style.zoom)||1); }
+  function _lnScale(card){ var d=document.documentElement; return !!card && d.classList.contains('alto-lanes') && !d.classList.contains('mobile'); }
+  function _scaleAt(card,base,k){
+    if(card._zk==null){ card.style.setProperty('will-change','transform'); card.style.setProperty('transform-origin','50% 50%'); }
+    card._zk=k; var sf=card._sf, s=sf ? (k*_sfG(sf,k))/(base*_sfG(sf,base)) : k/base, t=Math.abs(s-1)<1e-4 ? 'none' : 'scale('+s.toFixed(5)+')';
+    if(card.style.transform!==t) card.style.setProperty('transform',t);
+    _shadowSync(card.parentNode);
+  }
   /* enlarge-safe-box: see engine_patches.py (_SAFE_BOX_NOTE) */
   var SAFE_M=20;
   function _sfG(sf,k){ var t=Math.max(0,Math.min(1,(k-1)/(FOCUS_K-1))); return 1+(sf.f-1)*t; }
@@ -449,13 +464,15 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
       if(_zwCard && _zwCard!==card) _setZoom(_zwCard,_zwTo);
     }
     _zwCard=card; _zwTo=to;
-    var from=parseFloat(card.style.zoom)||1, s=performance.now(), warm=false;
+    var from=_zkOf(card), s=performance.now(), warm=false;
     if(Math.abs(to-from)<0.002){ _setZoom(card,to); return; }
+    var sc=_lnScale(card), base=Math.max(from,to);
+    if(sc){ _setZoom(card,base); _scaleAt(card,base,from); }
     function step(ts){
       if(warm){ warm=false; _zw=requestAnimationFrame(step); return; }   // see motion-starts-after-the-state-frame
       if(s===null) s=ts;
       var p=Math.min(1,(ts-s)/dur), e=_altoEase(p);   // the shared curve (motion-one-body)
-      _setZoom(card, from+(to-from)*e);
+      if(sc) _scaleAt(card, base, from+(to-from)*e); else _setZoom(card, from+(to-from)*e);
       if(p<1) _zw=requestAnimationFrame(step); else { _zw=null; _setZoom(card,to); }
     }
     _zw=requestAnimationFrame(step);
@@ -465,15 +482,16 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
      home — shrinking and sliding back with the glide — instead of snapping, which
      read as a glitch on every hop. */
   function _release(p){
-    var card=_cardOf(p), z0=parseFloat(card&&card.style.zoom)||1, fx=p._fx||0, fy=p._fy||0, s0=performance.now(), warm=false;
+    var card=_cardOf(p), z0=card ? _zkOf(card) : 1, fx=p._fx||0, fy=p._fy||0, s0=performance.now(), warm=false;
     if(p._rel) cancelAnimationFrame(p._rel);
     _quietShadow(card,FOCUS_MS); _focusShadow(p,null);
+    var sc=_lnScale(card) && z0>1.0005; if(sc){ _setZoom(card,z0); _scaleAt(card,z0,z0); }
     function step(ts){
       if(p.classList.contains('focused')){ p._rel=null; return; }   // focused again mid-way
       if(warm){ warm=false; p._rel=requestAnimationFrame(step); return; }
       if(s0===null) s0=ts;
       var t=Math.min(1,(ts-s0)/FOCUS_MS), e=_altoEase(t);   // in step with the glide
-      _setZoom(card, z0+(1-z0)*e);
+      if(sc) _scaleAt(card, z0, z0+(1-z0)*e); else _setZoom(card, z0+(1-z0)*e);
       _place(p, fx*(1-e), fy*(1-e));
       if(t<1) p._rel=requestAnimationFrame(step);
       else { p._rel=null; _place(p,0,0); _setZoom(card,1); }
@@ -526,7 +544,7 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
      round a card that had not grown yet, showed as a phantom frame (1.9.4). */
   function _shadowSync(n){
     var sh=n && n._fsh; if(!sh) return;
-    var card=_cardOf(n), z=parseFloat(card&&card.style.zoom)||1, t=Math.max(0,Math.min(1,(z-1)/(FOCUS_K-1)));
+    var card=_cardOf(n), z=card ? _zkOf(card) : 1, t=Math.max(0,Math.min(1,(z-1)/(FOCUS_K-1)));
     if(sh._leaving && z<=1.0005){ sh.remove(); n._fsh=null; return; }
     sh.style.opacity=String(t);
     /* at full size it is placed by layout, snapped like the card (a fractional

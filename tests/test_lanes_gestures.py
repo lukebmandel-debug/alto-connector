@@ -605,10 +605,12 @@ def test_click_enlarge_and_a_step_still_work(browser, page_file):
         card = pg.locator("#world .node.ln-cur .node-card").first
         card.click()
         pg.wait_for_timeout(1500)
-        assert pg.evaluate("!!window._focusedNodeId")
-        pg.mouse.wheel(0, 100)                                       # (Esc does nothing here: the first scroll closes the card)
+        f0 = pg.evaluate("window._focusedNodeId")
+        assert f0
+        nx = pg.evaluate("(id) => NODE_ORDER[NODE_ORDER.indexOf(id) + 1]", f0)
+        pg.mouse.wheel(0, 100)                                       # a scroll steps the enlarged card on in the outline order (B-1205-LANESENLARGE)
         pg.wait_for_timeout(1400)
-        assert not pg.evaluate("window._focusedNodeId")
+        assert pg.evaluate("window._focusedNodeId") == nx
         assert pg.errs == []
     finally:
         pg.context.close()

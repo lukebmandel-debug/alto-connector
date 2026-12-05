@@ -811,6 +811,9 @@ LANES_CSS = KEY_CSS + """
   html.alto-lanes:not(.mobile):not(.alto-retro):not(.alto-holo) #world .node.focused .node-card:not(#_):not(#__){background:var(--surface,#fff) !important;
     -webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   html.alto-lanes:not(.mobile) #world{margin:0 !important;}
+  /* the board's pan (engine_patches _setPan, every frame of an enlarge's glide) is not inherited: an inherited custom property re-styled
+     every card under #world each frame (WebKit: 14 of 26 frames over 20ms in one enlarge, 3 without). The slab gets its own copy. */
+  @property --pan-x{syntax:'*';inherits:false;} @property --pan-y{syntax:'*';inherits:false;}
   html.alto-lanes:not(.mobile) #glass-slab{left:0 !important;transform:none !important;width:var(--lanes-w,1700px) !important;}
   html.alto-lanes:not(.mobile) #world .phase-band,html.alto-lanes:not(.mobile) #world .phase-label-float,html.alto-lanes:not(.mobile) #world .unit-bar{display:none !important;}
   html.alto-lanes:not(.mobile) #river-svg{display:none !important;}
