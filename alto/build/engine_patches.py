@@ -429,8 +429,20 @@ _FOCUS_JS_NEW = """  /* ── focus magnification: CSS zoom, ramped per frame �
       f=Math.min(1, sh/(h0*K), sw/(w0*K), H>sh ? sh/H*(hK/h0) : 1);
       f=Math.max(f, 1/FOCUS_K);
     }
-    var nw=w0*f*K, nh=ph ? Math.min((hn||hK)*K, sh) : Math.min(f<1?h0*f*K:H, sh);
-    card._sf = ph ? ((f<1 || H>sh) ? {w:w0, h:(hn||hK)/f, f:f, hmax:sh/K} : null) : ((f<1 || lock) ? {w:w0, h:h0, f:f, hmax:sh/K} : null);
+    /* lanes (Luke 2026-12-05: an enlarged card shows ALL its text, no clamp, no clipping): the small card's width, but the height its
+       words need at that width; past the safe box it scrolls inside (.alto-sf) */
+    if(lock){
+      var hadF3=el.classList.contains('focused'), st3=card.getAttribute('style')||'';
+      el.classList.add('focused'); card.style.zoom=String(FOCUS_K); card.classList.add('alto-sf');
+      card.style.setProperty('box-sizing','border-box','important'); card.style.setProperty('min-width','0','important'); card.style.setProperty('max-width','none','important');
+      card.style.setProperty('width',(w0*f).toFixed(2)+'px','important'); card.style.setProperty('height','auto','important');
+      hn=Math.max(card.offsetHeight, card.scrollHeight);
+      if(!hadF3) el.classList.remove('focused'); if(!old) card.classList.remove('alto-sf');
+      card.setAttribute('style',st3); card.style.zoom=z0;
+      hn=Math.max(hn, h0*f);
+    }
+    var nw=w0*f*K, nh=ph ? Math.min((hn||hK)*K, sh) : lock ? Math.min(hn*K, sh) : Math.min(f<1?h0*f*K:H, sh);
+    card._sf = ph ? ((f<1 || H>sh) ? {w:w0, h:(hn||hK)/f, f:f, hmax:sh/K} : null) : lock ? {w:w0, h:hn/f, f:f, hmax:sh/K} : (f<1 ? {w:w0, h:h0, f:f, hmax:sh/K} : null);
     if(!card._sf && old) _sfClear(card);
     var tx = nw>=sw ? (S.l+S.r)/2 : Math.max(S.l+nw/2, Math.min(S.r-nw/2, cx));
     var ty = nh>=sh ? (S.t+S.b)/2 : Math.max(S.t+nh/2, Math.min(S.b-nh/2, cy));

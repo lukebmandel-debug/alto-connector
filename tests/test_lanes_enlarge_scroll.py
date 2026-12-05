@@ -39,6 +39,10 @@ def site(tmp_path_factory):
         pytest.skip("Playwright is not installed")
     d = tmp_path_factory.mktemp("lanes_enlarge_scroll")
     fx = json.loads((ROOT / "samples" / "lanes_children_brief.json").read_text(encoding="utf-8"))
+    # the first card's summary is longer than the small card's three lines (the Civ Pro "Choosing the Court" case, 2026-12-05)
+    fx["nodes"][0]["desc"] = ("She takes a room above the chandler's, pays a month ahead in coin from the tin box, and spends the first evening "
+                              "walking the quay from the customs house to the lamp at the end of the breakwater, counting the boats and "
+                              "learning the names the fishermen call each other by.")
     (d / "fx.html").write_text(build_timeline(*load_brief(fx))[0], encoding="utf-8")
 
     class H(http.server.SimpleHTTPRequestHandler):
@@ -140,3 +144,30 @@ def test_no_branch_open_x_then_y_in_one_gesture_both_travel(page):
     assert u[1] > u[0] + 1, ("the x burst travels forward", u)
     assert u[2] < u[1] - 1, ("the y burst right after it (back up the line) is heard, not latched out", u)
     page.wait_for_timeout(1500)
+
+
+FULL = """(id) => { const n=document.getElementById('node-'+id), c=n.querySelector('.node-card'), d=c.querySelector('.node-desc');
+  const cs=d ? getComputedStyle(d) : null, clamp=cs ? (cs.webkitLineClamp || cs.getPropertyValue('-webkit-line-clamp') || 'none') : 'none';
+  const r=c.getBoundingClientRect(), bars=[...document.querySelectorAll('#lanes-nav,#bottom-bar,#ln-dock')].map(b=>b.getBoundingClientRect()).filter(q=>q.height>0 && q.top>innerHeight/2).map(q=>q.top);
+  const fits=c.scrollHeight<=c.clientHeight+1; let reaches=fits;
+  if(!fits){ c.scrollTop=c.scrollHeight; reaches=Math.abs(c.scrollTop+c.clientHeight-c.scrollHeight)<=1; c.scrollTop=0; }
+  const dOk=!d || d.scrollHeight<=d.clientHeight+1;
+  return {clamp, fits, reaches, dOk, ov:getComputedStyle(c).overflowY, bottom:r.bottom, top:r.top, bar:bars.length ? Math.min(...bars) : innerHeight}; }"""
+
+
+def test_an_enlarged_card_shows_all_its_text(page):
+    """Luke 2026-12-05: an enlarged card shows ALL its text — no line clamp, no clipping; it grows to fit, and past the window it
+    scrolls inside; never under the step bar."""
+    _reset(page)
+    ids = page.evaluate("() => NODE_ORDER.filter(id => { const n=document.getElementById('node-'+id); return n && n.offsetParent!==null; }).slice(0, 4)")
+    assert ids[0] == "arrive"
+    for id_ in ids:
+        page.evaluate("(id) => window.enterFocus(id)", id_)
+        page.wait_for_timeout(1300)
+        m = page.evaluate(FULL, id_)
+        assert m["clamp"] in ("none", "unset", "", "0"), (id_, m)
+        assert m["dOk"], (id_, "the summary is clipped", m)
+        # it scrolls inside only when it is as tall as the window lets it be (not in the small card's shape)
+        assert m["fits"] or (m["reaches"] and m["ov"] in ("auto", "scroll") and m["bottom"] - m["top"] >= 0.6 * 900), (id_, m)
+        assert m["bottom"] <= m["bar"] + 1 and m["top"] >= 0, (id_, "under the bar", m)
+    _reset(page)
