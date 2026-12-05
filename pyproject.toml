@@ -51,6 +51,8 @@ include = ["alto*"]
   "assets/tex/*.png",
   "assets/tex/NOTICE",
   "assets/holo_video/*.mp4",
+  "assets/amber_fonts/*.woff2",
+  "assets/amber_fonts/OFL-*.txt",
   "assets/gfx/*.ktx2",
   "assets/gfx/*.wasm",
   "assets/gfx/*.js",
