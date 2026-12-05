@@ -754,7 +754,8 @@
     if (this === localStorage && _blocked(k)) return;
     nativeSet.call(this, k, v);
     if (this === localStorage && SY_KEY && k === SY_KEY) { try { nativeSet.call(localStorage, SY_KEY + '-t', String(Date.now())); } catch (e) {} }
-    if (this === localStorage && cloud.user && ((SY_KEY && k === SY_KEY) || k === HL_KEY || k === TR_KEY || k === FW_KEY || k === ST_KEY || k === RP_KEY || k === TH_KEY || k === SORT_KEY || k === ORDER_KEY || k === HBG_KEY || (BG_KEY && k === BG_KEY) || (CH_KEY && k === CH_KEY) || (UN_KEY && k === UN_KEY))) requestSync('local-change');
+    if (this === localStorage && cloud.user && SY_KEY && k === SY_KEY) requestSync('local-change');
+    if (this === localStorage && cloud.user && (k === HL_KEY || k === TR_KEY || k === FW_KEY || k === ST_KEY || k === RP_KEY || k === TH_KEY || k === SORT_KEY || k === ORDER_KEY || k === HBG_KEY || (BG_KEY && k === BG_KEY) || (CH_KEY && k === CH_KEY) || (UN_KEY && k === UN_KEY))) requestSync('local-change');
   };
 
   window.addEventListener('storage', ev => {
@@ -2027,7 +2028,8 @@
     tid = String(tid || '');
     if (!tid || tid === TID) return false;
     TID = tid; cloud.tid = tid;
-    HL_KEY = `alto-hl-${tid}`; RP_KEY = `alto-rp-${tid}`; TR_KEY = `alto-hl-${tid}-trash`; FW_KEY = `alto-hl-${tid}-fw`; ST_KEY = `alto-hl-${tid}-st`; BG_KEY = `alto-hl-${tid}-bg`; CH_KEY = `alto-hl-${tid}-chips`; UN_KEY = _unKey(tid); SY_KEY = _syKey(tid);
+    HL_KEY = `alto-hl-${tid}`; RP_KEY = `alto-rp-${tid}`; TR_KEY = `alto-hl-${tid}-trash`; FW_KEY = `alto-hl-${tid}-fw`; ST_KEY = `alto-hl-${tid}-st`; BG_KEY = `alto-hl-${tid}-bg`; CH_KEY = `alto-hl-${tid}-chips`; UN_KEY = _unKey(tid);
+    SY_KEY = _syKey(tid);
     META_KEY = `alto-cloud-meta-v3-${tid}`;
     meta = loadMeta();
     if (cloud.user) subscribeTl(cloud.user);
