@@ -862,46 +862,129 @@ BANNER_CLEARANCE = """<script id="alto-banner-clearance">
 # reference in _ALTO_AUTOLINK.sec. A § number several values share links only
 # where the page itself points at one of them. Never links a page to itself;
 # card bodies are left alone (a link would fight the card's own click).
-AUTOLINK = """<script id="alto-autolink">
+AUTOLINK = r"""<script id="alto-autolink">
 (function(){
   var L=window._ALTO_AUTOLINK; if(!L) return;
-  var names=L.names||{}, sec=L.sec||{};
+  var names=L.names||{}, sec=L.sec||{}, rk=L.rk||{}, fam=L.fam||{}, cite=L.cite||{};
   var keys=Object.keys(names).sort(function(a,b){ return b.length-a.length; });
-  var esc=function(t){ return t.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'); };
-  var RE=keys.length ? new RegExp('(^|[^A-Za-z-])('+keys.map(esc).join('|')+')(?![A-Za-z0-9])','g') : null;
-  var SRE=/\\u00a7\\s?(\\d+[A-Z]?)(\\([a-z]\\))?(\\s*\\((?:2d|3d)\\))?/g;
+  var esc=function(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); };
+  var SUB='(?:\\([0-9A-Za-z]{1,5}\\))';
+  // A name never starts or ends inside a longer word or number ("4(d)" is
+  // not in "Rule 54(d)(2)", "Rule 62" not in "Rule 62.1"). Subdivisions
+  // written right after it ride along, so the link is the whole citation.
+  var RE=keys.length ? new RegExp('(^|[^A-Za-z0-9§.-])('+keys.map(esc).join('|')+')(?![A-Za-z0-9]|\\.\\d)('+SUB+'*)','g') : null;
+  // "Rule 54(d)(2)", "Rules 50(b) and (d)", "Fed. R. Evid. 502": a rule by
+  // its number, found in the page's own table of rules (L.rk).
+  var HR=new RegExp('(^|[^A-Za-z])(Rules?|Federal Rules? of (?:Civil|Appellate) Procedure|Federal Rules?|Fed\\. ?R\\. ?Civ\\. ?P\\.|Fed\\. ?R\\. ?Evid\\.|Fed\\. ?R\\. ?App\\. ?P\\.|FRCP|FRE|FRAP|Evidence Rules?|CPLR)\\s?(\\d+(?:\\.\\d+)?[A-Za-z]?)('+SUB+'*)(?![A-Za-z0-9-]|\\.\\d)','g');
+  var HS=new RegExp('(^|[^A-Za-z0-9])(§§?|[Ss]ections?)\\s?(\\d+[A-Za-z]?(?:-\\d+)?)('+SUB+'*)(?![A-Za-z0-9])(\\s*\\((?:2d|3d)\\))?','g');
+  // A bare "37(c)(1)" in running text is a rule of the page's own family
+  // (Civil Procedure unless the page is another set's rule) — never a
+  // section ("section 2(a)(1)") or another Act's ("16(f)(3) of the ...").
+  var HB=new RegExp('(^|[^A-Za-z0-9§.(-])(\\d{1,2})('+SUB+'+)(?![A-Za-z0-9])','g');
+  var SEP=/^(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|through|to)\s+|\s*&\s*)/;
+  var ITEM=new RegExp('^(\\d+(?:\\.\\d+)?[A-Za-z]?)?('+SUB+'*)(?![A-Za-z0-9-]|\\.\\d)');
+  var OTHER=/^\s*(?:\d+\s+)?of\s+the\b/i;
+  var CRE=/(\d+(?:\.\d+)?[A-Za-z]?)((?:\([0-9A-Za-z]{1,5}\))*)$/;
+  var LV=/\([^)]*\)/g;
+  // A citation with subdivisions links only to a page whose own citation it
+  // extends or is extended by: "Rule 8(b)" is not the "Rule 8(a)" page.
+  function fits(txt, id){
+    var own=cite[id], m=CRE.exec(txt);
+    if(!own || !m || !m[2]) return true;
+    var o=CRE.exec(own); if(!o || o[1]!==m[1]) return !o;
+    var a=o[2], b=m[2]; return a.indexOf(b)===0 || b.indexOf(a)===0;
+  }
+  function look(f, num, subs, ctx){
+    var id=null;
+    if(f==='S'){
+      var ids=sec['§'+num]; if(!ids) return null;
+      id=ids.length===1 ? ids[0] : ids.filter(function(i){ return ctx.near[i]; })[0];
+      if(id && !fits(num+subs, id)) id=null;
+    } else {
+      var lv=subs.match(LV)||[];
+      for(var k=lv.length; k>=0 && !id; k--) id=rk[f+':'+num+lv.slice(0,k).join('')]||null;
+    }
+    return id && id!==ctx.self ? ['theme', id] : null;
+  }
+  // The rest of a list after a citation: ", 52(b), 59(b), (d), and (e)".
+  function cont(v, i, f, num, subs, plural, out, ctx){
+    for(;;){
+      var r=v.slice(i), s=SEP.exec(r); if(!s) break;
+      var it=ITEM.exec(r.slice(s[0].length)); if(!it || !it[0]) break;
+      if(it[1] && !it[2] && !plural && !/and|or|&|through|to/.test(s[0])) break;
+      var n2=it[1]||num, sb=it[2]||'';
+      if(!it[1]){ var lv=subs.match(LV)||[], k=(sb.match(LV)||[]).length; sb=lv.slice(0, Math.max(0, lv.length-k)).join('')+sb; }
+      var st=i+s[0].length, en=st+it[0].length, h=look(f, n2, sb, ctx);
+      if(h) out.push([st, en, h]);
+      num=n2; subs=sb; i=en;
+    }
+    return i;
+  }
+  function famOf(w, ctx){
+    if(/App|FRAP/.test(w)) return 'A';
+    if(/Evid|FRE/.test(w)) return 'E';
+    if(/CPLR/.test(w)) return 'C';
+    if(/^Rules?$/.test(w)) return ctx.fam||'R';
+    return 'R';
+  }
+  var PASSES=[
+    function(v, ctx, out){ if(!RE) return; RE.lastIndex=0; var m;
+      while((m=RE.exec(v))){
+        var key=m[2], ext=m[3]||'', txt=key+ext, h=names[key], st=m.index+m[1].length;
+        if(!h) continue;
+        var rule=/^(Rule |\d)/.test(key), c=CRE.exec(txt);
+        if(rule && ctx.fam && ctx.fam!=='R') h=c ? look(ctx.fam, c[1], c[2], ctx) : null;
+        else if(h[1]===ctx.self || !fits(txt, h[1])) h=null;
+        if(h) out.push([st, st+txt.length, h]);
+        var f=h && fam[h[1]]; if(!f && rule) f=ctx.fam||'R';
+        if(f && c){ var e=cont(v, st+txt.length, f, c[1], c[2], false, out, ctx); RE.lastIndex=Math.max(RE.lastIndex, e); }
+      } },
+    function(v, ctx, out){ HR.lastIndex=0; var m;
+      while((m=HR.exec(v))){
+        var f=famOf(m[2], ctx), st=m.index+m[1].length, en=st+m[0].length-m[1].length, h=look(f, m[3], m[4]||'', ctx);
+        if(h) out.push([st, en, h]);
+        HR.lastIndex=cont(v, en, f, m[3], m[4]||'', /s$/.test(m[2]), out, ctx);
+      } },
+    function(v, ctx, out){ HS.lastIndex=0; var m;
+      while((m=HS.exec(v))){
+        var st=m.index+m[1].length, en=st+m[0].length-m[1].length, mine=[], h=look('S', m[3], m[4]||'', ctx);
+        if(h) mine.push([st, en, h]);
+        var e=cont(v, en, 'S', m[3], m[4]||'', m[2].length>1 || /s$/.test(m[2]), mine, ctx);
+        HS.lastIndex=e;
+        if(!OTHER.test(v.slice(e))) Array.prototype.push.apply(out, mine);
+      } },
+    function(v, ctx, out){ HB.lastIndex=0; var m;
+      while((m=HB.exec(v))){
+        var st=m.index+m[1].length, en=st+m[2].length+m[3].length, before=v.slice(0, st);
+        if(/(?:sections?|§|U\.S\.C\.?)\s*$/i.test(before) || OTHER.test(v.slice(en))) continue;
+        var f=ctx.fam||'R', h=look(f, m[2], m[3], ctx);
+        if(h) out.push([st, en, h]);
+        HB.lastIndex=cont(v, en, f, m[2], m[3], false, out, ctx);
+      } }
+  ];
   var SKIP='a,button,.alto-link,.hc-link,.ov-node-link,.char-chip,.note-link,[data-sd-id],[data-goto],h1,script,style,textarea,.detail-name,.ns-src';
-  function texts(root, test){
+  function texts(root){
     var w=document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), out=[], t;
-    while((t=w.nextNode())){ if(t.nodeValue && test(t.nodeValue) && t.parentElement && !t.parentElement.closest(SKIP)) out.push(t); }
+    while((t=w.nextNode())){ if(t.nodeValue && /[0-9A-Za-z]/.test(t.nodeValue) && t.parentElement && !t.parentElement.closest(SKIP)) out.push(t); }
     return out;
   }
-  function wrap(tn, re, resolve){
-    var v=tn.nodeValue, frag=document.createDocumentFragment(), last=0, m;
-    re.lastIndex=0;
-    while((m=re.exec(v))){
-      var lead=m[1]&&re===RE?m[1].length:0, hit=resolve(m); if(!hit) continue;
-      var start=m.index+lead, txt=re===RE?m[2]:m[0];
-      frag.appendChild(document.createTextNode(v.slice(last,start)));
+  function put(tn, spans){
+    var v=tn.nodeValue, frag=document.createDocumentFragment(), last=0;
+    spans.sort(function(a,b){ return a[0]-b[0]; }).forEach(function(s){
+      if(s[0]<last) return;
+      frag.appendChild(document.createTextNode(v.slice(last, s[0])));
       var sp=document.createElement('span'); sp.className='alto-link autolink';
-      sp.setAttribute('data-sd-type',hit[0]); sp.setAttribute('data-sd-id',hit[1]); sp.textContent=txt;
-      frag.appendChild(sp); last=start+txt.length;
-    }
+      sp.setAttribute('data-sd-type', s[2][0]); sp.setAttribute('data-sd-id', s[2][1]); sp.textContent=v.slice(s[0], s[1]);
+      frag.appendChild(sp); last=s[1];
+    });
     if(!last) return;
     frag.appendChild(document.createTextNode(v.slice(last)));
     tn.parentNode.replaceChild(frag, tn);
   }
-  function link(root, selfId, near){
+  function link(root, ctx){
     if(!root) return;
-    if(RE) texts(root, function(v){ RE.lastIndex=0; return RE.test(v); }).forEach(function(tn){
-      wrap(tn, RE, function(m){ var h=names[m[2]]; return h && h[1]!==selfId ? h : null; });
-    });
-    texts(root, function(v){ return v.indexOf('\\u00a7')>=0; }).forEach(function(tn){
-      wrap(tn, SRE, function(m){
-        var ids=sec['\\u00a7'+m[1]]; if(!ids) return null;
-        var id=ids.length===1 ? ids[0] : ids.filter(function(i){ return near[i]; })[0];
-        return id && id!==selfId ? ['theme', id] : null;
-      });
+    PASSES.forEach(function(p){
+      texts(root).forEach(function(tn){ var out=[]; p(tn.nodeValue, ctx, out); if(out.length) put(tn, out); });
     });
   }
   // The theme values this page points at, for a § number several share.
@@ -917,10 +1000,11 @@ AUTOLINK = """<script id="alto-autolink">
   var prev=window.showDetail;
   window.showDetail=function(type,id){
     var r=prev.apply(this, arguments);
-    try{ link(document.getElementById('detail-content'), (type==='env'||type==='theme'||type==='char')?id:null, nearOf(type,id)); }catch(e){}
+    var self=(type==='env'||type==='theme'||type==='char')?id:null;
+    try{ link(document.getElementById('detail-content'), {self:self, near:nearOf(type,id), fam:type==='theme'?fam[id]:null}); }catch(e){}
     return r;
   };
-  function ov(){ if(L.ov===false) return; try{ link(document.getElementById('summary-inner'), null, {}); }catch(e){} }
+  function ov(){ if(L.ov===false) return; try{ link(document.getElementById('summary-inner'), {self:null, near:{}, fam:null}); }catch(e){} }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', ov); else ov();
 })();
 </script>"""
@@ -928,6 +1012,11 @@ AUTOLINK = """<script id="alto-autolink">
 _CORP_SUFFIX = re.compile(r",? (?:Inc|Co|Corp|Ry|Ltd|L\.?L\.?C|R\. ?Co)\.?$")
 _V_RE = re.compile(r"^(.+?) v\. (.+)$")
 _SEC_RE = re.compile(r"§\s?(\d+[A-Z]?)")
+_FAMILY = ((re.compile(r"^Fed\. ?R\. ?Civ\. ?P\. "), "R"), (re.compile(r"^Fed\. ?R\. ?Evid\. "), "E"),
+           (re.compile(r"^Fed\. ?R\. ?App\. ?P\. "), "A"), (re.compile(r"\bCPLR "), "C"),
+           (re.compile(r"U\.S\.C\. §"), "S"))
+_RULE_NUM = re.compile(r"(\d+(?:\.\d+)?[A-Za-z]?(?:\([0-9A-Za-z]{1,5}\))*)\s*$")
+_CITE_RE = re.compile(r"(\d+(?:\.\d+)?[A-Za-z]?)((?:\([0-9A-Za-z]{1,5}\))*)(?![\dA-Za-z(])")
 
 
 def autolink_table(b) -> dict:
@@ -1010,15 +1099,37 @@ def autolink_table(b) -> dict:
         if o not in names and any(re.search(r"(?<![A-Za-z])" + re.escape(n)
                                             + r"(?![A-Za-z])", o) for n in names):
             names[o] = None
+    # Names are escaped text by now (sanitize ran); the walker sees decoded
+    # text, so match on the decoded form.
+    import html as _h
     sec: dict = {}
     for v in (dict(families).get("theme") or []):
         for k in dict.fromkeys(_SEC_RE.findall(v.name)):
             sec.setdefault("§" + k, []).append(v.id)
-    # Names are escaped text by now (sanitize ran); the walker sees decoded
-    # text, so match on the decoded form.
-    import html as _h
+    # Each linked value's own citation ("54(b)" for Fed. R. Civ. P. 54(b)),
+    # so a cite with other subdivisions does not link to it.
+    cite: dict = {}
+    for kind, values in families:
+        for v in values:
+            c = _CITE_RE.findall(_h.unescape(v.name))
+            if c:
+                cite[v.id] = c[-1][0] + c[-1][1]
+    # Each rule's family and number ("R:54(d)", "E:502", "A:4", "C:5701"),
+    # so "Rule 54(d)(2)" or a list ("Rules 50(b) and (d), 52(b)") finds its
+    # page by number; "S" marks a U.S.C. section (found through sec).
+    rk: dict = {}
+    fam: dict = {}
+    for v in (dict(families).get("theme") or []):
+        nm = _h.unescape(v.name).strip()
+        for rx, f in _FAMILY:
+            if rx.search(nm):
+                fam[v.id] = f
+                m = _RULE_NUM.search(nm)
+                if f != "S" and m:
+                    rk.setdefault(f + ":" + m.group(1), v.id)
+                break
     return {"names": {_h.unescape(k): v for k, v in names.items()}, "sec": sec,
-            "ov": b.autolink_overview}
+            "cite": cite, "rk": rk, "fam": fam, "ov": b.autolink_overview}
 
 
 # ── build-time sections: citations and source notes (ALTO-011/012/013) ──────
