@@ -64,6 +64,20 @@ button[disabled]{opacity:.55;cursor:default}
   box-shadow:0 8px 24px rgba(0,0,0,.28);display:none}
 #pill.on{display:flex}
 @media (max-width:640px){#pill{left:10px;bottom:10px}}
+/* The owner's newer copy loads UNDER the one on screen (earlier sibling) and
+   takes its place only once it stands at the viewer's spot. */
+iframe.next{position:fixed;inset:0;width:100%;height:100%;border:0;
+  display:block;pointer-events:none}
+/* Bottom centre, above the page's own bottom controls and clear of the
+   phone dock; the engine's own toast look (#alto-edit-toast). */
+#upd{position:fixed;left:50%;bottom:72px;z-index:6;
+  transform:translateX(-50%) translateY(20px);padding:10px 16px;
+  border-radius:12px;font-size:13px;background:var(--surface);
+  color:var(--text);border:1px solid var(--border);
+  box-shadow:0 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease}
+#upd.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:640px){#upd{bottom:calc(120px + env(safe-area-inset-bottom,0px))}}
 """
 
 # Runs first inside the sandboxed frame, as a function source called with the
@@ -88,17 +102,96 @@ _BRIDGE = """function(cfg){
   try{ var d = JSON.parse(cfg.store || '{}'); if(d && typeof d === 'object') for(var k in d) if(typeof d[k] === 'string') data[k] = d[k]; }catch(e){}
   if(cfg.theme && !('alto-theme-v1' in data)) data['alto-theme-v1'] = String(cfg.theme);
   var t = null;
+  function post(m){ try{ parent.postMessage(m, cfg.origin); }catch(e){} }
+  function flush(){ if(t === null) return; clearTimeout(t); t = null; post({ t: 'store', v: JSON.stringify(data) }); }
   function keep(){
     clearTimeout(t);
-    t = setTimeout(function(){
-      try{ parent.postMessage({ t: 'store', v: JSON.stringify(data) }, cfg.origin); }catch(e){}
-    }, 300);
+    t = setTimeout(flush, 300);
   }
   try{ Object.defineProperty(window, 'localStorage', { value: area(data, keep), configurable: true }); }catch(e){}
   try{ Object.defineProperty(window, 'sessionStorage', { value: area({}, null), configurable: true }); }catch(e){}
   function go(u){ try{ parent.postMessage({ t: 'go', u: String(u) }, cfg.origin); }catch(e){} }
   // The page's own shim assigns __altoGo after this; that assignment is ignored.
   try{ Object.defineProperty(window, '__altoGo', { get: function(){ return go; }, set: function(){}, configurable: false }); }catch(e){}
+
+  /* Live copy. The shell cannot see into this frame, so the frame tells it
+     the two things it needs: "back on the main page" (html.detail-open went
+     away), and, when asked, where the viewer stands, once they are not on a
+     detail page, mid-gesture or typing. A newer copy then restores that. */
+  var de = document.documentElement, was = false, asked = false, wait = null,
+      pressed = false, lastAct = 0;
+  try{ new MutationObserver(function(){
+    var on = de.classList.contains('detail-open');
+    if(was && !on) post({ t: 'back' });
+    was = on;
+  }).observe(de, { attributes: true, attributeFilter: ['class'] }); }catch(e){}
+  function act(){ lastAct = Date.now(); }
+  ['pointerdown', 'touchstart', 'mousedown'].forEach(function(n){
+    window.addEventListener(n, function(){ pressed = true; act(); }, true); });
+  ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach(function(n){
+    window.addEventListener(n, function(){ pressed = false; act(); }, true); });
+  ['wheel', 'touchmove', 'keydown', 'scroll'].forEach(function(n){
+    window.addEventListener(n, act, { capture: true, passive: true }); });
+  function busy(){
+    if(de.classList.contains('detail-open')) return true;
+    var a = document.activeElement;
+    if(a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return true;
+    return pressed || Date.now() - lastAct < 900;
+  }
+  var ID = /^[\\w-]{1,80}$/;
+  function view(){
+    var s = [], els = document.querySelectorAll('[id]');
+    for(var i = 0; i < els.length && s.length < 40; i++){
+      var el = els[i];
+      if((el.scrollTop || el.scrollLeft) && ID.test(el.id)) s.push([el.id, el.scrollLeft, el.scrollTop]);
+    }
+    var f = window._focusedNodeId;
+    return { s: s, x: window.scrollX || 0, y: window.scrollY || 0,
+             f: (typeof f === 'string' && ID.test(f)) ? f : '' };
+  }
+  function reply(){
+    clearTimeout(wait); wait = null;
+    if(!asked) return;
+    if(busy()){ wait = setTimeout(reply, 400); return; }
+    asked = false;
+    flush();
+    post({ t: 'view', v: view() });
+  }
+  window.addEventListener('message', function(e){
+    if(e.source !== parent) return;
+    var m = e.data;
+    if(m && m.t === 'ask'){ asked = true; reply(); }
+  });
+
+  // A newer copy: put the viewer back where they stood, then say so.
+  var v = cfg.view;
+  if(!v || typeof v !== 'object') return;
+  function num(n){ return typeof n === 'number' && isFinite(n) ? n : 0; }
+  function place(){
+    (Array.isArray(v.s) ? v.s : []).forEach(function(r){
+      if(!Array.isArray(r) || !ID.test(r[0])) return;
+      var el = document.getElementById(r[0]);
+      if(el){ el.scrollLeft = num(r[1]); el.scrollTop = num(r[2]); }
+    });
+    try{ window.scrollTo(num(v.x), num(v.y)); }catch(e){}
+  }
+  var tries = 0;
+  function settle(){
+    // The timeline engine fills _unitBarYRanges at the end of its layout;
+    // other formats are ready at load.
+    var r = window._unitBarYRanges;
+    if(Array.isArray(r) && !r.length && ++tries < 50){ setTimeout(settle, 100); return; }
+    place();
+    setTimeout(function(){
+      place();
+      var f = typeof v.f === 'string' && ID.test(v.f) ? v.f : '';
+      if(f && typeof window.enterFocus === 'function' && document.getElementById('node-' + f)){
+        try{ window.enterFocus(f); }catch(e){}
+        setTimeout(function(){ post({ t: 'ready' }); }, 750);
+      } else setTimeout(function(){ place(); post({ t: 'ready' }); }, 250);
+    }, 350);
+  }
+  window.addEventListener('load', function(){ setTimeout(settle, 200); });
 }"""
 
 _JS = """
@@ -137,37 +230,143 @@ _JS = """
   function theme(){
     try{ return localStorage.getItem('alto-theme-v1') || ''; }catch(e){ return ''; }
   }
-  function render(pageHtml){
-    gate.classList.add('off');
-    stage.classList.add('on');
-    lastHtml = pageHtml;
-    var cfg = { hash: HANDOFF, store: stored(), theme: theme(), origin: location.origin };
-    HANDOFF = '';
-    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+  function booted(pageHtml, cfg){
     var boot = '<script>(' + BRIDGE + ')(' +
       JSON.stringify(cfg).replace(/</g, '\\\\u003c') + ');<\\/script>';
     var i = pageHtml.indexOf('<head>');
-    pageHtml = i >= 0 ? pageHtml.slice(0, i + 6) + boot + pageHtml.slice(i + 6)
-                      : boot + pageHtml;
-    stage.srcdoc = pageHtml;
+    return i >= 0 ? pageHtml.slice(0, i + 6) + boot + pageHtml.slice(i + 6)
+                  : boot + pageHtml;
+  }
+  function render(pageHtml, d, key){
+    gate.classList.add('off');
+    stage.classList.add('on');
+    lastHtml = pageHtml;
+    CUR = key || ''; STAMP = stamp(d); want = null; dropNext();
+    var cfg = { hash: HANDOFF, store: stored(), theme: theme(), origin: location.origin };
+    HANDOFF = '';
+    try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+    stage.srcdoc = booted(pageHtml, cfg);
     // Already kept by this account? Give the homepage its colours and search
     // terms. Does nothing for a share that was never saved.
     var c = window.AltoCloud;
     if(c && c.user && c.refreshShared) c.refreshShared(KEY, lastHtml).catch(function(){});
   }
 
+  /* ── the owner's updates ─────────────────────────────────────────────────
+     A share is a snapshot the OWNER moves (sharePush). A viewer who keeps it
+     open picks the move up when they come back to the main page from a
+     detail page, or back to the tab (at most once a minute). The check reads
+     shares/{key}, the one document this shell already reads, and nothing
+     else; it writes nothing. A copy no newer than the one on screen, a
+     revoked share or a refused read all leave the page exactly as it is. */
+  var CUR = '', STAMP = 0, checking = false, lastBack = 0, lastVis = 0,
+      want = null, next = null, nextTimer = null, swaps = 0;
+  function stamp(d){
+    var u = d && d.updatedAt;
+    if(!u) return 0;
+    if(typeof u === 'number') return u;
+    if(typeof u.toMillis === 'function') return u.toMillis();
+    if(typeof u.seconds === 'number') return u.seconds * 1000 + Math.floor((u.nanoseconds || 0) / 1e6);
+    var t = Date.parse(u); return isFinite(t) ? t : 0;
+  }
+  function check(why){
+    var c = window.AltoCloud;
+    if(!CUR || checking || want || !stage.classList.contains('on') || !c || !c.getShare) return;
+    var now = Date.now();
+    if(why === 'vis'){ if(now - lastVis < 60000) return; lastVis = now; }
+    else { if(now - lastBack < 10000) return; lastBack = now; }
+    checking = true;
+    var key = CUR;
+    c.getShare(key).then(function(d){
+      checking = false;
+      if(key !== CUR || !d || d.kind === 'project' || typeof d.html !== 'string' || !d.html) return;
+      var s = stamp(d);
+      if(!(s > STAMP)) return;
+      want = { key: key, html: d.html, s: s };
+      swaps = 0;
+      ask();
+    }).catch(function(){ checking = false; });
+  }
+  // The frame's origin is opaque, so '*' is the only address it has. The
+  // message carries nothing but the question.
+  function ask(){ try{ stage.contentWindow.postMessage({ t: 'ask' }, '*'); }catch(e){} }
+  function dropNext(){
+    clearTimeout(nextTimer); nextTimer = null;
+    if(next && next.parentNode) next.parentNode.removeChild(next);
+    next = null;
+  }
+  function loadNext(v){
+    dropNext();
+    if(!want || want.key !== CUR || ++swaps > 4){ want = null; return; }
+    var f = document.createElement('iframe');
+    f.title = 'Alto';
+    f.setAttribute('sandbox', 'allow-scripts');
+    f.setAttribute('allow', 'clipboard-write; web-share');
+    f.className = 'next';
+    f._v = JSON.stringify(v);
+    f._ready = false;
+    f._store = stored();
+    var cfg = { hash: '', store: f._store, theme: theme(), origin: location.origin, view: v };
+    f.srcdoc = booted(want.html, cfg);
+    stage.parentNode.insertBefore(f, stage);
+    next = f;
+    // A page that never says it is ready never replaces the one on screen.
+    nextTimer = setTimeout(function(){ dropNext(); want = null; }, 15000);
+  }
+  function swapIn(){
+    var old = stage, f = next;
+    clearTimeout(nextTimer); nextTimer = null; next = null;
+    old.id = '';
+    f.className = 'on';
+    f.id = 'stage';
+    stage = f;
+    if(old.parentNode) old.parentNode.removeChild(old);
+    lastHtml = want.html; STAMP = want.s; want = null;
+    toast();
+  }
+  var upd = null, updT = null;
+  function toast(){
+    if(!upd){
+      upd = document.createElement('div');
+      upd.id = 'upd';
+      upd.setAttribute('role', 'status');
+      upd.textContent = 'Updated';
+      document.body.appendChild(upd);
+    }
+    clearTimeout(updT);
+    void upd.offsetWidth;
+    upd.classList.add('on');
+    updT = setTimeout(function(){ upd.classList.remove('on'); }, 2000);
+  }
+  document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState === 'visible') check('vis');
+  });
+
   window.addEventListener('message', function(e){
+    // The newer copy loading underneath may say one thing: it is ready.
+    if(next && next.contentWindow && e.source === next.contentWindow){
+      if(e.data && e.data.t === 'ready' && !next._ready){ next._ready = true; ask(); }
+      return;
+    }
     // Only the frame this shell rendered; its origin is opaque ("null").
     if(!stage.contentWindow || e.source !== stage.contentWindow) return;
     var m = e.data;
     if(!m || typeof m !== 'object') return;
-    if(m.t === 'go' && typeof m.u === 'string') window.__altoSwap(m.u);
+    if(m.t === 'back') check('back');
+    else if(m.t === 'view' && m.v && typeof m.v === 'object' && want){
+      // Swap only if the viewer still stands where the new copy was set up,
+      // with the same highlights; else set it up again from what is now.
+      if(next && next._ready && JSON.stringify(m.v) === next._v && stored() === next._store) swapIn();
+      else if(!next || next._ready) loadNext(m.v);
+    }
+    else if(m.t === 'go' && typeof m.u === 'string') window.__altoSwap(m.u);
     else if(m.t === 'store' && typeof m.v === 'string' && m.v.length <= STORE_CAP){
       try{ JSON.parse(m.v); localStorage.setItem(STORE_KEY, m.v); }catch(err){}
     }
   });
 
   function unrender(){
+    CUR = ''; want = null; dropNext();
     stage.classList.remove('on');
     stage.srcdoc = '';
     gate.classList.remove('off');
@@ -205,7 +404,7 @@ _JS = """
     if(!it || !it.shareKey) return;
     waiting('Opening\\u2026');
     window.AltoCloud.getShare(it.shareKey).then(function(d){
-      if(d && d.html){ render(d.html); savePill((MANIFEST && MANIFEST.title) || ''); }
+      if(d && d.html){ render(d.html, d, it.shareKey); savePill((MANIFEST && MANIFEST.title) || ''); }
       else waiting('That is no longer shared.');
     }).catch(function(){ waiting('That is no longer shared.'); });
   }
@@ -299,7 +498,7 @@ _JS = """
       if(!d){ waiting('This link is not shared any more.'); return; }
       if(d.kind === 'project'){ chooser(d); return; }
       if(d.html){
-        render(d.html);
+        render(d.html, d, KEY);
         savePill(d.title || '');
         return;
       }
