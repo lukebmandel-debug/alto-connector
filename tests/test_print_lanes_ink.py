@@ -103,6 +103,20 @@ def test_cards_flow_down_full_columns_none_touching_none_cut_off_on_the_sheets_a
 
 
 @pytest.mark.parametrize("n", [0, 4])
+def test_columns_sit_half_as_far_apart_the_cards_wider_and_the_last_column_stays_on_the_sheet(page, n):
+    """Luke 2026-12-05: halve the gap between columns so each card widens; the five columns still end inside the printable width."""
+    pg, d = page
+    r = _stage(pg, n)
+    L = pg.evaluate("window._altoInkLast")
+    assert abs(L["gap"] * L["s"] - 10) < 0.01, L                                                      # was 20 print px
+    assert r["sheets"] <= (3 if n == 0 else n), r["sheets"]                                           # never more sheets than before
+    _check_flow(r, 297)
+    for t in range(r["tiles"]):
+        cs = [c for c in r["cards"] if c["t"] == t]
+        assert max(c["x1"] for c in cs) <= cs[0]["w"] + 0.5, t                                        # rightmost column's right edge inside the sheet
+
+
+@pytest.mark.parametrize("n", [0, 4])
 def test_a_printer_that_wraps_text_longer_than_the_screen_measure_moves_cards_down_not_over_the_next(page, n):
     """Luke 2026-12-05: Safari's PDF wrapped lines the screen measure had not, and each card's text ran under the next card (cards were
     placed at measured heights). Cards flow now, so the paper's own text sets every height. Here the paper's text is made wider than the measure's."""
