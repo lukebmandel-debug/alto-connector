@@ -482,6 +482,13 @@ class Brief:
     # own, instead of cramming or stacking downward. Readers then get a switch to fold
     # it back into the window. Off (the default): the page as it was before Extend.
     extend: bool = False
+    # Stages over units (stages.py; Luke 2026-12-05, Civ Pro: "put things in the right order in their stage in the lawsuit"):
+    # [{label, summary?, from}] — a header over a run of units, from unit `from` (0-based act index) to the next stage's.
+    # Empty (the default): no stage headers, and the page is built exactly as before. Horizontal timelines only.
+    stages: list = field(default_factory=list)
+    # A horizontal timeline numbers its cards by their nesting (stages.py): an event is its unit's number, the cards nested in
+    # it 3.1, 3.1.2 … Off (the default): unit.place, as the engine always has.
+    nest_numbers: bool = False
     # A chip's hover label also shows its one-line summary (set_chip_summaries, chip_summaries.py), on a computer.
     # The owner's choice per page, from Claude or the editing bar's switch; off by default.
     chip_tip_summaries: bool = False
@@ -909,6 +916,53 @@ def _check_unit_numbers(acts) -> None:
                              f"(set_units update [{{act: {i}, number: …}}]) or change unit {j}'s.")
 
 
+def _check_stages(b) -> None:
+    """Brief.stages: [{label, summary?, from}] in unit order. The first starts at unit 0; each `from` is a unit index,
+    never before the one above it (two stages may share a start only when a unit was taken out in edit mode: the
+    emptied one shows nothing). nest_numbers: true or false. Horizontal timelines only."""
+    if not isinstance(b.nest_numbers, bool):
+        raise BriefError("nest_numbers: must be true or false")
+    if b.nest_numbers and b.mode != "lanes":
+        raise BriefError("nest_numbers needs mode 'lanes' (an outline numbers by its tree already)")
+    st = b.stages
+    if not st:
+        if st not in ([], None):
+            raise BriefError("stages: must be a list")
+        return
+    if not isinstance(st, list):
+        raise BriefError("stages: must be a list")
+    if b.mode != "lanes":
+        raise BriefError("stages need mode 'lanes' (a horizontal timeline)")
+    prev = -1
+    for i, s in enumerate(st):
+        if not isinstance(s, dict) or set(s) - {"label", "summary", "from"}:
+            raise BriefError(f"stage {i + 1}: must be {{label, summary?, from}}")
+        if not isinstance(s.get("label"), str) or not s["label"].strip():
+            raise BriefError(f"stage {i + 1}: needs a label")
+        _check_len(s["label"], "label", f"stage {i + 1} label")
+        if not isinstance(s.get("summary", ""), str):
+            raise BriefError(f"stage {i + 1}: summary must be text")
+        _check_len(s.get("summary", ""), "summary", f"stage {i + 1} summary")
+        f = s.get("from")
+        if isinstance(f, bool) or not isinstance(f, int) or not 0 <= f <= len(b.acts):
+            raise BriefError(f"stage {i + 1} ({s['label']!r}): from must be a unit index, 0-{len(b.acts) - 1} (got {f!r})")
+        if i == 0 and f != 0:
+            raise BriefError(f"stage 1 ({s['label']!r}) must start at unit 0, or the first units have no stage")
+        if f < prev:
+            raise BriefError(f"stage {i + 1} ({s['label']!r}) starts at unit {f}, before the stage above it ({prev})")
+        prev = f
+
+
+def stage_spans(b) -> list:
+    """[(stage, first unit, last unit)] for every stage that covers at least one unit."""
+    st, n, out = b.stages or [], len(b.acts), []
+    for i, s in enumerate(st):
+        a0, a1 = s["from"], (st[i + 1]["from"] if i + 1 < len(st) else n) - 1
+        if a0 <= a1 and a0 < n:
+            out.append((s, a0, min(a1, n - 1)))
+    return out
+
+
 def settle_unit_numbers(acts: list) -> bool:
     """Stored acts (dicts) after units were added or taken out in edit mode: a unit with no number whose place + 1
     is now another unit's number takes the number the page showed it with (unit_no.HEAD_JS: the next free one), so
@@ -1098,6 +1152,7 @@ def validate_brief(b: Brief) -> list[str]:
         if not a.short:
             a.short = a.label.title()
     _check_unit_numbers(b.acts)
+    _check_stages(b)
     if not isinstance(b.flags, list) or len(b.flags) > MAX_FLAGS:
         raise BriefError(f"flags: a list of at most {MAX_FLAGS} {{id, name}}")
     flag_ids = set()

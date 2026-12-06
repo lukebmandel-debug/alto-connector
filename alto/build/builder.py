@@ -115,6 +115,9 @@ def card_numbers(brief: Brief, nodes: list[Node]) -> dict:
     num = {i: f"{nos[a]}.{k + 1}" for a, ids in enumerate(seqs) for k, i in enumerate(ids)}
     if brief.mode == "outline":
         num.update(outline_numbers(nodes, len(brief.acts), unit_nos(brief))[0])
+    elif brief.mode == "lanes" and getattr(brief, "nest_numbers", False):
+        from .stages import nest_numbers
+        num.update(nest_numbers(brief, nodes))
     elif brief.mode == "palace":
         from .palace import structure, numbers
         units, floors, _of = structure(brief, nodes)
@@ -286,6 +289,8 @@ def build_timeline(brief: Brief, nodes: list[Node], connections: list,
     if phone_mode(brief) != "phone":
         from .phone import phone_scripts
         html = phone_scripts(html)
+    from .stages import patch_page as _stages_patch   # stage headers / nest numbers (stages.py); the page as it was without them
+    html = _stages_patch(html, brief, nodes)
     from .unit_no import patch_page        # a unit's own number (Act.number); the page as it was when no unit has one
     html = patch_page(html, brief)
 

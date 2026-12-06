@@ -649,6 +649,9 @@ def sanitize_brief(b, nodes=None) -> list:
     for a in b.acts:
         a.label, a.short = plain_text(a.label), plain_text(a.short)
         a.summary = plain_text(a.summary)
+    if getattr(b, "stages", None):                 # stage headers (stages.py): text, like a unit's
+        b.stages = [{**st, "label": plain_text(st.get("label") or ""), "summary": plain_text(st.get("summary") or "")}
+                    for st in b.stages]
     # The source map: names are text; a url survives only as https.
     docs = []
     for d in b.source_docs:
