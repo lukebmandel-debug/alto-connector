@@ -962,7 +962,7 @@ LANES_CSS = KEY_CSS + """
   html.alto-lanes:not(.mobile) #world .node.ln-kid-shut{display:none !important;}
   html.alto-lanes:not(.mobile) #world .node.ln-kid{z-index:7;}
   html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused){width:var(--kw,220px) !important;min-width:0 !important;max-width:var(--kw,220px) !important;height:60px !important;
-    box-sizing:border-box;padding:6px 12px !important;overflow:hidden;}
+    box-sizing:border-box;padding:7px 16px 5px !important;overflow:hidden;}   /* (16px in: the rounded corners shaved the first and last letters at 12; Luke 2026-12-06) */
   html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) :is(.node-desc,.node-footer,.node-summary,.lanes-when,.lanes-fchips){display:none !important;}
   html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) .node-tag{font-size:10px;line-height:1.2;margin:0 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   html.alto-lanes:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused) .node-title{font-size:13px;line-height:1.15;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:normal;}
