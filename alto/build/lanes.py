@@ -1895,7 +1895,8 @@ function openFam(root, on){
   if(window._altoLanesCueLook) window._altoLanesCueLook();
 }
 window._altoLanesKids={open:function(id, on){ openFam(rootOf(id), on!==false); }, outline:function(id, on){ var r=rootOf(id); if(arguments.length>1) setOutline(r, on!==false); return outWant(r); }, outlineAll:function(on){ if(arguments.length) setOutAll(on!==false); return OUTALL; }, view:function(x){ if(arguments.length) setView(x==='expanded' || x===true); return EXPD ? 'expanded' : 'compact'; },
-  cursor:function(){ return KC; }, locked:function(){ return SL; }, lock:function(r){ setSL(r||''); }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); }, home:function(){ return kidHome(); },
+  cursor:function(){ return KC; }, locked:function(){ return SL; }, lock:function(r){ setSL(r||''); }, shut:kidShut, nest:nestOf, step:function(d){ return kidStep(d); }, nav:function(id, d){ return kidNav(id, d); },
+  branch:function(id, d){ var t=branchNav(id, d); if(t){ if(isKid(t)) setKC(t); else clearKC(); } return t; }, close:function(id){ branchClose(id); }, home:function(){ return kidHome(); },
   grown:function(){ return EXPD || Object.keys(OPEN).length>0; }};      /* (Extend's on while the board holds more than its main line: lanes_ext_js) */
 function setSL(r){ if(r===SL) return; SL=r; de.classList.toggle('ln-slock', !!r); }
 function clearKC(){ if(!KC) return; var n=document.getElementById('node-'+KC); if(n) n.classList.remove('ln-kc'); KC=''; }
@@ -2683,6 +2684,49 @@ function kidNav(id, dir){
   var k={e:'ArrowRight', w:'ArrowLeft', n:'ArrowUp', s:'ArrowDown'}[dir]; if(!k || !KG || !kidsOn()) return undefined;
   CAP={t:null}; var h=false; try{ h=kidKey(k, id, true); }finally{ var t=CAP.t; CAP=null; }
   if(!h) return undefined; if(t && isKid(t)) setKC(t); return t || id;      // (to stay: the same card; the engine takes a null as "its own hop")
+}
+/* AN ENLARGED CARD IN AN OPEN BRANCH (B-1205-BRANCHNAV, Luke 2026-12-05: "I think you still misunderstood how navigation is supposed to work in an
+   outline/list within a horizontal timeline"). A scroll, a swipe or an arrow goes one card, mapped as on the Classic tree outline (engine_patches
+   arrows-follow-the-layout, with createSwipeNav's 8-way swipe), in the branch's own direction: a branch hung above the line grows up, so there
+   up and down swap and the gesture follows the way the branch extends.
+     deeper (↓ below the line, ↑ above): the next card in outline order, depth first (1, 1.a, 1.a.1, 1.b, 2); from the event, its first card;
+       from the last card: '' (the branch shuts and the view goes back to its event, nothing enlarged: lanes_nav.py enClose)
+     back toward the line: the card before in outline order; from the first card, the event (the Classic tree's "up to the branch's head")
+     ← →: the nearest card of the branch on the same row; else the nearest within 60° that way; else on / back in outline order
+     a diagonal: the nearest card of the branch within 60° that way; else on / back by its up-down half (in the branch's direction)
+   undefined: the card is in no open branch (or on the event, any way but into it): the line's own rules */
+function branchNav(id, dir){
+  if(!KG || !kidsOn() || !id || !dir) return undefined;
+  var fams=(window._altoLanesGeo||{}).fams||{}, root=(isKid(id) && !kidShut(id)) ? rootOf(id) : ((fams[id]||[]).length && openNow(id) ? id : '');
+  if(!root) return undefined;
+  var sh=window._altoShown, seq=[root].concat(famIds(root)).filter(function(k){ var n=document.getElementById('node-'+k);
+    return k===id || k===root || (!!n && !!n.querySelector('.node-card') && n.style.display!=='none' && (!sh || sh(k))); });
+  var i=seq.indexOf(id); if(i<0) return undefined;
+  var v=sdOf(root)<0 ? dir.replace(/[ns]/, function(c){ return c==='n' ? 's' : 'n'; }) : dir, fwd=(v.charAt(0)==='s' || v==='e');
+  if(id===root) return (v==='s' && seq[1]) ? seq[1] : undefined;
+  function box(k){ var n=document.getElementById('node-'+k), c=n && n.querySelector('.node-card'); if(!n) return null;
+    var z=c ? (parseFloat(c.style.zoom)||1) : 1, w=(c ? c.offsetWidth : n.offsetWidth)/z, h=(c ? c.offsetHeight : n.offsetHeight)/z, x=parseFloat(n.style.left), y=parseFloat(n.style.top);
+    if(isNaN(x)) x=n.offsetLeft; if(isNaN(y)) y=n.offsetTop; return {id:k, x:x, y:y, t:y-h/2, b:y+h/2}; }
+  var best=null;
+  if(v!=='s' && v!=='n'){
+    var C=box(id), all=seq.filter(function(k){ return k!==id; }).map(box).filter(Boolean), bc=1e9;
+    if(dir==='e' || dir==='w'){ var sg=dir==='e' ? 1 : -1;       /* (the same row) */
+      all.forEach(function(q){ var a=(q.x-C.x)*sg; if(a<=1 || Math.min(C.b, q.b)-Math.max(C.t, q.t)<=0) return;
+        a+=Math.min(.9, Math.abs(q.y-C.y)/1000); if(a<bc){ bc=a; best=q.id; } }); }      /* (two as far that way: the one more level with it) */
+    var ta={e:0, se:45, s:90, sw:135, w:180, nw:-135, n:-90, ne:-45}[dir];      /* (within 60°: the gesture's own way on the board as drawn) */
+    if(!best && ta!==undefined){ bc=1e9; all.forEach(function(q){ var dx=q.x-C.x, dy=q.y-C.y, ds=Math.sqrt(dx*dx+dy*dy); if(ds<1) return;
+      var df=Math.atan2(dy, dx)*180/Math.PI-ta; while(df>180) df-=360; while(df<-180) df+=360; if(Math.abs(df)>60) return;
+      var c=ds/Math.max(Math.cos(df*Math.PI/180), .2); if(c<bc){ bc=c; best=q.id; } }); }
+  }
+  if(best) return best;
+  return fwd ? (seq[i+1] || '') : seq[i-1];
+}
+/* the branch shuts behind its last card: the enlarged card is let go (lanes_nav.py, first), then the family tucks (not in the Expanded view,
+   where every branch shows) and the view glides back to the event on the line, nothing enlarged */
+function branchClose(id){
+  var root=isKid(id) ? rootOf(id) : id; if(!root) return;
+  if(!expandedNow() && OPEN[root]) openFam(root, false);
+  backToLine(root, false);
 }
 /* back to the line from wherever in a branch (the "↑/↓ The lawsuit" button: lanes_ext_js): an enlarged card is let go first */
 function kidHome(){
