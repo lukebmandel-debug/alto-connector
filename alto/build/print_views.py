@@ -419,6 +419,13 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       units.push({a:a, n:String(pm.no != null ? pm.no : a + 1), t:(pm.label.split(' \u2014 ')[1] || pm.label)}); });
     return {par:par, kids:kids, act:act, units:units, order:order};
   }
+  // A card's number with its unit prefix in plain numbers, whatever the screen's numerals are (the ink print is numbered, not roman): III.7 -> 3.7, IV.2.a -> 4.2.a
+  function arabicUnit(t){
+    return String(t).replace(/^(\s*)([IVXLCDM]+)(?=$|[.\-\s])/, function(m, sp, r){
+      var v = {I:1, V:5, X:10, L:50, C:100, D:500, M:1000}, n = 0, i;
+      for(i = 0; i < r.length; i++){ var a = v[r[i]], b = v[r[i + 1]] || 0; n += a < b ? -a : a; }
+      return sp + n; });
+  }
   // A horizontal timeline's compact card (see flowStage): "1.4 Title  COURT" on one line, the chips as one running line of names
   // (dotted underline; a rule's solid), a depth class for the left edge's weight.
   function inkCompact(cl, it, nm){
@@ -426,7 +433,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var te = cl.querySelector('.node-title'), no = cl.querySelector('.node-order'), tg = cl.querySelector('.node-tag');
     if(te){
       if(!no && nm){ no = document.createElement('span'); no.className = 'node-order'; no.textContent = nm; }
-      if(no){ no.textContent = (window._altoP ? window._altoP(no.textContent.trim()) : no.textContent.trim()); te.insertBefore(no, te.firstChild); }
+      if(no){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
       if(tg){ tg.classList.add('ink-kind'); te.appendChild(document.createTextNode(' ')); te.appendChild(tg); }
     }
     var foot = cl.querySelector('.node-footer'), names = [];
