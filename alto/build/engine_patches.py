@@ -227,7 +227,7 @@ html:not(.alto-lanes) #world .node.focused .node-card:not(#_):not(#__) .node-des
 #world .node.focused .node-card:not(#_):not(#__) .node-footer{ flex-wrap:wrap !important; overflow:visible !important; }
 #world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn){ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; height:auto !important; min-height:26px; max-width:100% !important; overflow-wrap:break-word; }
 html.mobile #world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn){ min-height:30px; }
-#world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn):has(>.alto-lbl-nm,>.sol-nm){ flex-wrap:nowrap; padding-top:3px !important; padding-bottom:3px !important; line-height:1.25 !important; text-align:left; }
+#world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn):has(>.alto-lbl-nm,>.sol-nm){ flex-wrap:nowrap; padding-top:3px !important; padding-bottom:3px !important; padding-left:11px !important; padding-right:11px !important; line-height:1.25 !important; text-align:left; }
 #world .node.focused .node-card:not(#_):not(#__) :is(.csym-btn,.esym-btn,.tsym-btn)>:is(.alto-lbl-nm,.sol-nm){ white-space:normal !important; overflow:visible !important; text-overflow:clip !important; flex:0 1 auto; min-width:0; overflow-wrap:break-word; }
 """
 
