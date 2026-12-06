@@ -245,6 +245,11 @@ CARD_CSS = r"""
   X.am-c-b #river-svg path:not(#_):not(#__){stroke-width:2.6px !important;}
   X.am-c-b:not(.mobile) :is(#nav .nav-btn,#search-btn,#key-toggle,#info-btn,#mode-toggle,#account-btn,#alto-edit-pill,#tab-rail button,.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:#e8d2ab !important;color:#2a1b12 !important;border-color:#2a1b12 !important;box-shadow:3px 3px 0 rgba(8,4,2,.35) !important;}
   X.am-c-b:not(.mobile) :is(#nav .nav-btn *,#search-btn *,#key-toggle *,#mode-toggle *,#account-btn *,#alto-edit-pill *,#tab-rail button *,#info-btn #info-icon,#info-btn #info-icon *):not(#_):not(#__){color:#2a1b12 !important;opacity:1 !important;}
+  /* the search box's results hang under the cream Poster search pill and took its dark ink, but kept the dark panel behind them: ink on near-black,
+     unreadable (Luke 2026-12-06). They are the pill's cream plate now, with the Poster's orange for the hit marks. */
+  X.am-c-b:not(.mobile) #search-btn #search-results:not(#_):not(#__):not(#___){background:#e8d2ab !important;border-color:#2a1b12 !important;}
+  X.am-c-b:not(.mobile) #search-btn #search-results *:not(#_):not(#__):not(#___){color:#2a1b12 !important;-webkit-text-fill-color:#2a1b12 !important;}
+  X.am-c-b:not(.mobile) #search-btn #search-results mark:not(#_):not(#__):not(#___){background:#b4471f !important;color:#fff2dc !important;-webkit-text-fill-color:#fff2dc !important;}
   /* (the guide inside #info-btn takes the ink but NOT opacity:1: its own opacity:0 is what hides it while the button is a shut 35px circle; forcing 1 showed the "M" of "Making it" at the circle's foot) */
   X.am-c-b:not(.mobile) :is(#info-btn #info-content,#info-btn #info-content *):not(#_):not(#__){color:#2a1b12 !important;}
   X.am-c-b:not(.mobile){--am-pill:#e8d2ab;}
