@@ -240,6 +240,8 @@ CARD_CSS = r"""
   X.am-c-b #world .node-card :is(.node-desc,.node-order):not(#_):not(#__):not(#___){color:#4d3d30 !important;}
   X.am-c-b #world .node-card .node-tag:not(#_):not(#__):not(#___){color:#8a3314 !important;}
   X.am-c-b #world .node-card :is(.csym-btn,.tsym-btn,.esym-btn):not(#_):not(#__):not(#___){color:#8a3314 !important;border-color:rgba(42,27,18,.4) !important;}
+  /* a branch's small cards are 60px boxes (lanes.py KIDH): the Poster's 7px top bar left a two-line title no room for its second line (Luke 2026-12-06) */
+  X.am-c-b:not(.mobile) #world .node.ln-kid:not(.focused):not(.ln-going) .node-card:not(.focused):not(#_):not(#__):not(#___){border-top-width:4px !important;}
   X.am-c-b #world .node.focused .node-card:not(#_):not(#__):not(#___){background:#b4471f !important;border-top-color:#2a1b12 !important;box-shadow:0 0 0 3px #f6e7cc,5px 5px 0 rgba(8,4,2,.35) !important;}
   X.am-c-b #world .node.focused .node-card *:not(#_):not(#__):not(#___){color:#fff2dc !important;-webkit-text-fill-color:#fff2dc !important;border-color:rgba(255,242,220,.55) !important;}
   X.am-c-b #river-svg path:not(#_):not(#__){stroke-width:2.6px !important;}
