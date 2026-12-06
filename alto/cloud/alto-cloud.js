@@ -1554,6 +1554,7 @@
         try {
           const r = await cloud.shareUpdateAll((i, t) => { status.textContent = 'Updating ' + i + ' of ' + t + '\u2026'; });
           status.textContent = 'Done: ' + r.done + ' of ' + r.total + ' updated' + (r.failed ? ', ' + r.failed + ' did not work' : '') + '.';
+          if (!r.failed && r.done === r.total) setTimeout(() => { const sc = box.parentNode; if (sc && sc.remove) sc.remove(); }, 1500);   // all went: the window closes itself (Luke 2026-12-06)
         } catch (err) { status.textContent = 'Did not work: ' + ((err && err.message) || err); }
         no.textContent = 'Close'; no.disabled = false; no.className = '';
       });
