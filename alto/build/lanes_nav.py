@@ -759,7 +759,13 @@ function focusCard(id){
 var _navPrev=window._altoLanesNav;
 window._altoLanesNav=function(id, dir){
   if(!geo() || de.classList.contains('mobile')) return null;
-  var KK=window._altoLanesKids, kt=(KK && KK.nav) ? KK.nav(id, dir) : undefined;      /* (a branch's own rules first: lanes.py kidNav) */
+  var KK=window._altoLanesKids;
+  /* an enlarged card in an open branch: the Classic outline's mapping, in the branch's direction (lanes.py branchNav); past its last card the
+     branch shuts and the view goes back to the event (the engine is handed a card that is not there, so it does nothing more) */
+  var bt=(window._focusedNodeId && KK && KK.branch) ? KK.branch(id, dir) : undefined;
+  if(bt===''){ enClose(id); return 'ln-close'; }
+  if(bt){ setCur(bt); _trust=true; ui(bt,0); return bt; }
+  var kt=(KK && KK.nav) ? KK.nav(id, dir) : undefined;      /* (a branch's own rules first: lanes.py kidNav) */
   if(kt!==undefined) return kt;
   var r=(dir==='e'||dir==='w') ? ((window._focusedNodeId && outlineNext(id, dir==='e'?1:-1)) || neighbour(id, dir==='e'?1:-1)) : (_navPrev ? _navPrev(id, dir) : null);
   if(r && window._focusedNodeId){ setCur(r); _trust=true; ui(r,0); }     // the engine is hopping the enlarged card there
@@ -1444,7 +1450,12 @@ function lzCool(){ var t=Date.now(); if(t<_lzCd) return false; _lzCd=t+520; retu
 function lzIn(x, y){ var c=cv(), r=c && c.getBoundingClientRect(); if(x==null || (!x && !y)){ x=r ? r.left+r.width/2 : innerWidth/2; y=r ? r.top+r.height/2 : innerHeight/2; }
   var id=lzNearest(x, y); if(!id || !window.enterFocus || id===window._focusedNodeId) return; cancelAll(); window.enterFocus(id); }
 function lzOut(){ if(window._focusedNodeId && window.exitFocus) window.exitFocus(); }
-var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1;
+var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1, _enG=-1e9, ENGAP=120, _enM=null, _enB=[];
+/* an enlarged card that scrolls its own text (the card itself, overflow auto, when it holds more than fits), or null */
+function enScroller(n){ var c=n && n.querySelector('.node-card'); if(!c || c.scrollHeight<=c.clientHeight+1) return null;
+  return /auto|scroll/.test(getComputedStyle(c).overflowY) ? c : null; }
+/* one event of the gesture, in the way it was decided: the card's text, or a step (the swipe recogniser) */
+function enFeed(q){ if(_enM && _enM!=='step'){ var k=_enM.getBoundingClientRect().height/(_enM.offsetHeight||1)||1; _enM.scrollTop+=q[1]/k; return; } enSwipe.wheel(q[0], q[1], q[2]); }
 /* SWIPING FROM ENLARGED CARD TO ENLARGED CARD (B-1205-LANESSWIPE, Luke 2026-12-05: "swiping from enlarged event to enlarged event in horizontal
    timeline is really glitchy"). Like flicking through photos: one swipe = one card, in its direction.
    enSwipe: one recogniser for a Mac trackpad's stream (pure, event timeStamps only). A gesture is a run of events < GAP ms apart. Its first
@@ -1452,21 +1463,22 @@ var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1;
    does, seen as the speed (two-event mean) having fallen to under half its peak and then climbing back DIP x / +RISE px above that low,
    or jumping JUMP x above its low of the last WIN ms (a flick on a tail that has not died down yet), then AGAIN px on, at least
    REGAP ms after the step (a fluctuating slow drag is one swipe). A turn against the last step (inertia never
-   turns) starts a new swipe at once. Direction: the larger axis of the travel; → and ↓ go on, ← and ↑ back. A small vertical wobble
+   turns) starts a new swipe at once. Direction: the larger axis of the travel; → and ↓ go on, ← and ↑ back (and, for an enlarged card in an
+   open branch, the 8-way sector of the travel as the Classic outline's swipe has it: lanes.py branchNav). A small vertical wobble
    (< TRAVEL in all) is nothing.
    enStep: the steps queue (at most two wait) and each starts when the last has landed, so a card is never re-targeted mid-glide (that
    snapped the half-grown card to full size and back) and two never grow at once. ← → (the engine's _hop) already queue. */
 var enSwipe=(function(){
-  var GAP=120, TRAVEL=42, AGAIN=30, REGAP=240, DIP=1.6, RISE=7, JUMP=2.2, WIN=150, wt=[], wm=[];
+  var GAP=120, TRAVEL=42, AGAIN=30, REGAP=240, DIP=1.6, RISE=7, JUMP=2.2, WIN=150, wt=[], wm=[], SECT=['w','nw','n','ne','e','se','s','sw','w'];
   var lastT=-1e9, ax=0, ay=0, fired=false, hopT=-1e9, hopS=0, m1=0, sm=0, peak=0, low=1e9, arm=false, rx=0, ry=0, turn=0;
   function sgn(x, y){ return Math.abs(x)>=Math.abs(y) ? (x>0?1:x<0?-1:0) : (y>0?1:-1); }
   function reset(){ ax=ay=0; fired=false; m1=sm=peak=0; low=1e9; arm=false; rx=ry=0; turn=0; wt.length=wm.length=0; }
-  function go(d, ts){ fired=true; hopT=ts; hopS=d; peak=sm; low=sm; arm=false; ax=ay=0; enStep(d); }
+  function go(d, ts, x, y){ fired=true; hopT=ts; hopS=d; peak=sm; low=sm; arm=false; ax=ay=0; enStep(d, SECT[Math.round(Math.atan2(y, x)*4/Math.PI)+4]); }
   return {wheel:function(dx, dy, ts){
     if(ts-lastT>GAP) reset();
     lastT=ts;
     var m=Math.abs(dx)+Math.abs(dy); sm=(m+m1)/2; m1=m;
-    if(!fired){ ax+=dx; ay+=dy; if(Math.abs(ax)+Math.abs(ay)>=TRAVEL) go(sgn(ax, ay), ts); return; }
+    if(!fired){ ax+=dx; ay+=dy; if(Math.abs(ax)+Math.abs(ay)>=TRAVEL) go(sgn(ax, ay), ts, ax, ay); return; }
     var s=sgn(dx, dy);
     if(s && s!==hopS && m>=4){ if(++turn>=2){ reset(); ax=dx; ay=dy; } return; }    // (inertia never turns: a new swipe the other way)
     turn=0;
@@ -1477,17 +1489,28 @@ var enSwipe=(function(){
     if(sm>=peak){ peak=sm; low=sm; } else if(sm<low) low=sm;
     if(!arm) return;
     rx+=dx; ry+=dy;
-    if(Math.abs(rx)+Math.abs(ry)>=AGAIN) go(sgn(rx, ry), ts);
+    if(Math.abs(rx)+Math.abs(ry)>=AGAIN) go(sgn(rx, ry), ts, rx, ry);
   }};
 })();
 window._altoEnSwipe=enSwipe;   // for tests
 var _enQ=[], _enBusy=0;
-function enStep(d){
-  if(_enBusy){ if(_enQ.length<2) _enQ.push(d); return; }
+function enStep(d, dir){
+  if(_enBusy){ if(_enQ.length<2) _enQ.push([d, dir]); return; }
   var fid=window._focusedNodeId; if(!fid || !window.enterFocus){ _enQ.length=0; return; }
-  var o=outlineNext(fid, d); if(!o){ _enQ.length=0; return; }
-  setCur(o); _trust=true; ui(o,0); _enBusy=1; window.enterFocus(o);
-  setTimeout(function(){ _enBusy=0; var q=_enQ.shift(); if(q) enStep(q); }, (window._altoFlyMs||420)+40);   // the next waits for this glide to land
+  var KK=window._altoLanesKids, bt=(KK && KK.branch) ? KK.branch(fid, dir) : undefined;      /* (an open branch: lanes.py branchNav) */
+  if(bt===''){ enClose(fid); return; }
+  var o=bt!==undefined ? bt : outlineNext(fid, d); if(!o || o===fid){ _enQ.length=0; return; }
+  setCur(o); _trust=true; ui(o,0);
+  _enBusy=1; window.enterFocus(o);
+  setTimeout(function(){ _enBusy=0; var q=_enQ.shift(); if(q) enStep(q[0], q[1]); }, (window._altoFlyMs||420)+40);   // the next waits for this glide to land
+}
+/* past a branch's last card (B-1205-BRANCHNAV, Luke: "scrolling past the last card closes the branch and returns to its event, with nothing
+   enlarged"): the card shrinks back where it is, then the branch tucks and the view glides to the event (lanes.py branchClose). The rest of
+   that gesture (a trackpad's inertia) is swallowed (enlargedGate's _eg); the next gesture pans freely. */
+function enClose(id){
+  _enQ.length=0; _enBusy=1; _eg={t:performance.now()};
+  if(window.exitFocus) window.exitFocus();
+  setTimeout(function(){ var KK=window._altoLanesKids; if(KK && KK.close && !window._focusedNodeId) KK.close(id); _enBusy=0; }, 380);
 }
 /* ENLARGED CARD vs ZOOM / SCROLL (Luke: "enlarging nodes vs. zooming in"). While a card is enlarged, a scroll or a pinch never zooms or moves the line
    under it: the first of a gesture closes the card (the engine's own flight back, so the line is exactly where it was) and nothing else; the rest
@@ -1511,9 +1534,22 @@ window.addEventListener('wheel', function(e){
   /* an enlarged card (Luke 2026-12-05: "Scrolling from enlarged node ... just scrolls away instead of navigating to the next node"): a wheel or
      trackpad gesture goes one card along the outline order, never scrolls the board; the engine's swipe recogniser makes one gesture one
      step (its inertia tail is not a second one). Phones keep theirs. */
-  if(LOCK && !phone() && window._focusedNodeId && !e.ctrlKey && !e.metaKey && !panelsOpen() && !(window._altoWheelOwn && window._altoWheelOwn(e))){
+  /* A card with more than fits (Luke 2026-12-05: "scroll within card until top or bottom is reached, then can scroll to next enlarged node"):
+     each gesture (a run of events < GAP ms apart, the swipe recogniser's) is decided once, from its first few px: a scroll the card can still
+     go that way scrolls the card's own text, all of it, its inertia too, even past the edge; only a fresh gesture at the edge steps (enSwipe).
+     A card that fits steps at once. A stepping gesture keeps stepping to its end, even when the card it brought in lands under the pointer. */
+  var fn=window._focusedNodeId && document.getElementById('node-'+window._focusedNodeId), inF=!!(fn && e.target.nodeType===1 && fn.contains(e.target));
+  if(LOCK && !phone() && fn && !e.ctrlKey && !e.metaKey && !panelsOpen() && (inF || (e.timeStamp-_enG<=ENGAP) || !(window._altoWheelOwn && window._altoWheelOwn(e)))){
     e.preventDefault(); e.stopImmediatePropagation(); _eg=null;
-    if(e.timeStamp!==_snT){ _snT=e.timeStamp; var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1; enSwipe.wheel(e.deltaX*m1, e.deltaY*m1, e.timeStamp); }
+    if(e.timeStamp===_snT) return; _snT=e.timeStamp;
+    var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1, ev=[e.deltaX*m1, e.deltaY*m1, e.timeStamp];
+    if(e.timeStamp-_enG>ENGAP){ _enM=null; _enB=[]; }
+    _enG=e.timeStamp;
+    if(!_enM){ _enB.push(ev); var bx=0, by=0; _enB.forEach(function(q){ bx+=q[0]; by+=q[1]; });
+      if(Math.abs(bx)+Math.abs(by)<4) return;
+      var sc=enScroller(fn); _enM=(sc && Math.abs(by)>Math.abs(bx) && (by>0 ? sc.scrollTop<sc.scrollHeight-sc.clientHeight-1 : sc.scrollTop>.5)) ? sc : 'step';
+      var held=_enB; _enB=[]; held.forEach(enFeed); return; }
+    enFeed(ev);
     return; }
   if((inC || window._focusedNodeId || _eg) && enlargedGate(e)){ e.preventDefault(); e.stopImmediatePropagation(); return; }
   if(!inC) return;

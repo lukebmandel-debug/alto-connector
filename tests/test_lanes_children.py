@@ -682,10 +682,16 @@ def test_an_enlarged_card_in_an_outline_moves_within_its_branch(browser, tmp_pat
     first = [k for k in fam if pg.evaluate("(k) => window._altoLanesKids.nest(k)", k) == root][0]
     pg.evaluate("(k) => window.enterFocus(k)", first)
     pg.wait_for_timeout(900)
+    # (B-1205-BRANCHNAV: the Classic outline's mapping inside the branch; a step past its last card shuts it, back on the event)
     for k in ("ArrowRight", "ArrowRight", "ArrowLeft"):
+        want = pg.evaluate("(k) => window._altoLanesKids.branch(window._focusedNodeId, k)", "e" if k == "ArrowRight" else "w")
         pg.keyboard.press(k)
-        pg.wait_for_timeout(700)
-        assert pg.evaluate("window._focusedNodeId") in fam, k
+        pg.wait_for_timeout(900)
+        f = pg.evaluate("window._focusedNodeId")
+        if want == "":
+            assert f is None and not pg.evaluate("(r) => document.getElementById('node-'+r).classList.contains('ln-open')", root), k
+            break
+        assert f in fam and f == want, (k, f, want)
 
 
 def test_in_the_expanded_view_one_switch_sets_every_branch_out_as_an_outline_and_each_tag_still_flips_its_own(browser, tmp_path):
