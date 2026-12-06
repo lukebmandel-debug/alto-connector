@@ -173,7 +173,7 @@ def test_a_failed_rules_deploy_fails_the_publish():
 
 def test_the_shell_is_the_same_for_every_share():
     assert shell() == shell()
-    assert len(shell()) < 20_000
+    assert len(shell()) < 25_000      # 1205: + the live-copy check (~2.4 KB)
 
 
 def test_the_shell_carries_no_timeline_content(master):
