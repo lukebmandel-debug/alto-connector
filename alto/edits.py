@@ -1763,6 +1763,9 @@ def fold(store, uid, tid) -> "dict | None":
             continue
         units_gone.append(_nm(acts[i].get("label")))
         del acts[i]
+        for stg in brief.get("stages") or []:        # stage headers (stages.py) keep covering the units they did
+            if isinstance(stg, dict) and isinstance(stg.get("from"), int) and stg["from"] > i:
+                stg["from"] -= 1
         for n in nodes:
             if n["act"] > i:
                 n["act"] -= 1
