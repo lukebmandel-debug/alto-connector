@@ -103,3 +103,51 @@ def test_units_head_their_events_in_page_order_and_nested_cards_sit_under_their_
     for n in d["nodes"]:
         if not n.get("nest"):
             assert unit_of[title[n["id"]]] == d["brief"]["acts"][n["act"]]["short"]
+
+
+@pytest.mark.parametrize("n", [0, 4])
+def test_a_printer_that_wraps_text_longer_than_the_screen_measure_moves_cards_down_not_over_the_next(page, n):
+    """Luke 2026-12-05: Safari's PDF wrapped lines the screen measure had not, and each card's text ran under the next card (cards were
+    placed at measured heights). Cards stack in flow now, and a column is packed with room to spare. Here the paper's text is made wider
+    than the measure's, so lines wrap more."""
+    pg, d = page
+    _stage(pg, n)
+    pg.add_style_tag(content="@media print{html.printing.print-ink #alto-ink-host .ink-card{letter-spacing:.02em !important;word-spacing:.06em !important;}}")
+    r = pg.evaluate(SHEETS)
+    by = {}
+    for c in r["cards"]:
+        assert c["x0"] >= -0.5 and c["y0"] >= -0.5 and c["x1"] <= c["w"] + 0.5 and c["y1"] <= c["h"] + 0.5, c   # nothing cut off
+        by.setdefault(c["t"], []).append(c)
+    for cs in by.values():
+        for i, a in enumerate(cs):
+            for b in cs[i + 1:]:
+                assert a["x1"] <= b["x0"] + 0.5 or b["x1"] <= a["x0"] + 0.5 or a["y1"] <= b["y0"] + 0.5 or b["y1"] <= a["y0"] + 0.5, (a["title"], b["title"])
+
+
+def test_each_card_has_its_units_colour_on_its_left_edge_and_a_unit_heading_all_round_as_borders(page):
+    """Luke 2026-12-05: a thin unit-coloured left edge on every card, a whole unit-coloured border on its heading. Borders, not backgrounds,
+    so it prints with 'print backgrounds' off."""
+    pg, d = page
+    _stage(pg, 0)
+    r = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => { const s = getComputedStyle(c);
+        return {unit: c.classList.contains('ink-unit'), l: s.borderLeftColor, t: s.borderTopColor, r: s.borderRightColor, b: s.borderBottomColor,
+                lw: parseFloat(s.borderLeftWidth), bg: s.backgroundColor, u: s.getPropertyValue('--ink-u').trim()}; });
+      return {cs, pal: PHASE_META.map(m => m.colorRaw)}; }""")
+    cs = r["cs"]
+    assert len({c["u"] for c in cs}) == len(d["brief"]["acts"]) == len(set(r["pal"])), (len({c["u"] for c in cs}), r["pal"])   # one colour per unit, the page's own
+    assert {c["u"] for c in cs} == set(r["pal"])
+    for c in cs:
+        assert (c["unit"] or c["lw"] >= 3) and c["l"] not in ("rgb(85, 85, 85)", "rgb(0, 0, 0)"), c                     # the stripe is in colour, about 3px
+        assert c["bg"] in ("rgb(255, 255, 255)", "rgba(0, 0, 0, 0)"), c                                   # no fills
+        if c["unit"]:
+            assert c["l"] == c["t"] == c["r"] == c["b"], c                                                 # the heading's whole edge
+
+
+def test_the_ink_print_numbers_its_units_not_roman_numerals(page):
+    """Luke 2026-12-05: '1 Before suit...', not 'I Before suit...', on the heading boxes and the sheet's running head (the screen keeps its own)."""
+    pg, d = page
+    _stage(pg, 0)
+    r = pg.evaluate("""() => ({u: [...document.querySelectorAll('#alto-ink-host .ink-unit .node-order')].map(e => e.textContent.trim()),
+        h: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(e => e.textContent)})""")
+    assert r["u"] == [str(i + 1) for i in range(len(d["brief"]["acts"]))], r["u"]
+    assert r["h"] and all(__import__("re").match(r"^\d+ ", t) for t in r["h"]), r["h"]

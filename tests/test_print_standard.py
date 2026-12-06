@@ -80,7 +80,7 @@ def _staged(wk, tmp_path_factory, fmt, mode, ps=1):
       const cards = [...host.querySelectorAll('.ink-card')];
       const gray = c => { const m = /rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/.exec(c); return !m || (m[1] === m[2] && m[2] === m[3]); };
       const bad = []; host.querySelectorAll('*').forEach(e => { const cs = getComputedStyle(e);
-        if(!gray(cs.color) || !gray(cs.borderTopColor) || !gray(cs.backgroundColor)) bad.push(e.className && e.className.baseVal === undefined ? e.className : e.tagName);
+        if(!gray(cs.color) || (!gray(cs.borderTopColor) && !e.classList.contains('ink-unit')) || !gray(cs.backgroundColor)) bad.push(e.className && e.className.baseVal === undefined ? e.className : e.tagName);
         if(cs.backgroundImage !== 'none') bad.push('bg-image'); });
       const w = host.querySelector('.ink-world'), wc = w && w.querySelector('.node-card');
       const inner = host.querySelector('.ink-in');
