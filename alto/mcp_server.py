@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.505"
+__version__ = "1.9.506"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -2132,7 +2132,8 @@ def set_flags(timeline_id: str, flags: list[dict],
 @mcp.tool(title="Add or rename units", annotations=RW)
 @accounted
 def set_units(timeline_id: str, add: list[dict] | None = None,
-              update: list[dict] | None = None, unit_numbers: str | None = None) -> dict:
+              update: list[dict] | None = None, unit_numbers: str | None = None,
+              stages: list[dict] | None = None, nest_numbers: bool | None = None) -> dict:
     """Add units (sections / acts / bands) to an existing page, or change a
     unit's label, short name, colour or Overview summary. No limit on how many
     units a page has. Nodes are never touched: existing nodes keep their
@@ -2162,13 +2163,20 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
     search, chips, print and the Exam panel, and a number typed in edit mode
     is read the same way. Numbers must be unique; a unit without one keeps
     place + 1, and the call is refused if that is another unit's number.
-    number: null puts a unit back to its place + 1."""
+    number: null puts a unit back to its place + 1.
+
+    stages (horizontal timelines): [{label, summary?, from}] — headers over runs
+    of units, each from unit index `from` to the next stage's; the first starts
+    at 0. The whole list is replaced; [] takes them away. Labels and summaries
+    come from the user's material. nest_numbers (horizontal timelines): true
+    numbers every card by its nesting — an event is its unit's number, the
+    cards nested in it 3.1, 3.1.2; false puts back unit.place."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
     add, update = add or [], update or []
-    if not add and not update and unit_numbers is None:
-        return {"error": "nothing_to_do", "message": "send `add`, `update` and/or `unit_numbers`"}
+    if not add and not update and unit_numbers is None and stages is None and nest_numbers is None:
+        return {"error": "nothing_to_do", "message": "send `add`, `update`, `unit_numbers`, `stages` and/or `nest_numbers`"}
     if unit_numbers is not None and unit_numbers not in ("roman", "numbers"):
         return {"error": "invalid_units", "message": 'unit_numbers must be "roman" or "numbers"'}
     acts = [dict(a) for a in (doc["brief"].get("acts") or [])]
@@ -2188,12 +2196,19 @@ def set_units(timeline_id: str, add: list[dict] | None = None,
         if "number" in a and a["number"] is None:
             del a["number"]
     brief = {**doc["brief"], "acts": acts}
+    if stages is not None:
+        brief["stages"] = stages
+    if nest_numbers is not None:
+        brief["nest_numbers"] = nest_numbers
     if unit_numbers is not None:
         import time as _time
         brief["unit_numbers"], brief["unit_numbers_at"] = unit_numbers, int(_time.time() * 1000)
     try:
         from .build.brief import _check_unit_numbers
-        _check_unit_numbers(load_brief({"brief": _checked(doc, brief)})[0].acts)
+        _b = load_brief({"brief": _checked(doc, brief)})[0]
+        _check_unit_numbers(_b.acts)
+        from .build.brief import _check_stages
+        _check_stages(_b)
     except (BriefError, TypeError) as e:
         return {"error": "invalid_units", "message": str(e)}
     doc["brief"] = brief
