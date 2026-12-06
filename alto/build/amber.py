@@ -114,7 +114,7 @@ CHROME_CSS = r"""
   X:not(.mobile) :is(#ct-chips,.cb-arrow,#nav .nav-btn):not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){background-color:var(--am-pill,var(--am-sf)) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X:not(.mobile) #nav .nav-group-label:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______){background-color:var(--am-ac) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X #nav .nav-group-label:not(#_):not(#__){background:var(--am-ac) !important;color:var(--am-on) !important;border-color:transparent !important;border-radius:999px !important;letter-spacing:.2em;}
-  X:not(.mobile) :is(#search-btn,#info-btn,#mode-toggle,#account-btn,#overview-toggle,#notes-toggle,#filter-toggle,#bg-toggle,#claude-toggle,#alto-edit-pill,#lanes-nav,.cb-arrow,#tab-rail button):not(#_):not(#__){
+  X:not(.mobile) :is(#search-btn,#key-toggle,#info-btn,#mode-toggle,#account-btn,#overview-toggle,#notes-toggle,#filter-toggle,#bg-toggle,#claude-toggle,#alto-edit-pill,#lanes-nav,.cb-arrow,#tab-rail button):not(#_):not(#__){
     background:var(--am-sf) !important;color:var(--am-tx) !important;border-color:rgba(var(--am-wire),.3) !important;box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
   X :is(.csym-btn,.esym-btn,.tsym-btn):not(#_):not(#__){background:transparent !important;color:var(--am-ac) !important;border:1px solid rgba(var(--am-wire),.3) !important;border-radius:999px !important;}
   /* a horizontal timeline card's "▾ n inside" tab (and its outline tag) hangs off the card over the scene: a see-through pill there was amber ink on
@@ -243,8 +243,8 @@ CARD_CSS = r"""
   X.am-c-b #world .node.focused .node-card:not(#_):not(#__):not(#___){background:#b4471f !important;border-top-color:#2a1b12 !important;box-shadow:0 0 0 3px #f6e7cc,5px 5px 0 rgba(8,4,2,.35) !important;}
   X.am-c-b #world .node.focused .node-card *:not(#_):not(#__):not(#___){color:#fff2dc !important;-webkit-text-fill-color:#fff2dc !important;border-color:rgba(255,242,220,.55) !important;}
   X.am-c-b #river-svg path:not(#_):not(#__){stroke-width:2.6px !important;}
-  X.am-c-b:not(.mobile) :is(#nav .nav-btn,#search-btn,#info-btn,#mode-toggle,#account-btn,#alto-edit-pill,#tab-rail button,.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:#e8d2ab !important;color:#2a1b12 !important;border-color:#2a1b12 !important;box-shadow:3px 3px 0 rgba(8,4,2,.35) !important;}
-  X.am-c-b:not(.mobile) :is(#nav .nav-btn *,#search-btn *,#mode-toggle *,#account-btn *,#alto-edit-pill *,#tab-rail button *,#info-btn #info-icon,#info-btn #info-icon *):not(#_):not(#__){color:#2a1b12 !important;opacity:1 !important;}
+  X.am-c-b:not(.mobile) :is(#nav .nav-btn,#search-btn,#key-toggle,#info-btn,#mode-toggle,#account-btn,#alto-edit-pill,#tab-rail button,.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:#e8d2ab !important;color:#2a1b12 !important;border-color:#2a1b12 !important;box-shadow:3px 3px 0 rgba(8,4,2,.35) !important;}
+  X.am-c-b:not(.mobile) :is(#nav .nav-btn *,#search-btn *,#key-toggle *,#mode-toggle *,#account-btn *,#alto-edit-pill *,#tab-rail button *,#info-btn #info-icon,#info-btn #info-icon *):not(#_):not(#__){color:#2a1b12 !important;opacity:1 !important;}
   /* (the guide inside #info-btn takes the ink but NOT opacity:1: its own opacity:0 is what hides it while the button is a shut 35px circle; forcing 1 showed the "M" of "Making it" at the circle's foot) */
   X.am-c-b:not(.mobile) :is(#info-btn #info-content,#info-btn #info-content *):not(#_):not(#__){color:#2a1b12 !important;}
   X.am-c-b:not(.mobile){--am-pill:#e8d2ab;}
