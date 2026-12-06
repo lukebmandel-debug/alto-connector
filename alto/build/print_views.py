@@ -70,6 +70,10 @@ PRINT_CSS = r"""<style id="alto-print-views">
     transform:none !important;zoom:1 !important;height:auto !important;min-height:0 !important;max-height:none !important;
     max-width:none !important;overflow:visible !important;cursor:auto !important;transition:none !important;animation:none !important;
     box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
+  /* a compact (horizontal timeline) column is a normal-flow stack: the paper's own layout sets each card's height, so a line the printer wraps
+     differently from the screen measure pushes the next card down instead of running under it */
+  html #alto-ink-host .ink-col{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:flex-start;}
+  html #alto-ink-host .ink-col > .ink-card.ink-card{position:relative !important;left:auto !important;top:auto !important;flex:none;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card::before,html :is(#alto-ink-host,#alto-ink-measure) .ink-card::after{content:none !important;display:none !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub{border-width:2px !important;padding:6px 9px 7px !important;}
   /* a horizontal timeline's unit heading: its numeral and name on one line, as the line's own label reads */
@@ -107,9 +111,8 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-nm.ink-rule{border-bottom-style:solid !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-dot{color:#777 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-sum{margin:1px 0 0 !important;}
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d1{border-left-width:3px !important;}
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d2{border-left-width:2px !important;}
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:2px dotted #555 !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp:is(.ink-d1,.ink-d2){border-left-width:3px !important;}   /* the left edge is the unit's colour stripe (below) */
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:3px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
   .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
@@ -157,6 +160,10 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-ink #alto-ink-host .ink-card .node-order,html.printing.print-ink #alto-ink-host .ink-see,
     html.printing.print-ink #alto-ink-host .ink-crumb{color:#333 !important;-webkit-text-fill-color:#333 !important;}
     html.printing.print-ink #alto-ink-host .ink-card .node-title{color:#000 !important;-webkit-text-fill-color:#000 !important;}
+    /* a unit's colour as BORDER colour (a background is dropped when the browser's "print backgrounds" is off): a card's left edge, a unit heading's whole edge */
+    html.printing.print-ink #alto-ink-host .ink-card.ink-comp[style*="--ink-u"]{border-left-color:var(--ink-u) !important;}
+    html.printing.print-ink #alto-ink-host .ink-card.ink-unit[style*="--ink-u"]{border-color:var(--ink-u) !important;}
+    html.printing.print-ink #alto-ink-host .ink-card.ink-comp[style*="--ink-u"]{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
     /* nothing but the sheets is laid out: a lighter preview for the browser to build, and nothing wider than the sheets to be scaled to */
     html:is(.printing.print-ink,.print-pic) body > *:not(#alto-ink-host){display:none !important;}
     html.printing.print-ink #alto-ink-host svg.ink-lines{display:block !important;}
@@ -406,7 +413,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     seqs.forEach(function(ids, a){ (ids || []).forEach(function(i){ if(act[i] == null) act[i] = a; }); });
     var named = seqs.length > 1 || (meta[0] && meta[0].label);
     if(named) seqs.forEach(function(ids, a){ var pm = meta[a]; if(!pm) return;
-      units.push({a:a, n:(window._altoU ? window._altoU(a + 1, 'roman') : String(a + 1)), t:(pm.label.split(' \u2014 ')[1] || pm.label)}); });
+      units.push({a:a, n:String(pm.no != null ? pm.no : a + 1), t:(pm.label.split(' \u2014 ')[1] || pm.label)}); });
     return {par:par, kids:kids, act:act, units:units, order:order};
   }
   // A horizontal timeline's compact card (see flowStage): "1.4 Title  COURT" on one line, the chips as one running line of names
@@ -442,6 +449,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     /* a horizontal timeline's sheets are set compact (Luke 2026-11-29, four sheets for his exam): one running head per sheet, the number and kind on the title
        line, the cases and rules as one running line, nesting by the weight of the left edge, half the padding and gaps. Type sizes are as they were. */
     var COMP = !!LT, HEADPX = COMP ? 11 : 0;
+    /* ROOM: a compact column is packed into this share of the sheet, because the printer sets text a little differently from the screen the cards
+       were measured on (Safari's PDF wrapped lines the screen did not: Luke 2026-12-05), and the cards stack in flow, so the spare room is what that growth uses */
+    var ROOM = COMP ? 0.9 : 1;
     FL.IND = COMP ? 0 : 16; FL.GAP = COMP ? 3.5 : 7; FL.HDR = COMP ? 0 : 16;
     var NUMOF = function(id){ return COMP ? (((typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[id]) || '') + '') : (num[id] || ''); };
     var sumSeen = {};
@@ -471,8 +481,14 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       (see[v[0]] = see[v[0]] || {})[v[1]] = 1; (see[v[1]] = see[v[1]] || {})[v[0]] = 1;
     });
 
+    // each unit's own colour (the one its band and chips have on screen), kept as a border colour so it prints with "print backgrounds" off
+    var unitCol = function(a){          // (colorRaw is the unit's solid hue; --phaseN is its 9% band tint)
+      var m = (typeof PHASE_META !== 'undefined' && PHASE_META[a]) || null; return m ? (m.colorRaw || '') : '';
+    }, curU = '';
     // one compact copy of every card
     for(var i = 0; i < items.length; i++){
+      if(items[i].unit) curU = unitCol(items[i].unit.a);
+      items[i].u = COMP ? curU : '';
       if(items[i].unit){                                               // a unit's heading (a horizontal timeline): its numeral and name, as the line's label has them
         var uh = document.createElement('div'); uh.className = 'node-card ink-card hub ink-unit';
         uh.innerHTML = '<span class="node-order"></span><span class="node-title"></span>';
@@ -544,7 +560,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           var K = C * sheets; if(K > n) continue;
           var Wp = (SHEET_W - (C - 1) * FL.COLGAP) / C;
           var tryS = function(s){
-            var Wl = Wp / s, h = heightsAt(Wl), cols = packColumns(h, d, first, K, (SHEET_H - HEADPX) / s, FL);
+            var Wl = Wp / s, h = heightsAt(Wl), cols = packColumns(h, d, first, K, (SHEET_H - HEADPX) * ROOM / s, FL);
             return cols ? {s:s, C:C, Wl:Wl, h:h, cols:cols, sheets:sheets} : null;
           };
           if(floor && !tryS(floor)) continue;
@@ -572,7 +588,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         var fin = null, sl = SLACK;
         for(var tries = 0; tries < 6 && !fin; tries++, sl = 1 - (1 - sl) / 2){
           var s2 = result.s * sl, Wp2 = (SHEET_W - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
-          var cols2 = packColumns(h2, d, first, result.C * result.sheets, (SHEET_H - HEADPX) / s2, FL);
+          var cols2 = packColumns(h2, d, first, result.C * result.sheets, (SHEET_H - HEADPX) * ROOM / s2, FL);
           if(cols2) fin = {s:s2, C:result.C, Wl:Wl2, h:h2, cols:cols2, sheets:result.sheets};
         }
         if(fin) result = fin; else result.h = heightsAt(result.Wl);
@@ -622,11 +638,13 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           cr.style.cssText = 'left:' + x0 + 'px;top:0;width:' + Wl + 'px;height:' + FL.HDR + 'px;';
           inner.appendChild(cr); y = FL.HDR + FL.GAP;
         }
-        var top0 = y, here = {}, stubs = {};
+        var top0 = y, here = {}, stubs = {}, colEl = null;
+        if(COMP){ colEl = document.createElement('div'); colEl.className = 'ink-col';
+          colEl.style.cssText = 'left:' + x0 + 'px;width:' + Wl + 'px;gap:' + FL.GAP + 'px;'; inner.appendChild(colEl); }
         for(var i2 = a; i2 < b; i2++){
           var it = items[i2], left = x0 + FL.IND * it.d, w = Wl - FL.IND * it.d;
-          it.el.style.cssText = 'left:' + left + 'px;top:' + y + 'px;width:' + w + 'px;';
-          inner.appendChild(it.el);
+          if(colEl){ it.el.style.cssText = 'width:' + w + 'px;' + (it.u ? '--ink-u:' + it.u + ';' : ''); colEl.appendChild(it.el); }
+          else { it.el.style.cssText = 'left:' + left + 'px;top:' + y + 'px;width:' + w + 'px;'; inner.appendChild(it.el); }
           here[it.id] = {l:left, t:y, h:h[i2]};
           if(it.p){ var sy = y + Math.min(FL.STUB, h[i2] / 2); (stubs[it.p] = stubs[it.p] || []).push([left, sy]); }
           y += h[i2] + FL.GAP;
