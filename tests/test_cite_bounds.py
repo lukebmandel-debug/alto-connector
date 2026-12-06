@@ -23,10 +23,14 @@ VALUES = [
     {"id": "frcp-52", "name": "Fed. R. Civ. P. 52", "aliases": ["Rule 52"]},
     {"id": "frcp-54b", "name": "Fed. R. Civ. P. 54(b)", "aliases": ["Rule 54(b)", "Rule 54"]},
     {"id": "frcp-59", "name": "Fed. R. Civ. P. 59", "aliases": ["Rule 59"]},
+    {"id": "frcp-28", "name": "Fed. R. Civ. P. 28", "aliases": ["Rule 28"]},
+    {"id": "frcp-32", "name": "Fed. R. Civ. P. 32", "aliases": ["Rule 32"]},
     {"id": "frap-3", "name": "Fed. R. App. P. 3", "aliases": ["FRAP 3"]},
     {"id": "frap-4", "name": "Fed. R. App. P. 4", "aliases": ["FRAP 4"]},
     {"id": "usc-1292", "name": "28 U.S.C. § 1292", "aliases": ["§ 1292"]},
     {"id": "usc-1332", "name": "28 U.S.C. § 1332", "aliases": []},
+    {"id": "fre-103", "name": "Fed. R. Evid. 103", "aliases": ["FRE 103"]},
+    {"id": "const-art-3", "name": "U.S. Const. art. III", "aliases": ["Article III"]},
 ]
 TEXT = ("A claim must be made by motion under Rule 54(d)(2), as provided in "
         "Rule 54(d)(2)(D). Waiver under 4(d) or Rule 4(d)(1); appeal under "
@@ -97,3 +101,10 @@ def test_a_rule_quoted_on_another_rule_sets_page_is_of_that_set(page):
     got = _links(page, _table(), "the time Rule 4 allows; an order described in Rule 4(a)(4)(A).",
                  show=("theme", "frap-3"))
     assert got == [["Rule 4", "frap-4"], ["Rule 4(a)(4)(A)", "frap-4"]]
+
+
+def test_ranges_and_rules_quoted_on_a_statute_page(page):
+    got = _links(page, _table(), "Depositions (Rules 28-32). Parties joined under Rule 50 or 52. A non-Article III body. Except Rules 103 and 615. Same effect under FRAP 4(a)(4); not FRE 4(d).",
+                 show=("theme", "usc-1332"))
+    assert got == [["Rules 28", "frcp-28"], ["32", "frcp-32"], ["Rule 50", "frcp-50"], ["52", "frcp-52"],
+                   ["Article III", "const-art-3"], ["Rules 103", "fre-103"], ["FRAP 4(a)(4)", "frap-4"]]

@@ -872,10 +872,10 @@ AUTOLINK = r"""<script id="alto-autolink">
   // A name never starts or ends inside a longer word or number ("4(d)" is
   // not in "Rule 54(d)(2)", "Rule 62" not in "Rule 62.1"). Subdivisions
   // written right after it ride along, so the link is the whole citation.
-  var RE=keys.length ? new RegExp('(^|[^A-Za-z0-9§.-])('+keys.map(esc).join('|')+')(?![A-Za-z0-9]|\\.\\d)('+SUB+'*)','g') : null;
+  var RE=keys.length ? new RegExp('(^|[^A-Za-z0-9§.-]|non-)('+keys.map(esc).join('|')+')(?![A-Za-z0-9]|\\.\\d)('+SUB+'*)','g') : null;
   // "Rule 54(d)(2)", "Rules 50(b) and (d)", "Fed. R. Evid. 502": a rule by
   // its number, found in the page's own table of rules (L.rk).
-  var HR=new RegExp('(^|[^A-Za-z])(Rules?|Federal Rules? of (?:Civil|Appellate) Procedure|Federal Rules?|Fed\\. ?R\\. ?Civ\\. ?P\\.|Fed\\. ?R\\. ?Evid\\.|Fed\\. ?R\\. ?App\\. ?P\\.|FRCP|FRE|FRAP|Evidence Rules?|CPLR)\\s?(\\d+(?:\\.\\d+)?[A-Za-z]?)('+SUB+'*)(?![A-Za-z0-9-]|\\.\\d)','g');
+  var HR=new RegExp('(^|[^A-Za-z])(Rules?|Federal Rules? of (?:Civil|Appellate) Procedure|Federal Rules?|Fed\\. ?R\\. ?Civ\\. ?P\\.|Fed\\. ?R\\. ?Evid\\.|Fed\\. ?R\\. ?App\\. ?P\\.|FRCP|FRE|FRAP|Evidence Rules?|CPLR)\\s?(\\d+(?:\\.\\d+)?[A-Za-z]?)('+SUB+'*)(?![A-Za-z0-9]|-[A-Za-z]|\\.\\d)','g');
   var HS=new RegExp('(^|[^A-Za-z0-9])(§§?|[Ss]ections?)\\s?(\\d+[A-Za-z]?(?:-\\d+)?)('+SUB+'*)(?![A-Za-z0-9])(\\s*\\((?:2d|3d)\\))?','g');
   // A bare "37(c)(1)" in running text is a rule of the page's own family
   // (Civil Procedure unless the page is another set's rule) — never a
@@ -884,6 +884,8 @@ AUTOLINK = r"""<script id="alto-autolink">
   var SEP=/^(?:\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or|through|to)\s+|\s*&\s*)/;
   var ITEM=new RegExp('^(\\d+(?:\\.\\d+)?[A-Za-z]?)?('+SUB+'*)(?![A-Za-z0-9-]|\\.\\d)');
   var OTHER=/^\s*(?:\d+\s+)?of\s+the\b/i;
+  // A bare number right after a rule set's name belongs to that set.
+  var SETW=/(?:Rules?|FRAP|FRE|FRCP|CPLR|Procedure|Evidence|P\.|Evid\.)\s*$/;
   var CRE=/(\d+(?:\.\d+)?[A-Za-z]?)((?:\([0-9A-Za-z]{1,5}\))*)$/;
   var LV=/\([^)]*\)/g;
   // A citation with subdivisions links only to a page whose own citation it
@@ -901,6 +903,9 @@ AUTOLINK = r"""<script id="alto-autolink">
       id=ids.length===1 ? ids[0] : ids.filter(function(i){ return ctx.near[i]; })[0];
       if(id && !fits(num+subs, id)) id=null;
     } else {
+      // No Civil or Appellate Rule is numbered past 86; "Rules 103 and 615"
+      // on a Civil Rule's page are Evidence Rules.
+      if(f==='R' && parseInt(num,10)>=100) f='E';
       var lv=subs.match(LV)||[];
       for(var k=lv.length; k>=0 && !id; k--) id=rk[f+':'+num+lv.slice(0,k).join('')]||null;
     }
@@ -909,7 +914,7 @@ AUTOLINK = r"""<script id="alto-autolink">
   // The rest of a list after a citation: ", 52(b), 59(b), (d), and (e)".
   function cont(v, i, f, num, subs, plural, out, ctx){
     for(;;){
-      var r=v.slice(i), s=SEP.exec(r); if(!s) break;
+      var r=v.slice(i), s=SEP.exec(r) || (plural && /^\d+$/.test(num) && /^[-\u2013]\d/.test(r) ? [r[0]] : null); if(!s) break;
       var it=ITEM.exec(r.slice(s[0].length)); if(!it || !it[0]) break;
       if(it[1] && !it[2] && !plural && !/and|or|&|through|to/.test(s[0])) break;
       var n2=it[1]||num, sb=it[2]||'';
@@ -931,7 +936,7 @@ AUTOLINK = r"""<script id="alto-autolink">
     function(v, ctx, out){ if(!RE) return; RE.lastIndex=0; var m;
       while((m=RE.exec(v))){
         var key=m[2], ext=m[3]||'', txt=key+ext, h=names[key], st=m.index+m[1].length;
-        if(!h) continue;
+        if(!h || (/^\d/.test(key) && SETW.test(v.slice(0, st)))) continue;
         var rule=/^(Rule |\d)/.test(key), c=CRE.exec(txt);
         if(rule && ctx.fam && ctx.fam!=='R') h=c ? look(ctx.fam, c[1], c[2], ctx) : null;
         else if(h[1]===ctx.self || !fits(txt, h[1])) h=null;
@@ -956,7 +961,7 @@ AUTOLINK = r"""<script id="alto-autolink">
     function(v, ctx, out){ HB.lastIndex=0; var m;
       while((m=HB.exec(v))){
         var st=m.index+m[1].length, en=st+m[2].length+m[3].length, before=v.slice(0, st);
-        if(/(?:sections?|§|U\.S\.C\.?)\s*$/i.test(before) || OTHER.test(v.slice(en))) continue;
+        if(/(?:sections?|§|U\.S\.C\.?)\s*$/i.test(before) || SETW.test(before) || OTHER.test(v.slice(en))) continue;
         var f=ctx.fam||'R', h=look(f, m[2], m[3], ctx);
         if(h) out.push([st, en, h]);
         HB.lastIndex=cont(v, en, f, m[2], m[3], false, out, ctx);
@@ -1001,7 +1006,9 @@ AUTOLINK = r"""<script id="alto-autolink">
   window.showDetail=function(type,id){
     var r=prev.apply(this, arguments);
     var self=(type==='env'||type==='theme'||type==='char')?id:null;
-    try{ link(document.getElementById('detail-content'), {self:self, near:nearOf(type,id), fam:type==='theme'?fam[id]:null}); }catch(e){}
+    // Only another set's rule page reads a bare "Rule N" as its own set's.
+    var f=type==='theme' && (fam[id]==='A' || fam[id]==='E') ? fam[id] : null;
+    try{ link(document.getElementById('detail-content'), {self:self, near:nearOf(type,id), fam:f}); }catch(e){}
     return r;
   };
   function ov(){ if(L.ov===false) return; try{ link(document.getElementById('summary-inner'), {self:null, near:{}, fam:null}); }catch(e){} }
