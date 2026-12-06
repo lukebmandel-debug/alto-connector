@@ -143,6 +143,15 @@ def test_a_click_enlarges_the_card_and_the_keys_and_the_step_bar_move_it(browser
         assert pg.evaluate(FOCUS) == S[2], label
         pg.mouse.move(30, 520)                                                   # (off the card: over a card's own scrolling text the wheel scrolls the text)
         nx = pg.evaluate("(id) => NODE_ORDER[NODE_ORDER.indexOf(id) + 1]", S[2])
+        # a card with more text than fits scrolls its text first (B-1205-BRANCHNAV, Luke: "scroll within card until top or bottom is reached,
+        # then can scroll to next enlarged node"): the text to its bottom, then a fresh scroll steps
+        room = pg.evaluate("() => { const c=document.querySelector('#world .node.focused .node-card'); return c.scrollHeight-c.clientHeight; }")
+        if room > 1:
+            pg.mouse.wheel(0, 30)
+            pg.wait_for_timeout(400)
+            assert pg.evaluate(FOCUS) == S[2] and pg.evaluate("() => document.querySelector('#world .node.focused .node-card').scrollTop") > 0, label
+            pg.evaluate("() => { const c=document.querySelector('#world .node.focused .node-card'); c.scrollTop=c.scrollHeight; }")
+            pg.wait_for_timeout(300)
         pg.mouse.wheel(0, 100)                                                   # a scroll goes on to the next card in the outline order (B-1205-LANESENLARGE)
         pg.wait_for_timeout(1300)
         assert pg.evaluate(FOCUS) == nx, label
