@@ -68,13 +68,16 @@ button[disabled]{opacity:.55;cursor:default}
    takes its place only once it stands at the viewer's spot. */
 iframe.next{position:fixed;inset:0;width:100%;height:100%;border:0;
   display:block;pointer-events:none}
-#upd{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);
-  z-index:6;transform:translateX(-50%);padding:6px 14px;border-radius:14px;
-  font-size:12px;letter-spacing:.02em;background:var(--surface);
-  color:var(--muted);border:1px solid var(--border);
-  box-shadow:0 6px 18px rgba(0,0,0,.18);opacity:0;pointer-events:none;
-  transition:opacity .3s ease}
-#upd.on{opacity:.94}
+/* Bottom centre, above the page's own bottom controls and clear of the
+   phone dock; the engine's own toast look (#alto-edit-toast). */
+#upd{position:fixed;left:50%;bottom:72px;z-index:6;
+  transform:translateX(-50%) translateY(20px);padding:10px 16px;
+  border-radius:12px;font-size:13px;background:var(--surface);
+  color:var(--text);border:1px solid var(--border);
+  box-shadow:0 10px 30px rgba(0,0,0,.18);opacity:0;pointer-events:none;
+  transition:opacity .2s ease,transform .2s ease}
+#upd.on{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:640px){#upd{bottom:calc(120px + env(safe-area-inset-bottom,0px))}}
 """
 
 # Runs first inside the sandboxed frame, as a function source called with the
