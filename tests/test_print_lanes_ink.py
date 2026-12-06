@@ -165,3 +165,18 @@ def test_the_ink_print_numbers_its_units_not_roman_numerals(page):
         h: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(e => e.textContent)})""")
     assert r["u"] == [str(i + 1) for i in range(len(d["brief"]["acts"]))], r["u"]
     assert r["h"] and all(__import__("re").match(r"^\d+ ", x) for x in r["h"]), r["h"]
+
+
+def test_no_roman_unit_prefix_in_the_ink_print_card_numbers_whatever_the_screen_uses(page):
+    """Luke 2026-12-05: 'III.7 Compulsory Counterclaims' in the print; the card numbers are 3.7 (units I-VII on screen)."""
+    pg, d = page
+    assert pg.evaluate("window._altoUN.set('roman')") is True
+    pg.evaluate("window._altoInkUnstage()"); pg.emulate_media(media="screen")
+    assert pg.evaluate("window._altoP('3.7')") == 'III.7'                                       # (the screen really is in roman numerals)
+    r = pg.evaluate("""() => { window._altoInkSheets = 0; window._altoInkStage();
+        return [...document.querySelectorAll('#alto-ink-host .ink-card .node-order')].map(e => e.textContent.trim()); }""")
+    pg.evaluate("window._altoInkUnstage()")
+    import re
+    assert len(r) > 290 and not [x for x in r if re.match(r"^[IVXLCDM]+(?=$|[.\-\s])", x)], [x for x in r if not re.match(r"^\d", x)][:5]
+    assert any(re.match(r"^7\.\d", x) for x in r) and all(re.match(r"^\d+(\.|$)", x) for x in r if x), r[:5]
+    pg.evaluate("window._altoUN.set('numbers')")
