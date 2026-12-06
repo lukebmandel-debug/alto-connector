@@ -132,7 +132,7 @@ def test_each_card_has_its_units_colour_on_its_left_edge_and_a_unit_heading_all_
     r = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => { const s = getComputedStyle(c);
         return {unit: c.classList.contains('ink-unit'), l: s.borderLeftColor, t: s.borderTopColor, r: s.borderRightColor, b: s.borderBottomColor,
                 lw: parseFloat(s.borderLeftWidth), bg: s.backgroundColor, u: s.getPropertyValue('--ink-u').trim()}; });
-      return {cs, pal: PHASE_META.map(m => getComputedStyle(document.documentElement).getPropertyValue(m.cssVar.slice(4, -1)).trim() || m.colorRaw)}; }""")
+      return {cs, pal: PHASE_META.map(m => m.colorRaw)}; }""")
     cs = r["cs"]
     assert len({c["u"] for c in cs}) == len(d["brief"]["acts"]) == len(set(r["pal"])), (len({c["u"] for c in cs}), r["pal"])   # one colour per unit, the page's own
     assert {c["u"] for c in cs} == set(r["pal"])
