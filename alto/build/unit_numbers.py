@@ -29,16 +29,19 @@ import re
 KEY_SUFFIX = "-un"
 CHOICES = ("roman", "numbers")
 
-# Whole-text unit numbers (.phase-numeral, .un-n) and path numbers (the rest).
+# Whole-text unit numbers (.phase-numeral, .un-n) and path numbers (the rest), swept as the page draws them.
 # Card number labels (.node-order) are always arabic, whatever the choice (Luke 2026-11-24: "in nodes, the number label always uses the
 # numeral version, not the roman numeral").
 SEL = ".phase-numeral,.ol-num,.print-ol-num,.alto-lead-num,.el-num,.un-n,.un-p"
+# Of those, the unit dividers on the main page, the only numbers that may be Roman (Luke 2026-12-06: "the roman numeral
+# system should not appear in detail pages, it is only for unit dividers on main pages"). Path numbers are always arabic.
+UNIT_SEL = ".phase-numeral,.un-n"
 
 OWNER_EMPTY = '<script id="alto-un-owner">window._ALTO_UN_OWNER=null;</script>'
 OWNER_BLOCK = re.compile(r'<script id="alto-un-owner">[\s\S]*?</script>')
 
 HEAD_JS = r"""(function(){
-  var K=__KEY__, B=__BRIEF__, SHARE=/^alto-hl-s-[a-km-np-z2-9]{22}-un$/.test(K), SEL=__SEL__, de=document.documentElement, mo=null, last='';
+  var K=__KEY__, B=__BRIEF__, SHARE=/^alto-hl-s-[a-km-np-z2-9]{22}-un$/.test(K), SEL=__SEL__, UNIT=__UNIT__, de=document.documentElement, mo=null, last='';
   var R=[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
   function ok(o){ return !!o && (o.v==='roman' || o.v==='numbers') && typeof o.t==='number' && isFinite(o.t) && o.t>=0; }
   function newer(a, b){ return ok(a) ? (ok(b) && b.t>a.t ? b : a) : (ok(b) ? b : null); }
@@ -49,13 +52,16 @@ HEAD_JS = r"""(function(){
   function u(n, d){ return (cur() || d)==='roman' ? roman(n) : String(n); }
   /* a text that starts with a unit number ("10", "X", "10.a.1", "X.a.1", "3.4-2"): its head written the chosen way; never chosen, as it is */
   var HEAD=/^(\s*)(\d+|[IVXLCDM]+)(?=$|[.\-\s])/;
-  function p(s, d){ var m=cur() || d; return m ? to(s, m) : String(s==null ? '' : s); }
+  /* path numbers ("10.a.1") are always arabic, Roman choice or not: Roman is only for the unit dividers on the main page (Luke 2026-12-06:
+     "the roman numeral system should not appear in detail pages, it is only for unit dividers on main pages") */
+  function p(s, d){ var m=cur() || d; return m ? to(s, 'numbers') : String(s==null ? '' : s); }
   function to(s, m){ s=String(s==null ? '' : s); var h=HEAD.exec(s); if(!h) return s; var n=/\d/.test(h[2]) ? +h[2] : deroman(h[2]); if(!n) return s;
     return h[1]+(m==='roman' ? roman(n) : String(n))+s.slice(h[0].length); }
   /* a number someone typed, back to the page's own arabic form: "X.a.1" / "x.a.1" -> "10.a.1" (a bare lower-case letter stays a letter) */
   function arabic(s){ s=String(s==null ? '' : s); var h=/^(\s*)([ivxlcdm]+)(?=$|[.\-\s])/i.exec(s); if(!h) return s;
     var up=h[2].toUpperCase(), n=deroman(up); if(!n || (h[2]!==up && h[0].length===s.length && cur()!=='roman')) return s; return h[1]+String(n)+s.slice(h[0].length); }
-  function fix(e){ var t=e.textContent, v=p(t); if(v!==t && e.childElementCount===0) e.textContent=v; }
+  /* the unit dividers on the main page (band numerals .phase-numeral, unit chips .un-n) follow the choice; every other number here is a path, arabic */
+  function fix(e){ var t=e.textContent, m=cur(), v=m ? to(t, e.matches(UNIT) ? m : 'numbers') : t; if(v!==t && e.childElementCount===0) e.textContent=v; }
   function sweep(r){ (r || document).querySelectorAll && [].forEach.call((r || document).querySelectorAll(SEL), fix); }
   function watch(){ if(mo || typeof MutationObserver!=='function') return;
     mo=new MutationObserver(function(recs){ recs.forEach(function(rc){ var t=rc.target, e=t.nodeType===1 ? t : t.parentElement;
@@ -91,7 +97,7 @@ def head_block(hl_key: str, brief) -> str:
     b = ({"v": brief.unit_numbers, "t": int(brief.unit_numbers_at or 0)}
          if getattr(brief, "unit_numbers", "") in CHOICES else None)
     js = (HEAD_JS.replace("__KEY__", json.dumps(key_of(hl_key))).replace("__BRIEF__", json.dumps(b))
-          .replace("__SEL__", json.dumps(SEL)))
+          .replace("__SEL__", json.dumps(SEL)).replace("__UNIT__", json.dumps(UNIT_SEL)))
     from .unit_no import head_script      # a unit's own number (Act.number): nothing when no unit has one
     return OWNER_EMPTY + '<script id="alto-un-head">' + _lean(js) + "</script>" + head_script(brief)
 

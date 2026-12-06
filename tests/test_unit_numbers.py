@@ -2,7 +2,9 @@
 choose between roman numeral units and numbered units").
 
 Never chosen, every format keeps today's look (Roman band numerals, arabic card and outline numbers). Chosen, every
-unit number of every format follows it, at the unit level only ("X.a.1" / "10.a.1"). The choice is made in the Scene
+unit divider (band numerals, unit chips) follows it; path numbers ("10.a.1": cards, detail pages, search, outline,
+print, palace labels) stay arabic (Luke 2026-12-06: "the roman numeral system should not appear in detail pages, it is
+only for unit dividers on main pages"). The choice is made in the Scene
 panel (desktop and phone) or by set_units(unit_numbers=...) (tests/test_units_sources_nodes_tools.py), kept per timeline
 like the background and synced with the owner's account (users/{uid}/tl/{tid} {un, unAt}; the rules side is in
 tests/security/firestore_rules.test.mjs). A share link shows the owner's choice and cannot change it. Switching moves no
@@ -247,6 +249,11 @@ def test_a_choice_writes_every_unit_number_of_every_format_its_way(browser, site
     assert r["mode"] == choice and r["attr"] == choice
     assert r["orders"] and all(ARABIC.match(h) for h in _heads(r["orders"])), r["orders"][:6]   # card labels always arabic (Luke 2026-11-24)
     assert all(want.match(t) for t in r["numerals"] + r["un"]), (r["numerals"], r["un"])
+    # path numbers (detail pages, search, outline, print, palace labels) are always arabic: Roman is only for the unit dividers
+    # (Luke 2026-12-06: "the roman numeral system should not appear in detail pages, it is only for unit dividers on main pages")
+    paths = pg.evaluate("() => [...document.querySelectorAll('.ol-num,.print-ol-num,.alto-lead-num,.el-num,.un-p')].map(e => e.textContent)")
+    assert all(ARABIC.match(h) for h in _heads(paths)), paths[:6]
+    assert pg.evaluate("[window._altoP('21.3'), window._altoP('XXI.3'), window._altoUN.p('10.a.1', 'roman')]") == ["21.3", "21.3", "10.a.1"]
     # the levels under the unit never change: the same marks as the page's own (arabic) numbers
     canon = pg.evaluate("() => [...document.querySelectorAll('#world .node[id^=\"node-\"]')].map(e => NODE_ORDER_MAP[e.id.slice(5)] || '')")
     shown = pg.evaluate("() => [...document.querySelectorAll('#world .node[id^=\"node-\"]')].map(e => { const o = e.querySelector('.node-order'); return o ? o.textContent : ''; })")
