@@ -486,6 +486,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
        really allows (no slack: Luke 2026-12-05). We pick the text scale by a next-fit count, then deal the engine's own columns out to the sheets. */
     var PW = SHEET_W, PH = SHEET_H;
     FL.IND = COMP ? 0 : 16; FL.GAP = COMP ? 3.5 : 7; FL.HDR = COMP ? 0 : 16;
+    FL.COLGAP = COMP ? 10 : 20;   // compact (lanes) sheets: half the old gap between columns; the freed width goes to the cards (Luke 2026-12-05)
     var NUMOF = function(id){ return COMP ? (((typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[id]) || '') + '') : (num[id] || ''); };
     var sumSeen = {};
     NODES.forEach(function(n){ byId[n.id] = n; });
