@@ -1,4 +1,4 @@
-"""A civ-pro-litigation-sized horizontal timeline (275 cards, made up): 7 units, 20 events, every other card nested under an event, up to 3 deep."""
+"""A civ-pro-litigation-sized horizontal timeline (297 cards, made up): 7 units, 20 events, every other card nested under an event, up to 3 deep."""
 import json, random
 def brief(extend=True):
     r = random.Random(7)
@@ -8,7 +8,7 @@ def brief(extend=True):
     acts = [{"label": f"Part {i+1} — {s}", "short": s} for i, s in enumerate(stages)]
     nodes, per = [], [3, 3, 3, 3, 3, 3, 2]
     ev = 0
-    kids_left = 275 - 20
+    kids_left = 297 - 20
     for a, k in enumerate(per):
         for j in range(k):
             eid = f"ev{ev}"
@@ -27,7 +27,7 @@ def brief(extend=True):
             ev += 1
     b = {"title": "The Lawsuit (print test)", "subject": "Made-up sample", "mode": "lanes", "columns": 3, "node_noun": "Event",
          "period_noun": "Part", "entity_axis_label": "People", "entity_axis_singular": "Person", "main_line": "The lawsuit",
-         "lines": [], "flashbacks": [], "acts": acts, "timeline_id": "lanes-print-275"}
+         "lines": [], "flashbacks": [], "acts": acts, "timeline_id": "lanes-print-297"}
     if extend: b["extend"] = True
     return {"brief": b, "nodes": nodes, "connections": []}
 if __name__ == "__main__":

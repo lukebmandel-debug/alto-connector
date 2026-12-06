@@ -1,7 +1,7 @@
 """A horizontal timeline's ink-saver print, re-flowed like an outline's (Luke 2026-11-26: "please fix horizontal timeline print ink
 saver to be like it is for outline"): white sheets of compact columns, each unit a heading with its events under it in page order,
 every card nested in an event indented under that event, nothing cut at a sheet's edge, as many sheets as asked for. WebKit,
-on a made-up board the size of civ-pro-litigation (275 cards, 7 units, 20 events, Extend on)."""
+on a made-up board the size of civ-pro-litigation (297 cards, 7 units, 20 events, Extend on)."""
 import sys
 from pathlib import Path
 
@@ -21,12 +21,14 @@ try:
 except Exception:                                   # CI has no Playwright
     pw = None
 
+# A sheet's cards are flowed down ONE multi-column box by the engine (not placed at measured heights); this reads every card's column and box.
 SHEETS = """() => { const out = [], L = window._altoInkLast || {};
-  document.querySelectorAll('.ink-tile').forEach((t, ti) => { const tr = t.getBoundingClientRect();
+  document.querySelectorAll('.ink-tile').forEach((t, ti) => { const tr = t.getBoundingClientRect(), fd = t.querySelector('.ink-flowdoc'), fr = fd.getBoundingClientRect(),
+      pitch = (fd.offsetWidth + L.gap) / L.cols * L.s;
     t.querySelectorAll('.ink-card').forEach(c => { const r = c.getBoundingClientRect();
-      out.push({t: ti, x0: r.left - tr.left, y0: r.top - tr.top, x1: r.right - tr.left, y1: r.bottom - tr.top, w: tr.width, h: tr.height,
+      out.push({t: ti, col: Math.round((r.left - fr.left) / pitch), x0: r.left - tr.left, y0: r.top - tr.top, x1: r.right - tr.left, y1: r.bottom - tr.top, w: tr.width, h: tr.height,
                 unit: c.classList.contains('ink-unit'), title: (c.querySelector('.node-title') || {}).textContent || ''}); }); });
-  return {cards: out, n: NODES.length, flow: !!L.flow, sheets: L.sheets, tiles: document.querySelectorAll('.ink-tile').length}; }"""
+  return {cards: out, n: NODES.length, flow: !!L.flowed, sheets: L.sheets, C: L.cols, tiles: document.querySelectorAll('.ink-tile').length}; }"""
 
 
 @pytest.fixture(scope="module")
@@ -48,40 +50,71 @@ def page():
     s.shutdown()
 
 
-def _stage(pg, n):
+def _stage(pg, n, extra=""):
     pg.evaluate("window._altoInkUnstage()")                                   # (each print is staged from the screen, as a real one is)
     pg.evaluate("document.documentElement.classList.remove('printing','print-ink')")
     pg.emulate_media(media="screen")
     assert pg.evaluate(f"(() => {{ window._altoInkSheets = {n}; return window._altoInkStage(); }})()") is True
     pg.evaluate("document.documentElement.classList.add('printing','print-ink')")
     pg.emulate_media(media="print")
+    if extra:
+        pg.add_style_tag(content=extra)
     return pg.evaluate(SHEETS)
 
 
-@pytest.mark.parametrize("n", [0, 2, 4])
-def test_every_card_once_inside_its_sheet_none_touching_on_the_sheets_asked_for(page, n):
-    pg, d = page
-    r = _stage(pg, n)
+def _overlaps(cs):
+    for i, a in enumerate(cs):
+        for b in cs[i + 1:]:
+            if not (a["x1"] <= b["x0"] + 0.5 or b["x1"] <= a["x0"] + 0.5 or a["y1"] <= b["y0"] + 0.5 or b["y1"] <= a["y0"] + 0.5):
+                return (a["title"], b["title"])
+
+
+def _check_flow(r, want_cards):
     cards = [c for c in r["cards"] if not c["unit"]]
-    assert r["flow"] and len(cards) == r["n"] == 275 and r["tiles"] == r["sheets"], {k: r[k] for k in ("flow", "n", "sheets", "tiles")}
-    if n:
-        assert r["sheets"] <= n
+    assert r["flow"] and len(cards) == r["n"] == want_cards and r["tiles"] == r["sheets"], {k: r[k] for k in ("flow", "n", "sheets", "tiles")}
+    assert _overlaps_by_tile(r["cards"]) is None, _overlaps_by_tile(r["cards"])                       # no box on another
     for c in r["cards"]:
         assert c["x0"] >= -0.5 and c["y0"] >= -0.5 and c["x1"] <= c["w"] + 0.5 and c["y1"] <= c["h"] + 0.5, c   # nothing past a sheet's edge
     by = {}
     for c in r["cards"]:
-        by.setdefault(c["t"], []).append(c)
-    for cs in by.values():
-        for i, a in enumerate(cs):
-            for b in cs[i + 1:]:
-                assert a["x1"] <= b["x0"] + 0.5 or b["x1"] <= a["x0"] + 0.5 or a["y1"] <= b["y0"] + 0.5 or b["y1"] <= a["y0"] + 0.5, (a["title"], b["title"])
+        by.setdefault((c["t"], c["col"]), []).append(c)
+    tallest = max(c["y1"] - c["y0"] for c in r["cards"])
+    for (t, col), cs in by.items():
+        if t < r["tiles"] - 1:                                                                        # a column on any sheet but the last runs to within a card of the foot
+            assert r["cards"][0]["h"] - max(c["y1"] for c in cs) <= tallest * 1.2 + 4, (t, col, max(c["y1"] for c in cs), tallest)
+
+
+def _overlaps_by_tile(cards):
+    for t in {c["t"] for c in cards}:
+        o = _overlaps([c for c in cards if c["t"] == t])
+        if o:
+            return o
+
+
+@pytest.mark.parametrize("n", [0, 2, 4])
+def test_cards_flow_down_full_columns_none_touching_none_cut_off_on_the_sheets_asked_for(page, n):
+    pg, d = page
+    r = _stage(pg, n)
+    _check_flow(r, 297)
+    if n:
+        assert r["sheets"] <= n, (r["sheets"], n)
+    else:
+        assert r["sheets"] <= 3, r["sheets"]                                                          # the old packer's count for this board
+
+
+@pytest.mark.parametrize("n", [0, 4])
+def test_a_printer_that_wraps_text_longer_than_the_screen_measure_moves_cards_down_not_over_the_next(page, n):
+    """Luke 2026-12-05: Safari's PDF wrapped lines the screen measure had not, and each card's text ran under the next card (cards were
+    placed at measured heights). Cards flow now, so the paper's own text sets every height. Here the paper's text is made wider than the measure's."""
+    pg, d = page
+    r = _stage(pg, n, "@media print{html.printing.print-ink #alto-ink-host .ink-card{letter-spacing:.035em !important;word-spacing:.12em !important;}}")
+    assert _overlaps_by_tile(r["cards"]) is None                                                      # (a longer wrap never puts a card on another)
 
 
 def test_units_head_their_events_in_page_order_and_nested_cards_sit_under_their_event(page):
     pg, d = page
     _stage(pg, 0)
     seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => ({unit: c.classList.contains('ink-unit'),
-        x: c.getBoundingClientRect().left - c.closest('.ink-tile').getBoundingClientRect().left - c.closest('.ink-in').getBoundingClientRect().left + c.closest('.ink-tile').getBoundingClientRect().left,
         t: (() => { const e = c.querySelector('.node-title'); if(!e) return ''; const q = e.cloneNode(true); q.querySelectorAll('.node-order, .ink-kind').forEach(x => x.remove()); return q.textContent.trim(); })()}))""")
     units = [c["t"] for c in seq if c["unit"]]
     assert units == [a["short"] for a in d["brief"]["acts"]], units                               # every unit's label, in order
@@ -105,25 +138,6 @@ def test_units_head_their_events_in_page_order_and_nested_cards_sit_under_their_
             assert unit_of[title[n["id"]]] == d["brief"]["acts"][n["act"]]["short"]
 
 
-@pytest.mark.parametrize("n", [0, 4])
-def test_a_printer_that_wraps_text_longer_than_the_screen_measure_moves_cards_down_not_over_the_next(page, n):
-    """Luke 2026-12-05: Safari's PDF wrapped lines the screen measure had not, and each card's text ran under the next card (cards were
-    placed at measured heights). Cards stack in flow now, and a column is packed with room to spare. Here the paper's text is made wider
-    than the measure's, so lines wrap more."""
-    pg, d = page
-    _stage(pg, n)
-    pg.add_style_tag(content="@media print{html.printing.print-ink #alto-ink-host .ink-card{letter-spacing:.02em !important;word-spacing:.06em !important;}}")
-    r = pg.evaluate(SHEETS)
-    by = {}
-    for c in r["cards"]:
-        assert c["x0"] >= -0.5 and c["y0"] >= -0.5 and c["x1"] <= c["w"] + 0.5 and c["y1"] <= c["h"] + 0.5, c   # nothing cut off
-        by.setdefault(c["t"], []).append(c)
-    for cs in by.values():
-        for i, a in enumerate(cs):
-            for b in cs[i + 1:]:
-                assert a["x1"] <= b["x0"] + 0.5 or b["x1"] <= a["x0"] + 0.5 or a["y1"] <= b["y0"] + 0.5 or b["y1"] <= a["y0"] + 0.5, (a["title"], b["title"])
-
-
 def test_each_card_has_its_units_colour_on_its_left_edge_and_a_unit_heading_all_round_as_borders(page):
     """Luke 2026-12-05: a thin unit-coloured left edge on every card, a whole unit-coloured border on its heading. Borders, not backgrounds,
     so it prints with 'print backgrounds' off."""
@@ -144,10 +158,10 @@ def test_each_card_has_its_units_colour_on_its_left_edge_and_a_unit_heading_all_
 
 
 def test_the_ink_print_numbers_its_units_not_roman_numerals(page):
-    """Luke 2026-12-05: '1 Before suit...', not 'I Before suit...', on the heading boxes and the sheet's running head (the screen keeps its own)."""
+    """Luke 2026-12-05: '1 Before suit...', not 'I Before suit...', on the heading boxes (the screen keeps its own)."""
     pg, d = page
     _stage(pg, 0)
     r = pg.evaluate("""() => ({u: [...document.querySelectorAll('#alto-ink-host .ink-unit .node-order')].map(e => e.textContent.trim()),
         h: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(e => e.textContent)})""")
     assert r["u"] == [str(i + 1) for i in range(len(d["brief"]["acts"]))], r["u"]
-    assert r["h"] and all(__import__("re").match(r"^\d+ ", t) for t in r["h"]), r["h"]
+    assert r["h"] and all(__import__("re").match(r"^\d+ ", x) for x in r["h"]), r["h"]

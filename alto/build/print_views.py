@@ -70,10 +70,13 @@ PRINT_CSS = r"""<style id="alto-print-views">
     transform:none !important;zoom:1 !important;height:auto !important;min-height:0 !important;max-height:none !important;
     max-width:none !important;overflow:visible !important;cursor:auto !important;transition:none !important;animation:none !important;
     box-shadow:none !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important;}
-  /* a compact (horizontal timeline) column is a normal-flow stack: the paper's own layout sets each card's height, so a line the printer wraps
-     differently from the screen measure pushes the next card down instead of running under it */
-  html #alto-ink-host .ink-col{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:flex-start;}
-  html #alto-ink-host .ink-col > .ink-card.ink-card{position:relative !important;left:auto !important;top:auto !important;flex:none;}
+  /* a compact (horizontal timeline) sheet is ONE wrapping flex column of the sheet's height: the engine puts each card where the one before it ends, by its REAL
+     height, and starts a new column when the sheet is full (cards are not placed at measured heights; the sheets' contents are chosen by laying every card out
+     in such a box first). A unit heading rides in a group with the card after it. (CSS multi-column was tried: WebKit's print ignores its column-count.) */
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-flowdoc{position:relative;display:flex;flex-flow:column wrap;align-content:flex-start;align-items:flex-start;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-flowdoc > *{flex:none;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-flowdoc .ink-card.ink-card{position:relative !important;left:auto !important;top:auto !important;width:auto !important;margin:0 0 3.5px !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-grp{display:block;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card::before,html :is(#alto-ink-host,#alto-ink-measure) .ink-card::after{content:none !important;display:none !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub{border-width:2px !important;padding:6px 9px 7px !important;}
   /* a horizontal timeline's unit heading: its numeral and name on one line, as the line's own label reads */
@@ -441,6 +444,29 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(names.length) foot.replaceWith(run); else foot.remove();
     }
   }
+  // Deal cards (item indices) into a flex-column box, a unit heading and the card after it in one group; w: the column's width (layout px).
+  function dealCards(box, items, list, w){
+    for(var q = 0; q < list.length; q++){
+      var it = items[list[q]], nx = items[list[q + 1]];
+      if(it.unit && nx){ var g = document.createElement('div'); g.className = 'ink-grp'; g.style.width = w + 'px';
+        g.appendChild(it.el); g.appendChild(nx.el); box.appendChild(g); q++; }
+      else { it.el.style.setProperty('width', w + 'px', 'important'); box.appendChild(it.el); }
+    }
+  }
+  // The browser's own column filling (column-fill:auto), counted: cards in order down a column of H, a unit heading never last in its column.
+  // Returns [[a, b), ...] of exactly the K columns it takes, or null when more than K are needed (a count only: the printer does the real flow).
+  function nextFit(h, d, first, K, H, F){
+    var n = h.length, out = [], a = 0;
+    while(a < n){
+      if(out.length >= K) return null;
+      var y = 0, b = a;
+      while(b < n && (b === a || y + F.GAP + h[b] <= H)){ y += (b > a ? F.GAP : 0) + h[b]; b++; }
+      while(b - a > 1 && d[b - 1] === 0 && b < n) b--;               // (a heading at the foot goes over with its card)
+      out.push([a, b]); a = b;
+    }
+    while(out.length < K) out.push([n, n]);
+    return out;
+  }
   function flowStage(){
     var O = window._ALTO_OUTLINE, LT = (!O || !O.kids) ? lanesTree() : null;   // every format but an outline is set the compact way
     if((!O || !O.kids) && !LT) return false;
@@ -449,9 +475,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     /* a horizontal timeline's sheets are set compact (Luke 2026-11-29, four sheets for his exam): one running head per sheet, the number and kind on the title
        line, the cases and rules as one running line, nesting by the weight of the left edge, half the padding and gaps. Type sizes are as they were. */
     var COMP = !!LT, HEADPX = COMP ? 11 : 0;
-    /* ROOM: a compact column is packed into this share of the sheet, because the printer sets text a little differently from the screen the cards
-       were measured on (Safari's PDF wrapped lines the screen did not: Luke 2026-12-05), and the cards stack in flow, so the spare room is what that growth uses */
-    var ROOM = COMP ? 0.9 : 1;
+    /* A compact print is NOT packed into columns by us: the engine flows the cards down a CSS multi-column box, each column as full as the sheet
+       really allows (no slack: Luke 2026-12-05). We pick the text scale by a next-fit count, then deal the engine's own columns out to the sheets. */
+    var PW = SHEET_W, PH = SHEET_H;
     FL.IND = COMP ? 0 : 16; FL.GAP = COMP ? 3.5 : 7; FL.HDR = COMP ? 0 : 16;
     var NUMOF = function(id){ return COMP ? (((typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[id]) || '') + '') : (num[id] || ''); };
     var sumSeen = {};
@@ -558,9 +584,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         var best = null;
         for(var C = 1; C <= 5; C++){
           var K = C * sheets; if(K > n) continue;
-          var Wp = (SHEET_W - (C - 1) * FL.COLGAP) / C;
+          var Wp = (PW - (C - 1) * FL.COLGAP) / C;
           var tryS = function(s){
-            var Wl = Wp / s, h = heightsAt(Wl), cols = packColumns(h, d, first, K, (SHEET_H - HEADPX) * ROOM / s, FL);
+            var Wl = Wp / s, h = heightsAt(Wl), cols = (COMP ? nextFit : packColumns)(h, d, first, K, (PH - HEADPX) / s, FL);
             return cols ? {s:s, C:C, Wl:Wl, h:h, cols:cols, sheets:sheets} : null;
           };
           if(floor && !tryS(floor)) continue;
@@ -587,11 +613,32 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(result){                                                      // a little under the limit, so the breaks can fall where they should
         var fin = null, sl = SLACK;
         for(var tries = 0; tries < 6 && !fin; tries++, sl = 1 - (1 - sl) / 2){
-          var s2 = result.s * sl, Wp2 = (SHEET_W - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
-          var cols2 = packColumns(h2, d, first, result.C * result.sheets, (SHEET_H - HEADPX) * ROOM / s2, FL);
+          var s2 = result.s * sl, Wp2 = (PW - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
+          var cols2 = (COMP ? nextFit : packColumns)(h2, d, first, result.C * result.sheets, (PH - HEADPX) / s2, FL);
           if(cols2) fin = {s:s2, C:result.C, Wl:Wl2, h:h2, cols:cols2, sheets:result.sheets};
         }
         if(fin) result = fin; else result.h = heightsAt(result.Wl);
+      }
+      if(result && COMP){
+        // the real thing: every card laid down a multi-column box of the sheet's height, columns running off to the right; the columns
+        // (the engine's own breaks, at the cards' real heights) are dealt out C to a sheet. Too many for the sheets: a hair smaller, again.
+        var sc = result.s, tries2 = 0;
+        for(;;){
+          var C0 = result.C, Wl0 = (PW - (C0 - 1) * FL.COLGAP) / C0 / sc, gap0 = FL.COLGAP / sc, Hl0 = (PH - HEADPX) / sc;
+          var mc = document.createElement('div'); mc.className = 'ink-flowdoc';
+          mc.style.cssText = 'width:' + (C0 * Wl0 + (C0 - 1) * gap0) + 'px;height:' + Hl0 + 'px;column-gap:' + gap0 + 'px;';
+          meas.appendChild(mc);
+          items.forEach(function(it){ it.el.style.cssText = '--ink-u:' + (it.u || '') + ';'; });
+          dealCards(mc, items, items.map(function(it, ii){ return ii; }), Wl0);
+          var mr = mc.getBoundingClientRect().left;
+          var colOf = items.map(function(it){ return Math.round((it.el.getBoundingClientRect().left - mr) / (Wl0 + gap0)); });
+          var ncol = Math.max.apply(null, colOf) + 1, want0 = wantSheets();
+          if(ncol <= C0 * result.sheets || tries2 >= (want0 ? 12 : 3)){
+            result = {s:sc, C:C0, Wl:Wl0, h:result.h, cols:colOf, sheets:Math.ceil(ncol / C0), real:true}; break;
+          }
+          items.forEach(function(it){ meas.appendChild(it.el); it.el.style.width = ''; }); mc.remove();
+          sc *= 0.97; tries2++;
+        }
       }
     } finally {
       if(z0) root.style.setProperty('zoom', z0, zp); else root.style.removeProperty('zoom');
@@ -608,6 +655,29 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(d[a] > 0 && items[a].p && idx[items[a].p] != null && !items[idx[items[a].p]].unit) out += '  \u203a  ' + items[idx[items[a].p]].title + ' (continued)';
       return out;
     };
+    if(COMP){                                                        // a sheet: its running head, and its cards in one multi-column box
+      var hostC = document.createElement('div'); hostC.id = 'alto-ink-host'; hostC.className = 'ink-flow';
+      var sc2 = result.s, C2 = result.C, gap2 = FL.COLGAP / sc2, Hl2 = (PH - HEADPX) / sc2, innerW2 = C2 * result.Wl + (C2 - 1) * gap2;
+      for(var sh2 = 0; sh2 < result.sheets; sh2++){
+        var mine = [];
+        items.forEach(function(it, ii){ if(Math.floor(result.cols[ii] / C2) === sh2) mine.push(ii); });
+        if(!mine.length) continue;
+        var tile2 = document.createElement('div'); tile2.className = 'ink-tile';
+        tile2.style.cssText = 'width:' + SHEET_W + 'px;height:' + SHEET_H + 'px;';
+        var in2 = document.createElement('div'); in2.className = 'ink-in';
+        in2.style.cssText = 'left:0;top:' + HEADPX + 'px;width:' + innerW2 + 'px;height:' + Hl2 + 'px;transform:scale(' + sc2 + ');';
+        var fd = document.createElement('div'); fd.className = 'ink-flowdoc';
+        fd.style.cssText = 'width:' + innerW2 + 'px;height:' + Hl2 + 'px;column-gap:' + gap2 + 'px;';
+        mine.forEach(function(ii){ items[ii].el.style.cssText = items[ii].u ? '--ink-u:' + items[ii].u + ';' : ''; });
+        dealCards(fd, items, mine, result.Wl);
+        var hd2 = document.createElement('div'); hd2.className = 'ink-head'; hd2.textContent = headFor([[mine[0], mine[mine.length - 1] + 1]]);
+        tile2.appendChild(hd2); in2.appendChild(fd); tile2.appendChild(in2); hostC.appendChild(tile2);
+      }
+      meas.remove(); hostC.style.width = (SHEET_W + 48) + 'px'; document.body.appendChild(hostC);
+      pageStyle('landscape');
+      window._altoInkLast = {orient:'landscape', flow:true, flowed:true, w:SHEET_W, h:SHEET_H, s:sc2, cols:C2, gap:gap2, sheets:result.sheets};
+      return true;
+    }
     // lay the columns down
     var s = result.s, C = result.C, Wl = result.Wl, Hl = (SHEET_H - HEADPX) / s, gapL = FL.COLGAP / s, h = result.h;
     var host = document.createElement('div'); host.id = 'alto-ink-host'; host.className = 'ink-flow';
