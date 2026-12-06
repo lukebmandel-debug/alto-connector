@@ -931,7 +931,7 @@ LANES_CSS = KEY_CSS + """
   #lanes-ulabels .lu-strip{position:absolute;pointer-events:none;}
   #lanes-ulabels .lu-strip > .lu-chip{position:sticky;left:var(--lu-l,20px);top:auto;display:block;max-width:none;will-change:transform;}
   html.mobile #lanes-ulabels{display:none !important;}
-  html.alto-lanes:not(.mobile) #world .node-card:not(.focused) .node-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;}
+  html.alto-lanes:not(.mobile) #world .node:not(.focused) .node-card:not(.focused) .node-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;}
   .node-card .lanes-when:empty{display:none;}
   /* the most compact boards (the fit in LANES_JS): a card shows its title only, the labels are smaller, and at
      the last the cards are drawn smaller; a card opened (enlarged) is whole again */
