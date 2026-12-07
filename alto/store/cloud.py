@@ -226,7 +226,7 @@ class CloudStore(Store):
         writes = []
         for n in nodes:
             if n["id"] in existing:
-                n["_seq"] = existing[n["id"]]["_seq"]     # keep narrative order
+                n["_seq"] = existing[n["id"]].get("_seq", 0)     # keep narrative order
             else:
                 seq += 1
                 n["_seq"] = seq
