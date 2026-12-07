@@ -132,6 +132,7 @@ HEAD_JS = r"""(function(){
     if(typeof NODE_ORDER_MAP==='undefined') return; var m=window._altoLanesNums();
     Object.keys(m).forEach(function(id){ if(NODE_ORDER_MAP[id]!==m[id]){ NODE_ORDER_MAP[id]=m[id];
       var b=document.querySelector('#node-'+id+' .node-order'); if(b && b.textContent!==m[id]) b.textContent=m[id]; } });
+    if(window._altoSortOrder) window._altoSortOrder();
   };
 })();"""
 

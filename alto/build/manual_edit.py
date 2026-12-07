@@ -1006,7 +1006,7 @@ MANUAL_JS = r"""<script id="alto-manual">
       else if(OUT) fill(NODE_ORDER_MAP, Object.assign({}, OUT.num));
       else { var om = {}; seqs.forEach(function(ids, a){ ids.forEach(function(id, j){ om[id] = (a + 1) + '.' + (j + 1); }); }); fill(NODE_ORDER_MAP, om); } }
     // a phone swipes through the cards in this order
-    try{ if(typeof NODE_ORDER !== 'undefined') NODE_ORDER.splice.apply(NODE_ORDER, [0, NODE_ORDER.length].concat(NODES_SRC.map(function(n){ return n.id; }))); }catch(e){}
+    try{ if(typeof NODE_ORDER !== 'undefined') NODE_ORDER.splice.apply(NODE_ORDER, [0, NODE_ORDER.length].concat(NODES_SRC.map(function(n){ return n.id; }))); if(window._altoSortOrder) window._altoSortOrder(); }catch(e){}
     phoneDirty = true;
     var T = plan();
     if(T && B.plan){

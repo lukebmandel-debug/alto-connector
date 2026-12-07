@@ -1223,6 +1223,20 @@ _DRAWER_OVERVIEW_NEW = (
 # outline says nothing about where a card hangs. An outline's cards take their
 # path number from the builder (numbering.py: 2, 2.e, 2.e.6, 2.e.6.2-1c…);
 # timelines keep the engine's.
+_SORT_ORDER_JS = r"""  });
+});
+window._altoSortOrder = function(){
+  if(!window._ALTO_LANES || typeof NODE_ORDER === 'undefined' || typeof NODE_ORDER_MAP === 'undefined') return;
+  var K = {}, key = function(id){ if(K[id]) return K[id]; var m = NODE_ORDER_MAP[id]; return K[id] = m ? String(m).split(/[^0-9]+/).filter(Boolean).map(Number) : null; };
+  var o = NODE_ORDER.map(function(id, i){ return {id: id, i: i, k: key(id)}; });
+  o.sort(function(a, b){ if(!a.k || !b.k) return a.k ? -1 : b.k ? 1 : a.i - b.i;
+    for(var j = 0; j < Math.max(a.k.length, b.k.length); j++){ var x = a.k[j] == null ? -1 : a.k[j], y = b.k[j] == null ? -1 : b.k[j]; if(x !== y) return x - y; }
+    return a.i - b.i; });
+  if(o.some(function(e, i){ return e.id !== NODE_ORDER[i]; })) NODE_ORDER.splice.apply(NODE_ORDER, [0, NODE_ORDER.length].concat(o.map(function(e){ return e.id; })));
+};
+window._altoSortOrder();
+"""
+
 _ORDER_MAP_OLD = "    NODE_ORDER_MAP[id] = `${actIdx+1}.${seqIdx+1}`;"
 _ORDER_MAP_NEW = ("    NODE_ORDER_MAP[id] = (window._ALTO_OUTLINE && window._ALTO_OUTLINE.num && window._ALTO_OUTLINE.num[id])"
                   " || (window._ALTO_PALACE && window._ALTO_PALACE.num && window._ALTO_PALACE.num[id])"
@@ -1255,6 +1269,14 @@ PATCHES = [
         "name": "outline-path-numbers",
         "old": _ORDER_MAP_OLD,
         "new": _ORDER_MAP_NEW,
+        "count": 1,
+    },
+    {
+        # B-1207-DETAILORDER: a horizontal timeline's detail-page prev/next, phone swipe and rail walk NODE_ORDER, which is the
+        # store's order (alphabetical on Civ Pro); its cards are numbered 2, 2.1, 2.3.1 …, so NODE_ORDER takes that order.
+        "name": "lanes-node-order-by-number",
+        "old": "  });\n});\n\n// \u2500\u2500 PLOT SUMMARY TOGGLE",
+        "new": _SORT_ORDER_JS + "\n// \u2500\u2500 PLOT SUMMARY TOGGLE",
         "count": 1,
     },
     {
