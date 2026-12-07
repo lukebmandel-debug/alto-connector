@@ -97,7 +97,7 @@ class FirestoreStore(Store):
         for n in nodes:
             n = dict(n)
             if n["id"] in existing:
-                n["_seq"] = existing[n["id"]]["_seq"]
+                n["_seq"] = existing[n["id"]].get("_seq", 0)
             else:
                 seq += 1
                 n["_seq"] = seq
