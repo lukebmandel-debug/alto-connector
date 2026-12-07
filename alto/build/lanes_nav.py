@@ -1450,10 +1450,14 @@ function lzCool(){ var t=Date.now(); if(t<_lzCd) return false; _lzCd=t+520; retu
 function lzIn(x, y){ var c=cv(), r=c && c.getBoundingClientRect(); if(x==null || (!x && !y)){ x=r ? r.left+r.width/2 : innerWidth/2; y=r ? r.top+r.height/2 : innerHeight/2; }
   var id=lzNearest(x, y); if(!id || !window.enterFocus || id===window._focusedNodeId) return; cancelAll(); window.enterFocus(id); }
 function lzOut(){ if(window._focusedNodeId && window.exitFocus) window.exitFocus(); }
-var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1, _enG=-1e9, ENGAP=120, _enM=null, _enB=[];
+var _gzUntil=0, _eg=null, _gs=false, EGAP=260, _snT=-1, _enG=-1e9, ENGAP=120, _enM=null, _enB=[], _enT=null;
 /* an enlarged card that scrolls its own text (the card itself, overflow auto, when it holds more than fits), or null */
-function enScroller(n){ var c=n && n.querySelector('.node-card'); if(!c || c.scrollHeight<=c.clientHeight+1) return null;
-  return /auto|scroll/.test(getComputedStyle(c).overflowY) ? c : null; }
+function enScroller(n, t, by){ var c=n && n.querySelector('.node-card'); if(!c) return null;
+  /* the nearest scrollable thing from the pointer up to the card (a nested list / outline inside it first, then the card itself) that can still go that way */
+  for(var e=(t && t.nodeType===1 && n.contains(t)) ? t : c; e && e!==n.parentNode; e=e.parentElement){
+    if(e.scrollHeight>e.clientHeight+1 && /auto|scroll/.test(getComputedStyle(e).overflowY) && (by>0 ? e.scrollTop<e.scrollHeight-e.clientHeight-1 : e.scrollTop>.5)) return e;
+    if(e===n) break; }
+  return null; }
 /* one event of the gesture, in the way it was decided: the card's text, or a step (the swipe recogniser) */
 function enFeed(q){ if(_enM && _enM!=='step'){ var k=_enM.getBoundingClientRect().height/(_enM.offsetHeight||1)||1; _enM.scrollTop+=q[1]/k; return; } enSwipe.wheel(q[0], q[1], q[2]); }
 /* SWIPING FROM ENLARGED CARD TO ENLARGED CARD (B-1205-LANESSWIPE, Luke 2026-12-05: "swiping from enlarged event to enlarged event in horizontal
@@ -1493,13 +1497,46 @@ var enSwipe=(function(){
   }};
 })();
 window._altoEnSwipe=enSwipe;   // for tests
+/* a finger's swipe on an enlarged card (iPhone / iPad): decided at lift, one swipe = one step, the same enStep / sector as the trackpad's; a swipe that starts in
+   text that can still scroll that way is the text's (enScroller), a pinch (two fingers) is nobody's */
+(function(){
+  var T0=null;
+  document.addEventListener('touchstart', function(e){ T0=null; var t=e.touches && e.touches[0]; if(!t || e.touches.length>1 || !window._focusedNodeId || !on() || panelsOpen()) return;
+    T0={x:t.clientX, y:t.clientY, t:e.target, n:e.timeStamp}; }, {passive:true, capture:true});
+  document.addEventListener('touchmove', function(e){ if(T0 && e.touches.length>1) T0=null; }, {passive:true, capture:true});
+  document.addEventListener('touchend', function(e){
+    var q=T0, t=e.changedTouches && e.changedTouches[0]; T0=null; if(!q || !t || !window._focusedNodeId || window._featuredNodeId) return;
+    var dx=q.x-t.clientX, dy=q.y-t.clientY, m=Math.abs(dx)+Math.abs(dy);                    // (the travel of the content, as a wheel's delta: left / up = on)
+    if(m<48 || Math.min(Math.abs(dx), Math.abs(dy))*3>Math.max(Math.abs(dx), Math.abs(dy)) && m<80) return;
+    var fn=document.getElementById('node-'+window._focusedNodeId); if(!fn || !(q.t && q.t.nodeType===1 && fn.contains(q.t))) return;
+    if(Math.abs(dy)>Math.abs(dx) && enScroller(fn, q.t, dy)) return;
+    var d=Math.abs(dx)>=Math.abs(dy) ? (dx>0?1:-1) : (dy>0?1:-1);
+    enStep(d, ['w','nw','n','ne','e','se','s','sw','w'][Math.round(Math.atan2(dy, dx)*4/Math.PI)+4]);
+  }, {passive:true, capture:true});
+})();
+/* on the bare main line (Luke 2026-12-07): sideways = the next enlarged card on the SAME side of the line in that direction; down / up / a diagonal
+   toward the other side = the nearest card on the OTHER side (toward the diagonal's side, else the next one along); null = no such card (outline order) */
+function enSide(id, dir){
+  var G=window._altoLanesGeo, O=(typeof NODE_ORDER!=='undefined') ? NODE_ORDER : null, me=document.getElementById('node-'+id);
+  if(!G || G.mainY==null || !O || !me || me.classList.contains('ln-kid') || !dir) return null;
+  var sh=window._altoShown, my=G.mainY, x0=parseFloat(me.style.left), s0=parseFloat(me.style.top)<my ? -1 : 1, v=dir.indexOf('s')>=0 ? 1 : dir.indexOf('n')>=0 ? -1 : 0, h=dir.indexOf('e')>=0 ? 1 : dir.indexOf('w')>=0 ? -1 : 0;
+  if(isNaN(x0)) return null;
+  var C=[]; O.forEach(function(k){ var n=document.getElementById('node-'+k); if(!n || k===id || n.classList.contains('ln-kid') || n.style.display==='none' || n.classList.contains('dimmed') || (sh && !sh(k))) return;
+    var x=parseFloat(n.style.left), y=parseFloat(n.style.top); if(isNaN(x) || isNaN(y)) return; C.push({id:k, x:x, s:y<my ? -1 : 1}); });
+  var best=null, bc=1e9;
+  if(!v){ C.forEach(function(q){ var a=(q.x-x0)*h; if(q.s===s0 && a>1 && a<bc){ bc=a; best=q.id; } }); return best; }
+  if(v!==-s0) return null;                                    // (down from a card already below: no other side that way)
+  C.forEach(function(q){ if(q.s!==-s0) return; var a=h ? (q.x-x0)*h : Math.abs(q.x-x0)-(q.x>=x0 ? .5 : 0);
+    if(h && a<-1) return; if(a<bc){ bc=a; best=q.id; } });
+  return best;
+}
 var _enQ=[], _enBusy=0;
 function enStep(d, dir){
   if(_enBusy){ if(_enQ.length<2) _enQ.push([d, dir]); return; }
   var fid=window._focusedNodeId; if(!fid || !window.enterFocus){ _enQ.length=0; return; }
   var KK=window._altoLanesKids, bt=(KK && KK.branch) ? KK.branch(fid, dir) : undefined;      /* (an open branch: lanes.py branchNav) */
   if(bt===''){ enClose(fid); return; }
-  var o=bt!==undefined ? bt : outlineNext(fid, d); if(!o || o===fid){ _enQ.length=0; return; }
+  var o=bt!==undefined ? bt : ((!(document.getElementById('node-'+fid)||{classList:{contains:function(){return 0;}}}).classList.contains('ln-open') && enSide(fid, dir)) || outlineNext(fid, d)); if(!o || o===fid){ _enQ.length=0; return; }
   setCur(o); _trust=true; ui(o,0);
   _enBusy=1; window.enterFocus(o);
   setTimeout(function(){ _enBusy=0; var q=_enQ.shift(); if(q) enStep(q[0], q[1]); }, (window._altoFlyMs||420)+40);   // the next waits for this glide to land
@@ -1522,7 +1559,7 @@ function enlargedGate(e){
   if(!window._focusedNodeId || (window._altoWheelOwn && window._altoWheelOwn(e))) return false;
   _eg={t:t}; if(window.exitFocus) window.exitFocus(); return true;
 }
-window.addEventListener('wheel', function(e){
+function lnWheel(e){
   var c=cv(); if(!on() || !c || !e.target) return;
   var inC=c.contains(e.target);
   if(LOCK && e.ctrlKey && (inC || window._focusedNodeId) && !(window._altoWheelOwn && window._altoWheelOwn(e)) && !panelsOpen()){   // locked: a pinch / ctrl + scroll enlarges
@@ -1543,11 +1580,11 @@ window.addEventListener('wheel', function(e){
     e.preventDefault(); e.stopImmediatePropagation(); _eg=null;
     if(e.timeStamp===_snT) return; _snT=e.timeStamp;
     var m1=e.deltaMode===1 ? 40 : e.deltaMode===2 ? 800 : 1, ev=[e.deltaX*m1, e.deltaY*m1, e.timeStamp];
-    if(e.timeStamp-_enG>ENGAP){ _enM=null; _enB=[]; }
+    if(e.timeStamp-_enG>ENGAP){ _enM=null; _enB=[]; _enT=e.target; }
     _enG=e.timeStamp;
     if(!_enM){ _enB.push(ev); var bx=0, by=0; _enB.forEach(function(q){ bx+=q[0]; by+=q[1]; });
       if(Math.abs(bx)+Math.abs(by)<4) return;
-      var sc=enScroller(fn); _enM=(sc && Math.abs(by)>Math.abs(bx) && (by>0 ? sc.scrollTop<sc.scrollHeight-sc.clientHeight-1 : sc.scrollTop>.5)) ? sc : 'step';
+      var sc=Math.abs(by)>Math.abs(bx) ? enScroller(fn, _enT, by) : null; _enM=sc || 'step';
       var held=_enB; _enB=[]; held.forEach(enFeed); return; }
     enFeed(ev);
     return; }
@@ -1574,7 +1611,22 @@ window.addEventListener('wheel', function(e){
     zStep(d<0 ? 1.25 : 1/1.25, e); clearTimeout(_zt); _zt=setTimeout(zSettle, ZGAP+700); return; }
   zSet(_ov.s*Math.exp(-d*.01), zLocal(e));
   clearTimeout(_zt); _zt=setTimeout(zSettle, ZGAP+40);
-}, {passive:!!window.GestureEvent, capture:true});   /* Safari pinches with gesture events: there the wheel stays passive, so it keeps scrolling panels off the main thread (engine_patches) */
+}
+/* Safari (B-1207-LANESWIPE, Luke 2026-12-07: "the scrolling navigation to the next enlarged node is fighting against scrolling on the whole page"): a PASSIVE
+   wheel listener cannot preventDefault, so while a card was enlarged the step (or the card's own text scroll) ran AND the browser scrolled the page / the card
+   natively under it. So, as the engine's own _wheelSync does: passive only while nothing is enlarged (panels keep their off-main-thread scrolling), non-passive
+   while a card is. Re-registered at each change (after the engine's, which re-registers synchronously: the order is kept). */
+var _lwP=null;
+function lnWheelSync(){
+  var pass=!!window.GestureEvent && !window._focusedNodeId; if(pass===_lwP) return;
+  if(_lwP!==null) window.removeEventListener('wheel', lnWheel, true);
+  _lwP=pass; window.addEventListener('wheel', lnWheel, {passive:pass, capture:true});
+}
+window._altoLnWheelSync=lnWheelSync;
+lnWheelSync();
+(function(){ var tries=0; (function hook(){ var c=cv(); if(!c){ if(++tries<50) setTimeout(hook, 200); return; }
+  if(window.MutationObserver && !c._lnFocusObs){ c._lnFocusObs=1; new MutationObserver(lnWheelSync).observe(c, {attributes:true, attributeFilter:['class']}); } lnWheelSync(); })(); })();
+/* (Safari pinches with gesture events: there the wheel stays passive, so it keeps scrolling panels off the main thread (engine_patches) */
 document.addEventListener('gesturestart', function(e){
   var c=cv(); _zg=null; _gs=false;
   if(LOCK){ if(on() && c && e.target && (c.contains(e.target) || window._focusedNodeId) && !panelsOpen()){ e.preventDefault(); e.stopImmediatePropagation(); _gs='lock'; dragStop(); } return; }

@@ -1128,6 +1128,7 @@ _WHEEL_CLOSE_OLD = "  }, {passive:false, capture:true});\n"
 _WHEEL_CLOSE_NEW = """  }
   var _wheelHold=null;                    // null: not yet registered
   function _wheelSync(){
+    if(window._altoLnWheelSync) window._altoLnWheelSync();   // (the Lanes handler first, so it stays ahead of this one in the order)
     var np=document.getElementById('notes-panel');
     var hold=!_wk || !!window._focusedNodeId || !!(np && np.classList.contains('open'));
     if(hold===_wheelHold) return;
