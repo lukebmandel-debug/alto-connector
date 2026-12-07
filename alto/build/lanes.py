@@ -986,8 +986,9 @@ LANES_CSS = KEY_CSS + """
   .node-card .ln-otag[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--surface,#fff);}
   /* An enlarged card keeps its two tabs (B-1207-ENLDROP, Luke 2026-12-07: "when an event node ... is enlarged, i want the drop down menu for
      list/outline to come with it"): the enlarged card clips and scrolls its text, so a tab hung outside its edge was cut off; here they sit
-     inside it, pinned to the bottom of what is showing (sticky), at the card's own zoom, whatever its scroll. */
-  .node.focused .node-card :is(.ln-chip,.ln-otag){position:sticky;display:inline-flex;align-items:center;left:auto;right:auto;top:auto;bottom:8px;margin:14px 8px 0 0;border-radius:9px;vertical-align:top;}
+     inside it, in the flow after the text, at the card's own zoom: never over the text (87fa6571, Luke 2026-11-26: "should not be covering text
+     in a node"; why they were hidden when enlarged) — a long card scrolls to reach them. */
+  .node.focused .node-card :is(.ln-chip,.ln-otag){position:relative;display:inline-flex;align-items:center;left:auto;right:auto;top:auto;bottom:auto;margin:14px 8px 0 0;border-radius:9px;vertical-align:top;}
   #canvas.ln-dimline .node[data-ln]:not(.ln-on) :is(.ln-chip,.ln-otag){opacity:.16;}
   .node-card :is(.ln-chip,.ln-otag):hover{filter:brightness(1.12);}
   .node-card :is(.ln-chip,.ln-otag):focus-visible{outline:2px solid var(--text);outline-offset:2px;}

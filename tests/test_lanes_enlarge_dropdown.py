@@ -86,6 +86,12 @@ def test_tabs_ride_with_the_enlarged_card(page):
     for t in d["tabs"]:
         assert t["shown"] and t["hit"], ("visible and reachable (not clipped by the card)", t)
         assert _inside(t["box"], d["card"]), ("inside the enlarged card's box", t, d["card"])
+    over = page.evaluate("""() => { const n=document.getElementById('node-warning'), out=[];
+      n.querySelectorAll('.ln-chip,.ln-otag').forEach(t => { const a=t.getBoundingClientRect();
+        n.querySelectorAll('.node-title,.node-desc,.node-tag,.node-summary,.lanes-when').forEach(e => { const b=e.getBoundingClientRect();
+          if(b.width && b.height && a.left<b.right-1 && a.right>b.left+1 && a.top<b.bottom-1 && a.bottom>b.top+1) out.push([t.className, e.className]); }); });
+      return out; }""")
+    assert not over, ("the tabs never cover the card's text (Luke 2026-11-26)", over)
     assert not page._errs, page._errs
 
 
