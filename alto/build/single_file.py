@@ -169,7 +169,8 @@ def private_page(brief: Brief, timeline_html: str, label: str = "") -> str:
     # publishing CANNOT refresh — and verify_live only ever sees the shell in
     # front of it. Without this, a private timeline can sit on an engine months
     # old while every check reports the site is current.
-    return page[:i + 6] + meta + page_meta_tag() + _ACCOUNT_BRIDGE + page[i + 6:]
+    from .slim import slim_page         # comments and indentation out: a private page is stored under a size cap
+    return slim_page(page[:i + 6] + meta + page_meta_tag() + _ACCOUNT_BRIDGE + page[i + 6:])
 
 
 def bundle(brief: Brief, timeline_html: str, project_name: str = "") -> str:
