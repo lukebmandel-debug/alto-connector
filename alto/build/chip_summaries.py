@@ -22,7 +22,7 @@ HOOK = ("var SUMS = window._ALTO_CHIPSUM || {}, sl = {};\n"
         "          sh = sh && sh.length < nm.length ? sh : nm;\n"
         "          if(COMP && sumSeen[nm]) sx.textContent = '\\u2605 ' + sh + ' \\u2014 see ' + sumSeen[nm];\n"
         "          else { if(COMP) sumSeen[nm] = NUMOF(items[i].id) || '1'; sx.textContent = '\\u2605 ' + (COMP ? sh : nm) + ' \\u2014 ' + SUMS[nm]; }\n"
-        "          cl.appendChild(sx); } });")
+        "          cl.appendChild(sx); b.remove(); } });   /* the ★ line carries the name: the chip is not listed a second time (Luke 2026-12-07) */")
 
 
 def table(brief) -> dict:
