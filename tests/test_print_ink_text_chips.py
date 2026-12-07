@@ -22,7 +22,7 @@ except Exception:
     pw = None
 
 ROOT = Path(__file__).resolve().parent.parent
-TEXT = {"Fed. R. Civ. P. 4(h)", "28 U.S.C. § 1367", "Lucy v. Zehmer"}
+TEXT = {"Fed. R. Civ. P. 4(h)", "28 U.S.C. § 1367"}      # Lucy (starred, has a summary) prints once, as its \u2605 line
 
 
 def _chips(d, kinds):
@@ -91,7 +91,7 @@ def test_only_chips_with_text_are_printed_in_ink_saver(pages, fmt):
     got = {c.replace("\u2605", "").rstrip("R ").strip() if c.startswith("Lucy") else c for c in r["chips"] if not c.startswith("\u2605 ")}
     assert got == TEXT, r                                   # cases / Rules / U.S.C. stay; entity dots and icon-only axis values go
     assert r["blank"] == 0 and r["empty"] == 0, r           # no empty boxes, no empty footers left behind
-    assert r["badges"] >= 1                                 # the case's letter stays with its chip
+    assert not any("Lucy" in c for c in r["chips"]), r      # the starred case is on its summary line, not also in the chip line
 
 
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])
@@ -110,3 +110,16 @@ def test_a_starred_chip_with_a_summary_gets_one_line_under_its_chips_and_unstarr
         return {t: e.textContent, after: !f || !!(f.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)}; })""")
     assert [x["t"] for x in r] == ["\u2605 Lucy v. Zehmer \u2014 Joke sale of a farm; objective assent binds; reasonable-person test."], r
     assert all(x["after"] for x in r)
+
+
+@pytest.mark.parametrize("fmt", ["outline", "lanes"])
+def test_a_starred_case_with_a_summary_is_printed_once(pages, fmt):
+    """Luke 2026-12-07: the starred case was listed twice (chip line + summary line). The summary line stays, the chip line drops it; the others stay."""
+    pg = pages[fmt]
+    _stage(pg)
+    r = pg.evaluate("""() => { const h = document.getElementById('alto-ink-host');
+        const card = [...h.querySelectorAll('.ink-card')].find(c => c.querySelector('.ink-sum'));
+        return {n: (h.textContent.match(/Lucy v\\. Zehmer/g) || []).length,
+                chips: [...card.querySelectorAll('.node-footer > :not(.footer-sep), .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())}; }""")
+    assert r["n"] == 1, r
+    assert sorted(r["chips"]) == sorted(TEXT), r
