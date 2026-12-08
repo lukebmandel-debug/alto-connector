@@ -245,3 +245,28 @@ test("an owner's older shares are migrated in place when they sign in", async ()
   assert.equal((await admin(db => db.doc(`shares/${K}/private/owner`).get())).data().owner, alice);
   await ctx.close();
 });
+
+test('a stopped link is never sent again by Update or Update every shared copy (review 2026-12-08 2F)', async () => {
+  const ctx = await profile();
+  const page = await open(ctx);
+  page.on('dialog', d => d.accept());
+  const alice = await signIn(page, 'alice');
+  const html = "<!DOCTYPE html><html><head><title>Bio</title></head><body><script>var COURSE_ID = 'biology';</script></body></html>";
+  await page.evaluate((h) => window.AltoCloud.putPage('pagekeyalice0000000002', h, 'Bio'), html);
+  const r = await page.evaluate(() => window.AltoCloud.shareCreate('pagekeyalice0000000002', 'Bio'));
+  // the real rules accept an update of a live link (batch.update, same key)
+  await page.evaluate(() => window.AltoCloud.sharePush('pagekeyalice0000000002', 'Bio 2'));
+  assert.equal((await admin(db => db.doc(`shares/${r.shareKey}`).get())).data().title, 'Bio 2');
+  // a Stop sharing cut short by the old order: the public copy gone, both records still naming it
+  await admin(db => db.doc(`shares/${r.shareKey}`).delete());
+  const push = await page.evaluate(() => window.AltoCloud.sharePush('pagekeyalice0000000002', 'Bio 3').then(() => 'sent', e => e.message));
+  assert.match(push, /not shared any more/);
+  const all = await page.evaluate(() => window.AltoCloud.shareUpdateAll(null));
+  assert.deepEqual(all, { total: 1, done: 0, failed: 0, skipped: 1 });
+  assert.equal((await admin(db => db.doc(`shares/${r.shareKey}`).get())).exists, false, 'the stopped link came back');
+  // Stop sharing again clears the records in one batch
+  assert.equal(await page.evaluate(() => window.AltoCloud.shareRevoke('pagekeyalice0000000002')), true);
+  assert.equal((await admin(db => db.doc(`users/${alice}/pages/pagekeyalice0000000002`).get())).data().shareKey, '');
+  assert.equal((await admin(db => db.doc(`users/${alice}/pagemeta/pagekeyalice0000000002`).get())).data().shareKey, '');
+  await ctx.close();
+});

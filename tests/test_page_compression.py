@@ -137,7 +137,7 @@ def _js(tmp_path, cmd: dict) -> dict:
     src = (CLOUD_JS[a:b]
            + CLOUD_JS[CLOUD_JS.index("  const _ownerRef"):CLOUD_JS.index("  // Shares made before owner records")]
            + CLOUD_JS[CLOUD_JS.index("  const KEY_ALPHABET"):
-                      CLOUD_JS.index("  async function _shareRevoke")])
+                      CLOUD_JS.index("  // The homepage's share menu")])   # not the dialog wiring: it needs a DOM
     runner = tmp_path / "h.js"
     runner.write_text("const SRC = " + json.dumps(src) + ";\n" + _HARNESS, encoding="utf-8")
     arg = tmp_path / "cmd.json"
