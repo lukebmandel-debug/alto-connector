@@ -539,6 +539,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
      Rule(s) -> R. (not in "Rules Enabling Act"), Government -> Gov., Statement -> Stmt., Federal -> Fed., Alternative -> Alt., Without -> w/o;
      a unit heading also drops "the" ("Before Suit: Arbitration Clause", "Choosing Court & Filing Complaint"). Case names ("X v. Y") are kept. */
   var INK_TITLE = [
+    ['judgment as a matter of law', 'JMOL'],                  // Luke 2026-12-08: "you may shorten this to JMOL (R. 50(A))"
     ['rules? enabling act', null],
     ['rules?', 'R.'],
     ['government', 'Gov.'],
