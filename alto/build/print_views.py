@@ -454,16 +454,22 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     ['summary judg(?:e)?ment', 'SJ', 0],
     ['personal jurisdiction', 'PJ', 0],
     ['subject[- ]matter jurisdiction', 'SMJ', 0],
+    ['judg(?:e)?ments', 'Js.', 0],
     ['judg(?:e)?ment', 'J.', 0],
-    ['jurisdiction', 'juris.', 1],
+    ['jurisdictions?', 'juris.', 1],
     ['rule(?= \\d)', 'r.', 1],
     ['federal', 'fed.', 1],
+    ['courts', 'cts.', 1],
     ['court', 'ct.', 1],
     ['without', 'w/o', 1],
     ['with', 'w/', 1],
     ['evidence', 'evid.', 1],
     ['diversity', 'div.', 1],
-    ['complaint', 'compl.', 1]
+    ['complaints', 'compls.', 1],
+    ['complaint', 'compl.', 1],
+    ['and', '&', 0],                                        // Luke 2026-12-08: and, information, because
+    ['information', 'info.', 1],
+    ['because', 'b/c', 1]
   ];
   var INK_WORDS_RE = new RegExp('\\b(?:' + INK_WORDS.map(function(w){ return '(' + w[0] + ')'; }).join('|') + ')(?![\\w-])', 'gi');
   // the spans left alone: quoted text, and a case name (capitalised words, or "of", "the", "&"..., on both sides of " v. ")
