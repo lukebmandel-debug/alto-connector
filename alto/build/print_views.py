@@ -732,7 +732,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(want){
         result = bestFor(want);
         // under the floor: the floor, with the columns the fit chose (the cards then need more than the sheets asked for: the loop below)
-        if(result && FLOOR && result.s < FLOOR){ var Wf = (PW - (result.C - 1) * colGap(FLOOR)) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:true}; }
+        // over the floor: the floor too (Luke 2026-12-08: freed room went into bigger type, 4.27pt not 4.16pt, and Safari spilled 2 cards onto a 5th sheet;
+        // the room the short forms and snug headings free is the paper's reserve, never bigger text)
+        if(result && FLOOR && result.s !== FLOOR){ var up = result.s > FLOOR, Wf = (PW - (result.C - 1) * colGap(FLOOR)) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:!up}; }
       }
       else for(var sh = 1; sh <= 8; sh++){
         var rr = bestFor(sh, sh < Math.min(8, n) ? AUTO_SCALE / (COMP ? SLACK : 1) : 0);
