@@ -16,6 +16,8 @@ CASES = [
     ("Federal Rule vs. State Law: Direct Conflict or Silence", False, "Fed. R. vs. State Law: Direct Conflict or Silence"),
     ("Alternative & Inconsistent Pleading; Separate Counts", False, "Alt. & Inconsistent Pleading; Separate Counts"),
     ("No Asset Freeze Without State Law (Grupo Mexicano)", False, "No Asset Freeze w/o State Law (Grupo Mexicano)"),
+    ("Judgment as a Matter of Law (Rule 50(a))", True, "JMOL (R. 50(a))"),
+    ("Renewed Judgment as a Matter of Law", False, "Renewed JMOL"),
     ("More Definite Statement & Motion to Strike (12(e), 12(f))", False, "More Definite Stmt. & Motion to Strike (12(e), 12(f))"),
     ("Timeliness, Jurisdiction & the Government's Right", False, "Timeliness, Jurisdiction & the Gov.'s Right"),
     ("Real Party in Interest, Capacity & Standing (Rule 17)", False, "Real Party in Interest, Capacity & Standing (R. 17)"),
