@@ -736,15 +736,16 @@ PRINT_JS = r"""<script id="alto-print-views-js">
             var mt = mc.getBoundingClientRect().top, lastB = 0;
             items.forEach(function(it, ii){ if(colOf[ii] === ncol - 1) lastB = Math.max(lastB, it.el.getBoundingClientRect().bottom - mt); });
             free = ((cap0 - ncol) * Hl0 + (Hl0 - lastB)) / (cap0 * Hl0);
-            if(free < PAPER_SPARE) done = false;
+            if(free < (window._altoInkPaperSpare != null ? +window._altoInkPaperSpare : PAPER_SPARE)) done = false;   // (_altoInkPaperSpare: tests only)
           }
           if(!done && !COMP && want0 && gp > COLGAP_MIN + 1e-6) gp = Math.max(COLGAP_MIN, gp - 0.625);
           else if(!done && (want0 ? tries2 < 12 && sc * 0.97 >= FLOOR - 1e-9 : tries2 < 3)){ sc *= 0.97; tries2++; if(COMP) gp = colGap(sc); }
           else {
-            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.ceil(ncol / C0), real:true,
+            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.max(Math.ceil(ncol / C0), want0 && !done && !CHROMIUM ? result.sheets + 1 : 0), real:true,
                       asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done, free:free};
-            /* (Luke 2026-12-07, via the Board: no blank sheet. The cards that fit the sheets asked for print on them; a reserve the paper may still need
-               is a sheet _altoInkMore adds at beforeprint, from the paper's own layout, never a sheet that is blank on paper.) */
+            /* (2026-12-07, the Board: Chrome prints no blank sheet: the cards that fit the sheets asked for print on them, and a sheet the paper needs
+               is added at beforeprint (_altoInkMore). WebKit/Safari keeps the reserve sheet as 1.9.525 did: Luke prints in Safari, its paper runs ~3%
+               taller, and a card cut off is worse than an extra page; beforeprint can still fill it.) */
             break;
           }
           items.forEach(function(it){ meas.appendChild(it.el); it.el.style.width = ''; }); mc.remove();

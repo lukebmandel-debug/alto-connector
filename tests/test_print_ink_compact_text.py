@@ -148,7 +148,7 @@ SEEN = """() => { const L = window._altoInkLast || {}, out = [];
       if(r.right <= wr.left + 0.5 || r.left >= wr.right - 0.5 || r.bottom <= wr.top + 0.5 || r.top >= wr.bottom - 0.5) return;
       out.push({t: ti, id: (c.querySelector('.node-order') || {}).textContent + '|' + ((c.querySelector('.node-title') || {}).textContent || ''),
                 cut: r.left < Math.max(tr.left, wr.left) - 0.5 || r.right > Math.min(tr.right, wr.right) + 0.5 || r.bottom > Math.min(tr.bottom, wr.bottom) + 0.5}); }); });
-  return {seen: out, n: NODES.length, tiles: document.querySelectorAll('#alto-ink-host .ink-tile').length, sheets: L.sheets, s: L.s, floor: L.floor || 0, short: L.short || 0, spare: !!L.spare}; }"""
+  return {seen: out, n: NODES.length, tiles: document.querySelectorAll('#alto-ink-host .ink-tile').length, sheets: L.sheets, s: L.s, floor: L.floor || 0, short: L.short || 0, spare: !!L.spare, chrome: /Chrome\\//.test(navigator.userAgent)}; }"""
 
 
 @pytest.mark.parametrize("n,extra", [(3, ""), (4, ""), (4, WIDER)])
@@ -161,7 +161,29 @@ def test_every_card_once_none_cut_and_type_not_under_the_floor(page, n, extra):
     assert r["tiles"] == r["sheets"], r
     assert r["floor"] > 0 and r["s"] >= r["floor"] - 1e-9, r
     assert r["sheets"] <= n or r["short"] > 0 or r["spare"], r
-    assert {c["t"] for c in r["seen"]} == set(range(r["tiles"])), r["tiles"]                     # no blank sheet (a reserve is only added when the paper needs it)
+    if r["spare"] and not r["short"] and not r["chrome"]:
+        assert r["tiles"] == n + 1, r                                                            # WebKit/Safari: the reserve sheet is kept
+    else:
+        assert {c["t"] for c in r["seen"]} == set(range(r["tiles"])), r["tiles"]                 # Chrome: no blank sheet
+
+
+def test_the_reserve_sheet_is_kept_in_webkit_and_dropped_in_chrome(page):
+    """Cards that fit the sheets asked for but not the 3% paper reserve: Safari gets the reserve sheet (a card cut off is worse than an extra
+    page), Chrome prints exactly the sheets asked for. The reserve is made bigger than any free room, so 4 sheets land in that window."""
+    n = 4
+    page.evaluate("window._altoInkPaperSpare = 0.99")
+    try:
+        _stage(page, n)
+        r = page.evaluate(SEEN)
+    finally:
+        page.evaluate("window._altoInkPaperSpare = null")
+    assert r["spare"] and not r["short"], r
+    if r["chrome"]:
+        assert r["tiles"] == r["sheets"] <= n and {c["t"] for c in r["seen"]} == set(range(r["tiles"])), r["tiles"]   # no blank sheet
+    else:
+        assert r["tiles"] == r["sheets"] == n + 1, r["tiles"]
+    ids = [c["id"] for c in r["seen"]]
+    assert len(ids) == len(set(ids)) == r["n"] and not [c for c in r["seen"] if c["cut"]]
 
 
 # the summary's word short forms (Luke 2026-12-07, "ya, ink saver only"): one case per swap, and the spans left alone
