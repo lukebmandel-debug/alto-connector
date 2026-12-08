@@ -85,9 +85,9 @@ def test_paper_that_wraps_longer_than_the_screen_never_cuts_a_card_off_at_a_shee
 
 
 @pytest.mark.parametrize("n", [3, 4])
-def test_the_set_sheets_type_never_goes_under_the_floor_and_the_gap_never_under_75_percent(page, n):
+def test_the_set_sheets_type_never_goes_under_the_floor_and_the_column_gap_is_the_box_gap(page, n):
     r = _print(page, n)
     _every_card_once_none_cut(r)
     assert r["floor"] > 0 and r["s"] >= r["floor"] - 1e-9, r                                    # type no smaller than the floor
-    assert 7.5 - 1e-6 <= r["gapPx"] <= 10 + 1e-6, r                                             # the gap: 10 print px on 1.9.523, never under 75% of it
+    assert abs(r["gapPx"] - 3.5 * r["s"]) < 1e-6, r                                              # the gap between columns is the gap between boxes (Luke 2026-12-07)
     assert r["sheets"] <= n or r["short"] > 0 or r["spare"], r
