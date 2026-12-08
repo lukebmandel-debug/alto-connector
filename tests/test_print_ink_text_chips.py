@@ -23,6 +23,8 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent.parent
 TEXT = {"Fed. R. Civ. P. 4(h)", "28 U.S.C. § 1367"}      # Lucy (starred, has a summary) prints once, as its \u2605 line
+SHORT = {"R. 4(h)", "§ 1367"}                            # a horizontal timeline's compact sheets print the short forms (Luke 2026-12-07)
+WANT = {"outline": TEXT, "lanes": SHORT}
 
 
 def _chips(d, kinds):
@@ -89,7 +91,7 @@ def _stage(pg):
 def test_only_chips_with_text_are_printed_in_ink_saver(pages, fmt):
     r = _stage(pages[fmt])
     got = {c.replace("\u2605", "").rstrip("R ").strip() if c.startswith("Lucy") else c for c in r["chips"] if not c.startswith("\u2605 ")}
-    assert got == TEXT, r                                   # cases / Rules / U.S.C. stay; entity dots and icon-only axis values go
+    assert got == WANT[fmt], r                              # cases / Rules / U.S.C. stay; entity dots and icon-only axis values go
     assert r["blank"] == 0 and r["empty"] == 0, r           # no empty boxes, no empty footers left behind
     assert not any("Lucy" in c for c in r["chips"]), r      # the starred case is on its summary line, not also in the chip line
 
@@ -122,4 +124,4 @@ def test_a_starred_case_with_a_summary_is_printed_once(pages, fmt):
         return {n: ([...h.querySelectorAll('.ink-card:not(.ink-dup)')].map(c => c.textContent).join(' ').match(/Lucy v\\. Zehmer/g) || []).length,
                 chips: [...card.querySelectorAll('.node-footer > :not(.footer-sep), .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())}; }""")
     assert r["n"] == 1, r
-    assert sorted(r["chips"]) == sorted(TEXT), r
+    assert sorted(r["chips"]) == sorted(WANT[fmt]), r

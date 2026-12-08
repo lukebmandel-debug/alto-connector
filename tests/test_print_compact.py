@@ -25,7 +25,7 @@ INFO = """() => { const _sh = c => { const w = c.closest('.ink-win'); if(!w) ret
   const d = cards.map(c => c.querySelector('.node-desc')).filter(Boolean)[0];
   return {sheets: L.sheets, s: L.s, flow: !!L.flow, tiles: document.querySelectorAll('#alto-ink-host .ink-tile').length,
     heads: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(h => h.textContent.trim()), crumbs: document.querySelectorAll('#alto-ink-host .ink-crumb').length,
-    cards: cards.length, titled: cards.filter(c => c.querySelector('.node-title .node-order') && (!c.querySelector('.node-tag') || c.querySelector('.node-title .ink-kind'))).length,
+    cards: cards.length, titled: cards.filter(c => c.querySelector('.node-title .node-order') && !c.querySelector('.node-tag, .ink-kind')).length,
     runs: [...document.querySelectorAll('#alto-ink-host .ink-run')].filter(e => _sh(e.closest('.ink-card'))).length, boxes: cards.filter(c => parseFloat(getComputedStyle(c).borderTopWidth) > 0).length,
     depth: [1, 2, 3].map(k => [...document.querySelectorAll('#alto-ink-host .ink-d' + k)].filter(_sh).length),
     descPx: d ? parseFloat(getComputedStyle(d).fontSize) : 0, lines: document.querySelectorAll('#alto-ink-host svg.ink-lines line').length,
@@ -65,7 +65,7 @@ def test_the_compact_sheets_have_one_head_each_and_the_card_boxes_stay(page):
     assert i["flow"] and i["tiles"] == i["sheets"] and len(i["heads"]) == i["sheets"] and all(i["heads"])   # one running head per sheet
     assert i["crumbs"] == 0                                                                                 # none over a column
     assert i["boxes"] == i["cards"]                                                                         # the boxes are kept
-    assert i["titled"] == i["cards"]                                                                        # number and kind on the title line
+    assert i["titled"] == i["cards"]                                                                        # the number on the title line, no kind word (Luke 2026-12-07)
     assert i["lines"] == 0 and sum(i["depth"]) > 0                                                          # nesting by the left edge, not by trunk lines
     assert i["over"] == 0                                                                                   # nothing cut
 

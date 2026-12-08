@@ -105,12 +105,13 @@ def test_cards_flow_down_full_columns_none_touching_none_cut_off_on_the_sheets_a
 
 
 @pytest.mark.parametrize("n", [0, 4])
-def test_columns_sit_half_as_far_apart_the_cards_wider_and_the_last_column_stays_on_the_sheet(page, n):
-    """Luke 2026-12-05: halve the gap between columns so each card widens; the five columns still end inside the printable width."""
+def test_columns_sit_as_far_apart_as_the_boxes_the_cards_wider_and_the_last_column_stays_on_the_sheet(page, n):
+    """Luke 2026-12-05: halve the gap between columns so each card widens; 2026-12-07: "shrink the margins between columns to be the same as
+    margins between boxes". The five columns still end inside the printable width."""
     pg, d = page
     r = _stage(pg, n)
     L = pg.evaluate("window._altoInkLast")
-    assert abs(L["gap"] * L["s"] - 10) < 0.01, L                                                      # was 20 print px
+    assert abs(L["gap"] - 3.5) < 1e-6, L                                                              # the boxes' own 3.5px (was 10 print px, 20 before)
     assert r["sheets"] <= (3 if n == 0 else n), r["sheets"]                                           # never more sheets than before
     _check_flow(r, 297)
     for t in range(r["tiles"]):

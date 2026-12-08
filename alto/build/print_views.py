@@ -108,9 +108,10 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp{padding:2.5px 4px 3px !important;border-radius:4px !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .node-title{margin:0 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .node-title .node-order{font-weight:400 !important;margin:0 4px 0 0 !important;color:#555 !important;}
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .node-title .ink-kind{font-weight:400 !important;color:#666 !important;text-transform:uppercase !important;white-space:nowrap !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-run{margin:1px 0 0 !important;padding:0 !important;font-size:10px !important;line-height:1.3 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-nm{border-bottom:1px dotted #555 !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-pc{display:inline-block !important;max-width:100% !important;text-indent:0 !important;}   /* a name (and its dot) is one piece: never split over two lines */
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-run.ink-runin{display:inline !important;margin:0 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-nm.ink-rule{border-bottom-style:solid !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-dot{color:#777 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .ink-sum{margin:1px 0 0 !important;}
@@ -433,28 +434,104 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   }
   // A horizontal timeline's compact card (see flowStage): "1.4 Title  COURT" on one line, the chips as one running line of names
   // (dotted underline; a rule's solid), a depth class for the left edge's weight.
+  /* The ink-saver print's short forms (Luke 2026-12-07, "we only need R. and then the number + subsections if listed. Likewise, for 28USC, we only need the
+     § designation"): Fed. R. Civ. P. 15(a)(2) -> R. 15(a)(2), 28 U.S.C. § 1332 -> § 1332 (any spelling of either, only before a number). Paper only: the
+     card on screen and the stored text are as they were. */
+  var INK_FRCP = /\b(?:Fed(?:eral|\.)?\s*R(?:ules?|\.)?\s*(?:of\s+)?Civ(?:il|\.)?\s*P(?:ro(?:c(?:edure|\.)?)?|\.)?|F\.?\s?R\.?\s?C\.?\s?P\.?)\s*(?=\d)/g;
+  var INK_USC28 = /\b28\s*U\.?\s?S\.?\s?C\.?(?:\s*A\.?)?\s*(?:(§§?)\s*)?(?=\d)/g;
+  function inkShort(t){ return t.replace(INK_FRCP, 'R. ').replace(INK_USC28, function(m, ss){ return (ss || '§') + ' '; }); }
+  window._altoInkShort = inkShort;
+  function inkShortAll(root){
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), tn, todo = [];
+    while((tn = w.nextNode())) todo.push(tn);
+    todo.forEach(function(x){ var v = x.nodeValue, v2 = inkShort(v); if(v2 !== v) x.nodeValue = v2; });
+  }
+  /* Word short forms in a compact card's summary on paper (Luke 2026-12-07, "ya, ink saver only"): whole words, in this order (longer phrases first),
+     the first letter's case kept (Federal -> Fed.; SJ, JMOL, PJ, SMJ are always capitals). Never inside quotes or a case name ("X v. Y"), never in
+     titles, chips, the screen or the stored text. Edit INK_WORDS to change the list: [pattern source, short form, keep case?]. */
+  var INK_WORDS = [
+    ['judg(?:e)?ment as a matter of law', 'JMOL', 0],
+    ['summary judg(?:e)?ment', 'SJ', 0],
+    ['personal jurisdiction', 'PJ', 0],
+    ['subject[- ]matter jurisdiction', 'SMJ', 0],
+    ['judg(?:e)?ment', 'J.', 0],
+    ['jurisdiction', 'juris.', 1],
+    ['rule(?= \\d)', 'r.', 1],
+    ['federal', 'fed.', 1],
+    ['court', 'ct.', 1],
+    ['without', 'w/o', 1],
+    ['with', 'w/', 1],
+    ['evidence', 'evid.', 1],
+    ['diversity', 'div.', 1],
+    ['complaint', 'compl.', 1]
+  ];
+  var INK_WORDS_RE = new RegExp('\\b(?:' + INK_WORDS.map(function(w){ return '(' + w[0] + ')'; }).join('|') + ')(?![\\w-])', 'gi');
+  // the spans left alone: quoted text, and a case name (capitalised words, or "of", "the", "&"..., on both sides of " v. ")
+  var INK_KEEP_RE = /"[^"]*"|“[^”]*”|(?:[A-Z][\w.'&’-]*,?\s+(?:(?:of|the|and|for|de|ex rel\.|&)\s+)*)+v\.\s+(?:(?:of|the|and|for|&)\s+)*[A-Z][\w.'&’-]*(?:,?\s+(?:(?:of|&)\s+)?[A-Z][\w.'&’-]*)*/g;
+  function inkWords(t){
+    var out = '', last = 0, m;
+    var swap = function(x){ return x.replace(INK_WORDS_RE, function(m0){
+      for(var k = 1; k < arguments.length - 2; k++) if(arguments[k] !== undefined){
+        var w = INK_WORDS[k - 1], r = w[1];
+        if(w[2] && /^[A-Z]/.test(m0)) r = r.charAt(0).toUpperCase() + r.slice(1);
+        return r;
+      }
+      return m0; }).replace(/\.\./g, '.'); };
+    INK_KEEP_RE.lastIndex = 0;
+    while((m = INK_KEEP_RE.exec(t))){ out += swap(t.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+    return out + swap(t.slice(last));
+  }
+  window._altoInkWords = inkWords;
+  function inkWordsIn(root){                                  // every text in it but the chips' (a summary's run-in rule/case line)
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), tn, todo = [];
+    while((tn = w.nextNode())) if(!(tn.parentNode.closest && tn.parentNode.closest('.ink-run, .ink-nm'))) todo.push(tn);
+    todo.forEach(function(x){ var v = x.nodeValue, v2 = inkWords(v); if(v2 !== v) x.nodeValue = v2; });
+  }
+  // a horizontal timeline's card, compact: the number on the title line; the cases and rules as one running line, each name in one piece
   function inkCompact(cl, it, nm){
     cl.classList.add('ink-comp', 'ink-d' + Math.min(it.d, 3));
     var te = cl.querySelector('.node-title'), no = cl.querySelector('.node-order'), tg = cl.querySelector('.node-tag');
     if(te){
       if(!no && nm){ no = document.createElement('span'); no.className = 'node-order'; no.textContent = nm; }
       if(no){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
-      if(tg){ tg.classList.add('ink-kind'); te.appendChild(document.createTextNode(' ')); te.appendChild(tg); }
     }
+    cl.querySelectorAll('.node-desc').forEach(inkWordsIn);   // the summary's words, short (INK_WORDS)
+    // no kind word (EVENT, DOCTRINE, RULE, ...) on paper: it cost a line on many cards (Luke 2026-12-07, "Lets cut those labels out entirely for ink saver print")
+    if(tg) tg.remove();
     var foot = cl.querySelector('.node-footer'), names = [];
     cl.querySelectorAll('.node-footer .ink-ent, .node-footer .esym-btn').forEach(function(b){
       var t = (b.getAttribute('title') || '').trim(); if(!t){ var c = b.cloneNode(true); c.querySelectorAll('.alto-lbl').forEach(function(e){ e.remove(); }); t = c.textContent.replace(/\s+/g, ' ').trim(); }
       if(!t) return;
       var lb = b.querySelector('.alto-lbl'), sp = document.createElement('span');
-      sp.className = 'ink-nm' + (/\bRule\b|U\.S\.C\.|\u00a7|\bFed\. R\./.test(t) ? ' ink-rule' : '');
+      sp.className = 'ink-nm' + (/\bRule\b|U\.S\.C\.|§|\bFed\. R\./.test(t) ? ' ink-rule' : '');
       sp.textContent = t; if(lb) sp.appendChild(lb.cloneNode(true));
       names.push(sp);
     });
     if(foot){
+      /* the running line may start on the description's last line when the whole first name fits in the room left there (Luke 2026-12-07: his
+         "Fed. R. Civ. P. 16" sat alone under "...pretrial order."). Each name is one unbreakable piece (inline-block: it goes on a line whole or starts the
+         next), its dot rides with the name before it, and it never joins the title line: with no description just above, the line stands alone as ever. */
       var run = document.createElement('div'); run.className = 'ink-run';
-      names.forEach(function(sp, k){ if(k){ var d = document.createElement('span'); d.className = 'ink-dot'; d.textContent = ' \u00b7 '; run.appendChild(d); } run.appendChild(sp); });
-      if(names.length) foot.replaceWith(run); else foot.remove();
+      names.forEach(function(sp, k){
+        var pc = document.createElement('span'); pc.className = 'ink-pc'; pc.appendChild(sp);
+        if(k < names.length - 1){ var d = document.createElement('span'); d.className = 'ink-dot'; d.textContent = '\u00a0\u00b7'; pc.appendChild(d); }
+        if(k) run.appendChild(document.createTextNode(' ')); run.appendChild(pc);
+      });
+      if(!names.length) foot.remove();
+      else {
+        var ds = foot.previousElementSibling, host = ds && ds.classList.contains('node-desc') && /\S/.test(ds.textContent) ? ds : null;
+        while(host && host.lastElementChild && /^(P|DIV|UL|OL|LI|BLOCKQUOTE)$/.test(host.lastElementChild.tagName) &&
+              !/\S/.test(host.lastElementChild.nextSibling ? host.lastElementChild.nextSibling.textContent || '' : '')) host = host.lastElementChild;
+        if(host && /^(UL|OL)$/.test(host.tagName)) host = null;
+        if(host){
+          var ri = document.createElement('span'); ri.className = 'ink-run ink-runin';
+          while(run.firstChild) ri.appendChild(run.firstChild);
+          host.appendChild(document.createTextNode(' ')); host.appendChild(ri); foot.remove();
+        }
+        else foot.replaceWith(run);
+      }
     }
+    inkShortAll(cl);
   }
   // Deal cards (item indices) into a flex-column box, a unit heading and the card after it in one group; w: the column's width (layout px).
   function dealCards(box, items, list, w){
@@ -492,6 +569,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var PW = SHEET_W, PH = SHEET_H;
     FL.IND = COMP ? 0 : 16; FL.GAP = COMP ? 3.5 : 7; FL.HDR = COMP ? 0 : 16;
     FL.COLGAP = COMP ? 10 : 20;   // compact (lanes) sheets: half the old gap between columns; the freed width goes to the cards (Luke 2026-12-05)
+    /* a compact sheet's gap between columns is the gap between its boxes (Luke 2026-12-07, "shrink the margins between columns to be the same as margins
+       between boxes"; this replaces the 75% cap): FL.GAP layout px, so FL.GAP * s print px at text scale s. Other sheets: FL.COLGAP print px, as ever. */
+    var colGap = function(s){ return COMP ? FL.GAP * s : FL.COLGAP; };
     var NUMOF = function(id){ return COMP ? (((typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[id]) || '') + '') : (num[id] || ''); };
     var sumSeen = {};
     NODES.forEach(function(n){ byId[n.id] = n; });
@@ -597,9 +677,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         var best = null;
         for(var C = 1; C <= 5; C++){
           var K = C * sheets; if(K > n) continue;
-          var Wp = (PW - (C - 1) * FL.COLGAP) / C;
           var tryS = function(s){
-            var Wl = Wp / s, h = heightsAt(Wl), cols = (COMP ? nextFit : packColumns)(h, d, first, K, (PH - HEADPX) / s, FL);
+            var Wp = (PW - (C - 1) * colGap(s)) / C, Wl = Wp / s, h = heightsAt(Wl), cols = (COMP ? nextFit : packColumns)(h, d, first, K, (PH - HEADPX) / s, FL);
             return cols ? {s:s, C:C, Wl:Wl, h:h, cols:cols, sheets:sheets} : null;
           };
           if(floor && !tryS(floor)) continue;
@@ -621,7 +700,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(want){
         result = bestFor(want);
         // under the floor: the floor, with the columns the fit chose (the cards then need more than the sheets asked for: the loop below)
-        if(result && FLOOR && result.s < FLOOR){ var Wf = (PW - (result.C - 1) * FL.COLGAP) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:true}; }
+        if(result && FLOOR && result.s < FLOOR){ var Wf = (PW - (result.C - 1) * colGap(FLOOR)) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:true}; }
       }
       else for(var sh = 1; sh <= 8; sh++){
         var rr = bestFor(sh, sh < Math.min(8, n) ? AUTO_SCALE / (COMP ? SLACK : 1) : 0);
@@ -630,7 +709,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(result){                                                      // a little under the limit, so the breaks can fall where they should
         var fin = null, sl = SLACK;
         for(var tries = 0; tries < 6 && !fin; tries++, sl = 1 - (1 - sl) / 2){
-          var s2 = Math.max(result.s * sl, FLOOR), Wp2 = (PW - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
+          var s2 = Math.max(result.s * sl, FLOOR), Wp2 = (PW - (result.C - 1) * colGap(s2)) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
           var cols2 = (COMP ? nextFit : packColumns)(h2, d, first, result.C * result.sheets, (PH - HEADPX) / s2, FL);
           if(cols2 || result.over) fin = {s:s2, C:result.C, Wl:Wl2, h:h2, cols:cols2, sheets:result.sheets};
         }
@@ -639,8 +718,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(result && COMP){
         // the real thing: every card laid down a multi-column box of the sheet's height, columns running off to the right; the columns
         // (the engine's own breaks, at the cards' real heights) are dealt out C to a sheet. Too many for the sheets: first the gap between
-        // columns comes in (to COLGAP_MIN), then the type a hair smaller, never under the floor; still too many: an extra sheet, reported.
-        var sc = Math.max(result.s, FLOOR), gp = FL.COLGAP, tries2 = 0, want0 = wantSheets();
+        // columns is already the gap between boxes (colGap), so the type a hair smaller, never under the floor; still too many: an extra sheet, reported.
+        var sc = Math.max(result.s, FLOOR), gp = colGap(sc), tries2 = 0, want0 = wantSheets();
         for(;;){
           var C0 = result.C, Wl0 = (PW - (C0 - 1) * gp) / C0 / sc, gap0 = gp / sc, Hl0 = (PH - HEADPX) / sc;
           var mc = document.createElement('div'); mc.className = 'ink-flowdoc';
@@ -650,19 +729,23 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           dealCards(mc, items, items.map(function(it, ii){ return ii; }), Wl0);
           var mr = mc.getBoundingClientRect().left;
           var colOf = items.map(function(it){ return Math.round((it.el.getBoundingClientRect().left - mr) / (Wl0 + gap0)); });
-          var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0;
+          var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0, free = 0;
           // a set number of sheets keeps PAPER_SPARE of its columns' height free: Luke's Safari laid his cards out ~3% taller on paper than its
           // own screen measure (1.9.523: fit at 0.509, Playwright's WebKit and Chrome at 0.494), and what runs past the last sheet has nowhere to go
           if(done && want0){
             var mt = mc.getBoundingClientRect().top, lastB = 0;
             items.forEach(function(it, ii){ if(colOf[ii] === ncol - 1) lastB = Math.max(lastB, it.el.getBoundingClientRect().bottom - mt); });
-            if((cap0 - ncol) * Hl0 + (Hl0 - lastB) < PAPER_SPARE * cap0 * Hl0) done = false;
+            free = ((cap0 - ncol) * Hl0 + (Hl0 - lastB)) / (cap0 * Hl0);
+            if(free < (window._altoInkPaperSpare != null ? +window._altoInkPaperSpare : PAPER_SPARE)) done = false;   // (_altoInkPaperSpare: tests only)
           }
-          if(!done && want0 && gp > COLGAP_MIN + 1e-6) gp = Math.max(COLGAP_MIN, gp - 0.625);
-          else if(!done && (want0 ? tries2 < 12 && sc * 0.97 >= FLOOR - 1e-9 : tries2 < 3)){ sc *= 0.97; tries2++; }
+          if(!done && !COMP && want0 && gp > COLGAP_MIN + 1e-6) gp = Math.max(COLGAP_MIN, gp - 0.625);
+          else if(!done && (want0 ? tries2 < 12 && sc * 0.97 >= FLOOR - 1e-9 : tries2 < 3)){ sc *= 0.97; tries2++; if(COMP) gp = colGap(sc); }
           else {
-            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.max(Math.ceil(ncol / C0), want0 && !done ? result.sheets + 1 : 0), real:true,
-                      asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done};
+            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.max(Math.ceil(ncol / C0), want0 && !done && !CHROMIUM ? result.sheets + 1 : 0), real:true,
+                      asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done, free:free};
+            /* (2026-12-07, the Board: Chrome prints no blank sheet: the cards that fit the sheets asked for print on them, and a sheet the paper needs
+               is added at beforeprint (_altoInkMore). WebKit/Safari keeps the reserve sheet as 1.9.525 did: Luke prints in Safari, its paper runs ~3%
+               taller, and a card cut off is worse than an extra page; beforeprint can still fill it.) */
             break;
           }
           items.forEach(function(it){ meas.appendChild(it.el); it.el.style.width = ''; }); mc.remove();
@@ -726,7 +809,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       meas.remove(); hostC.style.width = (SHEET_W + 48) + 'px'; document.body.appendChild(hostC);
       pageStyle('landscape');
       window._altoInkLast = {orient:'landscape', flow:true, flowed:true, w:SHEET_W, h:SHEET_H, s:sc2, cols:C2, gap:gap2, gapPx:gp2, sheets:nSh,
-                             asked:result.asked || 0, short:result.short || 0, spare:!!result.spare, floor:result.asked ? INK_FLOOR : 0, pitch:pitch2};
+                             asked:result.asked || 0, short:result.short || 0, spare:!!result.spare, free:result.free || 0, floor:result.asked ? INK_FLOOR : 0, pitch:pitch2};
       // the paper's own layout, once the browser lays the sheets out for print: cards that run past the last sheet get one more (never cut off)
       window._altoInkMore = function(){
         var h = document.getElementById('alto-ink-host'), L = window._altoInkLast;
