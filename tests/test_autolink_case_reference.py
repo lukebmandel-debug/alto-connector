@@ -19,7 +19,8 @@ CASES = ["Case v. State Farm", "Title v. Rutter", "U.S. v. Jones", "Burden v. Sm
          "Martin v. Wilks", "Walker v. Armco Steel", "Marcelli v. Walker (6th Cir. 2009)", "Swift v. Tyson", "Robinson v. California",
          "States v. Peoni", "Tolan v. Cotton", "Winter v. NRDC", "Hanna v. Plumer", "Ragan v. Merchants",
          "Lambert v. California", "Erie v. Tompkins", "Ross v. Bernhard", "Frank v. United States",
-         "Globe v. Stout", "Hurley v. Eddingfield", "O'Neill v. Montefiore", "Van Vacter v. Hierholzer", "Bond v. Otis Elevator Co."]
+         "Globe v. Stout", "Hurley v. Eddingfield", "O'Neill v. Montefiore", "Van Vacter v. Hierholzer", "Bond v. Otis Elevator Co.",
+         "Mullane v. Central Hanover Bank & Trust Co. (1950)"]
 VALUES = [{"id": c.split(" v. ")[0].lower().replace(" ", "-").replace("'", "").replace(".", ""), "name": c} for c in CASES]
 # the page's own prose: these words also appear in lower case, so they are ordinary words here
 PROSE = [{"id": "n1", "desc": "In this case the title and the burden of proof; two states; a swift post-seizure hearing."},
@@ -137,3 +138,39 @@ def test_a_name_the_page_also_uses_in_a_longer_name_needs_a_citation_mark(page, 
 @pytest.mark.parametrize("text", ["States:", "States: Arizona, Arkansas, Delaware", "Wheel (Kotteakos v. United States)"])
 def test_states_never_links(page, table, text):
     assert _links(page, table, text) == [] and _links(page, table, text, italic=True) == []
+
+
+# Luke 2026-12-08: "Jones v. Flowers" linked "Flowers" to Flowers v. Flowers. A
+# first party followed by "v. Y" names its own case only when Y is (the start
+# of) that case's second party; otherwise it is some other case.
+@pytest.mark.parametrize("text,want", [
+    ("Mullane v. Flowers", []), ("Notice failed (Mullane v. Flowers).", []),
+    ("Mullane v. Central Bank held", []),
+    ("Mullane v. Central", [["Mullane", "mullane"]]), ("Mullane v. Central, 339 U.S. 306", [["Mullane", "mullane"]]),
+    ("Mullane v. Central Hanover held", [["Mullane", "mullane"]]),
+    ("Mullane v. Central Hanover Bank & Trust", [["Mullane", "mullane"]]),
+    ("Rule 60(d): Marcelli v. Walker.", [["Marcelli", "marcelli"]]),
+    ("Case v. State Farm: Case terminated", [["Case v. State Farm", "case"]]),
+])
+def test_a_first_party_before_v_links_only_to_its_own_case(page, table, text, want):
+    assert _links(page, table, text) == want, text
+
+
+def test_the_table_carries_each_first_partys_second_party(table):
+    gv = table["gv"]
+    assert gv["Mullane"] == "Central Hanover Bank & Trust" and gv["Marcelli"] == "Walker" and gv["Tolan"] == "Cotton"
+    assert all(" v. " not in k for k in gv)
+
+
+def test_build_time_check_agrees():
+    assert dx._fits_y("Central Hanover", "Central Hanover Bank & Trust")
+    assert dx._fits_y("State Farm Mut. Auto. Ins. Co., 294 F.2d", "State Farm")
+    assert not dx._fits_y("Flowers", "Central Hanover Bank & Trust")
+    assert not dx._fits_y("Flowers", None)
+    d = json.loads((ROOT / "samples" / "outline_brief.json").read_text(encoding="utf-8"))
+    d["brief"]["axes"][0]["values"] = [{"id": "jones", "name": "Jones v. Smith"}]
+    d["brief"]["autolink"] = ["env", "theme"]
+    b, _, _ = load_brief({"brief": d["brief"]})
+    assert dx.autolink_table(b, [{"id": "n", "desc": "Jones v. Smith; Jones v. Smith, 1 U.S. 2"}])["gen"]["Jones"] == "s"
+    b, _, _ = load_brief({"brief": d["brief"]})
+    assert dx.autolink_table(b, [{"id": "n", "desc": "Notice: Jones v. Flowers (2006)"}])["gen"]["Jones"] == "a"

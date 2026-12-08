@@ -866,7 +866,7 @@ AUTOLINK = r"""<script id="alto-autolink">
 (function(){
   var L=window._ALTO_AUTOLINK; if(!L) return;
   var names=L.names||{}, sec=L.sec||{}, rk=L.rk||{}, fam=L.fam||{}, cite=L.cite||{};
-  var keys=Object.keys(names).sort(function(a,b){ return b.length-a.length; }), GEN=L.gen||{};
+  var keys=Object.keys(names).sort(function(a,b){ return b.length-a.length; }), GEN=L.gen||{}, GV=L.gv||{};
   // A generated short form ("Case" for Case v. State Farm, "Martin" for
   // Martin v. Wilks) links only where it reads as that case (Luke
   // 2026-12-08): never inside a longer name ("Lockheed Martin", "Marcelli
@@ -878,11 +878,26 @@ AUTOLINK = r"""<script id="alto-autolink">
   // also uses inside a longer name ('a': Robinson, with "Robinson Appendix")
   // needs italics.
   var LEAD=/^(?:In|See|Cf|Under|Unlike|Like|After|Before|Per|But|And|Or|As|Both|Since|Compare|Contrast|Also|Then|Thus|Here|So|While|Whereas|Unless|If|Following|Applying|Citing|Distinguishing|Accord|Contra|Is|Was|Does|Did|Why|How|What|When|Where|Read|Apply|Use|Note)$/;
-  function reads(v, st, en, g, it, nx){
+  // "Jones v. Flowers": a first party followed by "v. Y" names that case only
+  // when Y is (the start of) its own second party (gv); else another case.
+  function fitsY(rest, sec){
+    if(sec==null) return false;
+    var st=sec.split(/\s+/), tk=rest.split(/\s+/), i, t, c;
+    for(i=0;i<st.length;i++){
+      if(i>=tk.length || !tk[i]) return i>0;
+      t=tk[i]; c=t.replace(/[.,;:)]+$/,'');
+      if(c!==st[i].replace(/\.$/,'')) return i>0 && !/^[A-Z]/.test(t);
+      if(c!==t) return true;
+    }
+    return true;
+  }
+  function reads(v, st, en, g, it, nx, gv){
     var b=v.slice(0, st), a=v.slice(en), pw=/([A-Z][A-Za-z'\u2019&-]*)\s+$/.exec(b);
     if(/\bv\.\s*$/.test(b) || (pw && !LEAD.test(pw[1])) || /^[-\u2010\u2011]/.test(a)) return false;
     if(/^\s*\(?pp?\.\s*\d/.test(a) || (!/\S/.test(a) && /^\s*\(?pp?\.\s*\d/.test(nx||''))) return false;          // a book's page ("Robinson (p. 289)"): the author, not the case
-    if(/^\s+(?:v\.\s|case\b)/.test(a)) return true;
+    var vm=/^\s+v\.\s+/.exec(a);
+    if(vm) return fitsY(a.slice(vm[0].length), gv);
+    if(/^\s+case\b/.test(a)) return true;
     if(/^\s+[A-Z]/.test(a) && !/^\s+[A-Z][\w.]*\s+\d/.test(a)) return false;
     if(it || g==='s') return true;
     return g==='o' && /^(?:\s*[:;,)]|['\u2019]s\b|\s*$)/.test(a);
@@ -957,7 +972,7 @@ AUTOLINK = r"""<script id="alto-autolink">
       while((m=RE.exec(v))){
         var key=m[2], ext=m[3]||'', txt=key+ext, h=names[key], st=m.index+m[1].length;
         if(!h || (/^\d/.test(key) && SETW.test(v.slice(0, st)))) continue;
-        if(GEN[key] && !reads(v, st, st+key.length, GEN[key], ctx.it, ctx.nx)) continue;
+        if(GEN[key] && !reads(v, st, st+key.length, GEN[key], ctx.it, ctx.nx, GV[key])) continue;
         var rule=/^(Rule |\d)/.test(key), c=CRE.exec(txt);
         if(rule && ctx.fam && ctx.fam!=='R') h=c ? look(ctx.fam, c[1], c[2], ctx) : null;
         else if(h[1]===ctx.self || !fits(txt, h[1])) h=null;
@@ -1117,6 +1132,38 @@ def _prose(b, nodes) -> list:
     return segs
 
 
+_YEAR_PAREN = re.compile(r"\s*\([^()]*\)\s*$")        # "(1950)", "(6th Cir. 2009)", "(6th Cir.)"
+
+
+def _gen_second(form: str, full: str):
+    """The second party of `full` ("X v. Y", without a trailing Inc./Co./
+    Corp./Ry. or a parenthesised year or court) when `form` is its first party; else
+    None. A generated form followed by "v. Y" links only when Y fits it."""
+    m = _V_RE.match(_CORP_SUFFIX.sub("", _YEAR_PAREN.sub("", full or "").strip()))
+    import html as _h
+    if not m or re.sub(r"^(The|In re) ", "", m.group(1)).strip() != _h.unescape(form):
+        return None
+    return _CORP_SUFFIX.sub("", m.group(2).strip()).strip()
+
+
+def _fits_y(rest: str, sec) -> bool:
+    """fitsY() in AUTOLINK: the text's "Y" after "X v. " equals or starts
+    the case's own second party."""
+    if sec is None:
+        return False
+    st, tk = sec.split(), rest.split()
+    for i, s in enumerate(st):
+        if i >= len(tk):
+            return i > 0
+        t = tk[i]
+        c = re.sub(r"[.,;:)]+$", "", t)
+        if c != re.sub(r"\.$", "", s):
+            return i > 0 and not re.match(r"[A-Z]", t)
+        if c != t:
+            return True
+    return True
+
+
 def _misread(form: str, b, nodes, own: str = "") -> bool:
     """The page itself uses this form inside a longer name ("Robinson
     Appendix", "Lockheed Martin", "Marcelli v. Walker"): the same structural
@@ -1132,7 +1179,12 @@ def _misread(form: str, b, nodes, own: str = "") -> bool:
                 return True
             if re.match(r"\s*\(?pp?\.\s*\d", af):
                 return True
-            if re.match(r"\s+(?:v\.\s|case\b)", af):
+            vm = re.match(r"\s+v\.\s+", af)
+            if vm:
+                if _fits_y(af[vm.end():], _gen_second(form, own)):
+                    continue
+                return True                                # "Jones v. Flowers": another case's name
+            if re.match(r"\s+case\b", af):
                 continue
             if re.match(r"\s+[A-Z]", af) and not re.match(r"\s+[A-Z][\w.]*\s+\d", af):
                 return True
@@ -1264,8 +1316,14 @@ def autolink_table(b, nodes=None) -> dict:
                     rk.setdefault(f + ":" + m.group(1), v.id)
                 break
     gen = {_h.unescape(k): g for k, g in gen.items() if names.get(k) and names[k][0] != "char"}
-    return {"names": {_h.unescape(k): v for k, v in names.items()}, "sec": sec,
-            "cite": cite, "rk": rk, "fam": fam, "ov": b.autolink_overview, "gen": gen}
+    un = {_h.unescape(k): v for k, v in names.items()}
+    gv = {}
+    for k in gen:
+        y = _gen_second(k, fulls.get(un[k][1], "")) if un.get(k) else None
+        if y:
+            gv[k] = y
+    return {"names": un, "sec": sec,
+            "cite": cite, "rk": rk, "fam": fam, "ov": b.autolink_overview, "gen": gen, "gv": gv}
 
 
 # ── build-time sections: citations and source notes (ALTO-011/012/013) ──────
