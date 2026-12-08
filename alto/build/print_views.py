@@ -118,6 +118,9 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp:is(.ink-d1,.ink-d2){border-left-width:3px !important;}   /* the left edge is the unit's colour stripe (below) */
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:3px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
+  /* a unit heading ("16 TRIAL") is a hub card: its box is snug on paper (Luke 2026-12-08), normal cards keep their padding */
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub.ink-unit{padding:2px 9px 2px !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-unit :is(.node-title,.node-order){line-height:1.1 !important;}
   .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   #alto-ink-host.pic-light .ink-world :is(*,*::before,*::after){-webkit-filter:none;filter:none;}
