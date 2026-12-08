@@ -123,6 +123,15 @@ def test_a_name_the_page_also_uses_in_a_longer_name_needs_a_citation_mark(page, 
               "Walker: Rule 3 not intended to toll"]:
         assert _links(page, table, t) == [], t
     assert _links(page, table, "Robinson", italic=True) == [["Robinson", "robinson"]]
+    # a page cite is the author's book, even in italics: "Robinson (p. 289, 342): the circumstance is not elevated"
+    for t in [" (p. 289, 342): the circumstance is not elevated", " p. 130: the line is a positive desire", " (pp. 216-18)"]:
+        assert _links(page, table, "Robinson" + t) == [], t
+    assert _links(page, table, "Robinson (p. 289, 342): the circumstance", italic=True) == []
+    # as on the page: the name alone in italics, the page cite in the text after it
+    page.set_content("<div id='detail-content'><p><i>Robinson</i> (p. 289, 342): the circumstance is not elevated</p></div><script>window.showDetail=function(){};"
+                     "window._ALTO_AUTOLINK=" + json.dumps(table) + ";</script>" + dx.AUTOLINK)
+    page.evaluate("showDetail('node', 'x')")
+    assert page.evaluate("document.querySelectorAll('#detail-content .autolink').length") == 0
 
 
 @pytest.mark.parametrize("text", ["States:", "States: Arizona, Arkansas, Delaware", "Wheel (Kotteakos v. United States)"])

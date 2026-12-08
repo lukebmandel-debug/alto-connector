@@ -878,9 +878,10 @@ AUTOLINK = r"""<script id="alto-autolink">
   // also uses inside a longer name ('a': Robinson, with "Robinson Appendix")
   // needs italics.
   var LEAD=/^(?:In|See|Cf|Under|Unlike|Like|After|Before|Per|But|And|Or|As|Both|Since|Compare|Contrast|Also|Then|Thus|Here|So|While|Whereas|Unless|If|Following|Applying|Citing|Distinguishing|Accord|Contra|Is|Was|Does|Did|Why|How|What|When|Where|Read|Apply|Use|Note)$/;
-  function reads(v, st, en, g, it){
+  function reads(v, st, en, g, it, nx){
     var b=v.slice(0, st), a=v.slice(en), pw=/([A-Z][A-Za-z'\u2019&-]*)\s+$/.exec(b);
     if(/\bv\.\s*$/.test(b) || (pw && !LEAD.test(pw[1])) || /^[-\u2010\u2011]/.test(a)) return false;
+    if(/^\s*\(?pp?\.\s*\d/.test(a) || (!/\S/.test(a) && /^\s*\(?pp?\.\s*\d/.test(nx||''))) return false;          // a book's page ("Robinson (p. 289)"): the author, not the case
     if(/^\s+(?:v\.\s|case\b)/.test(a)) return true;
     if(/^\s+[A-Z]/.test(a) && !/^\s+[A-Z][\w.]*\s+\d/.test(a)) return false;
     if(it || g==='s') return true;
@@ -956,7 +957,7 @@ AUTOLINK = r"""<script id="alto-autolink">
       while((m=RE.exec(v))){
         var key=m[2], ext=m[3]||'', txt=key+ext, h=names[key], st=m.index+m[1].length;
         if(!h || (/^\d/.test(key) && SETW.test(v.slice(0, st)))) continue;
-        if(GEN[key] && !reads(v, st, st+key.length, GEN[key], ctx.it)) continue;
+        if(GEN[key] && !reads(v, st, st+key.length, GEN[key], ctx.it, ctx.nx)) continue;
         var rule=/^(Rule |\d)/.test(key), c=CRE.exec(txt);
         if(rule && ctx.fam && ctx.fam!=='R') h=c ? look(ctx.fam, c[1], c[2], ctx) : null;
         else if(h[1]===ctx.self || !fits(txt, h[1])) h=null;
@@ -1009,7 +1010,10 @@ AUTOLINK = r"""<script id="alto-autolink">
   function link(root, ctx){
     if(!root) return;
     PASSES.forEach(function(p){
-      texts(root).forEach(function(tn){ var out=[]; ctx.it=!!tn.parentElement.closest('i,em,cite'); p(tn.nodeValue, ctx, out); if(out.length) put(tn, out); });
+      texts(root).forEach(function(tn){ var out=[], ie=tn.parentElement.closest('i,em,cite'); ctx.it=!!ie;
+        // the text just after an italic name ("<i>Robinson</i> (p. 289)"): a page cite there makes it the author
+        ctx.nx=ie && ie.nextSibling ? (ie.nextSibling.textContent||'').slice(0, 24) : (tn.nextSibling ? (tn.nextSibling.textContent||'').slice(0, 24) : '');
+        p(tn.nodeValue, ctx, out); if(out.length) put(tn, out); });
     });
   }
   // The theme values this page points at, for a § number several share.
@@ -1125,6 +1129,8 @@ def _misread(form: str, b, nodes, own: str = "") -> bool:
             bf, af = t[:m.start()], t[m.end():]
             pw = re.search(r"([A-Z][A-Za-z'\u2019&-]*)\s+$", bf)
             if re.search(r"\bv\.\s*$", bf) or (pw and not _LEAD.match(pw.group(1))) or re.match(r"[-\u2010\u2011]", af):
+                return True
+            if re.match(r"\s*\(?pp?\.\s*\d", af):
                 return True
             if re.match(r"\s+(?:v\.\s|case\b)", af):
                 continue
