@@ -118,6 +118,9 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp:is(.ink-d1,.ink-d2){border-left-width:3px !important;}   /* the left edge is the unit's colour stripe (below) */
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:3px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
+  /* a unit heading ("16 TRIAL") is a hub card: its box is snug on paper (Luke 2026-12-08), normal cards keep their padding */
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub.ink-unit{padding:2px 9px 2px !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-unit :is(.node-title,.node-order){line-height:1.1 !important;}
   .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   #alto-ink-host.pic-light .ink-world :is(*,*::before,*::after){-webkit-filter:none;filter:none;}
@@ -454,23 +457,52 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     ['summary judg(?:e)?ment', 'SJ', 0],
     ['personal jurisdiction', 'PJ', 0],
     ['subject[- ]matter jurisdiction', 'SMJ', 0],
+    ['judg(?:e)?ments', 'Js.', 0],
     ['judg(?:e)?ment', 'J.', 0],
-    ['jurisdiction', 'juris.', 1],
+    ['jurisdictions?', 'juris.', 1],
     ['rule(?= \\d)', 'r.', 1],
     ['federal', 'fed.', 1],
+    ['courts', 'cts.', 1],
     ['court', 'ct.', 1],
     ['without', 'w/o', 1],
     ['with', 'w/', 1],
     ['evidence', 'evid.', 1],
     ['diversity', 'div.', 1],
-    ['complaint', 'compl.', 1]
+    ['complaints', 'compls.', 1],
+    ['complaint', 'compl.', 1],
+    ['and', '&', 0],                                        // Luke 2026-12-08: and, information, because
+    ['information', 'info', 1],
+    ['because', 'b/c', 1],
+    ['questions', 'Qs', 0],                                 // Luke 2026-12-08 (R10)
+    ['question', 'Q', 0],
+    ['discovery', 'disc.', 1],
+    ['general', 'gen.', 1],
+    ['interest', 'int.', 1],
+    ['specific', 'spec.', 1],
+    ['procedur(?:e|al)', 'proc.', 1],
+    ['preclusion', 'precl.', 1],
+    ['transaction', 'trans.', 1],
+    ['representation', 'rep.', 1],
+    ['supplemental', 'supp.', 1],
+    ['statutory', 'stat.', 1],
+    ['substantive', 'subst.', 1],
+    ['arbitration', 'arb.', 1],
+    ['certification', 'cert.', 1]
   ];
   var INK_WORDS_RE = new RegExp('\\b(?:' + INK_WORDS.map(function(w){ return '(' + w[0] + ')'; }).join('|') + ')(?![\\w-])', 'gi');
   // the spans left alone: quoted text, and a case name (capitalised words, or "of", "the", "&"..., on both sides of " v. ")
   var INK_KEEP_RE = /"[^"]*"|“[^”]*”|(?:[A-Z][\w.'&’-]*,?\s+(?:(?:of|the|and|for|de|ex rel\.|&)\s+)*)+v\.\s+(?:(?:of|the|and|for|&)\s+)*[A-Z][\w.'&’-]*(?:,?\s+(?:(?:of|&)\s+)?[A-Z][\w.'&’-]*)*/g;
+  var INK_LEAD = /^(?:The|A|An|In|Under|See|Cf|By|For|From|On|At|To|Of|With|Without|If|When|Where|While|After|Before|But|And|Or|So|No|Not|Only|Its|This|That|These|Those|Each|Every|Any|Some|All|Both|Neither|Either|Once|Since|Because|Unless|Until|As|Also|Then|Thus|Here|There|Even|Just|Is|Was|Are|Were|Does|Did|Do|Can|May|Must|Should|Would|Could|Will|Why|How|What|Who|Which|Absent|Per|Upon|Into|Over|Between|Against|Without|Within)$/;
   function inkWords(t){
     var out = '', last = 0, m;
     var swap = function(x){ return x.replace(INK_WORDS_RE, function(m0){
+      var at = arguments[arguments.length - 2], src = arguments[arguments.length - 1];
+      // a capitalised word inside a title-cased name stays ("Attorney General", "General Motors"): a capitalised word right before it (not one
+      // that just opens a sentence: "The Court held", "Under Rule 12") or right after it (Luke 2026-12-08)
+      if(/^[A-Z]/.test(m0)){
+        var lw = /(?:^|[^\w'\u2019])([A-Z][\w'\u2019&-]*)\s+$/.exec(src.slice(0, at));
+        if((lw && !INK_LEAD.test(lw[1])) || /^\s+[A-Z]/.test(src.slice(at + m0.length))) return m0;
+      }
       for(var k = 1; k < arguments.length - 2; k++) if(arguments[k] !== undefined){
         var w = INK_WORDS[k - 1], r = w[1];
         if(w[2] && /^[A-Z]/.test(m0)) r = r.charAt(0).toUpperCase() + r.slice(1);

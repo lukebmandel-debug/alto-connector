@@ -133,7 +133,7 @@ def test_rule_and_usc_print_short_on_paper_only(page):
     _stage(page)
     r = page.evaluate(f"""() => {{ const own = {OWN}, txt = own.map(c => c.innerText).join('\\n');
       return {{long: (txt.match(/Fed\\.? ?R\\.? ?Civ\\.? ?P\\.?\\s*\\d|Federal Rule of Civil Procedure \\d|28 ?U\\.?S\\.?C\\.?/g) || []).length,
-              r16: (txt.match(/R\\. 16\\b/g) || []).length, r15: /R\\. 15\\(a\\)\\(2\\)/.test(txt), r23: /R\\. 23\\(b\\)\\(3\\)/.test(txt), r12: /See R\\. 12\\(b\\)\\(6\\) and § 1367\\(a\\)\\./.test(txt),
+              r16: (txt.match(/R\\. 16\\b/g) || []).length, r15: /R\\. 15\\(a\\)\\(2\\)/.test(txt), r23: /R\\. 23\\(b\\)\\(3\\)/.test(txt), r12: /See R\\. 12\\(b\\)\\(6\\) & § 1367\\(a\\)\\./.test(txt),
               u1332: /§ 1332/.test(txt), u1441: /§ 1441\\(b\\)\\(2\\)/.test(txt),
               screen: /Fed\\. R\\. Civ\\. P\\. 12\\(b\\)\\(6\\) and 28 U\\.S\\.C\\. § 1367/.test(document.querySelector('#world').textContent)}}; }}""")
     assert r["long"] == 0, r
@@ -191,10 +191,27 @@ WORDS = [("Under Rule 12(b)(6) it fails.", "Under R. 12(b)(6) it fails."), ("the
          ("a federal claim", "a fed. claim"), ("Federal claims", "Fed. claims"), ("the court held", "the ct. held"), ("The Court held", "The Ct. held"),
          ("grants summary judgment", "grants SJ"), ("Summary judgement is", "SJ is"), ("a judgment as a matter of law", "a JMOL"),
          ("final judgment.", "final J."), ("the judgement", "the J."), ("no personal jurisdiction", "no PJ"),
-         ("subject matter jurisdiction", "SMJ"), ("subject-matter jurisdiction", "SMJ"), ("supplemental jurisdiction", "supplemental juris."),
+         ("subject matter jurisdiction", "SMJ"), ("subject-matter jurisdiction", "SMJ"), 
          ("Jurisdiction lies", "Juris. lies"), ("without notice", "w/o notice"), ("With leave", "W/ leave"), ("with leave", "w/ leave"),
          ("new evidence", "new evid."), ("complete diversity", "complete div."), ("the complaint", "the compl."), ("ends at court.", "ends at ct."),
-         ("withdraw within judgments courts complaints", "withdraw within judgments courts complaints"),                         # whole words only
+         ("withdraw within judgmental courtship complaintive", "withdraw within judgmental courtship complaintive"),             # whole words only
+         # Luke 2026-12-08: and, information, because, and the plurals of approved words
+         ("notice and hearing", "notice & hearing"), ("And then", "& then"), ("android candid sandy Andrew band and-so", "android candid sandy Andrew band and-so"),
+         ("more information", "more info"), ("Information is", "Info is"), ("informational misinformation", "informational misinformation"),
+         ("because it fails", "b/c it fails"), ("Because it fails", "B/c it fails"),
+         ("state courts", "state cts."), ("Courts split", "Cts. split"), ("prior judgments", "prior Js."), ("prior judgements", "prior Js."),
+         ("both jurisdictions", "both juris."), ("Jurisdictions differ", "Juris. differ"), ("the complaints", "the compls."), ("Complaints are", "Compls. are"),
+         ("federal courts", "fed. cts."),
+         # Luke 2026-12-08 (R10)
+         ("the question is", "the Q is"), ("Questions of law", "Qs of law"), ("two questions", "two Qs"), ("broad discovery", "broad disc."),
+         ("Discovery closes", "Disc. closes"), ("general jurisdiction", "gen. juris."), ("a general rule", "a gen. rule"),
+         ("the interest of", "the int. of"), ("specific jurisdiction", "spec. juris."), ("civil procedure", "civil proc."),
+         ("procedural rules", "proc. rules"), ("claim preclusion", "claim precl."), ("same transaction", "same trans."),
+         ("adequate representation", "adequate rep."), ("supplemental jurisdiction", "supp. juris."), ("statutory text", "stat. text"),
+         ("substantive law", "subst. law"), ("arbitration clause", "arb. clause"), ("class certification", "class cert."),
+         ("generally interested specifically transactional questionable procedures preclusions", "generally interested specifically transactional questionable procedures preclusions"),
+         ("the Attorney General sued", "the Attorney General sued"), ("General Motors", "General Motors"), ("Federal Rules apply", "Federal Rules apply"),
+         ("The Court held", "The Ct. held"), ("General jurisdiction is", "Gen. juris. is"), ("Smith and Jones v. Brown and the court", "Smith and Jones v. Brown & the ct."),
          ('he said "the court with jurisdiction" then', 'he said "the court with jurisdiction" then'),                            # quotes
          ("\u201cthe court with\u201d, the court", "\u201cthe court with\u201d, the ct."),
          ("In Hanna v. Plumer the court", "In Hanna v. Plumer the ct."),                                                           # case names
