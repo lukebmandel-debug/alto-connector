@@ -497,6 +497,9 @@ class Brief:
     ink_considerations: bool = False
     # Their short names on paper, {name: short} ("Minimum Contacts / Purposeful Availment" -> "Min. Contacts"; Luke 2026-12-08). The screen keeps the names.
     ink_names: dict = field(default_factory=dict)
+    # Run-down checklists after the last card of the ink-saver print, one per major section (ink_checklists.py; Luke 2026-12-08):
+    # [{title, steps: [{q, nodes: [node id, ...]}]}]. None (the default): no checklists, the print is as it was.
+    ink_checklists: list | None = None
     # Exam Mode (exam_mode.py; Luke 2026-12-02): {claims: [{card, elements?, defenses?}]} — the claim cards a reader can build a decision
     # tree for while reading a hypo. None (the default): no Exam on the page. Set by set_exam_mode.
     exam: dict | None = None
@@ -1028,6 +1031,8 @@ def validate_brief(b: Brief) -> list[str]:
         raise BriefError(f"ink_considerations {b.ink_considerations!r}: must be true or false")
     if not isinstance(b.ink_names, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in b.ink_names.items()):
         raise BriefError("ink_names: must be {name: short name}")
+    from .ink_checklists import check as _check_ck
+    _check_ck(b.ink_checklists)
     from .exam_mode import check as _check_exam
     _check_exam(b.exam)
     if not isinstance(b.extend, bool):

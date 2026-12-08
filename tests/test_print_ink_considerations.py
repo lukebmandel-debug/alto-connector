@@ -52,7 +52,7 @@ def test_off_the_print_block_is_byte_identical():
         off = print_views(b_off)
         assert "@@INKCONS" not in off and "_ALTO_INKCONS" not in off and "consOn" not in off and "alto-ink-cons-css" not in off
         assert off == print_views(None) == PRINT_CSS + PRINT_JS.replace("      @@INKSUM@@\n", "").replace("      @@INKCONS0@@\n", "").replace(
-            "      @@INKCONS1@@\n", "").replace("      @@INKCONS2@@\n", "").replace("    @@INKCONS3@@\n", "") + "\n"
+            "      @@INKCONS1@@\n", "").replace("      @@INKCONS2@@\n", "").replace("    @@INKCONS3@@\n", "").replace("    @@INKCK@@\n", "") + "\n"
         on = print_views(b_on)
         assert "@@INKCONS" not in on and "window._ALTO_INKCONS=" in on and "alto-ink-cons-css" in on
 

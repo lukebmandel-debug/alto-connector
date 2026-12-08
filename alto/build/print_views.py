@@ -418,7 +418,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
      smaller, but you may shrink the margin between columns a bit more to compensate, but capped at 75% of current margin"): the scale of his 4-sheet Civ Pro
      print in Safari on 1.9.523, where a card's description is 4.16pt on Letter. The only extra room is the gap between columns, down to COLGAP_MIN (75% of the
      1.9.523 gap of 10 print px). Cards that still do not fit go on an extra sheet and are reported (_altoInkLast.short), never clipped. */
-  var INK_FLOOR = 0.509, COLGAP_MIN = 7.5, PAPER_SPARE = 0.03;
+  var INK_FLOOR = 0.509, COLGAP_MIN = 7.5, PAPER_SPARE = 0.005;
 
   // The outline as compact sheets. Returns false when this page is not an outline tree (the picture is drawn instead).
   /* a horizontal timeline as a tree for the sheets (Luke 2026-11-26, "please fix horizontal timeline print ink saver to be like it is for
@@ -747,6 +747,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       }
       items[i].el = cl;
     }
+    @@INKCK@@
     var n = items.length, d = items.map(function(it){ return it.d; });
     var first = items.map(function(it, i){ return i > 0 && it.p && items[i-1].id === it.p ? 1 : 0; });
 
@@ -824,7 +825,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           var colOf = items.map(function(it){ return Math.round((it.el.getBoundingClientRect().left - mr) / (Wl0 + gap0)); });
           var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0, free = 0;
           // a set number of sheets keeps PAPER_SPARE of its columns' height free: Luke's Safari laid his cards out ~3% taller on paper than its
-          // own screen measure (1.9.523: fit at 0.509, Playwright's WebKit and Chrome at 0.494), and what runs past the last sheet has nowhere to go
+          // own screen measure (1.9.523: fit at 0.509, Playwright's WebKit and Chrome at 0.494), and what runs past the last sheet has nowhere to go.
+          // 0.5% since 1.9.538: that 3% was the A4 sheet on Letter paper (fixed 1.9.532); Luke's Letter PDFs since then leave what WebKit's free
+          // says to 0.1% (3.35% of the last column vs 3.37%), and the 3% kept a blank fifth sheet where his checklists fit (Board, 2026-12-08)
           if(done && want0){
             var mt = mc.getBoundingClientRect().top, lastB = 0;
             items.forEach(function(it, ii){ if(colOf[ii] === ncol - 1) lastB = Math.max(lastB, it.el.getBoundingClientRect().bottom - mt); });
@@ -1503,6 +1506,7 @@ PRINT_CSS = PRINT_CSS.replace("  #alto-ink-host,#alto-print-msg{display:none;}\n
 def print_views(brief=None) -> str:
     """The print block. A page with chip summaries (chip_summaries.py) also carries their table, the hook that lists them and its rule;
     any other page is exactly what it was without them."""
-    from . import chip_summaries, ink_considerations
+    from . import chip_summaries, ink_considerations, ink_checklists
     css, js = ink_considerations.splice(PRINT_CSS, PRINT_JS, brief)
+    css, js = ink_checklists.splice(css, js, brief)
     return chip_summaries.splice(css, js, brief) + "\n"
