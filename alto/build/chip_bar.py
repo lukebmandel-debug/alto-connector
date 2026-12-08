@@ -83,12 +83,27 @@ JS = r"""(function(){
     var gap=parseFloat(getComputedStyle(nav).columnGap)||0;
     return w+gap*Math.max(0,n-1)+54 > (nav.parentElement.clientWidth||innerWidth);
   }
+  /* WebKit draws a masked box only to its whole-pixel height: a chip 22.65px tall lost its bottom 0.65px, its bottom border, the moment it took a fade
+     (Luke, 2026-12-08: the end chips' bottoms faded out). Each chip is held to a whole height, never under its own; a fade then never touches its top or bottom */
+  function whole(){
+    [].forEach.call(nav.children, function(c){
+      if(c._cbh){ c.style.minHeight=''; c._cbh=0; }
+      var h=parseFloat(getComputedStyle(c).height);
+      if(h && h-Math.floor(h)>.01){ c._cbh=1; c.style.minHeight=Math.ceil(h)+'px'; }   /* (min-height reads in the same box as the computed height) */
+    });
+  }
+  /* the arrows sit on the chips' own middle, not the bar's: the bar's padding is 6px over 8px under, so its middle sat a pixel low (Luke, 2026-12-08) */
+  function mid(){
+    var c=[].filter.call(nav.querySelectorAll(':scope>button.nav-btn,:scope>button'), function(e){ return e.offsetWidth; })[0], r=(c||nav).getBoundingClientRect();
+    return r.top+r.height/2;
+  }
   function fit(){
     q=0;
     var over=need(), was=de.classList.contains('cb-over');
     de.classList.toggle('cb-over', over);
     if(!over){ nav.scrollLeft=0; }
-    var r=nav.getBoundingClientRect(), k=z(), y=Math.round((r.top+r.height/2)/k)+'px';
+    whole();
+    var r=nav.getBoundingClientRect(), k=z(), y=(mid()/k).toFixed(2)+'px';
     L.style.top=R.style.top=y; L.style.left=Math.round(r.left/k+38)+'px'; R.style.left=Math.round(r.right/k-28)+'px';
     edges();
     if(over!==was) window.dispatchEvent(new Event('resize'));   /* the bar's height changed: the board's inset follows */
