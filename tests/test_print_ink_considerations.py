@@ -1,4 +1,4 @@
-"""Ink-saver print writes a card's considerations (its entities) out as text, with a key after the last card (Luke 2026-12-08: "i would want
+"""Ink-saver print writes a card's considerations (its entities) out as text (Luke 2026-12-08, later: no key; "i would want
 considerations written out in text instead of symbol, with the key giving the summary of the consideration"). Per page: brief.ink_considerations
 (set_chip_summaries(ink_considerations=true)); off, the print block is byte-identical. WebKit; a made-up board (outline + horizontal timeline)."""
 import copy, json, sys
@@ -105,15 +105,14 @@ def _stage(pg):
 
 
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])
-def test_considerations_are_written_out_and_keyed(pages, fmt):
+def test_considerations_are_written_out_with_no_key(pages, fmt):
     r = _stage(pages[fmt])
     assert r["cons"] == [["Timely", "Consent"], ["Consent"]], r      # each card's own, in its order, as text; no glyph left
     assert r["line"].replace(" ", " ") == "Timely · Consent", r
     assert r["glyphs"] == 0, r
     assert r["inTitle"] == (2 if fmt == "lanes" else 0), r          # compact sheets: run on after the title; an outline: a line under the card
-    assert r["head"] == "Considerations", r
-    assert r["key"] == ["Consent — A party agreed to the court's power.", "Timely — A deadline decides it."], r   # used only, alphabetical
-    assert r["keyLast"] and not r["short"], r
+    assert r["head"] != "Considerations", r
+    assert r["key"] == [] and not r["short"], r                                   # no key (Luke 2026-12-08: "just keep them in the nodes")
 
 
 def test_off_no_text_and_no_key(pages):

@@ -712,7 +712,6 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       }
       items[i].el = cl;
     }
-    @@INKCONS3@@
     var n = items.length, d = items.map(function(it){ return it.d; });
     var first = items.map(function(it, i){ return i > 0 && it.p && items[i-1].id === it.p ? 1 : 0; });
 
