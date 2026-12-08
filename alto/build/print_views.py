@@ -446,6 +446,47 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     while((tn = w.nextNode())) todo.push(tn);
     todo.forEach(function(x){ var v = x.nodeValue, v2 = inkShort(v); if(v2 !== v) x.nodeValue = v2; });
   }
+  /* Word short forms in a compact card's summary on paper (Luke 2026-12-07, "ya, ink saver only"): whole words, in this order (longer phrases first),
+     the first letter's case kept (Federal -> Fed.; SJ, JMOL, PJ, SMJ are always capitals). Never inside quotes or a case name ("X v. Y"), never in
+     titles, chips, the screen or the stored text. Edit INK_WORDS to change the list: [pattern source, short form, keep case?]. */
+  var INK_WORDS = [
+    ['judg(?:e)?ment as a matter of law', 'JMOL', 0],
+    ['summary judg(?:e)?ment', 'SJ', 0],
+    ['personal jurisdiction', 'PJ', 0],
+    ['subject[- ]matter jurisdiction', 'SMJ', 0],
+    ['judg(?:e)?ment', 'J.', 0],
+    ['jurisdiction', 'juris.', 1],
+    ['rule(?= \\d)', 'r.', 1],
+    ['federal', 'fed.', 1],
+    ['court', 'ct.', 1],
+    ['without', 'w/o', 1],
+    ['with', 'w/', 1],
+    ['evidence', 'evid.', 1],
+    ['diversity', 'div.', 1],
+    ['complaint', 'compl.', 1]
+  ];
+  var INK_WORDS_RE = new RegExp('\\b(?:' + INK_WORDS.map(function(w){ return '(' + w[0] + ')'; }).join('|') + ')(?![\\w-])', 'gi');
+  // the spans left alone: quoted text, and a case name (capitalised words, or "of", "the", "&"..., on both sides of " v. ")
+  var INK_KEEP_RE = /"[^"]*"|“[^”]*”|(?:[A-Z][\w.'&’-]*,?\s+(?:(?:of|the|and|for|de|ex rel\.|&)\s+)*)+v\.\s+(?:(?:of|the|and|for|&)\s+)*[A-Z][\w.'&’-]*(?:,?\s+(?:(?:of|&)\s+)?[A-Z][\w.'&’-]*)*/g;
+  function inkWords(t){
+    var out = '', last = 0, m;
+    var swap = function(x){ return x.replace(INK_WORDS_RE, function(m0){
+      for(var k = 1; k < arguments.length - 2; k++) if(arguments[k] !== undefined){
+        var w = INK_WORDS[k - 1], r = w[1];
+        if(w[2] && /^[A-Z]/.test(m0)) r = r.charAt(0).toUpperCase() + r.slice(1);
+        return r;
+      }
+      return m0; }).replace(/\.\./g, '.'); };
+    INK_KEEP_RE.lastIndex = 0;
+    while((m = INK_KEEP_RE.exec(t))){ out += swap(t.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+    return out + swap(t.slice(last));
+  }
+  window._altoInkWords = inkWords;
+  function inkWordsIn(root){                                  // every text in it but the chips' (a summary's run-in rule/case line)
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), tn, todo = [];
+    while((tn = w.nextNode())) if(!(tn.parentNode.closest && tn.parentNode.closest('.ink-run, .ink-nm'))) todo.push(tn);
+    todo.forEach(function(x){ var v = x.nodeValue, v2 = inkWords(v); if(v2 !== v) x.nodeValue = v2; });
+  }
   // a horizontal timeline's card, compact: the number on the title line; the cases and rules as one running line, each name in one piece
   function inkCompact(cl, it, nm){
     cl.classList.add('ink-comp', 'ink-d' + Math.min(it.d, 3));
@@ -454,6 +495,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(!no && nm){ no = document.createElement('span'); no.className = 'node-order'; no.textContent = nm; }
       if(no){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
     }
+    cl.querySelectorAll('.node-desc').forEach(inkWordsIn);   // the summary's words, short (INK_WORDS)
     // no kind word (EVENT, DOCTRINE, RULE, ...) on paper: it cost a line on many cards (Luke 2026-12-07, "Lets cut those labels out entirely for ink saver print")
     if(tg) tg.remove();
     var foot = cl.querySelector('.node-footer'), names = [];
@@ -687,19 +729,22 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           dealCards(mc, items, items.map(function(it, ii){ return ii; }), Wl0);
           var mr = mc.getBoundingClientRect().left;
           var colOf = items.map(function(it){ return Math.round((it.el.getBoundingClientRect().left - mr) / (Wl0 + gap0)); });
-          var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0;
+          var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0, free = 0;
           // a set number of sheets keeps PAPER_SPARE of its columns' height free: Luke's Safari laid his cards out ~3% taller on paper than its
           // own screen measure (1.9.523: fit at 0.509, Playwright's WebKit and Chrome at 0.494), and what runs past the last sheet has nowhere to go
           if(done && want0){
             var mt = mc.getBoundingClientRect().top, lastB = 0;
             items.forEach(function(it, ii){ if(colOf[ii] === ncol - 1) lastB = Math.max(lastB, it.el.getBoundingClientRect().bottom - mt); });
-            if((cap0 - ncol) * Hl0 + (Hl0 - lastB) < PAPER_SPARE * cap0 * Hl0) done = false;
+            free = ((cap0 - ncol) * Hl0 + (Hl0 - lastB)) / (cap0 * Hl0);
+            if(free < PAPER_SPARE) done = false;
           }
           if(!done && !COMP && want0 && gp > COLGAP_MIN + 1e-6) gp = Math.max(COLGAP_MIN, gp - 0.625);
           else if(!done && (want0 ? tries2 < 12 && sc * 0.97 >= FLOOR - 1e-9 : tries2 < 3)){ sc *= 0.97; tries2++; if(COMP) gp = colGap(sc); }
           else {
-            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.max(Math.ceil(ncol / C0), want0 && !done ? result.sheets + 1 : 0), real:true,
-                      asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done};
+            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.ceil(ncol / C0), real:true,
+                      asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done, free:free};
+            /* (Luke 2026-12-07, via the Board: no blank sheet. The cards that fit the sheets asked for print on them; a reserve the paper may still need
+               is a sheet _altoInkMore adds at beforeprint, from the paper's own layout, never a sheet that is blank on paper.) */
             break;
           }
           items.forEach(function(it){ meas.appendChild(it.el); it.el.style.width = ''; }); mc.remove();
@@ -763,7 +808,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       meas.remove(); hostC.style.width = (SHEET_W + 48) + 'px'; document.body.appendChild(hostC);
       pageStyle('landscape');
       window._altoInkLast = {orient:'landscape', flow:true, flowed:true, w:SHEET_W, h:SHEET_H, s:sc2, cols:C2, gap:gap2, gapPx:gp2, sheets:nSh,
-                             asked:result.asked || 0, short:result.short || 0, spare:!!result.spare, floor:result.asked ? INK_FLOOR : 0, pitch:pitch2};
+                             asked:result.asked || 0, short:result.short || 0, spare:!!result.spare, free:result.free || 0, floor:result.asked ? INK_FLOOR : 0, pitch:pitch2};
       // the paper's own layout, once the browser lays the sheets out for print: cards that run past the last sheet get one more (never cut off)
       window._altoInkMore = function(){
         var h = document.getElementById('alto-ink-host'), L = window._altoInkLast;

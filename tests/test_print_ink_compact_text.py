@@ -39,6 +39,8 @@ def _board():
             n["desc"] += " See Fed. R. Civ. P. 12(b)(6) and 28 U.S.C. § 1367(a)."
         if k % 17 == 3:
             n["desc"] = ""                                                                    # no description: the chips keep their own line
+    d["nodes"][1]["title"] = "Federal court with summary judgment"                              # a title keeps its words
+    d["nodes"][1]["desc"] = 'Federal court with personal jurisdiction; "the court with evidence" stays; Hanna v. Plumer with the court.'
     return d
 
 
@@ -144,7 +146,7 @@ SEEN = """() => { const L = window._altoInkLast || {}, out = [];
   document.querySelectorAll('#alto-ink-host .ink-tile').forEach((t, ti) => { const tr = t.getBoundingClientRect(), w = t.querySelector('.ink-win') || t, wr = w.getBoundingClientRect();
     t.querySelectorAll('.ink-card:not(.ink-unit)').forEach(c => { const r = c.getBoundingClientRect();
       if(r.right <= wr.left + 0.5 || r.left >= wr.right - 0.5 || r.bottom <= wr.top + 0.5 || r.top >= wr.bottom - 0.5) return;
-      out.push({id: (c.querySelector('.node-order') || {}).textContent + '|' + ((c.querySelector('.node-title') || {}).textContent || ''),
+      out.push({t: ti, id: (c.querySelector('.node-order') || {}).textContent + '|' + ((c.querySelector('.node-title') || {}).textContent || ''),
                 cut: r.left < Math.max(tr.left, wr.left) - 0.5 || r.right > Math.min(tr.right, wr.right) + 0.5 || r.bottom > Math.min(tr.bottom, wr.bottom) + 0.5}); }); });
   return {seen: out, n: NODES.length, tiles: document.querySelectorAll('#alto-ink-host .ink-tile').length, sheets: L.sheets, s: L.s, floor: L.floor || 0, short: L.short || 0, spare: !!L.spare}; }"""
 
@@ -159,3 +161,35 @@ def test_every_card_once_none_cut_and_type_not_under_the_floor(page, n, extra):
     assert r["tiles"] == r["sheets"], r
     assert r["floor"] > 0 and r["s"] >= r["floor"] - 1e-9, r
     assert r["sheets"] <= n or r["short"] > 0 or r["spare"], r
+    assert {c["t"] for c in r["seen"]} == set(range(r["tiles"])), r["tiles"]                     # no blank sheet (a reserve is only added when the paper needs it)
+
+
+# the summary's word short forms (Luke 2026-12-07, "ya, ink saver only"): one case per swap, and the spans left alone
+WORDS = [("Under Rule 12(b)(6) it fails.", "Under R. 12(b)(6) it fails."), ("the rule of law", "the rule of law"),
+         ("a federal claim", "a fed. claim"), ("Federal claims", "Fed. claims"), ("the court held", "the ct. held"), ("The Court held", "The Ct. held"),
+         ("grants summary judgment", "grants SJ"), ("Summary judgement is", "SJ is"), ("a judgment as a matter of law", "a JMOL"),
+         ("final judgment.", "final J."), ("the judgement", "the J."), ("no personal jurisdiction", "no PJ"),
+         ("subject matter jurisdiction", "SMJ"), ("subject-matter jurisdiction", "SMJ"), ("supplemental jurisdiction", "supplemental juris."),
+         ("Jurisdiction lies", "Juris. lies"), ("without notice", "w/o notice"), ("With leave", "W/ leave"), ("with leave", "w/ leave"),
+         ("new evidence", "new evid."), ("complete diversity", "complete div."), ("the complaint", "the compl."), ("ends at court.", "ends at ct."),
+         ("withdraw within judgments courts complaints", "withdraw within judgments courts complaints"),                         # whole words only
+         ('he said "the court with jurisdiction" then', 'he said "the court with jurisdiction" then'),                            # quotes
+         ("\u201cthe court with\u201d, the court", "\u201cthe court with\u201d, the ct."),
+         ("In Hanna v. Plumer the court", "In Hanna v. Plumer the ct."),                                                           # case names
+         ("Mullane v. Central Hanover Bank & Trust Co. with notice", "Mullane v. Central Hanover Bank & Trust Co. w/ notice"),
+         ("International Shoe Co. v. Washington, the court with", "International Shoe Co. v. Washington, the ct. w/")]
+
+
+@pytest.mark.parametrize("src,want", WORDS)
+def test_each_word_short_form_in_a_summary(page, src, want):
+    assert page.evaluate("t => window._altoInkWords(t)", src) == want
+
+
+def test_the_word_short_forms_are_in_the_printed_summary_only(page):
+    _stage(page)
+    r = page.evaluate(f"""() => {{ const own = {OWN}, c = own.find(x => /Hanna v\\. Plumer/.test(x.textContent));
+      return {{desc: c.querySelector('.node-desc').innerText.replace(/\\s+/g, ' '), title: c.querySelector('.node-title').innerText,
+              screen: [...document.querySelectorAll('#world .node-desc')].some(e => /^Federal court with personal jurisdiction/.test(e.textContent.trim()))}}; }}""")
+    assert r["desc"].startswith('Fed. ct. w/ PJ; "the court with evidence" stays; Hanna v. Plumer w/ the ct.'), r
+    assert "Federal court with summary judgment" in r["title"], r                              # titles keep their words
+    assert r["screen"], r                                                                      # the screen card is untouched
