@@ -96,7 +96,7 @@ def _stage(pg):
     return pg.evaluate("""() => { const cs = [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup):not(.ink-key):not(.ink-unit)')];
       return {cons: cs.map(c => [...c.querySelectorAll('.ink-cons .ink-cn')].map(e => e.textContent)).filter(a => a.length),
               line: (cs.map(c => c.querySelector('.ink-cons')).filter(Boolean)[0] || {}).textContent,
-              inTitle: cs.filter(c => c.querySelector('.node-title .ink-cons')).length,
+              inTitle: cs.filter(c => c.querySelector('.node-title .ink-cons')).length, inRun: cs.filter(c => c.querySelector('.ink-cons.ink-rn')).length,
               glyphs: document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .csym-btn').length,
               head: [...document.querySelectorAll('#alto-ink-host .ink-unit:not(.ink-dup) .node-title')].map(e => e.textContent).pop(),
               key: [...document.querySelectorAll('#alto-ink-host .ink-key:not(.ink-dup)')].map(e => e.textContent),
@@ -110,7 +110,7 @@ def test_considerations_are_written_out_with_no_key(pages, fmt):
     assert r["cons"] == [["Timely", "Consent"], ["Consent"]], r      # each card's own, in its order, as text; no glyph left
     assert r["line"].replace(" ", " ") == "Timely · Consent", r
     assert r["glyphs"] == 0, r
-    assert r["inTitle"] == (2 if fmt == "lanes" else 0), r          # compact sheets: run on after the title; an outline: a line under the card
+    assert r["inTitle"] + r["inRun"] == (2 if fmt == "lanes" else 0), r   # compact sheets: with the subchips (or the summary's end, else the title); an outline: a line under the card
     assert r["head"] != "Considerations", r
     assert r["key"] == [] and not r["short"], r                                   # no key (Luke 2026-12-08: "just keep them in the nodes")
 
@@ -118,3 +118,12 @@ def test_considerations_are_written_out_with_no_key(pages, fmt):
 def test_off_no_text_and_no_key(pages):
     r = _stage(pages["lanes_off"])
     assert r["cons"] == [] and r["key"] == [] and r["head"] != "Considerations", r
+
+
+def test_short_print_names_come_from_the_brief():
+    from alto.build import ink_considerations as ic
+    from types import SimpleNamespace as N
+    b = N(ink_considerations=True, ink_names={"Minimum Contacts / Purposeful Availment": "Min. Contacts"},
+          entities=[N(name="Minimum Contacts / Purposeful Availment", role=""), N(name="Timely", role="")])
+    assert ic.table(b) == {"Minimum Contacts / Purposeful Availment": "Min. Contacts", "Timely": "Timely"}
+    assert ic.table(N(ink_considerations=False, entities=b.entities)) == {}
