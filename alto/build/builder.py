@@ -374,7 +374,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
     from .history_nav import history_nav
     from .phone import card_block
     from .detail_study import block as detail_study
-    table = dx.autolink_table(brief)
+    table = dx.autolink_table(brief, nodes)
     # Sources with a copy on the author's computer (empty when none have one).
     local, local_warnings = dx.local_sources(brief)
     if warnings is not None:

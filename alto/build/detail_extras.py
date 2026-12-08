@@ -866,7 +866,24 @@ AUTOLINK = r"""<script id="alto-autolink">
 (function(){
   var L=window._ALTO_AUTOLINK; if(!L) return;
   var names=L.names||{}, sec=L.sec||{}, rk=L.rk||{}, fam=L.fam||{}, cite=L.cite||{};
-  var keys=Object.keys(names).sort(function(a,b){ return b.length-a.length; });
+  var keys=Object.keys(names).sort(function(a,b){ return b.length-a.length; }), GEN=L.gen||{};
+  // A generated short form ("Case" for Case v. State Farm, "Martin" for
+  // Martin v. Wilks) links only where it reads as that case (Luke
+  // 2026-12-08): never inside a longer name ("Lockheed Martin", "Marcelli
+  // v. Walker", "Swift-Eckrich", "Robinson Appendix"; "Ross Footnote 10" is a
+  // pinpoint, "Case v. State Farm" and "the Case case" name it). A word the
+  // page also uses in lower case ('o': "Case management", "States a
+  // conclusion") needs italics or ":;,)", "'s" or the end of the text after
+  // it; a place ('p': "Montana activity", "U.S. citizens") needs italics.
+  var LEAD=/^(?:In|See|Cf|Under|Unlike|Like|After|Before|Per|But|And|Or|As|Both|Since|Compare|Contrast|Also|Then|Thus|Here|So|While|Whereas|Unless|If|Following|Applying|Citing|Distinguishing|Accord|Contra|Is|Was|Does|Did|Why|How|What|When|Where|Read|Apply|Use|Note)$/;
+  function reads(v, st, en, g, it){
+    var b=v.slice(0, st), a=v.slice(en), pw=/([A-Z][A-Za-z'\u2019&-]*)\s+$/.exec(b);
+    if(/\bv\.\s*$/.test(b) || (pw && !LEAD.test(pw[1])) || /^[-\u2010\u2011]/.test(a)) return false;
+    if(/^\s+(?:v\.\s|case\b)/.test(a)) return true;
+    if(/^\s+[A-Z]/.test(a) && !/^\s+[A-Z][\w.]*\s+\d/.test(a)) return false;
+    if(it || g==='s') return true;
+    return g==='o' && /^(?:\s*[:;,)]|['\u2019]s\b|\s*$)/.test(a);
+  }
   var esc=function(t){ return t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); };
   var SUB='(?:\\([0-9A-Za-z]{1,5}\\))';
   // A name never starts or ends inside a longer word or number ("4(d)" is
@@ -937,6 +954,7 @@ AUTOLINK = r"""<script id="alto-autolink">
       while((m=RE.exec(v))){
         var key=m[2], ext=m[3]||'', txt=key+ext, h=names[key], st=m.index+m[1].length;
         if(!h || (/^\d/.test(key) && SETW.test(v.slice(0, st)))) continue;
+        if(GEN[key] && !reads(v, st, st+key.length, GEN[key], ctx.it)) continue;
         var rule=/^(Rule |\d)/.test(key), c=CRE.exec(txt);
         if(rule && ctx.fam && ctx.fam!=='R') h=c ? look(ctx.fam, c[1], c[2], ctx) : null;
         else if(h[1]===ctx.self || !fits(txt, h[1])) h=null;
@@ -989,7 +1007,7 @@ AUTOLINK = r"""<script id="alto-autolink">
   function link(root, ctx){
     if(!root) return;
     PASSES.forEach(function(p){
-      texts(root).forEach(function(tn){ var out=[]; p(tn.nodeValue, ctx, out); if(out.length) put(tn, out); });
+      texts(root).forEach(function(tn){ var out=[]; ctx.it=!!tn.parentElement.closest('i,em,cite'); p(tn.nodeValue, ctx, out); if(out.length) put(tn, out); });
     });
   }
   // The theme values this page points at, for a § number several share.
@@ -1026,7 +1044,60 @@ _RULE_NUM = re.compile(r"(\d+(?:\.\d+)?[A-Za-z]?(?:\([0-9A-Za-z]{1,5}\))*)\s*$")
 _CITE_RE = re.compile(r"(\d+(?:\.\d+)?[A-Za-z]?)((?:\([0-9A-Za-z]{1,5}\))*)(?![\dA-Za-z(])")
 
 
-def autolink_table(b) -> dict:
+# A generated short form that is also an ordinary word the page itself uses in
+# lower case ("Case" — "the case"; "Title", "Burden", "States"), or a place
+# ("Montana", "U.S."), links only where it plainly names the case (AUTOLINK's
+# reads()). Luke 2026-12-08: "Case management" linked to Case v. State Farm.
+_PLACES = frozenset("""Alabama Alaska Arizona Arkansas California Colorado Connecticut Delaware Florida Georgia Hawaii Idaho
+Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana
+Nebraska Nevada Ohio Oklahoma Oregon Pennsylvania Tennessee Texas Utah Vermont Virginia Washington Wisconsin Wyoming
+America U.S. U.S.A. England Britain Canada Mexico France Germany Japan China India Russia Ukraine Israel Ireland
+Scotland Italy Spain Australia Brazil Iran Iraq Cuba Chicago Boston Philadelphia Detroit""".split()) | {"United States", "New York",
+    "New Jersey", "New Mexico", "New Hampshire", "North Carolina", "South Carolina", "North Dakota", "South Dakota",
+    "Rhode Island", "West Virginia", "District of Columbia", "United Kingdom", "Los Angeles", "San Francisco"}
+
+
+def _strings(o, out, depth=0):
+    if depth > 6 or o is None:
+        return
+    if isinstance(o, str):
+        if " " in o.strip():                   # prose, not an id or a tag
+            out.append(o)
+    elif isinstance(o, dict):
+        for v in o.values():
+            _strings(v, out, depth + 1)
+    elif isinstance(o, (list, tuple)):
+        for v in o:
+            _strings(v, out, depth + 1)
+    elif hasattr(o, "__dataclass_fields__"):
+        for k in o.__dataclass_fields__:
+            if k not in ("id", "parent", "chars", "envs", "themes"):
+                _strings(getattr(o, k, None), out, depth + 1)
+
+
+def _lower_words(b, nodes) -> set:
+    cache = getattr(b, "_alto_lower_words", None)
+    if cache is not None and cache[0] == id(nodes):
+        return cache[1]
+    out: list = []
+    _strings(list(nodes or []) + [b.axes, b.entities, b.overview_html], out)
+    txt = re.sub(r"<[^>]*>|&[#\w]+;|https?://\S+", " ", " ".join(out))       # text only: no tags, links or ids
+    words = set(re.findall(r"(?<![\w'’-])[a-z]+(?![\w-])", txt))
+    try:
+        object.__setattr__(b, "_alto_lower_words", (id(nodes), words))
+    except Exception:
+        pass
+    return words
+
+
+def _ordinary(form: str, b, nodes) -> str:
+    """'p' a place, 'o' a word the page uses in lower case, '' a surname."""
+    if form in _PLACES:
+        return "p"
+    return "o" if " " not in form and form.lower() in _lower_words(b, nodes) else ""
+
+
+def autolink_table(b, nodes=None) -> dict:
     """{names: {text: [type, id]}, sec: {"§8A": [theme ids]}} from the material.
 
     Generated short forms: a case's name without a trailing corporate suffix,
@@ -1066,14 +1137,17 @@ def autolink_table(b) -> dict:
             if m:
                 for side in (m.group(1), m.group(2)):
                     parties.setdefault(side.strip(), set()).add(v.id)
+    gen: dict = {}
     for f, owners in taken.items():
         others = parties.get(f, set()) - {o[1] for o in owners}
         if len(owners) == 1 and f not in names and not others:
             names[f] = list(next(iter(owners)))
+            gen[f] = _ordinary(f, b, nodes) or "s"
     for kind, values in families:
         for v in values:
             for a in v.aliases:
                 names[a.strip()] = [kind, v.id]
+                gen.pop(a.strip(), None)          # an authored alias links as written
     if "char" in on:
         # A character by full name, and by a first or last name no other
         # character shares ("Ada" for Ada Reyes; not a surname two characters
@@ -1135,8 +1209,9 @@ def autolink_table(b) -> dict:
                 if f != "S" and m:
                     rk.setdefault(f + ":" + m.group(1), v.id)
                 break
+    gen = {_h.unescape(k): g for k, g in gen.items() if names.get(k) and names[k][0] != "char"}
     return {"names": {_h.unescape(k): v for k, v in names.items()}, "sec": sec,
-            "cite": cite, "rk": rk, "fam": fam, "ov": b.autolink_overview}
+            "cite": cite, "rk": rk, "fam": fam, "ov": b.autolink_overview, "gen": gen}
 
 
 # ── build-time sections: citations and source notes (ALTO-011/012/013) ──────
