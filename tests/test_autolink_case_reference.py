@@ -17,12 +17,13 @@ from alto.build import detail_extras as dx  # noqa: E402
 
 CASES = ["Case v. State Farm", "Title v. Rutter", "U.S. v. Jones", "Burden v. Smith", "Montana v. Kelly",
          "Martin v. Wilks", "Walker v. Armco Steel", "Marcelli v. Walker (6th Cir. 2009)", "Swift v. Tyson", "Robinson v. California",
-         "States v. Roe", "Tolan v. Cotton", "Winter v. NRDC", "Hanna v. Plumer", "Ragan v. Merchants",
+         "States v. Peoni", "Tolan v. Cotton", "Winter v. NRDC", "Hanna v. Plumer", "Ragan v. Merchants",
          "Lambert v. California", "Erie v. Tompkins", "Ross v. Bernhard", "Frank v. United States",
          "Globe v. Stout", "Hurley v. Eddingfield", "O'Neill v. Montefiore", "Van Vacter v. Hierholzer"]
 VALUES = [{"id": c.split(" v. ")[0].lower().replace(" ", "-").replace("'", "").replace(".", ""), "name": c} for c in CASES]
 # the page's own prose: these words also appear in lower case, so they are ordinary words here
-PROSE = [{"id": "n1", "desc": "In this case the title and the burden of proof; two states; a swift post-seizure hearing."}]
+PROSE = [{"id": "n1", "desc": "In this case the title and the burden of proof; two states; a swift post-seizure hearing."},
+         {"id": "n2", "desc": "From your roadmap notes — MPC sections assigned (Robinson Appendix)"}]
 
 NOT = ["Case management", "Case Management (Rule 16)", "Case set for trial: either party files", "Judge Can Take Away Case From Jury",
        "Title VII backpay is equitable", "Smith v. Kansas City Title & Trust Co. (1921)",
@@ -77,9 +78,13 @@ def page():
 
 def test_the_table_marks_ordinary_words_and_places(table):
     g = table["gen"]
-    assert {k: g[k] for k in ("Case", "Title", "Burden", "States", "Swift")} == dict.fromkeys(("Case", "Title", "Burden", "States", "Swift"), "o")
+    assert {k: g[k] for k in ("Case", "Title", "Burden", "Swift")} == dict.fromkeys(("Case", "Title", "Burden", "Swift"), "o")
     assert g["Montana"] == "p" and g["U.S."] == "p"
-    assert all(g[k] == "s" for k in ("Tolan", "Frank", "Globe", "Hurley", "O'Neill", "Van Vacter", "Robinson", "Walker", "Martin"))
+    assert all(g[k] == "s" for k in ("Tolan", "Frank", "Globe", "Hurley", "O'Neill", "Van Vacter", "Martin", "Lambert"))
+    # the page itself uses these inside a longer name, so they are ambiguous here (Board R8)
+    assert g["Robinson"] == "o" and g["Walker"] == "o"
+    # never a short form from "States v. Peoni" / "United States" (Board R8)
+    assert "States" not in table["names"] and "States" not in g
 
 
 def test_an_authored_alias_links_as_written():
@@ -107,3 +112,13 @@ def test_an_ordinary_word_in_italics_links(page, table):
 def test_the_other_side_of_a_case_does_not_link(page, table):
     # "Walker" names Walker v. Armco Steel, not the second party of Marcelli v. Walker
     assert _links(page, table, "Rule 60(d): Marcelli v. Walker.") == [["Marcelli", "marcelli"]]
+
+
+def test_a_name_the_page_also_uses_in_a_longer_name_needs_a_citation_mark(page, table):
+    assert _links(page, table, "failing to punish gives an unfair advantage; Robinson says moral intuitions are shared") == []
+    assert _links(page, table, "Against (Andenaes, Robinson): it punishes") == [["Robinson", "robinson"]]
+
+
+@pytest.mark.parametrize("text", ["States:", "States: Arizona, Arkansas, Delaware", "Wheel (Kotteakos v. United States)"])
+def test_states_never_links(page, table, text):
+    assert _links(page, table, text) == [] and _links(page, table, text, italic=True) == []

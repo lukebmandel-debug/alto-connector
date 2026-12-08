@@ -1052,7 +1052,7 @@ _PLACES = frozenset("""Alabama Alaska Arizona Arkansas California Colorado Conne
 Illinois Indiana Iowa Kansas Kentucky Louisiana Maine Maryland Massachusetts Michigan Minnesota Mississippi Missouri Montana
 Nebraska Nevada Ohio Oklahoma Oregon Pennsylvania Tennessee Texas Utah Vermont Virginia Washington Wisconsin Wyoming
 America U.S. U.S.A. England Britain Canada Mexico France Germany Japan China India Russia Ukraine Israel Ireland
-Scotland Italy Spain Australia Brazil Iran Iraq Cuba Chicago Boston Philadelphia Detroit""".split()) | {"United States", "New York",
+Scotland Italy Spain Australia Brazil Iran Iraq Cuba Chicago Boston Philadelphia Detroit""".split()) | {"United States", "States", "New York",
     "New Jersey", "New Mexico", "New Hampshire", "North Carolina", "South Carolina", "North Dakota", "South Dakota",
     "Rhode Island", "West Virginia", "District of Columbia", "United Kingdom", "Los Angeles", "San Francisco"}
 
@@ -1090,11 +1090,53 @@ def _lower_words(b, nodes) -> set:
     return words
 
 
+# Mirrors AUTOLINK's LEAD: a capitalised word that may open a sentence before a case name.
+_LEAD = re.compile(r"^(?:In|See|Cf|Under|Unlike|Like|After|Before|Per|But|And|Or|As|Both|Since|Compare|Contrast|Also|Then|"
+                   r"Thus|Here|So|While|Whereas|Unless|If|Following|Applying|Citing|Distinguishing|Accord|Contra|Is|Was|"
+                   r"Does|Did|Why|How|What|When|Where|Read|Apply|Use|Note)$")
+
+
+def _prose(b, nodes) -> list:
+    cache = getattr(b, "_alto_prose", None)
+    if cache is not None and cache[0] == id(nodes):
+        return cache[1]
+    out: list = []
+    _strings(list(nodes or []) + [b.axes, b.entities, b.overview_html], out)
+    import html as _h
+    segs = [_h.unescape(x) for t in out for x in re.split(r"<[^>]*>", t) if x.strip()]
+    try:
+        object.__setattr__(b, "_alto_prose", (id(nodes), segs))
+    except Exception:
+        pass
+    return segs
+
+
+def _misread(form: str, b, nodes) -> bool:
+    """The page itself uses this form inside a longer name ("Robinson
+    Appendix", "Lockheed Martin", "Marcelli v. Walker"): the same structural
+    test AUTOLINK's reads() applies, run over the page's own prose."""
+    rx = re.compile(r"(?<![A-Za-z0-9§.-])" + re.escape(form) + r"(?![A-Za-z0-9]|\.\d)")
+    for t in _prose(b, nodes):
+        for m in rx.finditer(t):
+            bf, af = t[:m.start()], t[m.end():]
+            pw = re.search(r"([A-Z][A-Za-z'\u2019&-]*)\s+$", bf)
+            if re.search(r"\bv\.\s*$", bf) or (pw and not _LEAD.match(pw.group(1))) or re.match(r"[-\u2010\u2011]", af):
+                return True
+            if re.match(r"\s+(?:v\.\s|case\b)", af):
+                continue
+            if re.match(r"\s+[A-Z]", af) and not re.match(r"\s+[A-Z][\w.]*\s+\d", af):
+                return True
+    return False
+
+
 def _ordinary(form: str, b, nodes) -> str:
-    """'p' a place, 'o' a word the page uses in lower case, '' a surname."""
+    """'p' a place; 'o' a word the page uses in lower case, or a name the page
+    also uses inside a longer name (ambiguous there); '' a surname."""
     if form in _PLACES:
         return "p"
-    return "o" if " " not in form and form.lower() in _lower_words(b, nodes) else ""
+    if " " not in form and form.lower() in _lower_words(b, nodes):
+        return "o"
+    return "o" if _misread(form, b, nodes) else ""
 
 
 def autolink_table(b, nodes=None) -> dict:
@@ -1122,7 +1164,7 @@ def autolink_table(b, nodes=None) -> dict:
             m = _V_RE.match(short)
             if m and kind == "env":
                 first = re.sub(r"^(The|In re) ", "", m.group(1)).strip()
-                if len(first) >= 4:
+                if len(first) >= 4 and first not in ("States", "United States"):
                     forms[first] = 1
             if full.startswith("The ") and len(full) > 8:
                 forms[full[4:]] = 1
