@@ -23,9 +23,10 @@ except Exception:                                   # CI has no Playwright
 
 # A sheet's cards are flowed down ONE multi-column box by the engine (not placed at measured heights); this reads every card's column and box.
 SHEETS = """() => { const out = [], L = window._altoInkLast || {};
+  const _sh = c => { const w = c.closest('.ink-win'); if(!w) return true; const a = w.getBoundingClientRect(), r = c.getBoundingClientRect(); return r.right > a.left + 0.5 && r.left < a.right - 0.5 && r.bottom > a.top + 0.5 && r.top < a.bottom - 0.5; };
   document.querySelectorAll('.ink-tile').forEach((t, ti) => { const tr = t.getBoundingClientRect(), fd = t.querySelector('.ink-flowdoc'), fr = fd.getBoundingClientRect(),
       pitch = (fd.offsetWidth + L.gap) / L.cols * L.s;
-    t.querySelectorAll('.ink-card').forEach(c => { const r = c.getBoundingClientRect();
+    t.querySelectorAll('.ink-card').forEach(c => { if(!_sh(c)) return; const r = c.getBoundingClientRect();
       out.push({t: ti, col: Math.round((r.left - fr.left) / pitch), x0: r.left - tr.left, y0: r.top - tr.top, x1: r.right - tr.left, y1: r.bottom - tr.top, w: tr.width, h: tr.height,
                 unit: c.classList.contains('ink-unit'), title: (c.querySelector('.node-title') || {}).textContent || ''}); }); });
   return {cards: out, n: NODES.length, flow: !!L.flowed, sheets: L.sheets, C: L.cols, tiles: document.querySelectorAll('.ink-tile').length}; }"""
@@ -97,7 +98,8 @@ def test_cards_flow_down_full_columns_none_touching_none_cut_off_on_the_sheets_a
     r = _stage(pg, n)
     _check_flow(r, 297)
     if n:
-        assert r["sheets"] <= n, (r["sheets"], n)
+        L = pg.evaluate("window._altoInkLast")
+        assert r["sheets"] <= n or L["short"] or L["spare"], (r["sheets"], n)                     # more only at the type floor, reported (Luke 2026-12-07)
     else:
         assert r["sheets"] <= 3, r["sheets"]                                                          # the old packer's count for this board
 
@@ -128,7 +130,7 @@ def test_a_printer_that_wraps_text_longer_than_the_screen_measure_moves_cards_do
 def test_units_head_their_events_in_page_order_and_nested_cards_sit_under_their_event(page):
     pg, d = page
     _stage(pg, 0)
-    seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => ({unit: c.classList.contains('ink-unit'),
+    seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup)')].map(c => ({unit: c.classList.contains('ink-unit'),
         t: (() => { const e = c.querySelector('.node-title'); if(!e) return ''; const q = e.cloneNode(true); q.querySelectorAll('.node-order, .ink-kind').forEach(x => x.remove()); return q.textContent.trim(); })()}))""")
     units = [c["t"] for c in seq if c["unit"]]
     assert units == [a["short"] for a in d["brief"]["acts"]], units                               # every unit's label, in order
@@ -157,7 +159,7 @@ def test_each_card_has_its_units_colour_on_its_left_edge_and_a_unit_heading_all_
     so it prints with 'print backgrounds' off."""
     pg, d = page
     _stage(pg, 0)
-    r = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#alto-ink-host .ink-card')].map(c => { const s = getComputedStyle(c);
+    r = pg.evaluate("""() => { const cs = [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup)')].map(c => { const s = getComputedStyle(c);
         return {unit: c.classList.contains('ink-unit'), l: s.borderLeftColor, t: s.borderTopColor, r: s.borderRightColor, b: s.borderBottomColor,
                 lw: parseFloat(s.borderLeftWidth), bg: s.backgroundColor, u: s.getPropertyValue('--ink-u').trim()}; });
       return {cs, pal: PHASE_META.map(m => m.colorRaw)}; }""")
@@ -175,7 +177,7 @@ def test_the_ink_print_numbers_its_units_not_roman_numerals(page):
     """Luke 2026-12-05: '1 Before suit...', not 'I Before suit...', on the heading boxes (the screen keeps its own)."""
     pg, d = page
     _stage(pg, 0)
-    r = pg.evaluate("""() => ({u: [...document.querySelectorAll('#alto-ink-host .ink-unit .node-order')].map(e => e.textContent.trim()),
+    r = pg.evaluate("""() => ({u: [...document.querySelectorAll('#alto-ink-host .ink-unit:not(.ink-dup) .node-order')].map(e => e.textContent.trim()),
         h: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(e => e.textContent)})""")
     assert r["u"] == [str(i + 1) for i in range(len(d["brief"]["acts"]))], r["u"]
     assert r["h"] and all(__import__("re").match(r"^\d+ ", x) for x in r["h"]), r["h"]
@@ -188,7 +190,7 @@ def test_no_roman_unit_prefix_in_the_ink_print_card_numbers_whatever_the_screen_
     pg.evaluate("window._altoInkUnstage()"); pg.emulate_media(media="screen")
     assert pg.evaluate("window._altoP('3.7')") == 'III.7'                                       # (the screen really is in roman numerals)
     r = pg.evaluate("""() => { window._altoInkSheets = 0; window._altoInkStage();
-        return [...document.querySelectorAll('#alto-ink-host .ink-card .node-order')].map(e => e.textContent.trim()); }""")
+        return [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .node-order')].map(e => e.textContent.trim()); }""")
     pg.evaluate("window._altoInkUnstage()")
     import re
     assert len(r) > 290 and not [x for x in r if re.match(r"^[IVXLCDM]+(?=$|[.\-\s])", x)], [x for x in r if not re.match(r"^\d", x)][:5]

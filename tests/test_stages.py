@@ -235,7 +235,7 @@ def test_the_ink_print_heads_each_stage_before_its_first_unit(wk):
     pg.evaluate("window._altoInkUnstage && window._altoInkUnstage()")
     pg.emulate_media(media="screen")
     assert pg.evaluate("(() => { window._altoInkSheets = 0; return window._altoInkStage(); })()") is True
-    seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card.ink-unit')].map(c => [c.classList.contains('ink-stage'),
+    seq = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup).ink-unit')].map(c => [c.classList.contains('ink-stage'),
         (c.querySelector('.node-title') || {}).textContent])""")
     pg.evaluate("window._altoInkUnstage()")
     heads = [t for st, t in seq if st]

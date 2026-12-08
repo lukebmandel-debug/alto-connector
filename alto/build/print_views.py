@@ -389,6 +389,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // Auto: as few sheets as still read (the scale at which the description text is about 4.3pt on paper; a crib sheet's own limit).
   // SLACK: the scale the sheets are drawn at, of the largest that fits.
   var AUTO_SCALE = 0.5, SLACK = 0.975;
+  /* A compact (horizontal timeline) print at a set number of sheets never sets its type smaller than INK_FLOOR (Luke 2026-12-07, "we cannot make text any
+     smaller, but you may shrink the margin between columns a bit more to compensate, but capped at 75% of current margin"): the scale of his 4-sheet Civ Pro
+     print in Safari on 1.9.523, where a card's description is 4.16pt on Letter. The only extra room is the gap between columns, down to COLGAP_MIN (75% of the
+     1.9.523 gap of 10 print px). Cards that still do not fit go on an extra sheet and are reported (_altoInkLast.short), never clipped. */
+  var INK_FLOOR = 0.509, COLGAP_MIN = 7.5, PAPER_SPARE = 0.03;
 
   // The outline as compact sheets. Returns false when this page is not an outline tree (the picture is drawn instead).
   /* a horizontal timeline as a tree for the sheets (Luke 2026-11-26, "please fix horizontal timeline print ink saver to be like it is for
@@ -612,8 +617,12 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         }
         return best;
       };
-      var want = wantSheets();
-      if(want){ result = bestFor(want); }
+      var want = wantSheets(), FLOOR = COMP && want ? INK_FLOOR : 0;
+      if(want){
+        result = bestFor(want);
+        // under the floor: the floor, with the columns the fit chose (the cards then need more than the sheets asked for: the loop below)
+        if(result && FLOOR && result.s < FLOOR){ var Wf = (PW - (result.C - 1) * FL.COLGAP) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:true}; }
+      }
       else for(var sh = 1; sh <= 8; sh++){
         var rr = bestFor(sh, sh < Math.min(8, n) ? AUTO_SCALE / (COMP ? SLACK : 1) : 0);
         if(rr){ result = rr; if(rr.s * (COMP ? SLACK : 1) >= AUTO_SCALE) break; }      /* (a compact print's text is never below the floor once the slack is taken: 4.3pt, not smaller than the print it replaces) */
@@ -621,18 +630,19 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(result){                                                      // a little under the limit, so the breaks can fall where they should
         var fin = null, sl = SLACK;
         for(var tries = 0; tries < 6 && !fin; tries++, sl = 1 - (1 - sl) / 2){
-          var s2 = result.s * sl, Wp2 = (PW - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
+          var s2 = Math.max(result.s * sl, FLOOR), Wp2 = (PW - (result.C - 1) * FL.COLGAP) / result.C, Wl2 = Wp2 / s2, h2 = heightsAt(Wl2);
           var cols2 = (COMP ? nextFit : packColumns)(h2, d, first, result.C * result.sheets, (PH - HEADPX) / s2, FL);
-          if(cols2) fin = {s:s2, C:result.C, Wl:Wl2, h:h2, cols:cols2, sheets:result.sheets};
+          if(cols2 || result.over) fin = {s:s2, C:result.C, Wl:Wl2, h:h2, cols:cols2, sheets:result.sheets};
         }
         if(fin) result = fin; else result.h = heightsAt(result.Wl);
       }
       if(result && COMP){
         // the real thing: every card laid down a multi-column box of the sheet's height, columns running off to the right; the columns
-        // (the engine's own breaks, at the cards' real heights) are dealt out C to a sheet. Too many for the sheets: a hair smaller, again.
-        var sc = result.s, tries2 = 0;
+        // (the engine's own breaks, at the cards' real heights) are dealt out C to a sheet. Too many for the sheets: first the gap between
+        // columns comes in (to COLGAP_MIN), then the type a hair smaller, never under the floor; still too many: an extra sheet, reported.
+        var sc = Math.max(result.s, FLOOR), gp = FL.COLGAP, tries2 = 0, want0 = wantSheets();
         for(;;){
-          var C0 = result.C, Wl0 = (PW - (C0 - 1) * FL.COLGAP) / C0 / sc, gap0 = FL.COLGAP / sc, Hl0 = (PH - HEADPX) / sc;
+          var C0 = result.C, Wl0 = (PW - (C0 - 1) * gp) / C0 / sc, gap0 = gp / sc, Hl0 = (PH - HEADPX) / sc;
           var mc = document.createElement('div'); mc.className = 'ink-flowdoc';
           mc.style.cssText = 'width:' + (C0 * Wl0 + (C0 - 1) * gap0) + 'px;height:' + Hl0 + 'px;column-gap:' + gap0 + 'px;';
           meas.appendChild(mc);
@@ -640,12 +650,22 @@ PRINT_JS = r"""<script id="alto-print-views-js">
           dealCards(mc, items, items.map(function(it, ii){ return ii; }), Wl0);
           var mr = mc.getBoundingClientRect().left;
           var colOf = items.map(function(it){ return Math.round((it.el.getBoundingClientRect().left - mr) / (Wl0 + gap0)); });
-          var ncol = Math.max.apply(null, colOf) + 1, want0 = wantSheets();
-          if(ncol <= C0 * result.sheets || tries2 >= (want0 ? 12 : 3)){
-            result = {s:sc, C:C0, Wl:Wl0, h:result.h, cols:colOf, sheets:Math.ceil(ncol / C0), real:true}; break;
+          var ncol = Math.max.apply(null, colOf) + 1, cap0 = C0 * result.sheets, done = ncol <= cap0;
+          // a set number of sheets keeps PAPER_SPARE of its columns' height free: Luke's Safari laid his cards out ~3% taller on paper than its
+          // own screen measure (1.9.523: fit at 0.509, Playwright's WebKit and Chrome at 0.494), and what runs past the last sheet has nowhere to go
+          if(done && want0){
+            var mt = mc.getBoundingClientRect().top, lastB = 0;
+            items.forEach(function(it, ii){ if(colOf[ii] === ncol - 1) lastB = Math.max(lastB, it.el.getBoundingClientRect().bottom - mt); });
+            if((cap0 - ncol) * Hl0 + (Hl0 - lastB) < PAPER_SPARE * cap0 * Hl0) done = false;
+          }
+          if(!done && want0 && gp > COLGAP_MIN + 1e-6) gp = Math.max(COLGAP_MIN, gp - 0.625);
+          else if(!done && (want0 ? tries2 < 12 && sc * 0.97 >= FLOOR - 1e-9 : tries2 < 3)){ sc *= 0.97; tries2++; }
+          else {
+            result = {s:sc, C:C0, Wl:Wl0, gapPx:gp, h:result.h, cols:colOf, ncol:ncol, sheets:Math.max(Math.ceil(ncol / C0), want0 && !done ? result.sheets + 1 : 0), real:true,
+                      asked:want0, short:want0 && ncol > cap0 ? ncol - cap0 : 0, spare:!done};
+            break;
           }
           items.forEach(function(it){ meas.appendChild(it.el); it.el.style.width = ''; }); mc.remove();
-          sc *= 0.97; tries2++;
         }
       }
     } finally {
@@ -663,27 +683,64 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(d[a] > 0 && items[a].p && idx[items[a].p] != null && !items[idx[items[a].p]].unit) out += '  \u203a  ' + items[idx[items[a].p]].title + ' (continued)';
       return out;
     };
-    if(COMP){                                                        // a sheet: its running head, and its cards in one multi-column box
+    if(COMP){
+      /* the sheets: EVERY sheet holds the whole run of cards, one wrapping flex box of the sheet's height (its columns running on to the right), and shows
+         only its own C columns through a window the width of the sheet. The paper's own text sets every break, so a card that wraps longer on paper than on
+         screen (Safari's PDF) pushes the cards after it on into the next column, the next sheet, and is never cut at a sheet's edge (Luke's 4-sheet Civ Pro
+         print lost 12 cards on 1.9.523: each sheet was its own box, and what ran over made a column past the edge). Cards past the last sheet: inkTail. */
       var hostC = document.createElement('div'); hostC.id = 'alto-ink-host'; hostC.className = 'ink-flow';
-      var sc2 = result.s, C2 = result.C, gap2 = FL.COLGAP / sc2, Hl2 = (PH - HEADPX) / sc2, innerW2 = C2 * result.Wl + (C2 - 1) * gap2;
-      for(var sh2 = 0; sh2 < result.sheets; sh2++){
-        var mine = [];
-        items.forEach(function(it, ii){ if(Math.floor(result.cols[ii] / C2) === sh2) mine.push(ii); });
-        if(!mine.length) continue;
+      var sc2 = result.s, C2 = result.C, gp2 = result.gapPx || FL.COLGAP, gap2 = gp2 / sc2, Hl2 = (PH - HEADPX) / sc2, innerW2 = C2 * result.Wl + (C2 - 1) * gap2;
+      var pitch2 = result.Wl + gap2, nSh = Math.max(1, result.sheets), runW = (nSh * C2 + 4) * pitch2;
+      items.forEach(function(it){ it.el.style.cssText = it.u ? '--ink-u:' + it.u + ';' : ''; });
+      // sheet k's box: every card up to the end of sheet k+1 (paper only pushes cards on; one sheet's worth either way is room enough). The cards two
+      // sheets back and more only hold their place (hidden: not painted, so a card's text is on the paper once).
+      var sheetOf = function(ii){ return Math.floor(result.cols[ii] / C2); };
+      var mkTile = function(sh2){
         var tile2 = document.createElement('div'); tile2.className = 'ink-tile';
         tile2.style.cssText = 'width:' + SHEET_W + 'px;height:' + SHEET_H + 'px;';
-        var in2 = document.createElement('div'); in2.className = 'ink-in';
-        in2.style.cssText = 'left:0;top:' + HEADPX + 'px;width:' + innerW2 + 'px;height:' + Hl2 + 'px;transform:scale(' + sc2 + ');';
+        var in2 = document.createElement('div'); in2.className = 'ink-in ink-win';
+        in2.style.cssText = 'left:0;top:' + HEADPX + 'px;width:' + innerW2 + 'px;height:' + Hl2 + 'px;transform:scale(' + sc2 + ');overflow:hidden;';
         var fd = document.createElement('div'); fd.className = 'ink-flowdoc';
-        fd.style.cssText = 'width:' + innerW2 + 'px;height:' + Hl2 + 'px;column-gap:' + gap2 + 'px;';
-        mine.forEach(function(ii){ items[ii].el.style.cssText = items[ii].u ? '--ink-u:' + items[ii].u + ';' : ''; });
-        dealCards(fd, items, mine, result.Wl);
-        var hd2 = document.createElement('div'); hd2.className = 'ink-head'; hd2.textContent = headFor([[mine[0], mine[mine.length - 1] + 1]]);
-        tile2.appendChild(hd2); in2.appendChild(fd); tile2.appendChild(in2); hostC.appendChild(tile2);
-      }
+        fd.style.cssText = 'width:' + runW + 'px;height:' + Hl2 + 'px;column-gap:' + gap2 + 'px;';
+        var upto = [];
+        items.forEach(function(it, ii){ if(sheetOf(ii) <= sh2 + 1) upto.push(ii); });
+        var own = {}, keep = [], saved = items.map(function(it){ return it.el; });
+        items.forEach(function(it, ii){ if(sheetOf(ii) === sh2) own[ii] = 1; });
+        upto.forEach(function(ii){
+          if(!own[ii]){ var c = items[ii].el.cloneNode(true); c.classList.add('ink-dup'); c.setAttribute('aria-hidden', 'true');
+            if(sheetOf(ii) < sh2 - 1) c.style.visibility = 'hidden';
+            items[ii].el = c; }
+        });
+        dealCards(fd, items, upto, result.Wl);                          // (a card's own sheet has the card itself; the others a copy)
+        items.forEach(function(it, ii){ it.el = saved[ii]; });
+        fd.style.marginLeft = (-sh2 * C2 * pitch2) + 'px';
+        var mine = [];
+        items.forEach(function(it, ii){ if(Math.floor(result.cols[ii] / C2) === sh2) mine.push(ii); });
+        var hd2 = document.createElement('div'); hd2.className = 'ink-head'; hd2.textContent = mine.length ? headFor([[mine[0], mine[mine.length - 1] + 1]]) : headFor([[items.length - 1, items.length]]);   // (a sheet the paper needed: the last unit's)
+        tile2.appendChild(hd2); in2.appendChild(fd); tile2.appendChild(in2);
+        return tile2;
+      };
+      var tiles2 = [];
+      for(var sh2 = 0; sh2 < nSh; sh2++) tiles2.push(mkTile(sh2));
+      tiles2.forEach(function(t){ hostC.appendChild(t); });
       meas.remove(); hostC.style.width = (SHEET_W + 48) + 'px'; document.body.appendChild(hostC);
       pageStyle('landscape');
-      window._altoInkLast = {orient:'landscape', flow:true, flowed:true, w:SHEET_W, h:SHEET_H, s:sc2, cols:C2, gap:gap2, sheets:result.sheets};
+      window._altoInkLast = {orient:'landscape', flow:true, flowed:true, w:SHEET_W, h:SHEET_H, s:sc2, cols:C2, gap:gap2, gapPx:gp2, sheets:nSh,
+                             asked:result.asked || 0, short:result.short || 0, spare:!!result.spare, floor:result.asked ? INK_FLOOR : 0, pitch:pitch2};
+      // the paper's own layout, once the browser lays the sheets out for print: cards that run past the last sheet get one more (never cut off)
+      window._altoInkMore = function(){
+        var h = document.getElementById('alto-ink-host'), L = window._altoInkLast;
+        if(h !== hostC || !L || !L.flowed) return 0;
+        var ts = h.querySelectorAll(':scope > .ink-tile'), fd = ts.length && ts[ts.length - 1].querySelector('.ink-flowdoc');
+        if(!fd || !fd.offsetWidth) return 0;                                                   // (not laid out: the screen, before printing)
+        var r0 = fd.getBoundingClientRect().left, k = fd.getBoundingClientRect().width / fd.offsetWidth || sc2, used = 0;
+        fd.querySelectorAll('.ink-card').forEach(function(c){ var x = (c.getBoundingClientRect().left - r0) / k; used = Math.max(used, Math.floor(x / pitch2 + 0.5) + 1); });
+        var need = Math.ceil(used / C2), add = 0;
+        while(ts.length + add < Math.min(need, nSh + 8)){ h.appendChild(mkTile(ts.length + add)); add++; }
+        if(add){ L.sheets += add; L.short = Math.max(L.short || 0, used - C2 * (L.asked || nSh)); }
+        return add;
+      };
+      if(result.short || result.spare) try{ console.warn('Alto ink-saver: ' + result.short + ' column(s) of cards do not fit ' + result.asked + ' sheets at the smallest type allowed; they print on an extra sheet'); }catch(e){}
       return true;
     }
     // lay the columns down
@@ -750,6 +807,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   window._altoInkUnstage = function(){
     var h = document.getElementById('alto-ink-host'); if(h) h.remove();
     var ms = document.getElementById('alto-ink-measure'); if(ms) ms.remove();
+    window._altoInkMore = null;
     var pm = document.getElementById('alto-pic-measure'); if(pm) pm.remove();
     var p = document.getElementById('alto-ink-page'); if(p) p.remove();
     if(inkPrev){
@@ -1144,6 +1202,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     window.altoPrint = wrapped;
   })();
   window.addEventListener('afterprint', function(){ prep.hide(); });
+  // the sheets as the paper lays them out: a card the paper pushed past the last sheet gets a sheet of its own (flowStage, _altoInkMore)
+  var inkTail = function(){ try{ if(window._altoInkMore) window._altoInkMore(); }catch(e){} };
+  window.addEventListener('beforeprint', inkTail);
+  try{ var mqP = window.matchMedia('print'); if(mqP.addEventListener) mqP.addEventListener('change', function(e){ if(e.matches) inkTail(); }); }catch(e){}
 
   // #altoprint=outline|full|ink: the homepage asks the page to print itself.
   function hashNow(){
