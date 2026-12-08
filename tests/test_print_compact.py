@@ -20,13 +20,14 @@ try:
 except Exception:
     pw = None
 
-INFO = """() => { const L = window._altoInkLast || {}, cards = [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-unit)')];
+INFO = """() => { const _sh = c => { const w = c.closest('.ink-win'); if(!w) return true; const a = w.getBoundingClientRect(), r = c.getBoundingClientRect(); return r.right > a.left + 0.5 && r.left < a.right - 0.5 && r.bottom > a.top + 0.5 && r.top < a.bottom - 0.5; };
+  const L = window._altoInkLast || {}, cards = [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-unit)')].filter(_sh);
   const d = cards.map(c => c.querySelector('.node-desc')).filter(Boolean)[0];
   return {sheets: L.sheets, s: L.s, flow: !!L.flow, tiles: document.querySelectorAll('#alto-ink-host .ink-tile').length,
     heads: [...document.querySelectorAll('#alto-ink-host .ink-head')].map(h => h.textContent.trim()), crumbs: document.querySelectorAll('#alto-ink-host .ink-crumb').length,
     cards: cards.length, titled: cards.filter(c => c.querySelector('.node-title .node-order') && (!c.querySelector('.node-tag') || c.querySelector('.node-title .ink-kind'))).length,
-    runs: document.querySelectorAll('#alto-ink-host .ink-run').length, boxes: cards.filter(c => parseFloat(getComputedStyle(c).borderTopWidth) > 0).length,
-    depth: [1, 2, 3].map(k => document.querySelectorAll('#alto-ink-host .ink-d' + k).length),
+    runs: [...document.querySelectorAll('#alto-ink-host .ink-run')].filter(e => _sh(e.closest('.ink-card'))).length, boxes: cards.filter(c => parseFloat(getComputedStyle(c).borderTopWidth) > 0).length,
+    depth: [1, 2, 3].map(k => [...document.querySelectorAll('#alto-ink-host .ink-d' + k)].filter(_sh).length),
     descPx: d ? parseFloat(getComputedStyle(d).fontSize) : 0, lines: document.querySelectorAll('#alto-ink-host svg.ink-lines line').length,
     over: cards.filter(c => { const t = c.closest('.ink-tile').getBoundingClientRect(), r = c.getBoundingClientRect(); return r.bottom > t.bottom + 1 || r.right > t.right + 1; }).length}; }"""
 

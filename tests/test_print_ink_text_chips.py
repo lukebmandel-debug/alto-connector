@@ -78,11 +78,11 @@ def _stage(pg):
     assert pg.evaluate("window._altoInkStage()") is True
     pg.evaluate("document.documentElement.classList.add('printing','print-ink')")
     pg.emulate_media(media="print")
-    return pg.evaluate("""() => { const first = [...document.querySelectorAll('#alto-ink-host .ink-card')].find(c => c.querySelector('.node-footer'));
-      return {chips: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep), #alto-ink-host .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
-              empty: [...document.querySelectorAll('#alto-ink-host .node-footer')].filter(f => !f.children.length).length,
-              blank: [...document.querySelectorAll('#alto-ink-host .node-footer > :not(.footer-sep), #alto-ink-host .ink-run .ink-nm')].filter(e => !e.textContent.trim()).length,
-              badges: [...document.querySelectorAll('#alto-ink-host .alto-lbl')].length}; }""")
+    return pg.evaluate("""() => { const first = [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup)')].find(c => c.querySelector('.node-footer'));
+      return {chips: [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .node-footer > :not(.footer-sep), #alto-ink-host .ink-card:not(.ink-dup) .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim()),
+              empty: [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .node-footer')].filter(f => !f.children.length).length,
+              blank: [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .node-footer > :not(.footer-sep), #alto-ink-host .ink-card:not(.ink-dup) .ink-run .ink-nm')].filter(e => !e.textContent.trim()).length,
+              badges: [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .alto-lbl')].length}; }""")
 
 
 @pytest.mark.parametrize("fmt", ["outline", "lanes"])
@@ -106,7 +106,7 @@ def test_the_screen_page_keeps_every_chip(pages, fmt):
 def test_a_starred_chip_with_a_summary_gets_one_line_under_its_chips_and_unstarred_do_not(pages, fmt):
     pg = pages[fmt]
     _stage(pg)
-    r = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-sum')].map(e => { const f = e.parentNode.querySelector('.node-footer');
+    r = pg.evaluate("""() => [...document.querySelectorAll('#alto-ink-host .ink-card:not(.ink-dup) .ink-sum')].map(e => { const f = e.parentNode.querySelector('.node-footer');
         return {t: e.textContent, after: !f || !!(f.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)}; })""")
     assert [x["t"] for x in r] == ["\u2605 Lucy v. Zehmer \u2014 Joke sale of a farm; objective assent binds; reasonable-person test."], r
     assert all(x["after"] for x in r)
@@ -118,8 +118,8 @@ def test_a_starred_case_with_a_summary_is_printed_once(pages, fmt):
     pg = pages[fmt]
     _stage(pg)
     r = pg.evaluate("""() => { const h = document.getElementById('alto-ink-host');
-        const card = [...h.querySelectorAll('.ink-card')].find(c => c.querySelector('.ink-sum'));
-        return {n: (h.textContent.match(/Lucy v\\. Zehmer/g) || []).length,
+        const card = [...h.querySelectorAll('.ink-card:not(.ink-dup)')].find(c => c.querySelector('.ink-sum'));
+        return {n: ([...h.querySelectorAll('.ink-card:not(.ink-dup)')].map(c => c.textContent).join(' ').match(/Lucy v\\. Zehmer/g) || []).length,
                 chips: [...card.querySelectorAll('.node-footer > :not(.footer-sep), .ink-run .ink-nm')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())}; }""")
     assert r["n"] == 1, r
     assert sorted(r["chips"]) == sorted(TEXT), r
