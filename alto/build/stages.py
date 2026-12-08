@@ -9,7 +9,8 @@ brief.stages = [{label, summary?, from}]: a header over a run of units, from uni
 The summaries stay in the brief (the Overview carries the prose); only the labels reach the page.
 
 brief.nest_numbers = true: every card is numbered by its nesting (node.nest) instead of unit.place — an event is its
-unit's number (3), the cards nested in it 3.1, 3.2, theirs 3.1.2 … (digits at every level). The build, the tools and
+unit's number (3), the cards nested in it 3.a, 3.b, theirs 3.a.1, 3.a.2 … the same path style as an outline's
+(numbering.py: letter, .n, .n, -n, letters again). The build, the tools and
 the page agree: nest_numbers() here and NUMS_JS on the page walk the same order (ACT_SEQS) and the same parents
 (lanes._nest_of / _ALTO_LANES.ev[id].p). Edit mode numbers again after a change through the same function.
 
@@ -38,7 +39,15 @@ def nest_numbers(brief, nodes) -> dict:
         if 0 <= n.act < len(seqs):
             seqs[n.act].append(n.id)
     par = {n.id: _nest_of(n, by) for n in nodes}
-    return path_digits(seqs, par, nos)
+    from .numbering import path_numbers
+    kids: dict = {}
+    for q in seqs:
+        in_q = set(q)
+        for i in q:
+            p = par.get(i)
+            if p and p in in_q:
+                kids.setdefault(p, []).append(i)
+    return path_numbers(seqs, kids, par, nos)
 
 
 def path_digits(seqs: list, par: dict, nos: list) -> dict:
@@ -113,6 +122,10 @@ HEAD_JS = r"""(function(){
       if(w && hit) w.scrollTop=Math.max(0, hit.getBoundingClientRect().top-w.getBoundingClientRect().top+w.scrollTop-12); }, 60);
   };
   if(!window._ALTO_NEST_NUMS) return;
+  /* numbering.py's seg(): level 1 a letter (.a), then .n, .n, -n, and a letter again */
+  var seg=function(d, i){ var c=(d-1)%4, s='', n=i+1;
+    if(c===0){ while(n>0){ var m=(n-1)%26; s=String.fromCharCode(97+m)+s; n=Math.floor((n-1)/26); } return (d===1 ? '.' : '')+s; }
+    return (c===3 ? '-' : '.')+n; };
   window._altoLanesNums=function(seqs){
     seqs=seqs || (typeof ACT_SEQS!=='undefined' ? ACT_SEQS : []);
     var ev=(window._ALTO_LANES && window._ALTO_LANES.ev) || {}, out={};
@@ -122,9 +135,9 @@ HEAD_JS = r"""(function(){
       var par=function(i){ var p=(ev[i]||{}).p; return (p && inQ[p]) ? p : ''; };
       q.forEach(function(i){ var p=par(i); if(p) (kids[p]=kids[p]||[]).push(i); });
       var roots=q.filter(function(i){ return !par(i); });
-      var walk=function(x, pre){ if(seen[x]) return; seen[x]=1; out[x]=pre; (kids[x]||[]).forEach(function(c, j){ walk(c, pre+'.'+(j+1)); }); };
+      var walk=function(x, pre, d){ if(seen[x]) return; seen[x]=1; out[x]=pre; (kids[x]||[]).forEach(function(c, j){ walk(c, pre+seg(d+1, j), d+1); }); };
       var u=String(uno(a));
-      if(roots.length===1) walk(roots[0], u); else roots.forEach(function(r, j){ walk(r, u+'.'+(j+1)); });
+      if(roots.length===1) walk(roots[0], u, 0); else roots.forEach(function(r, j){ walk(r, u+seg(1, j), 1); });
     });
     return out;
   };
