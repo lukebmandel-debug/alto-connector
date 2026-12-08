@@ -535,6 +535,39 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     return out + swap(t.slice(last));
   }
   window._altoInkWords = inkWords;
+  /* A title's and a unit heading's words, short on paper (Luke 2026-12-08: "abbreviating unit headers/node titles ... to fit on one line"):
+     Rule(s) -> R. (not in "Rules Enabling Act"), Government -> Gov., Statement -> Stmt., Federal -> Fed., Alternative -> Alt., Without -> w/o;
+     a unit heading also drops "the" ("Before Suit: Arbitration Clause", "Choosing Court & Filing Complaint"). Case names ("X v. Y") are kept. */
+  var INK_TITLE = [
+    ['rules? enabling act', null],
+    ['rules?', 'R.'],
+    ['government', 'Gov.'],
+    ['statement', 'Stmt.'],
+    ['federal', 'Fed.'],
+    ['alternative', 'Alt.'],
+    ['without', 'w/o']
+  ];
+  var INK_TITLE_RE = new RegExp('\\b(?:' + INK_TITLE.map(function(w){ return '(' + w[0] + ')'; }).join('|') + ')(?!\\w)', 'gi');   // ("Federal-to-State" too)
+  function inkTitle(t, unit){
+    var out = '', last = 0, m;
+    var swap = function(x){
+      x = x.replace(INK_TITLE_RE, function(m0){
+        for(var k = 1; k < arguments.length - 2; k++) if(arguments[k] !== undefined) return INK_TITLE[k - 1][1] || m0;
+        return m0; });
+      if(unit) x = x.replace(/(^|[\s:(])the\s+/gi, '$1');
+      return x.replace(/\.\./g, '.');
+    };
+    INK_KEEP_RE.lastIndex = 0;
+    while((m = INK_KEEP_RE.exec(t))){ out += swap(t.slice(last, m.index)) + m[0]; last = m.index + m[0].length; }
+    return out + swap(t.slice(last));
+  }
+  window._altoInkTitle = inkTitle;
+  function inkTitleIn(te, unit){                              // the title's own text, not its number
+    if(!te) return;
+    var w = document.createTreeWalker(te, NodeFilter.SHOW_TEXT, null), tn, todo = [];
+    while((tn = w.nextNode())) if(!(tn.parentNode.closest && tn.parentNode.closest('.node-order'))) todo.push(tn);
+    todo.forEach(function(x){ var v = x.nodeValue, v2 = inkTitle(v, unit); if(v2 !== v) x.nodeValue = v2; });
+  }
   function inkWordsIn(root){                                  // every text in it but the chips' (a summary's run-in rule/case line)
     var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), tn, todo = [];
     while((tn = w.nextNode())) if(!(tn.parentNode.closest && tn.parentNode.closest('.ink-run, .ink-nm'))) todo.push(tn);
@@ -549,6 +582,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(no){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
     }
     cl.querySelectorAll('.node-desc').forEach(inkWordsIn);   // the summary's words, short (INK_WORDS)
+    inkTitleIn(te, false);                                     // and the title's (INK_TITLE)
     // no kind word (EVENT, DOCTRINE, RULE, ...) on paper: it cost a line on many cards (Luke 2026-12-07, "Lets cut those labels out entirely for ink saver print")
     if(tg) tg.remove();
     var foot = cl.querySelector('.node-footer'), names = [];
@@ -664,7 +698,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       if(items[i].unit){                                               // a unit's heading (a horizontal timeline): its numeral and name, as the line's label has them
         var uh = document.createElement('div'); uh.className = 'node-card ink-card hub ink-unit';
         uh.innerHTML = '<span class="node-order"></span><span class="node-title"></span>';
-        uh.querySelector('.node-order').textContent = items[i].unit.n; uh.querySelector('.node-title').textContent = items[i].unit.t;
+        uh.querySelector('.node-order').textContent = items[i].unit.n; uh.querySelector('.node-title').textContent = COMP ? inkTitle(items[i].unit.t, true) : items[i].unit.t;
         items[i].el = uh; continue;
       }
       var el = document.getElementById('node-' + items[i].id), card = el && el.querySelector('.node-card');
