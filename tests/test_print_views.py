@@ -545,8 +545,9 @@ def test_a_message_with_a_bar_is_up_from_the_click_until_the_print_is_done(brows
     assert abs(float(pg.evaluate("getComputedStyle(document.querySelector('#alto-print-msg .apm-bar')).height")[:-2]) - 6) < 0.2
     pg.wait_for_function("window.__printed > 0")
     assert pg.evaluate("window.__shown") is True                       # still up when the browser's own print starts
-    assert "creep" in pg.evaluate("document.getElementById('alto-print-msg').className")    # and its bar keeps moving
-    assert pg.evaluate("document.querySelector('#alto-print-msg .apm-s').textContent").startswith("Opening the print window")
+    assert "eta" in pg.evaluate("document.getElementById('alto-print-msg').className")      # and its bar and countdown keep moving (1.9.534)
+    assert pg.evaluate("document.querySelector('#alto-print-msg .apm-s').textContent").startswith("Your browser is building the print preview")
+    assert pg.evaluate("document.querySelector('#alto-print-msg .apm-strip').firstChild.textContent").startswith("About ")
     pg.evaluate("window.dispatchEvent(new Event('afterprint'))")
     assert not pg.evaluate("document.getElementById('alto-print-msg').classList.contains('on')")
     assert not pg.evaluate("document.getElementById('alto-print-msg').offsetParent")
@@ -572,9 +573,9 @@ def test_a_link_that_prints_shows_how_far_it_has_got_while_it_waits(browser, bui
     pg.wait_for_function("window.__printed > 0", timeout=20000)
     seen = pg.evaluate("window.__seen")
     steps = {s.split("|")[0] for s in seen}
-    assert {"Opening\u2026", "Fitting the cards to the sheets\u2026", "Opening the print window\u2026"} <= steps
+    assert {"Opening\u2026", "Fitting the cards to the sheets\u2026", "Your browser is building the print preview\u2026"} <= steps
     bars = [float(re.search(r"scaleX\(([\d.]+)\)", s.split("|")[1]).group(1)) for s in seen if "scaleX" in s]
-    assert bars[0] < bars[-1] and min(bars) >= 0.03 and max(bars) <= 0.88           # it only goes forward
+    assert bars[0] < bars[-1] and min(bars) >= 0.03 and max(bars) <= 0.9            # it only goes forward
     ctx.close()
 
 

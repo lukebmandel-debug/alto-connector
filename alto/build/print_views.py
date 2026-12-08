@@ -59,6 +59,14 @@ PRINT_CSS = r"""<style id="alto-print-views">
   /* the browser's own work (building the preview) can stop the page for seconds: this keeps moving on the compositor */
   #alto-print-msg.creep .apm-bar i{transition:none;animation:apmCreep 45s cubic-bezier(.08,.5,.2,1) forwards;}
   @keyframes apmCreep{from{transform:scaleX(.88);}to{transform:scaleX(.985);}}
+  /* the countdown: a strip of lines ("About 25 seconds left", ...) moved one line a second by a transform animation, so it keeps counting on the
+     compositor while the browser has the page stopped (staging, building the preview), where a script's timer cannot run */
+  #alto-print-msg .apm-eta{display:block;height:1.5em;line-height:1.5em;overflow:hidden;margin:-8px 0 8px;font-size:12px;font-weight:600;
+    color:var(--text,#222);font-variant-numeric:tabular-nums;}
+  #alto-print-msg .apm-eta:empty,#alto-print-msg.err .apm-eta{display:none;}
+  #alto-print-msg .apm-strip{display:block;will-change:transform;}
+  #alto-print-msg .apm-strip>span{display:block;height:1.5em;white-space:nowrap;}
+  #alto-print-msg.eta .apm-bar i{transition:none;}
   #alto-print-msg .apm-h{display:block;margin:12px 0 0;font-size:11.5px;line-height:1.5;color:var(--muted,#666);}
   #alto-print-msg .apm-h:empty{display:none;}
   #alto-print-msg.err .apm-bar{display:none;}
@@ -177,7 +185,7 @@ PRINT_CSS = r"""<style id="alto-print-views">
     html.printing.print-ink #alto-ink-host svg.ink-lines line{stroke:#555 !important;fill:none !important;}
   }
 </style>
-<div id="alto-print-msg" role="status" aria-live="polite"><b>Preparing your print…</b><span class="apm-s"></span><div class="apm-bar"><i></i></div><span class="apm-h"></span><a class="apm-x" role="button">Hide this</a></div>
+<div id="alto-print-msg" role="status" aria-live="polite"><b>Preparing your print…</b><span class="apm-s"></span><span class="apm-eta" aria-hidden="true"><span class="apm-strip"></span></span><div class="apm-bar"><i></i></div><span class="apm-h"></span><a class="apm-x" role="button">Hide this</a></div>
 """
 
 PRINT_JS = r"""<script id="alto-print-views-js">
@@ -1279,12 +1287,72 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // hang. The bar fills as the steps are done, then keeps creeping on the compositor (it moves while the page is stopped).
   var msg = document.getElementById('alto-print-msg');
   var CHROMIUM = /Chrome\/|Chromium\/|Edg\//.test(navigator.userAgent || '');
+  /* How long each step takes on this device, learned from its own prints (localStorage, per browser engine): opening the page (from the
+     tab's start to the fonts being in), laying out (ms a card) and the browser's preview (ms a node on the page, from beforeprint to afterprint).
+     The preview's time is only known with the time the print window then stayed open, so its estimate is the least of the last five
+     (an upper bound, tightest when the print was sent at once), skipping a run cut short (under 40% of the estimate: cancelled). The first
+     print on a device uses the seeds. (Luke, 2026-12-08: a countdown and a bar that tracks the real work, so a long print never looks broken.) */
+  var ETA_KEY = 'alto-print-eta-v1', ENG = CHROMIUM ? 'c' : 'w';
+  var SEED = {open:CHROMIUM ? 2500 : 4000, card:CHROMIUM ? 4 : 6, node:CHROMIUM ? 0.8 : 2.5};
+  function etaAll(){ try{ return JSON.parse(localStorage.getItem(ETA_KEY) || '{}') || {}; }catch(e){ return {}; } }
+  function etaGet(k){
+    var a = (etaAll()[ENG] || {})[k];
+    if(!a || !a.length) return SEED[k];
+    if(k === 'node') return Math.min.apply(null, a);
+    var b = a.slice().sort(function(x, y){ return x - y; }); return b[b.length >> 1];
+  }
+  function etaPut(k, v){
+    if(!(v > 0) || !isFinite(v)) return;
+    try{ var all = etaAll(), e = all[ENG] || (all[ENG] = {}), a = e[k] || (e[k] = []);
+      if(k === 'node' && a.length && v < 0.4 * etaGet('node')) return;
+      a.push(+v.toPrecision(4)); while(a.length > 5) a.shift(); localStorage.setItem(ETA_KEY, JSON.stringify(all)); }catch(e){}
+  }
+  function nodesOnPage(){ var h = document.getElementById('alto-ink-host'); return (h || document).getElementsByTagName('*').length; }
+  function cardsOnPage(){ var w = document.getElementById('world'); return w ? w.querySelectorAll('.node').length : 0; }
+  function etaText(sec){
+    if(sec <= 0) return 'Almost done\u2026 taking a little longer than usual';
+    if(sec < 60) return 'About ' + sec + ' second' + (sec === 1 ? '' : 's') + ' left';
+    var m = Math.floor(sec / 60), r = sec % 60; return 'About ' + m + ':' + (r < 10 ? '0' : '') + r + ' left';
+  }
+  var etaT0 = null, etaN = 0;
   var prep = {
+    // the countdown and the bar from now to the end of the estimate (ms from now): both are CSS animations, so they move while the page is stopped
+    eta: function(ms, text){
+      if(!msg) return;
+      var now = (window.performance && performance.now) ? performance.now() : Date.now();
+      if(etaT0 == null) etaT0 = now;
+      ms = Math.max(400, ms || 0);
+      var done = now - etaT0, from = Math.max(0.03, Math.min(0.9, done / (done + ms)));
+      var i = msg.querySelector('.apm-bar i'), st = msg.querySelector('.apm-strip'), t = msg.querySelector('.apm-s');
+      msg.classList.remove('creep', 'err'); msg.classList.add('on', 'eta');
+      if(t && text != null) t.textContent = text;
+      var sec = Math.max(1, Math.ceil(ms / 1000)), step = sec > 180 ? 5 : 1, lines = [], kf = [], n = 0, id = 'apmEta' + (++etaN);
+      for(var v = sec; v > 0; v -= step){ lines.push(v); }
+      lines.push(0);
+      // line k shows from (k*step) s to ((k+1)*step) s: a hold, then a jump of one line
+      lines.forEach(function(v, k){
+        var a = Math.min(100, k * step * 1000 / ms * 100), b = Math.min(100, (k + 1) * step * 1000 / ms * 100);
+        if(k > 0) kf.push(Math.max(0, a - 0.001).toFixed(3) + '%{transform:translateY(' + (-(k - 1) * 1.5) + 'em);}');
+        kf.push(a.toFixed(3) + '%{transform:translateY(' + (-k * 1.5) + 'em);}');
+      });
+      kf.push('100%{transform:translateY(' + (-(lines.length - 1) * 1.5) + 'em);}');
+      var css = document.getElementById('alto-print-eta-css');
+      if(!css){ css = document.createElement('style'); css.id = 'alto-print-eta-css'; document.head.appendChild(css); }
+      css.textContent = '@keyframes ' + id + '{' + kf.join('') + '}@keyframes ' + id + 'b{from{transform:scaleX(' + from.toFixed(3) + ');}to{transform:scaleX(.96);}}' +
+        '@keyframes ' + id + 'o{from{transform:scaleX(.96);}to{transform:scaleX(.995);}}';
+      if(st){
+        st.innerHTML = lines.map(function(v){ return '<span>' + etaText(v) + '</span>'; }).join('');
+        st.style.animation = 'none'; void st.offsetWidth;
+        st.style.animation = id + ' ' + ms + 'ms linear forwards';
+      }
+      if(i){ i.style.animation = 'none'; i.style.transform = 'scaleX(' + from.toFixed(3) + ')'; void i.offsetWidth;
+        i.style.animation = id + 'b ' + ms + 'ms linear forwards, ' + id + 'o 60s ease-out ' + ms + 'ms forwards'; }
+    },
     show: function(p, text, hint){
       if(!msg) return;
       var i = msg.querySelector('.apm-bar i'), t = msg.querySelector('.apm-s'), h = msg.querySelector('.apm-h');
       msg.classList.remove('creep', 'err'); msg.classList.add('on');
-      if(i) i.style.transform = 'scaleX(' + Math.max(0.03, Math.min(p, 0.88)) + ')';
+      if(i && !msg.classList.contains('eta')) i.style.transform = 'scaleX(' + Math.max(0.03, Math.min(p, 0.88)) + ')';
       if(t && text != null) t.textContent = text;
       if(h && hint != null) h.textContent = hint;
     },
@@ -1294,7 +1362,13 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       void msg.offsetWidth;
       msg.classList.add('creep');
     },
-    hide: function(){ if(msg) msg.classList.remove('on', 'creep', 'err'); },
+    hide: function(){
+      if(!msg) return;
+      msg.classList.remove('on', 'creep', 'err', 'eta'); etaT0 = null;
+      var i = msg.querySelector('.apm-bar i'), st = msg.querySelector('.apm-strip');
+      if(i) i.style.animation = ''; if(st){ st.style.animation = ''; st.innerHTML = ''; }
+    },
+    _eta: {get:etaGet, put:etaPut, key:ETA_KEY},
     // something went wrong: say so, and what (a print that does nothing and says nothing cannot be reported or fixed)
     fail: function(e){
       if(!msg) return;
@@ -1319,11 +1393,16 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     if(typeof orig !== 'function' || orig._altoPrep) return;
     var wrapped = function(mode){
       var self = this, args = arguments, ink = mode === 'ink', pic = mode === 'pic';
-      prep.show(0.7, ink ? 'Fitting the cards to the sheets…' : pic ? 'Fitting the picture to the sheet…' : 'Laying out the pages…', ink || pic ? INK_HINT : '');
+      var nCards = cardsOnPage(), stEst = etaGet('card') * nCards, pvEst = etaGet('node') * nCards * 40;   // (a card is ~40 nodes on paper: the guess until staged)
+      prep.show(0.7, null, ink || pic ? INK_HINT : '');
+      prep.eta(stEst + pvEst, ink ? 'Fitting the cards to the sheets…' : pic ? 'Fitting the picture to the sheet…' : 'Laying out the pages…');
       var run = function(){
+        var t0 = performance.now();
         try{ orig.apply(self, args); }
         catch(e){ prep.fail(e); return; }
-        prep.creep('Opening the print window…');
+        if(nCards) etaPut('card', (performance.now() - t0) / nCards);
+        etaNodes = nodesOnPage();
+        prep.eta(etaGet('node') * etaNodes + 80, 'Your browser is building the print preview\u2026');
       };
       // the card must be painted before the (blocking) staging starts: two frames say so, where a fixed 60 ms only guessed
       var go = function(){ if(window.requestAnimationFrame) window.requestAnimationFrame(run); else setTimeout(run, 60); };
@@ -1332,7 +1411,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     wrapped._altoPrep = 1;
     window.altoPrint = wrapped;
   })();
-  window.addEventListener('afterprint', function(){ prep.hide(); });
+  // the preview's time: beforeprint to afterprint (with the time the print window stayed open: see etaGet)
+  var etaNodes = 0, etaPv = 0;
+  window.addEventListener('beforeprint', function(){ etaPv = performance.now(); });
+  window.addEventListener('afterprint', function(){ if(etaPv && etaNodes) etaPut('node', (performance.now() - etaPv) / etaNodes); etaPv = 0; etaNodes = 0; prep.hide(); });
   // the sheets as the paper lays them out: a card the paper pushed past the last sheet gets a sheet of its own (flowStage, _altoInkMore)
   var inkTail = function(){ try{ if(window._altoInkMore) window._altoInkMore(); }catch(e){} };
   window.addEventListener('beforeprint', inkTail);
@@ -1354,7 +1436,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     if(window.opener){ setTimeout(function(){ try{ window.close(); }catch(e){} }, 250); }     // the tab the homepage opened for this
   });
   var tries = 0, lastSig = '';
-  prep.show(0.35, 'Opening…', MODE === 'ink' || MODE === 'pic' ? INK_HINT : '');
+  prep.show(0.35, null, MODE === 'ink' || MODE === 'pic' ? INK_HINT : '');
+  etaT0 = 0;                                                       // the tab's own start: opening the page is part of the wait
+  var nC0 = Math.max(cardsOnPage(), 100);
+  prep.eta(Math.max(0, etaGet('open') - performance.now()) + etaGet('card') * nC0 + etaGet('node') * nC0 * 40, 'Opening…');
   (function wait(){
     var w = document.getElementById('world');
     var ready = document.readyState === 'complete' && typeof window.altoPrint === 'function' && w &&
@@ -1362,11 +1447,11 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var sig = ready ? (w.offsetHeight + ':' + w.querySelectorAll('.node').length) : '';
     if((ready && sig === lastSig) || ++tries > 300){
       prep.show(0.55, 'Loading fonts…');
-      var go = function(){ prep.show(0.65, 'Almost ready…'); try{ window.altoPrint(MODE); }catch(e){ prep.hide(); } };
+      var go = function(){ etaPut('open', performance.now()); prep.show(0.65, 'Almost ready…'); try{ window.altoPrint(MODE); }catch(e){ prep.hide(); } };
       (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(function(){ if(window.requestAnimationFrame) window.requestAnimationFrame(function(){ window.requestAnimationFrame(go); }); else setTimeout(go, 50); });   // fonts are in; two frames, not a fixed 300 ms
       return;
     }
-    lastSig = sig; prep.show(Math.min(0.5, 0.35 + tries * 0.01), 'Opening…');
+    lastSig = sig; prep.show(Math.min(0.5, 0.35 + tries * 0.01), null);
     setTimeout(wait, 40);                                         // the page is ready when two looks 40 ms apart agree (was 150)
   })();
 })();
