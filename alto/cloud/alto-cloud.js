@@ -205,11 +205,11 @@
        That is the point — the owner decides when their work goes out. */
     shareCreate: async (pageKey, title) => {
       if (!configured) throw new Error('sync not configured');
-      await ready; return _sharePush(pageKey, title, true);
+      await ready; return _sharePush(pageKey, title, 'new');
     },
     sharePush: async (pageKey, title) => {
       if (!configured) throw new Error('sync not configured');
-      await ready; return _sharePush(pageKey, title, false);
+      await ready; return _sharePush(pageKey, title, 'push');
     },
     shareUpdateAll: async (step) => {
       if (!configured) throw new Error('sync not configured');
@@ -1362,7 +1362,9 @@
     return d;
   }
 
-  async function _putShare(key, data) {
+  // mustExist: an UPDATE of a live link, never a (re)creation. batch.update fails on the server when shares/{key} is gone,
+  // so a "Stop sharing" that lands between our check and this write still wins, and no stale record can bring a link back.
+  async function _putShare(key, data, mustExist) {
     const u = auth.currentUser;
     if (!u) throw new Error('not signed in');
     if (!key) throw new Error('no share key');
@@ -1381,7 +1383,14 @@
     body.title = String(body.title || '').slice(0, 300);
     const batch = writeBatch(db);
     if (!(await _ownsShare(key, u.uid))) batch.set(_ownerRef(key), { owner: u.uid });
-    batch.set(doc(db, 'shares', key), Object.assign(body, { updatedAt: serverTimestamp() }));
+    if (mustExist) {
+      // update merges, so every content field this write does not carry is removed (a plain copy becoming packed, or
+      // a legacy owner field): the result is exactly what set() would leave.
+      for (const f of ['html', 'z', 'enc', 'owner']) if (!(f in body)) body[f] = deleteField();
+      batch.update(doc(db, 'shares', key), Object.assign(body, { updatedAt: serverTimestamp() }));
+    } else {
+      batch.set(doc(db, 'shares', key), Object.assign(body, { updatedAt: serverTimestamp() }));
+    }
     await batch.commit();
     return true;
   }
@@ -1448,7 +1457,12 @@
   // Create, or push the current master out to an existing link. One shared
   // link per timeline: the same URL goes to everyone, so "update the shared
   // copies" is one write and every recipient moves together.
-  async function _sharePush(pageKey, title, mustBeNew) {
+  // mode: 'new' (shareCreate: a fresh key when the page has none), 'update' (Update every shared copy: only a link
+  // that is still live and this account's own, never a new key), 'push' (the homepage's Share / Update shared copy
+  // button: a new key ONLY when neither the page nor its record names a link; otherwise exactly as 'update').
+  // A link that was stopped is never sent again: its key is never re-created and no new key quietly replaces it.
+  const _notShared = () => Object.assign(new Error('This timeline is not shared any more.'), { notShared: true });
+  async function _sharePush(pageKey, title, mode) {
     const u = auth.currentUser;
     if (!u) throw new Error('not signed in');
     const ref = doc(db, 'users', u.uid, 'pages', pageKey);
@@ -1458,7 +1472,22 @@
     const master = await _unpackPage(page);
     if (!master) throw new Error('nothing published here yet');
     const existing = page.shareKey || '';
-    if (mustBeNew && existing) return { shareKey: existing, reused: true };
+    if (mode === 'new' && existing) return { shareKey: existing, reused: true };
+    let update = !!existing || mode === 'update';
+    if (!update && mode !== 'new') {
+      // the record still naming a link (a Stop sharing cut short) means the owner pressed Update: no new key here
+      try { const m = await getDoc(doc(db, 'users', u.uid, 'pagemeta', pageKey)); update = !!(m.exists() && (m.data() || {}).shareKey); }
+      catch (e) { update = true; }
+    }
+    let was = null;
+    if (update) {
+      // live AND this account's: shares/{key} exists and its owner record (or a pre-record share's own owner field) is us
+      if (!existing) throw _notShared();
+      const s = await getDoc(doc(db, 'shares', existing));
+      if (!s.exists()) throw _notShared();
+      if (!(await _ownsShare(existing, u.uid)) && (s.data() || {}).owner !== u.uid) throw _notShared();
+      was = s;
+    }
     const shareKey = existing || _mintKey();
     // Re-identify BEFORE writing. A share that kept the master's identity
     // would write a recipient's highlights into the owner's own records.
@@ -1488,34 +1517,36 @@
       html = _lookStamp(html, shareKey, style, bg);
     }
     let wasRefs = [];
-    if (existing) { try { const was = await _getShare(existing); wasRefs = _picRefsOf(was && was.html); } catch (e) {} }
+    if (was) { try { const d = Object.assign({}, was.data()); if (d.z) d.html = await _unpackPage(d); wasRefs = _picRefsOf(d.html); } catch (e) {} }
     // the owner's claim to the link comes first (the pictures' rules check it)
-    await _putShare(shareKey, { html, title: title || page.title || '' });
+    await _putShare(shareKey, { html, title: title || page.title || '' }, update);
     let pictures = 0;
     try {
       pictures = await _sharePics(shareKey, html);
       const keep = new Set(_picRefsOf(html));       // what the link no longer names stops being readable
       await _unsharePics(shareKey, wasRefs.filter(r => !keep.has(r)));
     } catch (e) { console.warn('[AltoCloud] share pictures', e); }
-    if (!existing) {
+    if (!update) {
       await setDoc(ref, { shareKey }, { merge: true });
       await setDoc(doc(db, 'users', u.uid, 'pagemeta', pageKey), { shareKey }, { merge: true });
     }
     return { shareKey, reused: false, pictures };
   }
 
-  // "Update every shared copy": each of this account's OWN pages that has a link is pushed again, the same key and the
-  // same access (_sharePush reuses page.shareKey; _putShare writes only shares this account owns). One at a time.
+  // "Update every shared copy": each of this account's OWN pages whose link is still live and still this account's is
+  // pushed again, the same key and the same access. 'update' never makes a key: a page whose link was stopped (or is
+  // not this account's) is skipped and counted as not shared. One at a time.
   async function _shareUpdateAll(step) {
     const u = auth.currentUser;
     if (!u) throw new Error('not signed in');
     const mine = (await _listPages()).filter(p => p.shareKey && !p.binned);
-    let done = 0, failed = 0;
+    let done = 0, failed = 0, skipped = 0;
     for (const p of mine) {
-      try { await _sharePush(p.key, p.title, false); done++; } catch (e) { failed++; console.warn('[AltoCloud] update shared copy', p.key, e); }
-      try { if (step) step(done + failed, mine.length, done, failed); } catch (e) {}
+      try { await _sharePush(p.key, p.title, 'update'); done++; }
+      catch (e) { if (e && e.notShared) skipped++; else { failed++; console.warn('[AltoCloud] update shared copy', p.key, e); } }
+      try { if (step) step(done + failed + skipped, mine.length, done, failed); } catch (e) {}
     }
-    return { total: mine.length, done, failed };
+    return { total: mine.length, done, failed, skipped };
   }
 
   // The homepage's share menu (home_template.html altoShareMenu) gains "Update every shared copy…" wherever it offers
@@ -1553,7 +1584,7 @@
         status.textContent = 'Updating 0 of ' + n + '\u2026';
         try {
           const r = await cloud.shareUpdateAll((i, t) => { status.textContent = 'Updating ' + i + ' of ' + t + '\u2026'; });
-          status.textContent = 'Done: ' + r.done + ' of ' + r.total + ' updated' + (r.failed ? ', ' + r.failed + ' did not work' : '') + '.';
+          status.textContent = 'Done: ' + r.done + ' of ' + r.total + ' updated' + (r.skipped ? ', ' + r.skipped + ' not shared' : '') + (r.failed ? ', ' + r.failed + ' did not work' : '') + '.';
           if (!r.failed && r.done === r.total) setTimeout(() => { const sc = box.parentNode; if (sc && sc.remove) sc.remove(); }, 1500);   // all went: the window closes itself (Luke 2026-12-06)
         } catch (err) { status.textContent = 'Did not work: ' + ((err && err.message) || err); }
         no.textContent = 'Close'; no.disabled = false; no.className = '';
@@ -1573,19 +1604,32 @@
     const u = auth.currentUser;
     if (!u) throw new Error('not signed in');
     const ref = doc(db, 'users', u.uid, 'pages', pageKey);
-    const snap = await getDoc(ref);
-    const shareKey = snap.exists() ? ((snap.data() || {}).shareKey || '') : '';
+    const metaRef = doc(db, 'users', u.uid, 'pagemeta', pageKey);
+    const [snap, meta] = await Promise.all([getDoc(ref), getDoc(metaRef)]);
+    // the page's own record first; the listing record alone still names a link a Stop sharing cut short
+    const shareKey = (snap.exists() && (snap.data() || {}).shareKey) || (meta.exists() && (meta.data() || {}).shareKey) || '';
     if (!shareKey) return false;
-    // Delete the readable copy FIRST. If this throws, the owner still sees the
-    // share on their homepage and can try again; clearing our end first would
-    // leave a live public document nobody knew about any more.
-    // The picture copies too: a failed delete (or a failed read of the share, so we cannot say which copies
-    // exist) throws HERE, before the share is deleted, so the link stays listed and the owner can try again.
+    // The picture copies first: a failed delete (or a failed read of the share, so we cannot say which copies
+    // exist) throws HERE, before anything else changes, so the link stays listed and the owner can try again.
     const was = await _getShare(shareKey);
     await _unsharePics(shareKey, _picRefsOf(was && was.html));
-    await _revokeShare(shareKey);
-    await setDoc(ref, { shareKey: '' }, { merge: true });
-    await setDoc(doc(db, 'users', u.uid, 'pagemeta', pageKey), { shareKey: '' }, { merge: true });
+    // Then the records AND the public copy in ONE batch: all of it or none of it. Never a record left naming a stopped
+    // link (Update would send it again), never a live public copy the owner no longer sees.
+    const batch = writeBatch(db);
+    if (snap.exists()) batch.set(ref, { shareKey: '' }, { merge: true });
+    if (meta.exists()) batch.set(doc(db, 'users', u.uid, 'pagemeta', pageKey), { shareKey: '' }, { merge: true });
+    if (was) {
+      if (!(await _ownsShare(shareKey, u.uid))) batch.set(_ownerRef(shareKey), { owner: u.uid });
+      batch.delete(doc(db, 'shares', shareKey));
+    }
+    try { await batch.commit(); }
+    catch (e) {
+      // An account off the beta list may not write its own records, but may always stop its links (the rules): the
+      // public copy goes alone. The record left names a link that no longer exists; Update and Update every shared
+      // copy check the link is live before sending, so it reads as not shared and is never re-opened.
+      if (!was || !e || e.code !== 'permission-denied') throw e;
+      await _revokeShare(shareKey);
+    }
     return true;
   }
 

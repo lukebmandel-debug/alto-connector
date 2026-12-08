@@ -224,11 +224,14 @@ def test_saving_a_share_stores_a_reference_not_a_copy():
     assert "return { units: m.units, heading: m.heading, fmt: m.fmt, v: META_V };" in meta
 
 
-def test_revoking_deletes_the_public_copy_before_forgetting_it():
-    """The other order leaves a live public document nobody is tracking."""
+def test_revoking_forgets_and_deletes_in_one_batch():
+    """Records and the public copy go together: a cut-short Stop sharing never leaves a record naming a stopped link
+    (Update would send it again), nor a live public document nobody is tracking."""
     fn = CLOUD_JS[CLOUD_JS.index("async function _shareRevoke("):]
-    fn = fn[:fn.index("\n  }")]
-    assert fn.index("_revokeShare(shareKey)") < fn.index("shareKey: ''")
+    fn = fn[:fn.index("\n  }\n")]
+    b = fn.index("const batch = writeBatch(db);")
+    assert b < fn.index("batch.set(ref, { shareKey: '' }") < fn.index("batch.delete(doc(db, 'shares', shareKey))") < fn.index("await batch.commit()")
+    assert "setDoc(" not in fn
 
 
 # ── keys ────────────────────────────────────────────────────────────────────
