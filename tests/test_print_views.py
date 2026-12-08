@@ -213,6 +213,7 @@ def test_a_tall_timeline_prints_across_pages_without_a_blank_one(browser, built_
     _, f = built_lanes
     for fmt in ("Letter", "A4"):                                  # the two sheets the plan must fit
         pg = _open(browser, f)
+        pg.evaluate(f"window._altoInkPaper = '{fmt.lower()}'")       # the sheet follows the locale's paper (1.9.532): each paper its own
         pg.evaluate("window.altoPrint('ink')")
         pg.wait_for_timeout(300)
         plan = pg.evaluate("window._altoInkLast")
@@ -296,7 +297,9 @@ def test_an_outline_fills_exactly_the_sheets_asked_for_and_is_larger_with_more(b
     scales = []
     for n in (1, 2, 3):
         for fmt in ("Letter", "A4"):                      # printing closes the staged copy (afterprint): stage it for each
+            pg.evaluate(f"window._altoInkPaper = '{fmt.lower()}'")
             plan = _stage(pg, n)
+            assert plan["h"] == (790 if fmt == "Letter" else 745)
             assert plan["flow"] and plan["sheets"] == n and plan["orient"] == "landscape"
             assert pg.evaluate("document.querySelectorAll('.ink-tile').length") == n
             assert _pages(pg.pdf(prefer_css_page_size=True, format=fmt)) == n, (n, fmt)   # no blank sheet, none spilling over
