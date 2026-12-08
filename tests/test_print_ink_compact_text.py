@@ -230,5 +230,5 @@ def test_the_word_short_forms_are_in_the_printed_summary_only(page):
       return {{desc: c.querySelector('.node-desc').innerText.replace(/\\s+/g, ' '), title: c.querySelector('.node-title').innerText,
               screen: [...document.querySelectorAll('#world .node-desc')].some(e => /^Federal court with personal jurisdiction/.test(e.textContent.trim()))}}; }}""")
     assert r["desc"].startswith('Fed. ct. w/ PJ; "the court with evidence" stays; Hanna v. Plumer w/ the ct.'), r
-    assert "Federal court with summary judgment" in r["title"], r                              # titles keep their words
+    assert "Fed. court with summary judgment" in r["title"], r                                 # titles keep the summary's words; only INK_TITLE's (Luke 2026-12-08)
     assert r["screen"], r                                                                      # the screen card is untouched
