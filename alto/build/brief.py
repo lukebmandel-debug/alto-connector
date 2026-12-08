@@ -492,6 +492,11 @@ class Brief:
     # A chip's hover label also shows its one-line summary (set_chip_summaries, chip_summaries.py), on a computer.
     # The owner's choice per page, from Claude or the editing bar's switch; off by default.
     chip_tip_summaries: bool = False
+    # Ink-saver print writes each card's considerations (its entities) out as text, with a key of their roles after the last card
+    # (ink_considerations.py; Luke 2026-12-08). Off by default: the print is as it was.
+    ink_considerations: bool = False
+    # Their short names on paper, {name: short} ("Minimum Contacts / Purposeful Availment" -> "Min. Contacts"; Luke 2026-12-08). The screen keeps the names.
+    ink_names: dict = field(default_factory=dict)
     # Exam Mode (exam_mode.py; Luke 2026-12-02): {claims: [{card, elements?, defenses?}]} — the claim cards a reader can build a decision
     # tree for while reading a hypo. None (the default): no Exam on the page. Set by set_exam_mode.
     exam: dict | None = None
@@ -1019,6 +1024,10 @@ def validate_brief(b: Brief) -> list[str]:
         raise BriefError(f"tree_lines {b.tree_lines!r}: must be one of {TREE_LINES}")
     if not isinstance(b.chip_tip_summaries, bool):
         raise BriefError(f"chip_tip_summaries {b.chip_tip_summaries!r}: must be true or false")
+    if not isinstance(b.ink_considerations, bool):
+        raise BriefError(f"ink_considerations {b.ink_considerations!r}: must be true or false")
+    if not isinstance(b.ink_names, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in b.ink_names.items()):
+        raise BriefError("ink_names: must be {name: short name}")
     from .exam_mode import check as _check_exam
     _check_exam(b.exam)
     if not isinstance(b.extend, bool):
