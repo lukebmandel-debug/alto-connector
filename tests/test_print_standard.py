@@ -138,7 +138,7 @@ def test_the_ink_saver_is_the_same_compact_columns_for_every_format(wk, tmp_path
     o = _staged(wk, tmp_path_factory, fmt, "ink")["out"]
     live = _staged(wk, tmp_path_factory, fmt, "ink")["live"]
     assert o["L"]["flow"] and o["L"]["orient"] == "landscape" and o["hostCls"] == "ink-flow"      # the columns, never the picture
-    assert o["tile"] == [o["L"]["w"], o["L"]["h"]] == [1066, 745]                                  # the same sheet for every format
+    assert o["tile"] == [o["L"]["w"], o["L"]["h"]] == [1066, 790]                                  # the same sheet for every format (Letter: the test browser is en-US)
     assert o["cards"] - o["units"] == live["nodes"]                                                # every card once (units head them)
     assert o["bad"] == []                                                                          # no colour, fill or image
 

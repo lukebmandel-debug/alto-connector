@@ -281,6 +281,19 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // STUB: how far down a child its line meets it; COLGAP: between columns on a sheet (print px); HDR: the "continued" line.
   var FL = {IND:16, GAP:7, TRUNK:6, STUB:11, COLGAP:20, HDR:16};
   var SHEET_W = LAND.w, SHEET_H = LAND.h;
+  /* The ink sheet's height follows the paper the reader's browser defaults to. Safari and Chrome scale a print so the document's width (the sheet
+     plus a quarter inch each side, 1114 px) is the paper's: on US Letter (792 x 612 pt) that is 0.711 pt a px, and the A4 sheet's 745 px left ~65 pt
+     blank at the foot of every page (Luke's Civ Pro ran to a 5th page, 2026-12-08, 1.9.532). Where Letter is the paper (US, Canada, Mexico...) the
+     sheet is 790 px high: still on one page at a full 0.75 pt a px (24 + 790 = 814 of Letter's 816 px), so a browser that does not scale cannot spill
+     it either. Elsewhere, and when the locale names no country, the A4 sheet as before, which fits both papers. (_altoInkPaper 'a4'/'letter': tests.) */
+  var LETTER_H = 790, LETTER_LANDS = /-(US|CA|MX|PH|CL|CO|VE|CR|PA|DO|PR|GT|SV|NI)$/i;
+  function inkPaper(){
+    var o = window._altoInkPaper, l = '';
+    if(o !== 'a4' && o !== 'letter'){ try { l = (navigator.languages && navigator.languages[0]) || navigator.language || ''; } catch(e){}
+      o = LETTER_LANDS.test(l) ? 'letter' : 'a4'; }
+    SHEET_H = o === 'letter' ? LETTER_H : LAND.h;
+    return o;
+  }
 
   // Break cards, in order, into exactly K columns of at most H (layout px), never through a card, preferring breaks between
   // whole branches (a unit, then a section...) and never right after a parent so that it is left alone at the foot of a
@@ -936,6 +949,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   // Stage the picture. Returns false when this page has no canvas to draw.
   window._altoInkStage = function(){
     window._altoInkUnstage();
+    inkPaper();
     var world = document.getElementById('world');
     if(!world) return false;
     if(window._currentDetailId && typeof window.showTimeline === 'function'){
