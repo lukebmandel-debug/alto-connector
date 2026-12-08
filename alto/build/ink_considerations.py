@@ -14,20 +14,29 @@ import json
 CSS = ("<style id=\"alto-ink-cons-css\">html :is(#alto-ink-host,#alto-ink-measure) .ink-card .ink-cons{margin:1px 0 0 !important;padding:0 !important;"
        "font-size:9.5px !important;line-height:1.25 !important;font-style:italic !important;}\n"
        "html :is(#alto-ink-host,#alto-ink-measure) .ink-card .ink-cn{font-style:italic !important;}\n"
-       "html :is(#alto-ink-host,#alto-ink-measure) .ink-card .ink-cons.ink-tl{display:inline !important;margin:0 !important;font-weight:400 !important;font-size:10px !important;line-height:1.3 !important;letter-spacing:0 !important;}</style>\n")
+       "html :is(#alto-ink-host,#alto-ink-measure) .ink-card .ink-cons.ink-tl{display:inline !important;margin:0 !important;font-weight:400 !important;font-size:10px !important;line-height:1.3 !important;letter-spacing:0 !important;}\n"
+       "html :is(#alto-ink-host,#alto-ink-measure) .ink-card .ink-cons.ink-rn{display:inline !important;margin:0 !important;font-size:inherit !important;line-height:inherit !important;}</style>\n")
 
 # in flowStage's card loop, after the ★ lines (chip_summaries.HOOK) and before glyph chips are dropped: the card's considerations, taken off the card
 GRAB = ("var consOn = [];\n"
         "      cl.querySelectorAll('.csym-btn').forEach(function(b){ var nm = (b.getAttribute('title') || '').trim();\n"
         "        if(nm && CONS[nm] != null){ if(consOn.indexOf(nm) < 0) consOn.push(nm); consUsed[nm] = 1; b.remove(); } });")
-# after the card is set (inkCompact): the names, in italics, run on after the card's title (a horizontal timeline's sheets: a title's last line
-# mostly has room, where the running line of cases is mostly full: 3.7% of Civ Pro's four sheets left free against 2.8% there, and the 3% the
-# paper needs); an outline's sheets, or a card with no title: a line of their own under the card
+# after the card is set (inkCompact): the names, in italics, with the card's other subchips (Luke 2026-12-08: "moving consideration tags to where
+# other subchips are"): at the end of its running line of cases and rules; a card with none: run on at the end of its summary, else after its
+# title. An outline's sheets: a line of their own under the card. Each name is the print's short one when the owner gave one (brief.ink_names).
 LINE = ("if(consOn.length){\n"
-        "        var ct = COMP && cl.querySelector('.node-title'), cr = document.createElement(ct ? 'span' : 'div');\n"
-        "        cr.className = ct ? 'ink-cons ink-tl' : 'ink-cons';\n"
-        "        if(ct){ ct.appendChild(document.createTextNode(' ')); ct.appendChild(cr); } else cl.appendChild(cr);\n"
-        "        consOn.forEach(function(nm, k){ var pc = document.createElement('span'); pc.className = 'ink-pc'; var ci = document.createElement('span'); ci.className = 'ink-cn'; ci.textContent = nm; pc.appendChild(ci);\n"
+        "        var ct = null, cr = document.createElement(COMP ? 'span' : 'div'), cls = 'ink-cons';\n"
+        "        if(COMP){\n"
+        "          ct = cl.querySelector('.ink-runin') || cl.querySelector('.ink-run');\n"
+        "          if(!ct){ var dl = [].slice.call(cl.querySelectorAll('.node-desc')).filter(function(e){ return /\\S/.test(e.textContent); }).pop(), hh = dl;\n"
+        "            while(hh && hh.lastElementChild && /^(P|DIV)$/.test(hh.lastElementChild.tagName)) hh = hh.lastElementChild;\n"
+        "            ct = hh && !/^(UL|OL)$/.test(hh.tagName) ? hh : null; }\n"
+        "          if(ct) cls += ' ink-rn'; else { ct = cl.querySelector('.node-title'); cls += ' ink-tl'; }\n"
+        "        }\n"
+        "        cr.className = cls;\n"
+        "        if(ct){ if(/\\bink-run\\b/.test(ct.className) && ct.lastChild){ var d0 = document.createElement('span'); d0.className = 'ink-dot'; d0.textContent = '\\u00a0\\u00b7'; ct.lastChild.appendChild ? ct.lastChild.appendChild(d0) : ct.appendChild(d0); }\n"
+        "          ct.appendChild(document.createTextNode(' ')); ct.appendChild(cr); } else cl.appendChild(cr);\n"
+        "        consOn.forEach(function(nm, k){ var pc = document.createElement('span'); pc.className = 'ink-pc'; var ci = document.createElement('span'); ci.className = 'ink-cn'; ci.textContent = CONS[nm] || nm; pc.appendChild(ci);\n"
         "          if(k < consOn.length - 1){ var dd = document.createElement('span'); dd.className = 'ink-dot'; dd.textContent = '\\u00a0\\u00b7'; pc.appendChild(dd); }\n"
         "          if(k) cr.appendChild(document.createTextNode(' ')); cr.appendChild(pc); });\n"
         "      }")
@@ -37,10 +46,11 @@ MARKS = {"      @@INKCONS0@@\n": INIT, "      @@INKCONS1@@\n": GRAB, "      @@IN
 
 
 def table(brief) -> dict:
-    """{consideration name: 1} for every entity, when the owner switched the print on; else {}."""
+    """{consideration name: what the print shows (its short name in brief.ink_names, else the name)}, when the owner switched the print on; else {}."""
     if brief is None or not getattr(brief, "ink_considerations", False):
         return {}
-    return {e.name: 1 for e in (getattr(brief, "entities", None) or []) if (e.name or "").strip()}
+    short = getattr(brief, "ink_names", None) or {}
+    return {e.name: (short.get(e.name) or e.name) for e in (getattr(brief, "entities", None) or []) if (e.name or "").strip()}
 
 
 def splice(css: str, js: str, brief) -> tuple[str, str]:
