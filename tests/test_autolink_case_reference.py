@@ -19,7 +19,7 @@ CASES = ["Case v. State Farm", "Title v. Rutter", "U.S. v. Jones", "Burden v. Sm
          "Martin v. Wilks", "Walker v. Armco Steel", "Marcelli v. Walker (6th Cir. 2009)", "Swift v. Tyson", "Robinson v. California",
          "States v. Peoni", "Tolan v. Cotton", "Winter v. NRDC", "Hanna v. Plumer", "Ragan v. Merchants",
          "Lambert v. California", "Erie v. Tompkins", "Ross v. Bernhard", "Frank v. United States",
-         "Globe v. Stout", "Hurley v. Eddingfield", "O'Neill v. Montefiore", "Van Vacter v. Hierholzer"]
+         "Globe v. Stout", "Hurley v. Eddingfield", "O'Neill v. Montefiore", "Van Vacter v. Hierholzer", "Bond v. Otis Elevator Co."]
 VALUES = [{"id": c.split(" v. ")[0].lower().replace(" ", "-").replace("'", "").replace(".", ""), "name": c} for c in CASES]
 # the page's own prose: these words also appear in lower case, so they are ordinary words here
 PROSE = [{"id": "n1", "desc": "In this case the title and the burden of proof; two states; a swift post-seizure hearing."},
@@ -40,7 +40,7 @@ YES = [("genuine disputes are for juries (Tolan).", "Tolan", "tolan"), ("Winter:
        ("Frank is not the same as Lawter: this was the only boat", "Frank", "frank"), ("Globe from Yania: Yania's taunting", "Globe", "globe"),
        ("Hurley — the physician refused to see the patient", "Hurley", "hurley"), ("O'Neill — a physician who undertakes", "O'Neill", "oneill"),
        ("Van Vacter 93% responsible, no damages.", "Van Vacter", "van-vacter"), ("point at which you can't amend (Case case).", "Case", "case"),
-       ("Case v. State Farm: Case terminated", "Case v. State Farm", "case"), ("Walker: Rule 3 not intended to toll", "Walker", "walker")]
+       ("Case v. State Farm: Case terminated", "Case v. State Farm", "case")]
 
 
 def _table():
@@ -82,7 +82,8 @@ def test_the_table_marks_ordinary_words_and_places(table):
     assert g["Montana"] == "p" and g["U.S."] == "p"
     assert all(g[k] == "s" for k in ("Tolan", "Frank", "Globe", "Hurley", "O'Neill", "Van Vacter", "Martin", "Lambert"))
     # the page itself uses these inside a longer name, so they are ambiguous here (Board R8)
-    assert g["Robinson"] == "o" and g["Walker"] == "o"
+    assert g["Robinson"] == "a" and g["Walker"] == "a"
+    assert g["Bond v. Otis Elevator"] == "s"                # its own full name in the text is not a second use
     # never a short form from "States v. Peoni" / "United States" (Board R8)
     assert "States" not in table["names"] and "States" not in g
 
@@ -116,7 +117,12 @@ def test_the_other_side_of_a_case_does_not_link(page, table):
 
 def test_a_name_the_page_also_uses_in_a_longer_name_needs_a_citation_mark(page, table):
     assert _links(page, table, "failing to punish gives an unfair advantage; Robinson says moral intuitions are shared") == []
-    assert _links(page, table, "Against (Andenaes, Robinson): it punishes") == [["Robinson", "robinson"]]
+    # Board R9: an ambiguous name links in italics only
+    for t in ["Against (Andenaes, Robinson): it punishes", "Robinson: conflicting principles invite abuse", "Robinson's fix: allow liability",
+              "where Groome breaks with Robinson), purpose is required", "2.02(4) and Robinson's reading", "Robinson",
+              "Walker: Rule 3 not intended to toll"]:
+        assert _links(page, table, t) == [], t
+    assert _links(page, table, "Robinson", italic=True) == [["Robinson", "robinson"]]
 
 
 @pytest.mark.parametrize("text", ["States:", "States: Arizona, Arkansas, Delaware", "Wheel (Kotteakos v. United States)"])

@@ -874,7 +874,9 @@ AUTOLINK = r"""<script id="alto-autolink">
   // pinpoint, "Case v. State Farm" and "the Case case" name it). A word the
   // page also uses in lower case ('o': "Case management", "States a
   // conclusion") needs italics or ":;,)", "'s" or the end of the text after
-  // it; a place ('p': "Montana activity", "U.S. citizens") needs italics.
+  // it; a place ('p': "Montana activity", "U.S. citizens") or a name the page
+  // also uses inside a longer name ('a': Robinson, with "Robinson Appendix")
+  // needs italics.
   var LEAD=/^(?:In|See|Cf|Under|Unlike|Like|After|Before|Per|But|And|Or|As|Both|Since|Compare|Contrast|Also|Then|Thus|Here|So|While|Whereas|Unless|If|Following|Applying|Citing|Distinguishing|Accord|Contra|Is|Was|Does|Did|Why|How|What|When|Where|Read|Apply|Use|Note)$/;
   function reads(v, st, en, g, it){
     var b=v.slice(0, st), a=v.slice(en), pw=/([A-Z][A-Za-z'\u2019&-]*)\s+$/.exec(b);
@@ -1111,13 +1113,15 @@ def _prose(b, nodes) -> list:
     return segs
 
 
-def _misread(form: str, b, nodes) -> bool:
+def _misread(form: str, b, nodes, own: str = "") -> bool:
     """The page itself uses this form inside a longer name ("Robinson
     Appendix", "Lockheed Martin", "Marcelli v. Walker"): the same structural
     test AUTOLINK's reads() applies, run over the page's own prose."""
     rx = re.compile(r"(?<![A-Za-z0-9§.-])" + re.escape(form) + r"(?![A-Za-z0-9]|\.\d)")
     for t in _prose(b, nodes):
         for m in rx.finditer(t):
+            if own and t.startswith(own, m.start()):
+                continue                                   # the case's own full name ("Bond v. Otis Elevator Co.")
             bf, af = t[:m.start()], t[m.end():]
             pw = re.search(r"([A-Z][A-Za-z'\u2019&-]*)\s+$", bf)
             if re.search(r"\bv\.\s*$", bf) or (pw and not _LEAD.match(pw.group(1))) or re.match(r"[-\u2010\u2011]", af):
@@ -1129,14 +1133,14 @@ def _misread(form: str, b, nodes) -> bool:
     return False
 
 
-def _ordinary(form: str, b, nodes) -> str:
-    """'p' a place; 'o' a word the page uses in lower case, or a name the page
+def _ordinary(form: str, b, nodes, own: str = "") -> str:
+    """'p' a place; 'o' a word the page uses in lower case; 'a' a name the page
     also uses inside a longer name (ambiguous there); '' a surname."""
     if form in _PLACES:
         return "p"
     if " " not in form and form.lower() in _lower_words(b, nodes):
         return "o"
-    return "o" if _misread(form, b, nodes) else ""
+    return "a" if _misread(form, b, nodes, own) else ""        # ambiguous on this page: italics only (Board R9)
 
 
 def autolink_table(b, nodes=None) -> dict:
@@ -1180,11 +1184,13 @@ def autolink_table(b, nodes=None) -> dict:
                 for side in (m.group(1), m.group(2)):
                     parties.setdefault(side.strip(), set()).add(v.id)
     gen: dict = {}
+    import html as _hh
+    fulls = {v.id: _hh.unescape(v.name.strip()) for _, values in families for v in values}
     for f, owners in taken.items():
         others = parties.get(f, set()) - {o[1] for o in owners}
         if len(owners) == 1 and f not in names and not others:
             names[f] = list(next(iter(owners)))
-            gen[f] = _ordinary(f, b, nodes) or "s"
+            gen[f] = _ordinary(f, b, nodes, fulls.get(next(iter(owners))[1], "")) or "s"
     for kind, values in families:
         for v in values:
             for a in v.aliases:
