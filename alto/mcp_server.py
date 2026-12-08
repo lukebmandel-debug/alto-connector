@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.535"
+__version__ = "1.9.536"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1559,7 +1559,8 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
 @mcp.tool(title="Set chip summaries", annotations=RW)
 @accounted
 def set_chip_summaries(timeline_id: str, summaries: dict,
-                       on_hover: bool | None = None) -> dict:
+                       on_hover: bool | None = None,
+                       ink_considerations: bool | None = None) -> dict:
     """Set ONLY the one-line summaries of existing chips: {chip id: text} — an
     entity's id or an axis value's id (a case…). Each summary is one line of at
     most 240 characters (aim for ~200) that jogs the memory of the case: facts,
@@ -1572,7 +1573,12 @@ def set_chip_summaries(timeline_id: str, summaries: dict,
     on_hover, ONLY when the user asks (true/false; left out, unchanged; off by
     default): on a computer, hovering a chip on the page's cards also shows its
     summary under its name. summaries may be {} to change just this. The owner
-    can also switch it in the page's Edit bar. Rebuild and publish afterwards."""
+    can also switch it in the page's Edit bar.
+
+    ink_considerations, ONLY when the user asks (true/false; left out,
+    unchanged; off by default): the ink-saver print writes each card's
+    entities (considerations) out as text instead of glyphs, and ends with a
+    key "Name — role" of those used. Rebuild and publish afterwards."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -1606,6 +1612,11 @@ def set_chip_summaries(timeline_id: str, summaries: dict,
             brief["chip_tip_summaries"] = True
         else:
             brief.pop("chip_tip_summaries", None)
+    if ink_considerations is not None:
+        if ink_considerations:
+            brief["ink_considerations"] = True
+        else:
+            brief.pop("ink_considerations", None)
     try:
         b, _, _ = load_brief({"brief": _checked(doc, brief)})
         from .build.brief import validate_brief
@@ -1615,7 +1626,8 @@ def set_chip_summaries(timeline_id: str, summaries: dict,
     doc["brief"] = brief
     get_store().put_timeline(uid(), timeline_id, doc)
     return {"summarised": sum(1 for t in clean.values() if t), "cleared": sum(1 for t in clean.values() if not t),
-            "on_hover": bool(brief.get("chip_tip_summaries")), "warnings": warnings}
+            "on_hover": bool(brief.get("chip_tip_summaries")),
+            "ink_considerations": bool(brief.get("ink_considerations")), "warnings": warnings}
 
 
 @mcp.tool(title="Set chip legend", annotations=RW)
