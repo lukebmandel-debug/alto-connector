@@ -101,6 +101,6 @@ def test_style_sync_and_bulk_update_are_owner_only():
     assert "const _syKey = (tid) => (tid && !SHARE_TID.test(tid))" in CLOUD_JS
     assert "setDoc(mainRef, { style: ls.v, styleAt: ls.t" in CLOUD_JS
     body = re.search(r"async function _shareUpdateAll\(step\) \{.*?\n  \}\n", CLOUD_JS, re.S).group(0)
-    assert "_listPages()" in body and "_sharePush(p.key, p.title, false)" in body and "_mintKey" not in body
+    assert "_listPages()" in body and "_sharePush(p.key, p.title, 'update')" in body and "_mintKey" not in body
     rules = (ROOT / "alto" / "firestore.rules").read_text(encoding="utf-8")
     assert "'tl'" in re.search(r"function ownCollection\(coll\) \{.*?\}", rules, re.S).group(0)
