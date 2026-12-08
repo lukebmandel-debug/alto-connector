@@ -106,24 +106,37 @@ def test_a_stage_emptied_by_a_unit_taken_out_is_allowed_and_shows_nothing():
 
 # ── nest numbers ────────────────────────────────────────────────────────────────────────────────────────────────────
 
-def test_nest_numbers_follow_the_nesting():
+def _outline_style(d, b, ns):
+    """What an outline's path_numbers gives for the same placed cards and parents (the convention nest numbers follow)."""
+    from alto.build.numbering import path_numbers
+    by = {n.id: n for n in ns}
+    from alto.build.lanes import _nest_of
+    par = {n.id: _nest_of(n, by) for n in ns}
+    kids = {}
+    for n in ns:
+        if par[n.id]:
+            kids.setdefault(par[n.id], []).append(n.id)
+    seqs = [[n.id for n in ns if n.act == a] for a in range(len(b.acts))]
+    return path_numbers(seqs, kids, par)
+
+
+def test_nest_numbers_follow_the_nesting_in_the_outline_path_style():
     d = _d(None, True)
     b, ns, _c = load_brief(copy.deepcopy(d))
     nums = card_numbers(b, ns)
+    b2, ns2, _c2 = load_brief(copy.deepcopy(d))
+    card_numbers(b2, ns2)
+    assert nums == _outline_style(d, b2, ns2)
     par = {n["id"]: n.get("nest") for n in d["nodes"]}
-    act = {n["id"]: n["act"] for n in d["nodes"]}
     for i, n in nums.items():
-        p = par[i]
-        if not p:
-            # a unit with one event: the event is the unit's number; with several: u.1, u.2 …
-            evs = [e for e in par if not par[e] and act[e] == act[i]]
-            assert n == (str(act[i] + 1) if len(evs) == 1 else f"{act[i] + 1}.{evs.index(i) + 1}"), (i, n)
-        else:
-            assert n.rsplit(".", 1)[0] == nums[p], (i, n, p, nums[p])           # its parent's number + .k
+        if par[i]:
+            assert n.startswith(nums[par[i]]) and n != nums[par[i]], (i, n)
     assert len(set(nums.values())) == len(nums)                                    # every number once
+    assert any(re.fullmatch(r"\d+\.[a-z]+\.\d+", n) for n in nums.values())     # 2.c.4, not 2.3.4
+    assert not any(re.fullmatch(r"\d+\.\d+(\.\d+)*", n) for n in nums.values())
 
 
-def test_one_event_per_unit_reads_3_3_1_3_1_2():
+def test_one_event_per_unit_reads_3_3a_3a1():
     d = lf.brief()
     keep = [n for n in d["nodes"] if n["id"] in ("ev0", "ev3") or (n.get("nest") or "").startswith(("ev0", "ev3"))]
     for n in keep:
@@ -134,9 +147,9 @@ def test_one_event_per_unit_reads_3_3_1_3_1_2():
     nums = card_numbers(b, ns)
     assert nums["ev0"] == "1" and nums["ev3"] == "2"
     kids = [n["id"] for n in keep if n.get("nest") == "ev3"]
-    assert [nums[k] for k in kids] == [f"2.{j + 1}" for j in range(len(kids))]
+    assert [nums[k] for k in kids] == [f"2.{chr(97 + j)}" for j in range(len(kids))]
     deep = [n for n in keep if n.get("nest") in kids]
-    assert deep and all(re.fullmatch(r"2\.\d+\.\d+", nums[n["id"]]) for n in deep)
+    assert deep and all(re.fullmatch(r"2\.[a-z]\.\d+", nums[n["id"]]) for n in deep)
 
 
 def test_a_units_own_number_leads_the_path():

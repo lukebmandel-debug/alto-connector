@@ -1228,7 +1228,7 @@ _SORT_ORDER_JS = r"""  });
 });
 window._altoSortOrder = function(){
   if(!window._ALTO_LANES || typeof NODE_ORDER === 'undefined' || typeof NODE_ORDER_MAP === 'undefined') return;
-  var K = {}, key = function(id){ if(K[id]) return K[id]; var m = NODE_ORDER_MAP[id]; return K[id] = m ? String(m).split(/[^0-9]+/).filter(Boolean).map(Number) : null; };
+  var K = {}, key = function(id){ if(K[id]) return K[id]; var m = NODE_ORDER_MAP[id]; return K[id] = m ? (String(m).match(/\d+|[a-z]+/gi) || []).map(function(t){ if(/^\d/.test(t)) return +t; var v = 0; t.toLowerCase().split('').forEach(function(ch){ v = v * 26 + ch.charCodeAt(0) - 96; }); return v; }) : null; };
   var o = NODE_ORDER.map(function(id, i){ return {id: id, i: i, k: key(id)}; });
   o.sort(function(a, b){ if(!a.k || !b.k) return a.k ? -1 : b.k ? 1 : a.i - b.i;
     for(var j = 0; j < Math.max(a.k.length, b.k.length); j++){ var x = a.k[j] == null ? -1 : a.k[j], y = b.k[j] == null ? -1 : b.k[j]; if(x !== y) return x - y; }
