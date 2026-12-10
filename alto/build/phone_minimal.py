@@ -375,7 +375,7 @@ function row(txt,ic,fn,id){var r=document.createElement('button');r.type='button
 r.querySelector('.drawer-label').textContent=txt;if(ic)r.querySelector('.drawer-icon').innerHTML=ic;else r.classList.add('pmin-word');
 r.addEventListener('click',function(e){e.stopPropagation();if(window.closeNavDrawer)closeNavDrawer();setTimeout(fn,0);});return r;}
 /* each square as soon as its control exists (some come late: the System's FILTER leaves the desktop rail after load) */
-var prev=at;[['minimap-toggle','Map','&#9638;'],['notes-toggle','Notes','&#9776;'],['filter-toggle','Filter','&#9661;'],['tutorial-toggle','How to use','&#9432;']].forEach(function(s){
+var prev=at;[['minimap-toggle','Index','&#9638;'],['notes-toggle','Notes','&#9776;'],['filter-toggle','Filter','&#9661;'],['tutorial-toggle','How to use','&#9432;']].forEach(function(s){
 var el=$(s[0]),r=$('pmin-'+s[0]);if(!r){if(!el||el.hasAttribute('hidden'))return;var sv=el.querySelector('svg');
 r=row(s[1],sv?sv.outerHTML:s[2],(s[0]==='minimap-toggle'||s[0]==='tutorial-toggle')?function(){tap($(s[0]));}:function(){$(s[0]).click();},'pmin-'+s[0]);}
 if(prev.nextSibling!==r)prev.parentNode.insertBefore(r,prev.nextSibling);prev=r;});
