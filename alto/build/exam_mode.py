@@ -232,7 +232,7 @@ def block(brief, nodes) -> str:
         from .exam_screens import apply
         js, css = apply(js, css)
     if any(c.get("bl") or c.get("al") for c in t["claims"]):
-        js, css = exam_balance.apply(js, css)
+        js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]))
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"

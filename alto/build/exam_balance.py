@@ -3,8 +3,11 @@ go through each factor, clicking which side it leans, with each claim being dimm
 the winner").
 
 A claim's `balance` is a stage for any spectrum between two outcomes, worked BELOW its elements:
-    {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text], override?: {label, side: "left"|"right"}}
-Each factor leans left, neutral or right and takes a note. The side more factors lean to is lit, as a guide; the reader can tap a side to
+    {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}],
+     override?: {label, side: "left"|"right"}}
+Each factor leans left, neutral or right and takes a note. A factor given as an object has its own short answers on its buttons (Luke
+2026-12-10: the two claims' names as every factor's answers "don't make sense"), each leaning side's claim named small under it; its
+middle answer is `mid`, "Mixed" if not given. The side more factors lean to is lit, as a guide; the reader can tap a side to
 overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. Every word shown comes
 from the caller (the user's own cards); nothing here is legal content.
 
@@ -35,7 +38,7 @@ def check(claim: dict) -> None:
     b = claim.get("balance")
     if b is None:
         return
-    shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text], override?: {label, side: 'left'|'right'}}"
+    shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}], override?: {label, side: 'left'|'right'}}"
     if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
@@ -50,14 +53,26 @@ def check(claim: dict) -> None:
     if not isinstance(f, list) or not 1 <= len(f) <= MAX_FACTORS:
         raise BriefError(f"{where}: balance.factors is a list of 1-{MAX_FACTORS} texts")
     for x in f:
-        text(x, "each balance factor", 400)
-    if len({x.strip() for x in f}) != len(f):
+        if isinstance(x, dict):
+            if set(x) - {"text", "left", "right", "mid"}:
+                raise BriefError(f"{where}: a balance factor is text or {{text, left, right, mid?}}")
+            text(x.get("text"), "each balance factor", 400)
+            for k in SIDES:
+                text(x.get(k), f"a factor's {k} answer", 80)
+            text(x.get("mid"), "a factor's mid answer", 80, False)
+        else:
+            text(x, "each balance factor", 400)
+    if len({_factor(x) for x in f}) != len(f):
         raise BriefError(f"{where}: balance.factors repeats a factor")
     o = b.get("override")
     if o is not None:
         if not isinstance(o, dict) or set(o) - {"label", "side"} or o.get("side") not in SIDES:
             raise BriefError(f"{where}: balance.override is {{label, side: 'left'|'right'}}")
         text(o.get("label"), "balance.override.label", 400)
+
+
+def _factor(x) -> str:
+    return (x["text"] if isinstance(x, dict) else x).strip()
 
 
 def card_ids(claim: dict) -> list:
@@ -72,8 +87,10 @@ def data(b: dict, by: dict) -> dict:
     def side(s):
         return {"n": s["label"].strip(), **({"c": s["card"]} if s.get("card") in by else {}), **({"s": s["says"].strip()} if (s.get("says") or "").strip() else {})}
     o = b.get("override")
+    # "a": the factors with their own answers, {factor: [left, right, middle]}; absent when every factor is plain text
+    own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict)}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [x.strip() for x in b["factors"]], **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {})}
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {})}
 
 
 # Saved with the claim: bf {factor text: 'l'|'m'|'r'}, bn {factor text: note}, bo (override ticked), bc ('l'|'r', the reader's own call).
@@ -233,9 +250,29 @@ html.alto-retro :is(.ex-bal,.ex-side,.ex-sideb,.ex-balo,.ex-seg,.ex-beam i,.ex-s
 """
 
 
-def apply(js: str, css: str) -> tuple[str, str]:
-    for old, new in PATCHES:
+# factors with their own answers: applied on top, ONLY when some factor has them, so a page of plain-text factors builds as before
+LABEL_PATCHES = [
+    ("function balGo(){", "function balAns(B, f, v){ var a = (B.a || {})[f]; return a ? a[v === 'l' ? 0 : v === 'r' ? 1 : 2] : ''; }\n  function balGo(){"),
+    ("var b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), q[1]); b.type = 'button';",
+     "var an = balAns(B, f, q[0]), b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), an || q[1]); b.type = 'button'; if(an && q[0] !== 'm') b.appendChild(el('small', '', q[1]));"),
+    ("li.appendChild(name); li.appendChild(seg);", "if((B.a || {})[f]) li.classList.add('ans'); li.appendChild(name); li.appendChild(seg);"),
+    # Copy outline / Print: the answer he chose, and the claim it leans to
+    ("var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';",
+     "var an = v ? balAns(B, f, v) : '', side = an ? an + (v === 'm' ? '' : ' (leans ' + balName(B, v) + ')') : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';"),
+]
+
+LABEL_CSS = """
+.ex-fac.ans .ex-seg{grid-template-columns:1fr .6fr 1fr;align-self:stretch;}
+#alto-exam .ex-fac.ans .ex-segb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 8px;color:var(--text);line-height:1.25;overflow-wrap:break-word;}
+#alto-exam .ex-fac.ans .ex-segb.s-m{color:var(--muted);} #alto-exam .ex-fac.ans .ex-segb.s-m.on{color:var(--text);}
+.ex-segb small{font-size:10.5px;font-weight:500;color:var(--muted);}
+@container (min-width:760px){ .ex-fac.ans{grid-template-columns:minmax(0,.85fr) minmax(0,1.75fr) minmax(0,.9fr);} }
+"""
+
+
+def apply(js: str, css: str, labels: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (LABEL_PATCHES if labels else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam balance: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS
+    return js, css + CSS + (LABEL_CSS if labels else "")
