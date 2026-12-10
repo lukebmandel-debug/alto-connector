@@ -8,7 +8,9 @@ A claim's `balance` is a stage for any spectrum between two outcomes, worked BEL
 Each factor leans left, neutral or right and takes a note. A factor given as an object has its own short answers on its buttons (Luke
 2026-12-10: the two claims' names as every factor's answers "don't make sense"), each leaning side's claim named small under it; its
 middle answer is `mid`, "Mixed" if not given. The side more factors lean to is lit, as a guide; the reader can tap a side to
-overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. Every word shown comes
+overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. While any element is Not met the balance has no winner (Luke 2026-12-10: "is it not possible that every
+factor leans towards trespass to chattels, and still there is no liability?"): the page says No liability, and the leans, the call and
+the override are kept for when the element is changed back. Every word shown comes
 from the caller (the user's own cards); nothing here is legal content.
 
 The claim's other cards (`also`, and the two sides' cards) join its title, its elements' options and its branch outline (the table's "al").
@@ -100,6 +102,8 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
     var B = bal(c), l = 0, r = 0, m = 0; if(!B) return {};
     B.f.forEach(function(f){ var v = (c.bf || {})[f]; if(v === 'l') l++; else if(v === 'r') r++; else if(v === 'm') m++; });
     var lead = l > r ? 'l' : r > l ? 'r' : '', over = B.o && c.bo ? B.o.s : '', call = c.bc || '';
+    var no = stages(c).filter(function(s, i){ return s.k === 'e' && outcome(c, i).k === 'n'; }).map(function(s){ return s.s.t; });
+    if(no.length) return {l:l, r:r, m:m, left:B.f.length - l - r - m, lead:lead, over:'', call:'', win:'', overruled:false, no:'No liability: ' + no.join(', ') + ' not met \u2014 the balance only sorts a claim whose elements are met'};
     return {l:l, r:r, m:m, left:B.f.length - l - r - m, lead:lead, over:over, call:call, win:over || call || lead, overruled:!over && !!call && !!lead && call !== lead};
   }
   function balName(B, k){ return k === 'l' ? B.l.n : B.r.n; }
@@ -109,6 +113,7 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
     var t = x.lead ? balName(B, x.lead) + ' ' + Math.max(x.l, x.r) + '–' + Math.min(x.l, x.r) + '–' + x.m : 'neither side (' + x.l + '–' + x.r + '–' + x.m + ')';
     return 'Factors lean: ' + t + (x.left ? ' (' + x.left + ' not weighed)' : ''); }
   function balLine(c){ var B = bal(c), x = balRes(c);
+    if(x.no) return x.no;
     if(x.over) return 'Override applies: ' + balName(B, x.over) + ' (' + B.o.t + ')';
     return balLean(c) + (x.call ? '; your call: ' + balName(B, x.call) + (x.overruled ? ' (overrules the factors)' : '') : ''); }
   function balGo(){ var s = body.querySelector('.ex-bal'); if(s) body.scrollTop += s.getBoundingClientRect().top - body.getBoundingClientRect().top - 12; }
@@ -116,14 +121,15 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
   function balSet(key){ save(); keepDraw(); var t = body.querySelector('.ex-bal [data-bk="' + key + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(e){} }
   function balEl(c){
     var B = bal(c); if(!B) return null; var x = balRes(c);
-    var sec = el('section', 'ex-bal' + (x.win ? ' won' : '') + (x.over ? ' over' : '')); sec.setAttribute('aria-label', B.t);
+    var sec = el('section', 'ex-bal' + (x.win ? ' won' : '') + (x.over ? ' over' : '') + (x.no ? ' noliab' : '')); sec.setAttribute('aria-label', B.t);
     var hd = el('div', 'ex-balh'); hd.appendChild(el('b', '', B.t));
-    var res = el('span', 'ex-balr', x.over ? 'Override applies' : x.overruled ? 'Your call overrules the factors' : x.call ? 'Your call' : x.lead ? 'The factors lead; tap a side to overrule' : x.l || x.r ? 'Tied: tap a side to call it' : 'Weigh each factor below');
+    var res = el('span', 'ex-balr', x.no ? '' : x.over ? 'Override applies' : x.overruled ? 'Your call overrules the factors' : x.call ? 'Your call' : x.lead ? 'The factors lead; tap a side to overrule' : x.l || x.r ? 'Tied: tap a side to call it' : 'Weigh each factor below');
     res.setAttribute('aria-live', 'polite'); hd.appendChild(res); sec.appendChild(hd);
+    if(x.no){ var nl = el('div', 'ex-balno', x.no); nl.setAttribute('role', 'status'); sec.appendChild(nl); }
     var two = el('div', 'ex-sides');
     ['l', 'r'].forEach(function(k){
-      var s = B[k], on = x.win === k, p = el('div', 'ex-side ex-side-' + k + (on ? ' win' : x.win ? ' lose' : '')), b = el('button', 'ex-sideb');
-      b.type = 'button'; b.setAttribute('data-bk', 'side-' + k); b.setAttribute('aria-pressed', x.call === k && !x.over ? 'true' : 'false'); b.disabled = !!x.over;
+      var s = B[k], on = x.win === k, p = el('div', 'ex-side ex-side-' + k + (on ? ' win' : x.win || x.no ? ' lose' : '')), b = el('button', 'ex-sideb');
+      b.type = 'button'; b.setAttribute('data-bk', 'side-' + k); b.setAttribute('aria-pressed', x.call === k && !x.over ? 'true' : 'false'); b.disabled = !!(x.over || x.no);
       b.appendChild(el('span', 'ex-siden', s.n)); if(s.s) b.appendChild(el('span', 'ex-sides-x', s.s));
       var ft = el('span', 'ex-sidef'); ft.appendChild(el('span', 'ex-sidec', String(k === 'l' ? x.l : x.r))); ft.appendChild(el('span', '', (k === 'l' ? x.l : x.r) === 1 ? 'factor' : 'factors'));
       if(on) ft.appendChild(el('span', 'ex-sidew', x.over ? 'Wins by override' : x.overruled ? 'Your call' : x.call ? 'Your call' : 'Leading'));
@@ -140,7 +146,7 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
     var beam = el('div', 'ex-beam'); beam.setAttribute('role', 'img'); beam.setAttribute('aria-label', B.l.n + ' ' + x.l + ', neutral ' + x.m + ', ' + B.r.n + ' ' + x.r);
     [['l', x.l], ['m', x.m], ['o', x.left], ['r', x.r]].forEach(function(q){ for(var j = 0; j < q[1]; j++) beam.appendChild(el('i', q[0])); });
     sec.appendChild(beam);
-    if(B.o){ var ov = el('label', 'ex-balo' + (x.over ? ' on' : '')), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!c.bo; ck.setAttribute('data-bk', 'over');
+    if(B.o){ var ov = el('label', 'ex-balo' + (x.over ? ' on' : '')), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!c.bo; ck.disabled = !!x.no; ck.setAttribute('data-bk', 'over');
       ck.onchange = function(){ if(ck.checked) c.bo = 1; else delete c.bo; balSet('over'); };
       ov.appendChild(ck); var ot = el('span', '', B.o.t); ot.appendChild(el('small', '', balName(B, B.o.s) + ', whatever the factors say')); ov.appendChild(ot); sec.appendChild(ov); }
     var list = el('ol', 'ex-facs');
@@ -167,9 +173,9 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
       L.push('      - ' + f + ': ' + side + (n ? ' — ' + n.replace(/\s*\n\s*/g, ' ') : ''));
       rows += '<li><span class="xbf">' + esc(f) + '</span><span class="xbv">' + esc(side) + '</span>' + (n ? '<div class="xnote">' + esc(n).replace(/\n/g, '<br>') + '</div>' : '') + '</li>'; });
     L.push('      ' + balLine(c));
-    L.push('      Result: ' + (x.win ? balName(B, x.win) + (B[x.win].s ? ' — ' + B[x.win].s : '') : 'open'));
-    H.push('<section class="xel xbal"><h3>' + esc(B.t) + '<span class="xres">' + esc(x.win ? balName(B, x.win) : 'Open') + '</span></h3><div class="xbs">'
-      + ['l', 'r'].map(function(k){ return '<div class="xbsd' + (x.win === k ? ' win' : x.win ? ' lose' : '') + '"><b>' + esc(B[k].n) + '</b>' + (B[k].s ? '<span>' + esc(B[k].s) + '</span>' : '') + '</div>'; }).join('')
+    L.push('      Result: ' + (x.no ? 'No liability' : x.win ? balName(B, x.win) + (B[x.win].s ? ' — ' + B[x.win].s : '') : 'open'));
+    H.push('<section class="xel xbal"><h3>' + esc(B.t) + '<span class="xres">' + esc(x.no ? 'No liability' : x.win ? balName(B, x.win) : 'Open') + '</span></h3><div class="xbs">'
+      + ['l', 'r'].map(function(k){ return '<div class="xbsd' + (x.win === k ? ' win' : x.win || x.no ? ' lose' : '') + '"><b>' + esc(B[k].n) + '</b>' + (B[k].s ? '<span>' + esc(B[k].s) + '</span>' : '') + '</div>'; }).join('')
       + '</div>' + (x.over ? '<div class="xnote">Override: ' + esc(B.o.t) + '</div>' : '') + (rows ? '<ul class="xbl">' + rows + '</ul>' : '') + '<div class="xec"><b>Balance</b> ' + esc(balLine(c)) + '</div></section>');
   }
   """
@@ -179,12 +185,13 @@ PATCHES = [
     # under the elements, above the claim's conclusion
     ("var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');", "var bs = balEl(c); if(bs) body.appendChild(bs);\n      var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');"),
     ("cv.appendChild(document.createTextNode(verdict(c)));",
-     "cv.appendChild(document.createTextNode(verdict(c))); if(bal(c)) cv.appendChild(el('div', 'ex-balv', bal(c).t + ': ' + (balRes(c).win ? balName(bal(c), balRes(c).win) : 'open') + '. ' + balLine(c)));"),
+     "cv.appendChild(document.createTextNode(verdict(c))); if(bal(c)) cv.appendChild(el('div', 'ex-balv', bal(c).t + ': ' + (balRes(c).no ? '' : (balRes(c).win ? balName(bal(c), balRes(c).win) : 'open') + '. ') + balLine(c)));"),
     # the tally's last pill, and the claim's progress bubble (the result counts once; the factors never do)
     ("ty.appendChild(t); });\n      body.appendChild(ty);",
-     "ty.appendChild(t); });\n      if(bal(c)){ var bw = balRes(c).win, tb = el('button', 'bal ' + (bw ? 'dec' : 'todo'), bal(c).t + (bw ? ': ' + balName(bal(c), bw) : '')); tb.type = 'button'; tb.onclick = balGo; ty.appendChild(tb); }\n      body.appendChild(ty);"),
+     "ty.appendChild(t); });\n      if(bal(c)){ var bx = balRes(c), bw = bx.win, tb = el('button', 'bal ' + (bw || bx.no ? 'dec' : 'todo'), bal(c).t + (bx.no ? ': No liability' : bw ? ': ' + balName(bal(c), bw) : '')); tb.type = 'button'; tb.onclick = balGo; ty.appendChild(tb); }\n      body.appendChild(ty);"),
     ("return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }",
-     "var t = st.length; if(bal(c)){ t++; if(balRes(c).win) n++; } return {n:n, t:t, ok:t > 0 && n === t}; }"),
+     "var t = st.length; if(bal(c)){ t++; var bp = balRes(c); if(bp.win || bp.no) n++; } return {n:n, t:t, ok:t > 0 && n === t}; }"),
+    ("b.title = t; b.setAttribute('role', 'img')", "if(bal(c) && balRes(c).no) t += '. ' + balRes(c).no;\n    b.title = t; b.setAttribute('role', 'img')"),
     # Copy outline / Print
     ("var v = verdict(c); L.push('   Conclusion: ' + v);", "balOut(c, L, H, esc); var v = verdict(c); L.push('   Conclusion: ' + v);"),
     # the claim's other cards: in the branch outline, and their cases under its elements
@@ -240,6 +247,9 @@ html.ex-full:not(.mobile) .ex-bal{margin-left:0;padding:16px 18px 18px;}
 html.mobile #alto-exam .ex-segb{min-height:42px;font-size:13px;}
 html.mobile .ex-bal{margin-left:0;}
 .ex-balv{margin-top:4px;}
+.ex-balno{margin:0 0 10px;padding:9px 11px;border-radius:10px;border:1px solid color-mix(in srgb,#c0392b 55%,transparent);background:color-mix(in srgb,#c0392b 8%,transparent);color:#c0392b;font-size:13px;font-weight:600;line-height:1.35;}
+html.dark .ex-balno{color:#ff8a7a;}
+.ex-bal.noliab :is(.ex-sides,.ex-beam){filter:grayscale(1);} .ex-bal.noliab .ex-beam,.ex-bal.noliab .ex-balo{opacity:.45;} .ex-bal.noliab .ex-balo{cursor:default;}
 #alto-exam .ex-tally .bal.dec{color:var(--text);border-color:var(--exc,var(--text));font-weight:600;}
 @media (prefers-reduced-motion:reduce){ .ex-side,.ex-facs{transition:none;} }
 html.alto-retro :is(.ex-bal,.ex-side,.ex-sideb,.ex-balo,.ex-seg,.ex-beam i,.ex-sidew,.ex-sideo){border-radius:0 !important;}

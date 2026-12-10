@@ -210,3 +210,27 @@ def test_factor_answers_on_the_buttons_and_in_the_outline(webkit, tmp_path):
     assert "- Extent and duration of D's control: Mixed" in out and "- Plain one: Big" in out and "Factors lean: Big 2–1–1" in out
     assert not errs, errs
     ctx.close()
+
+
+def test_an_element_not_met_means_no_winner(webkit, tmp_path):
+    ctx, pg, errs = T._open(webkit, _page(tmp_path))
+    _claim(pg)
+    for i in range(3):
+        _lean(pg, i, "l")
+    pg.locator("#alto-exam .ex-side-r .ex-sideb").click()                         # a call that overrules the factors
+    assert _won(pg) == ["lose", "win"]
+    el = lambda name: pg.locator("#alto-exam .ex-stage").nth(1).locator(".ex-cw").get_by_role("button", name=name, exact=True)
+    el("Not met").click()
+    line = "No liability: Beta not met — the balance only sorts a claim whose elements are met"
+    assert _won(pg) == ["lose", "lose"] and pg.locator("#alto-exam .ex-balno").inner_text() == line
+    assert pg.locator("#alto-exam .ex-sideb:disabled").count() == 2 and pg.locator("#alto-exam .ex-balo input").is_disabled()
+    assert pg.locator("#alto-exam .ex-sidew").count() == 0 and pg.locator("#alto-exam .ex-sidec").all_inner_texts() == ["3", "0"]
+    assert line in pg.locator("#alto-exam .ex-tab .ex-cb").get_attribute("title")
+    assert pg.locator("#alto-exam .ex-tally .bal").inner_text() == "Which one: No liability"
+    out = pg.evaluate("window._altoExam.outline()")
+    assert line in out and "Result: No liability" in out and "your call" not in out
+    el("Met").click()                                                             # undone: the call is back
+    assert _won(pg) == ["lose", "win"] and pg.locator("#alto-exam .ex-balno").count() == 0
+    assert "your call: Big (overrules the factors)" in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()
