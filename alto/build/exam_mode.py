@@ -1800,9 +1800,11 @@ JS = r"""<script id="alto-exam-js">
       var nd = e.target.closest && e.target.closest('.ex-brn'); if(!nd) return;
       var id = nd.getAttribute('data-bid'), src = document.getElementById('node-' + id), b = e.target.closest('button');
       e.stopPropagation(); e.preventDefault(); if(!src) return;
+      BR.wait = Date.now();
       if(b && nd.contains(b)){ var path = [], x = b; while(x && x !== nd){ path.unshift(Array.prototype.indexOf.call(x.parentNode.children, x)); x = x.parentNode; }
-        var o = src; path.forEach(function(i){ o = o && o.children[i]; }); if(o && o.click){ o.click(); return; } }
+        var o = src; path.forEach(function(i){ o = o && o.children[i]; }); if(o && o.click){ o.click(); brPage(); return; } }
       try{ window.showDetail('node', id); }catch(x2){}
+      brPage();
     }, true);
     vp.addEventListener('scroll', function(){ BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }, {passive:true});
     // drag the background to move around it
@@ -2002,7 +2004,7 @@ JS = r"""<script id="alto-exam-js">
     var sw = 0; try{ sw = parseFloat(localStorage.getItem(KEY + ':w')) || 0; }catch(e){}
     // a phone: a chip's page needs the whole screen, so the sheet tucks to its pill and comes back, as it was, when the page closes
     box.addEventListener('click', function(e){ var c = e.target.closest && e.target.closest('.ex-chip[onclick]');
-      if(c && (mobile() || full()) && !(e.target.closest && e.target.closest('.ex-ck,.ex-up'))){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } });
+      if(c && (mobile() || full()) && !(e.target.closest && e.target.closest('.ex-ck,.ex-up'))) tuckForPage(); });
     box.addEventListener('keydown', function(e){ if(!(e.target.closest && e.target.closest('.ex-search,.ex-done')) && keys(e, cur())){ e.preventDefault(); return; } });
     box.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !(e.target.closest && e.target.closest('.ex-search,.ex-done'))){ e.stopPropagation(); if(e.target.blur) e.target.blur(); } });
     document.body.appendChild(box); setW(sw || W0, true);
@@ -2011,6 +2013,11 @@ JS = r"""<script id="alto-exam-js">
   // Reopening (the rail tab, the pill, coming back from a chip's page) shows the panel exactly as it was: same claim, scroll, focus,
   // notes, width; only the first opening of the page draws it.
   var drawn = false, keepY = 0, keepF = null, fsb = null;
+  function tuckForPage(){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); }
+  // a click in the branch outline: once its page is up (a chip may open it a moment later), Exam steps aside so the page is on top
+  function brPage(){ var dp = document.getElementById('detail-page');
+    if(!BR.wait || Date.now() - BR.wait > 1500 || !full() || !de.classList.contains('alto-exam-open') || !dp || getComputedStyle(dp).display === 'none') return;
+    BR.wait = 0; tuckForPage(); }
   var FS_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var FS_OUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function full(){ return de.classList.contains('ex-full'); }
@@ -2073,7 +2080,7 @@ JS = r"""<script id="alto-exam-js">
     window.addEventListener('resize', function(e){ if(de.classList.contains('alto-exam-open') && e.isTrusted){ if(!mobile() && box.offsetWidth > maxW()) setW(maxW(), true); requestAnimationFrame(function(){ dock(true); }); } });
     // the Notes panel and Exam share the right edge: opening one closes the other
     var dp = document.getElementById('detail-page');
-    if(dp) new MutationObserver(function(){ if(de.classList.contains('alto-exam-min') && getComputedStyle(dp).display === 'none') setOpen(true); })
+    if(dp) new MutationObserver(function(){ if(de.classList.contains('alto-exam-min') && getComputedStyle(dp).display === 'none') setOpen(true); else brPage(); })
       .observe(dp, {attributes:true, attributeFilter:['class', 'style']});
     var np = document.getElementById('notes-panel');
     if(np) new MutationObserver(function(){ seg(); if(np.classList.contains('open') && de.classList.contains('alto-exam-open')) setOpen(false); }).observe(np, {attributes:true, attributeFilter:['class']});

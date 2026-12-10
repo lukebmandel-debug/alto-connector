@@ -1677,17 +1677,29 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
     assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}   # hub, claim subtree, and Slight (shares Beta)
     assert pg.locator("#alto-exam .ex-brs path").count() == 2
-    pg.click("#alto-exam .ex-brn[data-bid=poke-alpha] .node-title")      # opens the real detail page; Back returns to full screen exam
-    pg.wait_for_timeout(700)
-    assert "Alpha Questions" in pg.inner_text("#detail-page")
-    pg.evaluate("history.back()")
-    pg.wait_for_timeout(800)
-    assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
+    # what is really on top in the middle of the window (text in a page hidden behind Exam would still read)
+    top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
+    pg.evaluate("(() => { document.querySelector('#alto-exam .ex-body').scrollTop = 9999; const v = document.querySelector('#alto-exam .ex-brv'); v.scrollLeft = 60; v.scrollTop = 40; })()")
+    pg.wait_for_timeout(200)
+    at = "[document.querySelector('#alto-exam .ex-body').scrollTop, document.querySelector('#alto-exam .ex-brv').scrollLeft, document.querySelector('#alto-exam .ex-brv').scrollTop]"
+    for bid in ids:                                              # every card opens its page, on top; Back returns to the same spot
+        pg.evaluate("(b) => document.querySelector('#alto-exam .ex-brn[data-bid=\"' + b + '\"] .node-title').scrollIntoView({block:'nearest', inline:'nearest'})", bid)
+        pg.wait_for_timeout(100)
+        was = pg.evaluate(at)
+        pg.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)
+        pg.wait_for_timeout(700)
+        assert pg.evaluate("[window._currentDetailType, window._currentDetailId]") == ["node", bid]
+        assert pg.evaluate(top) == "detail", bid
+        pg.evaluate("history.back()")
+        pg.wait_for_timeout(800)
+        assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
+        assert pg.evaluate(top) == "exam" and all(abs(x - y) <= 2 for x, y in zip(pg.evaluate(at), was)), (bid, was, pg.evaluate(at))
     pg.click("#alto-exam .ex-brn[data-bid=poke] .csym-btn >> nth=0")     # a chip opens its page
     pg.wait_for_timeout(700)
-    assert pg.evaluate("window._currentDetailType") == "char"
+    assert pg.evaluate("window._currentDetailType") == "char" and pg.evaluate(top) == "detail"
     pg.evaluate("history.back()")
     pg.wait_for_timeout(800)
+    assert pg.evaluate(top) == "exam"
     pg.click("#alto-exam .ex-fs")                                        # side panel again: the branch goes, the outline is untouched
     assert not pg.is_visible("#alto-exam .ex-br")
     assert pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')") == before
