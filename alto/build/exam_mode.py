@@ -340,6 +340,12 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brv{position:relative;overflow:auto;max-height:min(74vh,900px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior:contain;}
 .ex-brv.drag{cursor:grabbing;user-select:none;}
 .ex-brw{position:relative;margin:0 auto;}
+.ex-br{position:relative;}
+.ex-br.ex-brin .ex-brv{visibility:hidden;}
+.ex-brd{position:absolute;left:0;right:0;z-index:20;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--bg,var(--surface,#fff));}
+.ex-brbar{flex:none;display:flex;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--surface,#fff);}
+#alto-exam .ex-brback{font-weight:700;}
+#alto-exam .ex-brd #detail-page{position:relative !important;flex:1 1 auto;min-height:0;top:auto !important;left:auto !important;right:auto !important;bottom:auto !important;width:auto !important;max-width:none !important;margin:0 !important;padding:22px 32px 40px !important;overflow-y:auto !important;transform:none !important;background:transparent !important;}
 .ex-brs{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
 .ex-brs .ex-brl{fill:none;stroke:color-mix(in srgb,var(--text) 62%,var(--bg,#888));stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;opacity:.9;}
 .ex-brs .ex-brsh{fill:none;stroke:color-mix(in srgb,var(--surface,#fff) 70%,transparent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
@@ -562,6 +568,7 @@ html.mobile .ex-gt{width:30px;height:30px;font-size:14px !important;}
 html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
+html.alto-retro .ex-brd{border-radius:0 !important;}
 html.alto-retro :is(.ex-next,.ex-open,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
@@ -1527,6 +1534,7 @@ JS = r"""<script id="alto-exam-js">
   }
   function draw(focus){
     if(!box) return;
+    if(BR.page){ var now = cur(); if(!now || now.c !== BR.page.cc) brLeave(true); }
     drawTabs(); body.textContent = '';
     var c = cur(), inp = null;
     if(!c){
@@ -2070,11 +2078,38 @@ JS = r"""<script id="alto-exam-js">
   // Reopening (the rail tab, the pill, coming back from a chip's page) shows the panel exactly as it was: same claim, scroll, focus,
   // notes, width; only the first opening of the page draws it.
   var drawn = false, keepY = 0, keepF = null, fsb = null;
-  function tuckForPage(){ keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); }
-  // a click in the branch outline: once its page is up (a chip may open it a moment later), Exam steps aside so the page is on top
+  function tuckForPage(){ brLeave(false); keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); }
+  // a click in the branch outline (Luke 2026-12-10: "only take up the outline box and have an easy button to get back"): once its page is up
+  // (a chip may open it a moment later), the page's own detail view is moved into the box, over the outline, with a Back bar. Links and chips
+  // inside it open the next page in the same box; Back (or Esc) steps back one, then to the outline, which stays as it was underneath.
   function brPage(){ var dp = document.getElementById('detail-page');
-    if(!BR.wait || Date.now() - BR.wait > 1500 || !full() || !de.classList.contains('alto-exam-open') || !dp || getComputedStyle(dp).display === 'none') return;
-    BR.wait = 0; tuckForPage(); }
+    if(!BR.wait || Date.now() - BR.wait > 1500 || !full() || !de.classList.contains('alto-exam-open') || !dp || !dp.classList.contains('visible')) return;
+    BR.wait = 0; brEnter(dp); }
+  function brIdx(){ try{ return window._altoNav.state().idx; }catch(e){ return null; } }
+  function brEnter(dp){
+    if(BR.page || !BR.box || !BR.box.isConnected) return;
+    var vp = BR.box.querySelector('.ex-brv'), host = el('div', 'ex-brd'), bar = el('div', 'ex-brbar'), bk = el('button', 'ex-btn ex-brback', '\u2190 Back to outline'), y = body.scrollTop;
+    var cur0 = cur(), idx = brIdx();
+    BR.page = {host:host, dp:dp, home:dp.parentNode, next:dp.nextSibling, cc:cur0 && cur0.c, base:idx === null ? null : idx - 1, bk:bk};
+    bk.type = 'button'; bk.onclick = brStep; bar.appendChild(bk); host.appendChild(bar);
+    vp.style.minHeight = Math.round(Math.min(520, window.innerHeight * .7)) + 'px';
+    BR.box.classList.add('ex-brin'); BR.box.appendChild(host); host.style.top = vp.offsetTop + 'px'; host.style.height = vp.offsetHeight + 'px';
+    host.appendChild(dp); dp.scrollTop = 0; body.scrollTop = y; brBack();
+    // the whole box on screen, its Back button first
+    var r = host.getBoundingClientRect(), v = body.getBoundingClientRect(); if(r.bottom > v.bottom || r.top < v.top) host.scrollIntoView({block:'nearest'});
+    BR.page.mo = new MutationObserver(brLabel); var dc = document.getElementById('detail-content'); if(dc) BR.page.mo.observe(dc, {childList:true});
+  }
+  function brDeep(){ var i = brIdx(), P = BR.page; return P && P.base !== null && i !== null ? i - P.base : 1; }
+  function brLabel(){ var P = BR.page; if(!P) return; var t = brDeep() > 1 ? '\u2190 Back' : '\u2190 Back to outline'; if(P.bk.textContent !== t) P.bk.textContent = t; P.dp.scrollTop = 0; }
+  function brStep(){ if(!BR.page) return; if(BR.page.base !== null && brDeep() >= 1) window.history.back(); else window.showTimeline(); }
+  // put the page back where it lives; `away`: also close it (the outline is what's showing again)
+  function brLeave(away){
+    var P = BR.page; if(!P) return; BR.page = null;
+    if(P.mo) P.mo.disconnect();
+    P.home.insertBefore(P.dp, P.next && P.next.parentNode === P.home ? P.next : null); P.host.remove();
+    if(BR.box){ BR.box.classList.remove('ex-brin'); var v = BR.box.querySelector('.ex-brv'); if(v) v.style.minHeight = ''; brBack(); }
+    if(away && P.dp.classList.contains('visible')) try{ window.showTimeline(); }catch(e){}
+  }
   var FS_IN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var FS_OUT = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 2.5V6H2.5M13.5 6H10V2.5M10 13.5V10h3.5M2.5 10H6v3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function full(){ return de.classList.contains('ex-full'); }
@@ -2082,11 +2117,13 @@ JS = r"""<script id="alto-exam-js">
     if(full() !== !!on) de.classList.toggle('ex-full', !!on);
     if(fsb){ var h = (on ? FS_OUT : FS_IN) + '<span>' + (on ? 'Side panel' : 'Full screen') + '</span>'; if(fsb.innerHTML !== h) fsb.innerHTML = h;
       fsb.title = on ? 'Back to the side panel beside your outline' : 'Exam over the whole screen (your outline is a click away: Side panel)'; fsb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if(!on) brLeave(true);
     if(!keep) try{ if(on) localStorage.setItem(KEY + ':full', '1'); else localStorage.removeItem(KEY + ':full'); }catch(e){}
     if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); if(body){ colView(); var bc = cur(); if(bc) brDraw(bc); } }
   }
   function setOpen(on){
     build(); if(!S) load();
+    if(!on) brLeave(true);
     if(on){ var wf = false; try{ wf = localStorage.getItem(KEY + ':full') === '1'; }catch(e){} setFull(wf, true); }
     var wasMin = de.classList.contains('alto-exam-min');
     de.classList.toggle('alto-exam-open', !!on); de.classList.remove('alto-exam-min');
@@ -2137,8 +2174,9 @@ JS = r"""<script id="alto-exam-js">
     window.addEventListener('resize', function(e){ if(de.classList.contains('alto-exam-open') && e.isTrusted){ if(!mobile() && box.offsetWidth > maxW()) setW(maxW(), true); requestAnimationFrame(function(){ dock(true); }); } });
     // the Notes panel and Exam share the right edge: opening one closes the other
     var dp = document.getElementById('detail-page');
-    if(dp) new MutationObserver(function(){ if(de.classList.contains('alto-exam-min') && getComputedStyle(dp).display === 'none') setOpen(true); else brPage(); })
+    if(dp) new MutationObserver(function(){ if(BR.page){ if(!dp.classList.contains('visible')) brLeave(false); } else if(de.classList.contains('alto-exam-min') && getComputedStyle(dp).display === 'none') setOpen(true); else brPage(); })
       .observe(dp, {attributes:true, attributeFilter:['class', 'style']});
+    window.addEventListener('keydown', function(e){ if(e.key !== 'Escape' || !BR.page || (e.target.closest && e.target.closest('input,textarea,[contenteditable=true]'))) return; e.preventDefault(); e.stopPropagation(); brStep(); }, true);
     var np = document.getElementById('notes-panel');
     if(np) new MutationObserver(function(){ seg(); if(np.classList.contains('open') && de.classList.contains('alto-exam-open')) setOpen(false); }).observe(np, {attributes:true, attributeFilter:['class']});
     try{ if(sessionStorage.getItem(KEY + ':open')) setOpen(true); }catch(e){}

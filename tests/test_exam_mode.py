@@ -1684,7 +1684,7 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     assert pg.evaluate("""(() => { const r = [...document.querySelectorAll('#alto-exam .ex-brn')].map(e => [e.offsetLeft, e.offsetTop, e.offsetTop + e.offsetHeight]);
         return r.every((a, i) => r.every((b, j) => i === j || a[0] !== b[0] || a[2] <= b[1] + 1 || b[2] <= a[1] + 1)); })()""")   # no two overlap
     # what is really on top in the middle of the window (text in a page hidden behind Exam would still read)
-    top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
+    top = "(() => { const r = document.querySelector('#alto-exam .ex-br').getBoundingClientRect(), e = document.elementFromPoint(innerWidth / 2, (Math.max(r.top + 60, 0) + Math.min(r.bottom, innerHeight)) / 2); return e.closest('#detail-page') ? (e.closest('#alto-exam .ex-brd') ? 'detail' : 'page') : e.closest('#alto-exam') ? 'exam' : e.tagName + '#' + e.id; })()"
     pg.evaluate("(() => { document.querySelector('#alto-exam .ex-body').scrollTop = 9999; const v = document.querySelector('#alto-exam .ex-brv'); v.scrollLeft = 60; v.scrollTop = 40; })()")
     pg.wait_for_timeout(200)
     at = "[document.querySelector('#alto-exam .ex-body').scrollTop, document.querySelector('#alto-exam .ex-brv').scrollLeft, document.querySelector('#alto-exam .ex-brv').scrollTop]"
@@ -1696,7 +1696,14 @@ def test_branch_outline_in_full_screen(webkit, page_file):
         pg.wait_for_timeout(700)
         assert pg.evaluate("[window._currentDetailType, window._currentDetailId]") == ["node", bid]
         assert pg.evaluate(top) == "detail", bid
-        pg.evaluate("history.back()")
+        assert pg.evaluate("document.documentElement.classList.contains('alto-exam-open')")       # Exam stays; the page is in the box
+        assert pg.inner_text("#alto-exam .ex-brback").endswith("Back to outline")
+        if bid == "poke":
+            pg.keyboard.press("Escape")
+        elif bid == "harms":
+            pg.click("#alto-exam .ex-brback")
+        else:
+            pg.evaluate("history.back()")
         pg.wait_for_timeout(800)
         assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
         assert pg.evaluate(top) == "exam" and all(abs(x - y) <= 2 for x, y in zip(pg.evaluate(at), was)), (bid, was, pg.evaluate(at))
@@ -1706,7 +1713,23 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     pg.evaluate("history.back()")
     pg.wait_for_timeout(800)
     assert pg.evaluate(top) == "exam"
+    # a page opened from inside the page goes in the same box; Back steps back one, then to the outline
+    pg.click("#alto-exam .ex-brn[data-bid=poke] .node-title")
+    pg.wait_for_timeout(700)
+    pg.evaluate("window.showDetail('node', 'harms')")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate(top) == "detail" and pg.inner_text("#alto-exam .ex-brback").endswith("Back")
+    pg.click("#alto-exam .ex-brback")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("window._currentDetailId") == "poke" and pg.evaluate(top) == "detail"
+    pg.click("#alto-exam .ex-brback")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate(top) == "exam" and not pg.query_selector("#alto-exam .ex-brd")
+    # leaving full screen with a page in the box puts the page's detail view back where it lives, closed
+    pg.click("#alto-exam .ex-brn[data-bid=poke] .node-title")
+    pg.wait_for_timeout(700)
     pg.click("#alto-exam .ex-fs")                                        # side panel again: the branch goes, the outline is untouched
+    assert pg.evaluate("!document.querySelector('#alto-exam #detail-page') && !!document.getElementById('detail-page') && !document.getElementById('detail-page').classList.contains('visible')")
     assert not pg.is_visible("#alto-exam .ex-br")
     assert pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')") == before
     assert not errs, errs
@@ -1756,7 +1779,7 @@ def test_branch_outline_in_the_offline_copy(webkit, page_file, tmp_path):
     offline = branch(In)
     assert offline == online
     assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y"}
-    top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
+    top = "(() => { const r = document.querySelector('#alto-exam .ex-br').getBoundingClientRect(), e = document.elementFromPoint(innerWidth / 2, (Math.max(r.top + 60, 0) + Math.min(r.bottom, innerHeight)) / 2); return e.closest('#detail-page') ? (e.closest('#alto-exam .ex-brd') ? 'detail' : 'page') : e.closest('#alto-exam') ? 'exam' : e.tagName + '#' + e.id; })()"
     for bid, title in offline[0]:
         fr.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)
         pg.wait_for_timeout(700)
