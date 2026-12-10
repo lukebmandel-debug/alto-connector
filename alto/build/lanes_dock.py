@@ -246,13 +246,18 @@ function offs(el){ var m=/matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform
 function reach2(dir, c){        /* how far the cards travel: sideways a whole card, up or down a short way while they cross-fade */
   return (dir==='l' || dir==='r') ? c.offsetWidth+24 : Math.min(c.offsetHeight*.5, 160); }
 var EASE='cubic-bezier(.22,.9,.28,1)', PEND=null;
+/* every card that is only passing through (the leaving clone, a neighbour being dragged or settling back) is removed when its animation finishes, is cancelled, or a timer runs out, and sweep() removes any that are left: at most one card is ever on screen once things settle */
+function retire(el, an, ms){ var done=false, rm=function(){ if(done) return; done=true; if(el.parentNode) el.parentNode.removeChild(el); };
+  if(an){ an.onfinish=rm; an.oncancel=rm; if(an.finished && an.finished.then) an.finished.then(rm, rm); } setTimeout(rm, ms+150); }
+function sweep(){ if(!R) return; var keep=SW && SW.nb, c=document.getElementById('lnd-card');
+  [].slice.call(R.querySelectorAll('article')).forEach(function(a){ if(a!==c && a!==keep && a.parentNode) a.parentNode.removeChild(a); }); }
 function ghostOf(c){
   var g=c.cloneNode(true); g.removeAttribute('id'); g.className='lnd-glass lnd-ghost'; g.setAttribute('aria-hidden', 'true'); g.style.transform=T.apply(null, offs(c));
   [].forEach.call(g.querySelectorAll('button'), function(b){ b.tabIndex=-1; }); R.insertBefore(g, c); return g; }
 function slide(c, g, dir, from){
   var hz=dir==='l' || dir==='r', D=reach2(dir, c), sg=(dir==='l' || dir==='u') ? -1 : 1, dur=hz ? 320 : 300;
   var pe=PEND; PEND=null; var end=hz ? [sg*D, 0] : [0, sg*D], inFrom=(pe && pe.inFrom) || (hz ? [-sg*D, 0] : [0, -sg*D]);
-  g.animate([{transform:T(from[0], from[1]), opacity:pe ? pe.outOp : 1}, {transform:T(end[0], end[1]), opacity:hz ? 1 : 0}], {duration:dur, easing:EASE, fill:'forwards'}).onfinish=function(){ if(g.parentNode) g.parentNode.removeChild(g); };
+  retire(g, g.animate([{transform:T(from[0], from[1]), opacity:pe ? pe.outOp : 1}, {transform:T(end[0], end[1]), opacity:hz ? 1 : 0}], {duration:dur, easing:EASE, fill:'forwards'}), dur);
   c.animate([{transform:T(inFrom[0], inFrom[1]), opacity:pe ? pe.inOp : (hz ? 1 : 0)}, {transform:T(0, 0), opacity:1}], {duration:dur, easing:EASE});
 }
 /* ── draw ── */
@@ -261,6 +266,7 @@ function render(dir){
   var G=layout(), f=S.f, I=info(f), ks=kids(f), rw=row(), ix=rw.indexOf(f);
   /* the card */
   var c=document.getElementById('lnd-card'), g=null, from=[0, 0];
+  sweep();
   if(dir && !still() && c.firstChild && c.animate){ from=offs(c); g=ghostOf(c); }
   c.style.transform=''; fill(c, f);
   if(g) slide(c, g, dir, from); else PEND=null;
@@ -340,6 +346,7 @@ function syncBtnVars(){
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
 function cardDown(e){ if((e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
+  SW=null; sweep();   /* a new touch starts clean: nothing from an earlier slide or settle stays */
   /* a swipe may start on a button (Dive, Open sit low in the card, where a thumb often lands): the card only takes the finger once it has moved, so a plain tap still reaches the button */
   SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0, btn:!!e.target.closest('button')}; }
 function sideId(d){ var r=row(), i=r.indexOf(S.f); return r[i+d] || ''; }
@@ -371,7 +378,7 @@ function cardUp(e){
     if(ok){ PEND={inFrom:offs(sw.nb), inOp:parseFloat(getComputedStyle(sw.nb).opacity), outOp:parseFloat(getComputedStyle(c).opacity)}; var up=sw.nbS<0; dropNb(); SW=null; c.style.opacity=''; if(up) dive(); else climb(); return; }
     var f0=offs(c), o0=parseFloat(getComputedStyle(c).opacity), nb0=sw.nb, nf=nb0 ? offs(nb0) : null, DV=reach2('u', c); SW=null; c.style.transform=''; c.style.opacity='';
     if(c.animate && !still()){ c.animate([{transform:T(f0[0], f0[1]), opacity:o0}, {transform:'none', opacity:1}], {duration:260, easing:EASE});
-      if(nb0) nb0.animate([{transform:T(nf[0], nf[1]), opacity:parseFloat(getComputedStyle(nb0).opacity)}, {transform:T(0, nf[1]<0 ? -DV : DV), opacity:0}], {duration:260, easing:EASE, fill:'forwards'}).onfinish=function(){ if(nb0.parentNode) nb0.parentNode.removeChild(nb0); }; }
+      if(nb0) nb0.animate([{transform:T(nf[0], nf[1]), opacity:parseFloat(getComputedStyle(nb0).opacity)}, {transform:T(0, nf[1]<0 ? -DV : DV), opacity:0}], {duration:260, easing:EASE, fill:'forwards'}); retire(nb0, nb0.getAnimations ? nb0.getAnimations()[0] : null, 260); }
     else if(nb0 && nb0.parentNode) nb0.parentNode.removeChild(nb0);
     return; }
   var vel=dx/dt, go1=sw.nb && (Math.abs(dx)>c.offsetWidth*.22 || (Math.abs(dx)>24 && Math.abs(vel)>.35 && (vel<0)===(dx<0)));
@@ -379,10 +386,10 @@ function cardUp(e){
   /* not far enough: both cards settle back */
   var from=offs(c), nbFrom=sw.nb ? offs(sw.nb) : null, nb=sw.nb, D=reach2('l', c); SW=null; c.style.transform='';
   if(c.animate && !still()){ c.animate([{transform:T(from[0], from[1])}, {transform:'none'}], {duration:240, easing:EASE});
-    if(nb){ var tgt=nbFrom[0]>0 ? D : -D; nb.animate([{transform:T(nbFrom[0], 0)}, {transform:T(tgt, 0)}], {duration:240, easing:EASE, fill:'forwards'}).onfinish=function(){ if(nb.parentNode) nb.parentNode.removeChild(nb); }; } }
+    if(nb){ var tgt=nbFrom[0]>0 ? D : -D; nb.animate([{transform:T(nbFrom[0], 0)}, {transform:T(tgt, 0)}], {duration:240, easing:EASE, fill:'forwards'}); retire(nb, nb.getAnimations ? nb.getAnimations()[0] : null, 240); } }
   else if(nb && nb.parentNode) nb.parentNode.removeChild(nb);
 }
-function cardCancel(){ var c=document.getElementById('lnd-card'); if(SW) dropNb(); SW=null; c.style.transform=''; c.style.opacity=''; }
+function cardCancel(){ var c=document.getElementById('lnd-card'); if(SW) dropNb(); SW=null; sweep(); c.style.transform=''; c.style.opacity=''; }
 function click(e){
   var b=e.target.closest('button'); if(!b || !R.contains(b)) return;
   var a=b.getAttribute('data-a'), lv=b.getAttribute('data-lv');
@@ -438,6 +445,8 @@ function start(){
   D.addEventListener('pointerdown', dockDown); D.addEventListener('pointermove', dockMove); D.addEventListener('pointerup', dockUp); D.addEventListener('pointercancel', dockUp);
   C.addEventListener('pointerdown', cardDown); C.addEventListener('pointermove', cardMove); C.addEventListener('pointerup', cardUp);
   C.addEventListener('pointercancel', cardCancel);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='hidden' || !SW) { if(!SW) sweep(); } });
+  window.addEventListener('pagehide', sweep); window.addEventListener('resize', function(){ if(!SW) setTimeout(function(){ if(!SW) sweep(); }, 400); });
   /* (the page under it never hears the dock's fingers: no pinch of the hidden board, no runway drag) */
   ['touchstart','touchmove','gesturestart','gesturechange','wheel'].forEach(function(t){ R.addEventListener(t, function(e){ if(t!=='touchstart' || e.touches.length>1) e.preventDefault(); e.stopPropagation(); }, {passive:false}); });
   addEventListener('resize', soon); addEventListener('orientationchange', function(){ setTimeout(soon, 250); });
