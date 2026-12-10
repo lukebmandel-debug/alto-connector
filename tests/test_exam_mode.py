@@ -27,6 +27,9 @@ def _strip(d):
     return {k: v for k, v in d.items() if v is not None}
 
 
+INPUT = "search"   # the older search / preloaded-question flow, which these tests cover; text mode (the default) has its own tests at the end
+
+
 def payload(exam=True):
     tree_alpha = _tree(("a", "Was there alpha?", None, None, None, ["c1"]),
                        ("y", "Liable: Alpha", "a", "Yes", "green", ["c1"]),
@@ -50,7 +53,7 @@ def payload(exam=True):
         "filters": [{"id": "out", "label": "Outcome", "source": "custom", "values": [{"id": "yes", "name": "Liable"}, {"id": "no", "name": "Not Liable"}]}],
     }
     if exam:
-        brief["exam"] = {"claims": [{"card": "poke"}, {"card": "slight"}]}
+        brief["exam"] = {"claims": [{"card": "poke"}, {"card": "slight"}], "input": INPUT}
     N = lambda i, act, title, parent="", chips=(), out=None, cases=(): _strip({
         "id": i, "act": act, "tag": "Outcome" if out else "Concept", "title": title, "desc": title + " text.", "parent": parent,
         "entity_ids": list(chips), "axis1_values": list(cases), "filters": {"out": out} if out else None})
@@ -98,7 +101,7 @@ def test_stages_and_options_come_from_the_outline():
 
 def test_owner_overrides_and_bad_shapes():
     d = payload()
-    d["brief"]["exam"] = {"claims": [{"card": "poke", "elements": ["beta", "alpha"], "defenses": ["dodge"]}, {"card": "gone"}]}
+    d["brief"]["exam"] = {"claims": [{"card": "poke", "elements": ["beta", "alpha"], "defenses": ["dodge"]}, {"card": "gone"}], "input": "search"}
     b, nodes = load_brief(d)[:2]
     t = exam_mode.table(b, nodes)
     assert len(t["claims"]) == 1 and [s["e"] for s in t["claims"][0]["st"]] == ["beta", "alpha"] and t["claims"][0]["df"][0]["g"] == "dodge"
@@ -1399,7 +1402,7 @@ def test_not_in_dispute(webkit, tmp_path):
     """Luke 2026-12-03: "if not all elements are in dispute, you can still get an answer … damages … just need to mention it"."""
     assert exam_mode._DAMAGES.match("damages") and exam_mode._DAMAGES.match("damage-proof") and not exam_mode._DAMAGES.match("damagesque")
     d = payload()
-    d["brief"]["exam"] = {"claims": [{"card": "poke", "undisputed": ["gamma"]}, {"card": "slight"}]}
+    d["brief"]["exam"] = {"claims": [{"card": "poke", "undisputed": ["gamma"]}, {"card": "slight"}], "input": "search"}
     b, nodes, conns = load_brief(copy.deepcopy(d))
     t = exam_mode.table(b, nodes)
     assert [s.get("nd") for s in t["claims"][0]["st"]] == [None, 1, None] and not any(s.get("nd") for s in t["claims"][1]["st"])
@@ -1688,5 +1691,90 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     pg.click("#alto-exam .ex-fs")                                        # side panel again: the branch goes, the outline is untouched
     assert not pg.is_visible("#alto-exam .ex-br")
     assert pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')") == before
+    assert not errs, errs
+    ctx.close()
+
+
+# ── text mode (the default): a text box per theory / element, cases and Restatements as check-chips ──────────────────────────────────
+
+@pytest.fixture(scope="module")
+def text_file(tmp_path_factory):
+    global INPUT
+    old, INPUT = INPUT, "text"
+    try:
+        f = tmp_path_factory.mktemp("examtxt") / "wrongs.html"
+        f.write_text(built()[2], encoding="utf-8")
+    finally:
+        INPUT = old
+    return f
+
+
+def test_input_option_is_checked_and_defaults_to_text():
+    d = payload()
+    d["brief"]["exam"].pop("input")
+    b, nodes, _ = load_brief(copy.deepcopy(d))
+    assert exam_mode.table(b, nodes)["in"] == "text"
+    d["brief"]["exam"]["input"] = "search"
+    b, nodes, _ = load_brief(copy.deepcopy(d))
+    assert exam_mode.table(b, nodes)["in"] == "search"
+    d["brief"]["exam"]["input"] = "nope"
+    with pytest.raises(Exception):
+        exam_mode.check(d["brief"]["exam"])
+
+
+def _text_claim(pg):
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+
+
+def test_text_boxes_and_check_chips(webkit, text_file):
+    ctx, pg, errs = _open(webkit, text_file)
+    _text_claim(pg)
+    assert pg.locator("#alto-exam .ex-search").count() == 0 and pg.locator("#alto-exam .ex-tt").count() == 1   # no search for theory or elements
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").count() == 3
+    st = pg.locator("#alto-exam .ex-stage").first                          # Alpha: Poke's tree carries both cases
+    names = lambda: pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-stage')[0].querySelectorAll('.ex-ccr .ex-chip')].map(c => c.textContent.replace(/\\u2713/g, '').trim())")
+    assert names() == ["Able v. Baker", "Cole v. Dunn"]
+    st.locator(".ex-tx").fill("Alpha is plainly shown.")
+    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()                    # tick the second: it rises
+    assert names() == ["Cole v. Dunn", "Able v. Baker"]
+    st.locator(".ex-chip[data-k='env:c1'] .ex-ck").click()
+    assert names() == ["Cole v. Dunn", "Able v. Baker"] and pg.locator("#alto-exam .ex-ck.on").count() == 2
+    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()                    # untick: back to its place, the other stays on top
+    assert names() == ["Able v. Baker", "Cole v. Dunn"] and pg.locator("#alto-exam .ex-ck.on").count() == 1
+    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()
+    st.locator(".ex-ec .ex-cw").get_by_role("button", name="Met", exact=True).click()
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Alpha is plainly shown." in out and "Cases and Restatements: Able v. Baker; Cole v. Dunn" in out and "A. Alpha — Met" in out
+    pg.click("#alto-exam .ex-stage >> nth=0 >> .ex-chip[data-k='env:c2'] >> span:not(.ex-ck)")   # the name opens its page; Back returns as it was
+    pg.wait_for_timeout(700)
+    assert "Cole v. Dunn" in pg.inner_text("#detail-page")
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(800)
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "Alpha is plainly shown."
+    pg.reload()
+    pg.wait_for_timeout(900)
+    if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
+        pg.evaluate("window._altoExam.open()")
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "Alpha is plainly shown." and pg.locator("#alto-exam .ex-ck.on").count() == 2
+    assert "Gamma" not in pg.evaluate("window._altoExam.outline()").split("Alpha")[1].split("B.")[0]
+    assert not errs, errs
+    ctx.close()
+
+
+def test_old_search_work_loads_into_text_mode(webkit, text_file):
+    ctx, pg, errs = _open(webkit, text_file)
+    old = {"v": 1, "cur": "u1", "claims": [{"u": "u1", "c": "poke", "p": "", "d": "", "n": 2, "cur": None, "thd": True, "th": [],
+                                             "br": [{"id": 1, "s": 0, "picks": [{"k": "t", "key": "c-alpha-0", "n": "y", "f": "my old note", "t": 2}]}]}]}
+    pg.evaluate("(o) => { localStorage.clear(); localStorage.setItem('alto-exam:wrongs', JSON.stringify(o)); }", old)
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-stage")
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "my old note"
+    assert pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-ck.on").count() == 1
+    assert "Met" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
