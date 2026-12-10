@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.547"
+__version__ = "1.9.548"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1499,7 +1499,7 @@ def set_chip_labels(timeline_id: str, labels: dict) -> dict:
 
 @mcp.tool(title="Set Exam Mode", annotations=RW)
 @accounted
-def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool = False) -> dict:
+def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool = False, input_mode: str = "") -> dict:
     """Exam Mode on an outline, ONLY when the user asks: an Exam tab beside the
     outline (a row in a phone's MENU) where, while reading an exam hypo, the
     reader builds one decision tree per claim they spot ("P v. D: Negligence"),
@@ -1538,6 +1538,11 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
         brief["exam"] = {"claims": [{k: c[k] for k in ("card", "elements", "defenses") if k in c} for c in claims]}
+        mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
+        if mode not in ("", "text", "search"):
+            return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}
+        if mode:
+            brief["exam"]["input"] = mode
     try:
         b, nodes, _ = load_brief({"brief": _checked(doc, brief), "nodes": [{k: v for k, v in n.items() if not k.startswith("_")}
                                                                        for n in get_store().list_nodes(uid(), timeline_id)]})

@@ -48,6 +48,8 @@ def check(exam) -> None:
         return
     if not isinstance(exam, dict) or not isinstance(exam.get("claims"), list) or not 1 <= len(exam["claims"]) <= MAX_CLAIMS:
         raise BriefError(f"exam: {{claims: [{{card, elements?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
+    if exam.get("input", "text") not in ("text", "search"):
+        raise BriefError("exam.input: 'text' (a text box per element; the default) or 'search' (search and preloaded questions)")
     for c in exam["claims"]:
         if not isinstance(c, dict) or not isinstance(c.get("card"), str) or not c["card"]:
             raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], defenses?: [node ids], undisputed?: [chip ids]}")
@@ -195,7 +197,7 @@ def table(brief, nodes) -> dict | None:
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
-    return {"tl": brief.timeline_id, "sides": names[:2], "fv": fvals[:2], "claims": claims}
+    return {"tl": brief.timeline_id, "in": "search" if exam.get("input") == "search" else "text", "sides": names[:2], "fv": fvals[:2], "claims": claims}
 
 
 def block(brief, nodes) -> str:
@@ -303,6 +305,11 @@ html.mobile .ex-cb{width:13px;height:13px;}
 .ex-fl{font-size:13px;font-style:italic;color:var(--muted);}
 .ex-claim .ex-for{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;}
 html.ex-full:not(.mobile) .ex-fw{flex:0 1 340px;}
+.ex-tx{display:block;width:100%;box-sizing:border-box;min-height:64px;}
+.ex-ccl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 6px;}
+.ex-ccr{display:flex;flex-wrap:wrap;gap:6px;}
+.ex-txt .ex-ur{display:none;}
+.ex-cw{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:6px;}
 .ex-br{display:none;}
 html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-size:13px;color:var(--muted);} .ex-brh b{font-size:14px;color:var(--text);}
@@ -656,13 +663,14 @@ JS = r"""<script id="alto-exam-js">
   var X = window._ALTO_EXAM; if(!X || !X.claims) return;
   var de = document.documentElement, KEY = 'alto-exam:' + (X.tl || ''), CL = {}, S, box, body, tabsEl, sel = 0, opts = [], toastT = 0;
   X.claims.forEach(function(c){ CL[c.id] = c; });
+  var TXT = X['in'] !== 'search';   // a text box per theory / element with its cases and Restatements as check-chips (Luke 2026-12-10); 'search' keeps the older flow
   var PRO = (X.sides && X.sides[0]) || 'Liable', CON = (X.sides && X.sides[1]) || 'Not Liable';
   function mobile(){ return de.classList.contains('mobile'); }
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   // ── saved on this device only ──
   function load(){ try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ S = null; }
     if(!S || !Array.isArray(S.claims)) S = {v:1, cur:null, claims:[]};
-    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); S.claims.forEach(links); }
+    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); S.claims.forEach(links); if(TXT) S.claims.forEach(function(c){ try{ txMigrate(c); }catch(e){} }); }
   function save(){ S.claims.forEach(links); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
   // a step whose Restatement test spans other elements (tree step `links`, subtree.py: res ipsa's (b) and (c)) opens that step in each
   // linked element's stage, labelled "from …". Kept in step with the picks on every change: one per target however often it is picked,
@@ -770,7 +778,7 @@ JS = r"""<script id="alto-exam-js">
       if(oc.k === 'gap'){ gap.push(t); return; }
       if(oc.k === 'j'){ jury.push((s.k === 'd' ? 'Defense: ' : '') + t + ' (' + (oc.ln ? leanTxt(oc.ln) : 'even') + ')'); return; }
       if(s.k === 'e'){ if(oc.k === 'n') fail.push(t); else if(oc.k === 's') skip.push(t); }
-      else if(oc.k === 'n') bars.push(t); else if(oc.k === 'l') keeps.push(t + ': ' + resTitle(o)); });
+      else if(oc.k === 'n') bars.push(t); else if(oc.k === 'l' && o) keeps.push(t + ': ' + resTitle(o)); });
     var ndT = nd.length ? ' (not in dispute: ' + nd.join(', ') + ')' : '';
     if(fail.length) return CON + ': ' + fail.join(', ') + ' not met';
     if(open.length || gap.length) return 'Open: ' + open.concat(gap).join(', ') + ' still to decide' + (gap.length ? ' (no outcome in your tree for ' + gap.join(', ') + ')' : '');
@@ -885,7 +893,9 @@ JS = r"""<script id="alto-exam-js">
   function ndOf(c, i){ var s = stages(c)[i]; if(!s || s.k !== 'e') return false; return c.nd && c.nd[i] != null ? !!c.nd[i] : !!s.s.nd; }
   function setNd(c, i, on){ c.nd = c.nd || {}; c.nd[i] = on ? 1 : 0; if(on && c.at === i) c.at = null; if(on){ var b = c.cur != null ? bById(c, c.cur) : null; if(b && b.s === i) c.cur = null; }
     save(); var y = body.scrollTop; draw(false); body.scrollTop = y; }
-  function outcome(c, i){ if(ndOf(c, i)) return {k:'nd'}; var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null;
+  function outcome(c, i){ if(ndOf(c, i)) return {k:'nd'};
+    if(TXT){ var m = (c.mo || {})[i]; return m === 'j' || m === 's' ? {k:m, ln:(c.ml || {})[i] || ''} : m ? {k:m} : {k:'open'}; }
+    var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null;
     if(!o){ var pend = c.br.filter(function(b){ return b.s === i && !b.of && last(b) && last(b).k === 'q'; })[0], lq = pend && last(pend);
       return {k:'open', q:lq ? tnode(lq.key, lq.n) : null}; }
     if(o.k === 's') return {k:'s', o:o}; if(o.k === 'j') return {k:'j', o:o, ln:o.ln || ''};
@@ -1517,7 +1527,8 @@ JS = r"""<script id="alto-exam-js">
         hd.appendChild(mv); }
       hd.appendChild(del); body.appendChild(hd);
       var thd = c.thd !== false;
-      if((c.th || []).length || !thd){
+      if(TXT){ var tt = txTheory(c); body.appendChild(tt); if(focus && !(c.tt || '').trim()) inp = tt.querySelector('textarea'); }
+      else if((c.th || []).length || !thd){
         var tw = el('div', 'ex-theory');
         (c.th || []).forEach(function(t, ti){
           var row = el('div', 'ex-th'), line = el('div', 'ex-thl'), tx = el('span', 'ex-tht');
@@ -1541,12 +1552,14 @@ JS = r"""<script id="alto-exam-js">
         at3.onclick = function(){ c.thd = false; save(); sel = -1; draw(true); }; body.appendChild(at3); }
       var ty = el('div', 'ex-tally');
       st.forEach(function(s, i){ var md = mainsDone(c, i), o = md.length ? bres(md[0]) : null, sd = pickSide(o), cnt = md.length > 1 ? ' ' + md.length : '';
+        if(TXT){ var oq = outcome(c, i); sd = oq.k === 'l' || oq.k === 'n' ? oq.k : ''; o = sd ? {} : null; cnt = ''; }
         var t = el('button', (sd || (o ? 'dec' : 'todo')) + (a && i === a.s ? ' cur' : ''), s.s.t + (ndOf(c, i) ? ' ✓' : sd === 'l' ? ' ✓' : sd === 'n' ? ' ✗' : o && o.k === 's' ? ' –' : o && o.k === 'j' ? ' ⚖' : o ? ' ?' : '') + cnt);
         t.type = 'button'; t.onclick = function(){ goStage(c, i); };
         t.title = (sd === 'l' ? PRO : sd === 'n' ? CON : o && o.k === 's' ? 'Not at issue' : o && o.k === 'j' ? resTitle(o) : o ? 'No outcome in your tree' : '') + (cnt ? ' · ' + md.length + ' considerations' : ''); ty.appendChild(t); });
       body.appendChild(ty);
       var cols = el('div', 'ex-cols');   // the stages; full screen lays them out as columns (Luke 2026-12-03, option b)
-      st.forEach(function(s, i){
+      if(TXT) txStages(c, cols);
+      (TXT ? [] : st).forEach(function(s, i){
         var done = stageDone(c, i), now = a && a.s === i;
         var sec = el('div', 'ex-stage' + (now ? ' now' : done ? ' done' : ' todo')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
         if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
@@ -1618,7 +1631,7 @@ JS = r"""<script id="alto-exam-js">
       cn.oninput = function(){ c.cn = cn.value; save(); cgrow(); };
       cn.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); home(); } };
       cc.appendChild(cv); cc.appendChild(cn); setTimeout(cgrow, 0); body.appendChild(cc);
-      if(!a){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
+      if(!a && !TXT){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
         dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if((e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY')){ e.preventDefault(); redo(c); return; } if(e.key === 'Escape'){ e.preventDefault(); undo(c); } }; inp = dn; }
       brDraw(c);
     }
@@ -1633,6 +1646,95 @@ JS = r"""<script id="alto-exam-js">
     var l = nw.offsetLeft - cs.offsetLeft, r = l + nw.offsetWidth, x = cs.scrollLeft, w = cs.clientWidth, to = x;
     if(l < x || r > x + w) to = l - 2;   // its start, where the snap holds it (aligning its end let the snap pull it back, clipped)
     to = Math.max(0, Math.min(Math.round(to), cs.scrollWidth - cs.clientWidth)); if(to !== x) cs.scrollLeft = to;
+  }
+  // ── text mode (Luke 2026-12-10): a plain text box for the theory and for each element / defense, with every case and Restatement the
+  // outline holds for it as a check-chip underneath; a ticked chip rises to the top block in the order ticked. The older search and
+  // preloaded-question flow is kept below, behind brief.exam.input = "search" (see ORG/notes-art/exam-mode-spec.md).
+  function grow(t){ t.style.height = 'auto'; t.style.height = Math.max(t.scrollHeight + 2, 34) + 'px'; }
+  function txBox(cls, ph, val, lab, set){
+    var t = el('textarea', 'ex-note ' + cls); t.rows = 2; t.placeholder = ph; t.value = val || ''; t.setAttribute('aria-label', lab);
+    t.oninput = function(){ set(t.value); save(); grow(t); };
+    t.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); t.blur(); } };
+    setTimeout(function(){ grow(t); }, 0); return t;
+  }
+  function keepDraw(){ var y = body.scrollTop, cs = body.querySelector('.ex-cols'), x = cs ? cs.scrollLeft : 0; draw(false); body.scrollTop = y; cs = body.querySelector('.ex-cols'); if(cs && x) cs.scrollLeft = x; }
+  function txTheory(c){
+    var w = el('div', 'ex-theory open'); w.appendChild(el('div', 'ex-lead', 'Theory of the claim'));
+    w.appendChild(el('div', 'ex-x2', 'The theory you will argue (res ipsa, Hand formula, negligence per se…). Leave it empty to skip.'));
+    w.appendChild(txBox('ex-tx ex-tt', 'Your theory of the claim', c.tt, 'Theory of the claim', function(v){ c.tt = v; })); return w;
+  }
+  // every case and Restatement the outline holds for a stage: its element page's trees and Met / Not met lists, the outcome cards under the claim
+  // that carry the element, and the claim's own cards that carry it; a defense reads its group's cards and trees the same way
+  function txChips(c, i){
+    var st = stages(c)[i], q = [], seen = {}; if(!st) return q;
+    function add(x){ if(!x || x[0] === 'char') return; var k = x[0] + ':' + x[1]; if(!seen[k] && reg(x[0])[x[1]]){ seen[k] = 1; q.push([x[0], x[1]]); } }
+    var s = st.s, T = brTree();
+    (s.tr || []).forEach(function(t){ var tr = tree(t[0]); if(tr) tr.n.forEach(function(n){ (n.q || []).forEach(add); }); });
+    (s.mc || []).forEach(function(m){ ((window._ALTO_MC || {})[m[0]] || []).forEach(function(col){ (col.n || []).forEach(function(x){ (x.q || []).forEach(add); }); }); });
+    (s.cd || []).forEach(function(x){ cardChips(card(x[0])).forEach(add); });
+    (function dn(id, g){ (T.k[id] || []).forEach(function(j){ var k = card(j); if(k && (st.k === 'd' || (k.chars || []).indexOf(s.e) >= 0)) cardChips(k).forEach(add); if(g < 40) dn(j, g + 1); }); })(st.k === 'd' ? s.g : c.c, 0);
+    return q;
+  }
+  function txChipBlock(c, i){
+    var all = txChips(c, i), wrap = el('div', 'ex-cc'), have = {}, ck = ((c.ck || {})[i] || []).slice();
+    all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
+    var list = [];
+    ck.forEach(function(k){ var j = k.indexOf(':'), q = have[k] || [k.slice(0, j), k.slice(j + 1)]; if(reg(q[0])[q[1]]) list.push(q); });
+    all.forEach(function(q){ if(ck.indexOf(q[0] + ':' + q[1]) < 0) list.push(q); });
+    if(!list.length){ wrap.style.display = 'none'; return wrap; }
+    wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
+    var row = el('div', 'ex-chips ex-ccr');
+    list.forEach(function(q){
+      var k = q[0] + ':' + q[1], on = ck.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild;
+      var bb = el('i', 'ex-ck' + (on ? ' on' : ''), on ? '✓' : ''); bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
+      bb.title = on ? 'Using it: click to leave it out' : 'Click to use it (it moves to the top)';
+      function tog(){ var a = ((c.ck || {})[i] || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k);
+        c.ck = c.ck || {}; if(a.length) c.ck[i] = a; else delete c.ck[i]; save(); var nb = txChipBlock(c, i); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
+        var f = nb.querySelector('[data-k="' + k + '"]'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
+      bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(); };
+      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off');
+      chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(); } });
+      row.appendChild(chip); });
+    wrap.appendChild(row); return wrap;
+  }
+  function txStages(c, cols){
+    var st = stages(c), d = CL[c.c];
+    st.forEach(function(s, i){
+      var ndi = ndOf(c, i), oc = outcome(c, i), isD = s.k === 'd', ch = !isD ? reg('char')[s.s.e] : null;
+      var sec = el('div', 'ex-stage ' + (decided(oc) ? 'done' : 'todo') + (ndi ? ' nd' : '')); if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
+      sec.setAttribute('data-pk', 's|' + c.u + '|' + i); sec.appendChild(el('span', 'ex-dot'));
+      var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.appendChild(el('span', '', isD ? 'Defense: ' + s.s.t : s.s.t));
+      if(!isD) sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length)); sec.appendChild(sh);
+      if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));
+      else { sec.appendChild(txBox('ex-tx', 'Your analysis of ' + s.s.t + '…', (c.et || {})[i], 'Your analysis of ' + s.s.t, function(v){ c.et = c.et || {}; if(v) c.et[i] = v; else delete c.et[i]; }));
+        sec.appendChild(txChipBlock(c, i)); }
+      var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+      if(!isD){ var ndl = el('label', 'ex-nd'), ndc = el('input'); ndc.type = 'checkbox'; ndc.checked = ndi; ndc.setAttribute('aria-label', s.s.t + ' not in dispute');
+        ndc.onchange = function(){ setNd(c, i, ndc.checked); }; ndl.appendChild(ndc); ndl.appendChild(el('span', '', 'Not in dispute')); ecv.appendChild(ndl); }
+      if(!ndi){ var cw = el('span', 'ex-cw'); cw.setAttribute('role', 'group'); cw.setAttribute('aria-label', 'Conclusion on ' + s.s.t);
+        [['', 'Open'], ['l', isD ? 'Does not bar' : 'Met'], ['n', isD ? 'Bars the claim' : 'Not met']].forEach(function(x){ var on = ((c.mo || {})[i] || '') === x[0] || (!x[0] && !(c.mo || {})[i]);
+          var b = el('button', 'ex-ln' + (on ? ' on' : ''), x[1]); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.onclick = function(){ c.mo = c.mo || {}; if(x[0]) c.mo[i] = x[0]; else delete c.mo[i]; save(); keepDraw(); }; cw.appendChild(b); });
+        ecv.appendChild(cw); }
+      var en = (c.en || {})[i] || '', ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = '✎ note'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
+      ef.oninput = function(){ c.en = c.en || {}; if(ef.value) c.en[i] = ef.value; else delete c.en[i]; save(); grow(ef); };
+      ef.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); ef.blur(); } }; setTimeout(function(){ grow(ef); }, 0);
+      ec.appendChild(ecv); ec.appendChild(ef); sec.appendChild(ec); cols.appendChild(sec);
+    });
+  }
+  // saved work from the search flow: each stage's notes become its text, its cited cases and Restatements come up ticked, its result is kept
+  function txMigrate(c){
+    if(c.tm) return; c.tm = 1; if(!Array.isArray(c.br) || !c.br.length) return;
+    c.mo = c.mo || {}; c.et = c.et || {}; c.ck = c.ck || {}; var t0 = TXT;
+    stages(c).forEach(function(s, i){
+      var oc = {k:'open'}; TXT = false; try{ oc = outcome(c, i); }catch(e){} TXT = t0;
+      if(oc.k === 'l' || oc.k === 'n' || oc.k === 's' || oc.k === 'j'){ c.mo[i] = oc.k; if(oc.ln){ c.ml = c.ml || {}; c.ml[i] = oc.ln; } }
+      var notes = [], keys = [];
+      c.br.forEach(function(b){ if(b.s !== i) return; b.picks.forEach(function(p){ if(p.f && p.f.trim()) notes.push(p.f.trim());
+        try{ pickChips(c, p, i, false).forEach(function(q){ var k = q[0] + ':' + q[1]; if(q[0] !== 'char' && !off(p, q) && keys.indexOf(k) < 0) keys.push(k); }); }catch(e){} }); });
+      if(notes.length && !c.et[i]) c.et[i] = notes.join('\n'); if(keys.length && !c.ck[i]) c.ck[i] = keys;
+    });
+    if((c.th || []).length && !c.tt) c.tt = c.th.map(function(t){ return t.lab + ' · ' + ((stages(c)[t.s] || {s:{}}).s.t || ''); }).join('\n');
   }
   // ── the branch outline (Luke 2026-12-10), full screen only: below the claim, a severed piece of the real outline for the claim in front ──
   // The claim card's unit hub, the cards between, the claim card and everything under it, and every other exam claim that shares a
@@ -1735,6 +1837,19 @@ JS = r"""<script id="alto-exam-js">
           + (rep ? ' <i>↑ see above</i>' : pg ? ' <i>p. ' + esc(pg) + '</i>' : '') + '</span>'; });
       return out ? '<div class="xcs">' + out + '</div>' : ''; }
     function noteH(t){ return t && t.trim() ? '<div class="xnote">' + esc(t.trim()).replace(/\n/g, '<br>') + '</div>' : ''; }
+    function txOut(c, s, i){   // text mode: his text box and only the chips he ticked, in the order he ticked them
+      var L0 = String.fromCharCode(65 + i), ch = s.k === 'e' ? reg('char')[s.s.e] : null, oc = outcome(c, i), concl = ocTxt(s, oc), sd = oc.k === 'l' || oc.k === 'n' ? oc.k : '';
+      var tx = ((c.et || {})[i] || '').trim(), en = ((c.en || {})[i] || '').trim(), ndi = oc.k === 'nd', qs = [];
+      if(!ndi) ((c.ck || {})[i] || []).forEach(function(k){ var j = k.indexOf(':'), q = [k.slice(0, j), k.slice(j + 1)], v = reg(q[0])[q[1]]; if(v) qs.push([q, v]); });
+      L.push('   ' + L0 + '. ' + (s.k === 'd' ? 'Defense: ' : '') + s.s.t + ' \u2014 ' + concl);
+      H.push('<section class="xel' + sideCls(sd) + (tx || qs.length || ndi ? '' : ' xna') + '" style="--ec:' + esc((ch && ch.color) || '#5a6478') + '"><h3><span class="xl0">' + L0 + '</span>' + (ch && ch.symbol ? ch.symbol : '')
+        + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + '<span class="xres">' + esc(concl) + '</span></h3>');
+      if(tx && !ndi){ L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      ')); H.push(noteH(tx)); }
+      if(qs.length){ L.push('      Cases and Restatements: ' + qs.map(function(x){ return x[1].name; }).join('; '));
+        H.push('<div class="xcs">' + qs.map(function(x){ return '<span class="xc" style="--cc:' + esc(chipCol(x[0], x[1])) + '">' + esc(x[1].name) + '</span>'; }).join('') + '</div>'); }
+      if(en){ L.push('      Note: ' + en.replace(/\s*\n\s*/g, '\n            ')); H.push(noteH(en)); }
+      H.push('</section>');
+    }
     S.claims.forEach(function(c){
       var d = CL[c.c]; if(!d) return; n++; migrate(c);
       var okc = prog(c).ok; L.push(n + '. ' + label(c) + (okc ? ' \u2713' : ''));
@@ -1744,8 +1859,10 @@ JS = r"""<script id="alto-exam-js">
         + (okc ? '<span class="xok" title="Complete">\u2713</span>' : ''));
       if((c.th || []).length){ var tl = 'Theory: ' + c.th.map(function(t){ return t.lab + ' — ' + ((stages(c)[t.s] || {s:{}}).s.t || ''); }).join('; ');
         L.push('   ' + tl); H.push('<div class="xth"><b>Theory</b> ' + c.th.map(function(t){ return esc(t.lab) + ' <small>— ' + esc((stages(c)[t.s] || {s:{}}).s.t || '') + '</small>'; }).join('<br>') + '</div>'); }
+      if(TXT && (c.tt || '').trim()){ L.push('   Theory: ' + c.tt.trim().replace(/\s*\n\s*/g, '\n           ')); H.push('<div class="xth"><b>Theory</b> ' + esc(c.tt.trim()).replace(/\n/g, '<br>') + '</div>'); }
       H.push('</header>');
       stages(c).forEach(function(s, i){
+        if(TXT){ txOut(c, s, i); return; }
         var list = inStage(c, i).filter(function(b){ return b.picks.length; }), md = mainsDone(c, i), L0 = String.fromCharCode(65 + i);
         if(ndOf(c, i)) list = [];
         var first = md.length && !ndOf(c, i) ? bres(md[0]) : (list[0] ? bres(list[0]) : null), oc = outcome(c, i), concl = oc.k === 'nd' ? 'Not in dispute' : list.length ? resTitle(first) + (oc.k === 'gap' ? ' (no outcome in your tree)' : '') : '[not analysed]', sd = pickSide(first);
@@ -1855,7 +1972,7 @@ JS = r"""<script id="alto-exam-js">
   }
   function build(){
     if(box) return;
-    box = el('aside'); box.id = 'alto-exam'; box.setAttribute('aria-label', 'Exam'); box.setAttribute('data-alto-select', '');   // its text selects and copies (select_guard opt-in; Luke 2026-12-05)
+    box = el('aside'); box.id = 'alto-exam'; box.setAttribute('aria-label', 'Exam'); box.setAttribute('data-alto-select', ''); if(TXT) box.classList.add('ex-txt');   // its text selects and copies (select_guard opt-in; Luke 2026-12-05)
     var hd = el('div', 'ex-head'); hd.appendChild(el('span', 'ex-h', 'Exam'));
     var cp = el('button', 'ex-btn', 'Copy outline'); cp.type = 'button'; cp.onclick = copy; cp.title = 'Every claim’s tree as an issue-by-issue outline, to paste into your answer';
     var pr = el('button', 'ex-btn ex-pdf', 'Download PDF'); pr.type = 'button'; pr.onclick = print; pr.title = 'Your completed trees as a colour PDF: choose Save as PDF in the print dialog';
