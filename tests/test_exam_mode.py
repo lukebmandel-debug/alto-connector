@@ -1855,3 +1855,24 @@ def test_old_search_work_loads_into_text_mode(webkit, text_file):
     assert "Met" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
+
+
+def test_text_boxes_hold_their_text_evenly(webkit, page_file):
+    """Luke 2026-12-10 ("text boxes placement of text looks a little funny"): every exam text box has the same padding on all four sides,
+    and an empty one is exactly tall enough for its lines, so the text never sits high in the box."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#alto-exam textarea.ex-note")
+    pg.wait_for_timeout(100)
+    boxes = pg.evaluate("""[...document.querySelectorAll('#alto-exam textarea.ex-note:not(.ex-step textarea)')].filter(t => t.offsetWidth).map(t => {
+        const s = getComputedStyle(t); return {pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft],
+        spare: t.offsetHeight - 2 - parseFloat(s.paddingTop) * 2 - parseFloat(s.lineHeight) * (t.classList.contains('ex-tx') ? 2 : 1)}; })""")
+    assert boxes
+    for b in boxes:
+        assert len(set(b["pad"])) == 1, b
+        assert abs(b["spare"]) <= 1.5, b
+    assert not errs, errs
+    ctx.close()
