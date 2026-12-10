@@ -24,7 +24,7 @@ DOCK_CSS = r"""
   html.phone-whole.alto-lanes.ln-dock :is(#canvas,#lanes-nav,#ln-trail,#ln-mm):not(#_){ visibility:hidden !important; pointer-events:none !important; }
   /* the search and MENU buttons ride the dock's bottom row: there they never fade with the phone's idle fade (phone_minimal.py), which otherwise
      leaves them at .01 on the dock's glass (Board review 2026-12-04) */
-  html.pmin.pmin-idle.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#_):not(#_){ opacity:1 !important; }
+  html.pmin.pmin-idle.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#_):not(#_){ opacity:1 !important; }
   #lnd{ position:fixed; left:0; top:0; width:100%; height:100%; z-index:240;   /* (under the search and menu buttons, the drawer and every panel) */ pointer-events:none; color:var(--lnd-fg, var(--text));
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   html.rw #lnd{ position:absolute; }
@@ -39,13 +39,16 @@ DOCK_CSS = r"""
     scrollbar-width:none; touch-action:pan-x; }
   #lnd-trail::-webkit-scrollbar{ display:none; }
   #lnd-trail button{ flex:0 1 auto; min-width:84px; max-width:var(--lnd-pill, 150px); height:44px; display:flex; align-items:center; padding:0 2px; }
-  #lnd-trail button>span{ display:block; height:34px; line-height:32px; padding:0 13px; border-radius:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  #lnd-trail button>span{ display:block; box-sizing:border-box; height:34px; line-height:30px; padding:0 13px; border-radius:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     font-family:var(--lnd-tf); font-size:13.5px; color:var(--lnd-tc); }
   #lnd-trail button[data-lv="0"]{ flex-shrink:0; min-width:44px; position:sticky; left:0; z-index:1; }
   #lnd-trail button:last-of-type{ flex-shrink:0; }
   #lnd-trail button>span b{ display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 7px 1px -2px; vertical-align:middle; }
-  #lnd-trail .lnd-glass{ -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--lnd-bg-solid, var(--lnd-bg)); }
-  #lnd-trail button.on>span{ box-shadow:0 0 0 1.5px var(--lnd-ac), var(--lnd-sh, none); }
+  /* one outline, never two: a 2pt border at most (the card's own can be 4pt, which left the text 26pt of room in a 34pt pill and clipped it), no offset shadow, and the
+     pill you are on says so with its border colour instead of a second ring */
+  #lnd-trail .lnd-glass{ -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--lnd-bg-solid, var(--lnd-bg)); background-image:none;
+    border-width:min(var(--lnd-bw, 1px), 2px); box-shadow:none; }
+  #lnd-trail button.on>span{ border-color:var(--lnd-ac); }
   #lnd-trail i{ flex:0 0 auto; font-style:normal; opacity:.5; font-size:15px; padding:0 1px; }
 
   /* the card */
@@ -55,7 +58,7 @@ DOCK_CSS = r"""
   #lnd-card .lnd-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; min-height:14px; }
   #lnd-card .lnd-tag{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; opacity:.65; }
+  #lnd-card .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; color:var(--lnd-dc); }
   #lnd-card .lnd-title{ font-family:var(--lnd-tf); font-weight:var(--lnd-tw, normal); font-size:24px; line-height:1.18; color:var(--lnd-tc); margin-top:6px;
     overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
   #lnd-card .lnd-desc{ font-family:var(--lnd-df); font-size:16px; line-height:1.5; color:var(--lnd-dc); margin-top:10px; flex:1 1 auto; min-height:0; overflow:hidden; }
@@ -63,9 +66,9 @@ DOCK_CSS = r"""
   #lnd-card .lnd-in{ flex:0 0 auto; margin-top:12px; padding-top:9px; border-top:1px solid var(--lnd-bd); }
   #lnd-card .lnd-in div{ font-family:var(--lnd-df); font-size:14.5px; line-height:1.45; color:var(--lnd-dc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #lnd-card .lnd-foot{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
-  #lnd-card .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc); opacity:.8;
+  #lnd-card .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gcx, var(--lnd-gc));
     flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-ac); flex:0 0 auto; }
+  #lnd-card .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-acx, var(--lnd-ac)); flex:0 0 auto; }
   #lnd-card .lnd-dive{ height:44px; padding:0 20px; border-radius:22px; display:flex; align-items:center; gap:6px; flex:0 0 auto;
     background:var(--lnd-ac); color:var(--lnd-on, #fff); font:600 16px/1 -apple-system, system-ui, sans-serif; }
   #lnd-card.go-l{ animation:lnd-l .22s cubic-bezier(.2,.8,.2,1); } #lnd-card.go-r{ animation:lnd-r .22s cubic-bezier(.2,.8,.2,1); }
@@ -75,8 +78,9 @@ DOCK_CSS = r"""
 
   /* what is next along this track */
   #lnd-peek{ left:12px; right:12px; top:var(--lnd-pt, 600px); height:44px; display:flex; justify-content:space-between; gap:8px; }
-  #lnd-peek button{ height:44px; max-width:48%; padding:0 6px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:13.5px; color:var(--lnd-tc); opacity:.78; }
-  #lnd-peek button span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lnd-peek button{ height:44px; max-width:48%; padding:0 6px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:13.5px; color:var(--lnd-tc); }
+  #lnd-peek button span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; height:30px; line-height:28px; padding:0 12px; border-radius:15px;
+    background:var(--lnd-bg-solid, var(--lnd-bg)); border:1px solid var(--lnd-bd); }   /* a solid plate, as the trail's: the label never sits straight on the scene */
   #lnd-peek button[hidden]{ visibility:hidden; display:flex; }
 
   /* the dock */
@@ -100,6 +104,7 @@ DOCK_CSS = r"""
   #lnd-lab{ position:absolute; top:-15px; height:26px; max-width:min(240px, 70%); padding:0 12px; border-radius:13px; background:var(--lnd-ac); color:var(--lnd-on, #fff);
     font:600 12.5px/26px -apple-system, system-ui, sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transform:translateX(-50%); pointer-events:none;
   }
+  #lnd-idx{ display:none; }
   #lnd-row{ position:absolute; left:0; right:0; height:44px; display:flex; align-items:center; justify-content:center; gap:4px; }
   #lnd-row button{ width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:22px; font-size:24px; line-height:1; color:var(--lnd-tc); }
   #lnd-row button:disabled{ opacity:.25; cursor:default; }
@@ -108,6 +113,25 @@ DOCK_CSS = r"""
   #lnd-row .lnd-n{ display:flex; align-items:baseline; justify-content:center; gap:4px; }
   #lnd-row .lnd-n b{ font-weight:700; } #lnd-row .lnd-n small{ font-size:11.5px; opacity:.6; margin-left:3px; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 
+
+  /* the search and MENU buttons in the dock's rounded corners (portrait; sideways the dock is the right half, so the search button stays under the card).
+     Both variants: one 44pt button per bottom corner, the icon centred, nothing past the box. */
+  @media not ((orientation:landscape) and (max-height:520px)){
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ z-index:296 !important; color:var(--lnd-tc) !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___){ color:inherit !important; stroke:currentColor !important; }
+    /* E: the icons go up to the trail's row, as pills of the same plate; the trail stops short of them, so the bottom row is the counter alone */
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-trail:not(#_):not(#__):not(#___):not(#____){ right:148px !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:44px !important; height:44px !important; top:var(--lnd-tt, 96px) !important; bottom:auto !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:100px !important; left:auto !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx:not(#_):not(#__):not(#___):not(#____){ right:56px !important; left:auto !important; }
+    /* Index (the old Map) is the dock's own button here, so the menu does not list it a second time */
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-minimap-toggle:not(#_):not(#__){ display:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx{ position:fixed; z-index:296; display:flex; align-items:center; justify-content:center; padding:0; margin:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.5; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____)::before{ content:""; position:absolute; z-index:-1; left:5px; right:5px; top:5px; bottom:5px; border-radius:17px; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____)::before{ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
+  }
   /* sideways: the card on the left, the dock on the right (the search button keeps its corner under the card) */
   @media (orientation:landscape) and (max-height:520px){
     #lnd-card{ right:calc(50% + 6px); padding:14px 18px 10px; height:calc(100% - var(--lnd-top, 60px) - 52px - var(--lnd-cb, 76px)); max-height:none; }
@@ -158,6 +182,13 @@ function unitCol(id){
   try{ var a=NODE_ACT[id], m=PHASE_META[a]; if(m) return (m.cssVar && m.colorRaw) ? m.cssVar.replace(/\)\s*$/, ', '+m.colorRaw+')') : (m.cssVar || m.colorRaw); }catch(e){}
   return 'var(--lnd-ac)';
 }
+/* colour helpers: rgb() text -> {r,g,b,a}; WCAG contrast; hold() pulls a colour toward the fallback ink until it reads 4.5:1 on the plate */
+function rgb(x){ var m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(x||''); if(!m) return null; var a=m[4]==null ? 1 : (/%$/.test(m[4]) ? parseFloat(m[4])/100 : parseFloat(m[4])); return {r:+m[1], g:+m[2], b:+m[3], a:a}; }
+function css(c){ return 'rgb('+Math.round(c.r)+', '+Math.round(c.g)+', '+Math.round(c.b)+')'; }
+function lum(c){ var f=function(v){ v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); }; return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b); }
+function cr(a, b){ var x=lum(a), y=lum(b); return (Math.max(x, y)+.05)/(Math.min(x, y)+.05); }
+var PL=null, INK=null;
+function hold(c, plate, ink, orig){ if(!c) return orig; if(c.a<1) c={r:c.r*c.a+plate.r*(1-c.a), g:c.g*c.a+plate.g*(1-c.a), b:c.b*c.a+plate.b*(1-c.a), a:1}; if(cr(c, plate)>=4.55) return css(c); for(var t=.05;t<=1.001;t+=.05){ var m={r:c.r+(ink.r-c.r)*t, g:c.g+(ink.g-c.g)*t, b:c.b+(ink.b-c.b)*t}; if(cr(m, plate)>=4.55) return css(m); } return css(ink); }
 /* the page's own look (Classic, Retro, Holo, Amber; dark or light): read off a main-line card, set as the dock's tokens */
 function look(){
   var c=null; for(var i=0;i<MAIN.length && !c;i++){ var x=node(MAIN[i]); if(x && !x.closest('.ln-cur')) c=x; }
@@ -170,9 +201,19 @@ function look(){
     '--lnd-rad':Math.max(14, parseFloat(cs.borderTopLeftRadius)||0)+'px', '--lnd-sh':cs.boxShadow, '--lnd-bf':cs.webkitBackdropFilter || cs.backdropFilter || 'none',
     '--lnd-fg':cs.color, '--lnd-tf':t.fontFamily, '--lnd-tw':t.fontWeight, '--lnd-tc':t.color, '--lnd-df':d.fontFamily, '--lnd-dc':d.color,
     '--lnd-gf':g.fontFamily, '--lnd-gc':g.color, '--lnd-gls':g.letterSpacing==='normal' ? '.12em' : g.letterSpacing, '--lnd-gtt':g.textTransform, '--lnd-ac':ac};
+  /* text is never faded: every ink the dock sets on the card's plate (and the peek labels on the page itself) is held to 4.5:1 (WCAG AA), pulled toward the title's ink or the page's if it is not */
+  var under=null; for(var an=document.body; an && !under; an=an.parentElement){ var ab=rgb(getComputedStyle(an).backgroundColor); if(ab && ab.a>.9) under=ab; }
+  if(!under) under=de.classList.contains('dark') ? {r:30,g:22,b:18,a:1} : {r:255,g:255,b:255,a:1};
+  var pb=rgb(bg), plate=pb ? {r:pb.r*pb.a+under.r*(1-pb.a), g:pb.g*pb.a+under.g*(1-pb.a), b:pb.b*pb.a+under.b*(1-pb.a), a:1} : under, ink=rgb(t.color);
+  if(plate && ink){
+    PL=plate; INK=ink;
+    v['--lnd-dc']=hold(rgb(d.color), plate, ink, v['--lnd-dc']); v['--lnd-acx']=hold(rgb(ac), plate, ink, ac); v['--lnd-gcx']=hold(rgb(g.color), plate, ink, g.color);
+    var fr=rgb(cs.borderTopColor), solidFr=fr && fr.a>.9 && cr(fr, plate)>=4.5 ? fr : ink; v['--lnd-fr']=css(solidFr); v['--lnd-fri']=css(cr(plate, solidFr)>=4.5 ? plate : (lum(solidFr)<.5 ? {r:255,g:255,b:255} : {r:20,g:12,b:8}));
+  }
   UC={}; [].forEach.call(document.querySelectorAll('#lanes-ulabels .lu-chip[data-unit]'), function(ch){ var u=ch.getAttribute('data-unit'), cc=getComputedStyle(ch), x=cc.color || cc.getPropertyValue('--unit-color').trim(); if(x) UC[u]=x; });
   var k=JSON.stringify(v)+JSON.stringify(UC); if(k===ST) return; ST=k;
   for(var p in v) R.style.setProperty(p, v[p]==='none' && p==='--lnd-sh' ? 'none' : v[p]);
+  ['--lnd-bw','--lnd-bg-solid','--lnd-tc','--lnd-ac','--lnd-fr','--lnd-fri','--lnd-bd'].forEach(function(p){ if(v[p]!=null) de.style.setProperty(p, v[p]); });   /* the search and MENU buttons are outside #lnd: they read the dock's tokens off the page root */
 }
 /* where things go: under the title, above the search and menu buttons' line */
 function vis(e){ if(!e) return null; var r=e.getBoundingClientRect(), c=getComputedStyle(e); return (r.width>0 && c.display!=='none' && c.visibility!=='hidden') ? r : null; }
@@ -180,9 +221,10 @@ var _geo='';
 function layout(){
   var vw=innerWidth, vh=innerHeight, land=vw>vh && vh<=520, rr=R.getBoundingClientRect(), oy=rr.top;
   var top=60; ['#header .title','.title','#page-title','#header'].some(function(s){ var r=vis(document.querySelector(s)); if(r && r.bottom>0 && r.bottom<vh/2){ top=r.bottom; return true; } });
-  top=Math.round(top-oy+6);
+  top=Math.round(top-oy+16);
   var btn=vis(document.getElementById('search-toggle')) || vis(document.getElementById('hamburger-tab'));
-  var rowC=btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
+  var dkE=document.getElementById('lnd-dock'), own=!land && dkE;   /* the buttons sit up in the trail's row, so they are not the counter row's anchor: it sits 28pt over the dock's outer bottom */
+  var rowC=own ? dkE.getBoundingClientRect().bottom-28-oy : btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
   var dh=Math.round(22+n*TH+(land ? 50 : 54));
   var g=[land, top, TH, dh, Math.round(rowC)].join(',');
   R.style.setProperty('--lnd-top', top+'px'); R.style.setProperty('--lnd-th', TH+'px'); R.style.setProperty('--lnd-dh', dh+'px');
@@ -203,7 +245,7 @@ function render(dir){
   h+='<div class="lnd-foot"><button type="button" class="lnd-open" data-a="open">Open</button><span class="lnd-cnt">'+(ks.length ? ks.length+' inside · '+deep(f)+' in all' : '')+'</span>'
     +(ks.length ? '<button type="button" class="lnd-dive" data-a="dive" aria-label="Dive into '+esc(I.t)+'">Dive <span aria-hidden="true">↓</span></button>' : '')+'</div>';
   c.innerHTML=h; c.setAttribute('aria-label', I.t);
-  var tg=c.querySelector('.lnd-tag'), rc=node(f) && node(f).querySelector('.node-tag'); if(tg && rc) tg.style.color=getComputedStyle(rc).color;
+  var tg=c.querySelector('.lnd-tag'), rc=node(f) && node(f).querySelector('.node-tag'); if(tg && rc) tg.style.color=(PL && INK) ? hold(rgb(getComputedStyle(rc).color), PL, INK, getComputedStyle(rc).color) : getComputedStyle(rc).color;
   if(dir){ c.classList.remove('go-l','go-r','go-u','go-d'); void c.offsetWidth; c.classList.add('go-'+dir); }
   R.style.setProperty('--lnd-pt', Math.round(c.offsetTop+c.offsetHeight+4)+'px');
   var dd=c.querySelector('.lnd-desc'); if(dd) dd.classList.toggle('more', dd.scrollHeight>dd.clientHeight+2);
@@ -233,10 +275,12 @@ function render(dir){
   out+='</svg>';
   var lab='<div id="lnd-lab" style="left:'+xs[lv.length-1].x(j).toFixed(1)+'px;top:'+(xs[lv.length-1].top-14)+'px">'+esc(I.t)+'</div>';
   var rowTop=Math.round(G.rowC-(D.getBoundingClientRect().top-R.getBoundingClientRect().top)-22);
+  if(!G.land) rowTop=D.clientHeight-50;   /* the row sits 6pt over the box's inner bottom whatever its border (the old line ignored a thick border and let the row run past it) */
   var cnt='<b>'+(ix+1)+'</b><span>/</span><span>'+rw.length+'</span>'+(S.path.length ? '<small>in '+esc(info(S.path[S.path.length-1]).t)+'</small>' : '');
   D.innerHTML=out+tracks+lab+'<div id="lnd-row" style="top:'+rowTop+'px"><button type="button" data-a="prev" aria-label="Previous"'+(ix>0 ? '' : ' disabled')+'>‹</button><span class="lnd-n" aria-live="polite">'+cnt+'</span><button type="button" data-a="next" aria-label="Next"'+(ix<rw.length-1 ? '' : ' disabled')+'>›</button></div>';
   var lb=document.getElementById('lnd-lab'); if(lb) clampLab(lb, xs[lv.length-1].x(j), W);
   D.setAttribute('aria-label', 'Timeline: '+(ix+1)+' of '+rw.length);
+  syncBtnVars();
   var fan=document.getElementById('lnd-fan'); if(fan){ fan.setAttribute('width', W); fan.setAttribute('height', D.clientHeight); }
   try{ sessionStorage.setItem(KEY+':at', JSON.stringify(S)); }catch(e){}
 }
@@ -278,6 +322,12 @@ function dockMove(e){
   var k=document.querySelector('#lnd-dock .lnd-knob'), lb=document.getElementById('lnd-lab'), W=document.getElementById('lnd-dock').clientWidth;
   if(k) k.style.left=n.x+'px'; if(lb) clampLab(lb, n.x, W);
 }
+/* where the row, the dock and the trail are, for the corner buttons (distances from the viewport's bottom / the trail's top) */
+function syncBtnVars(){
+  var rw=document.getElementById('lnd-row'), dk=document.getElementById('lnd-dock'), tl=document.getElementById('lnd-trail'), st=de.style;
+  if(rw && dk){ var d=dk.getBoundingClientRect(); st.setProperty('--lnd-rg', Math.round(d.bottom-rw.getBoundingClientRect().bottom)+'px'); st.setProperty('--lnd-dkh', Math.round(d.height)+'px'); }   /* relative to the dock, so a slide in progress does not skew them */
+  if(tl) st.setProperty('--lnd-tt', Math.round(tl.getBoundingClientRect().top)+'px');
+}
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
 function cardDown(e){ if(e.target.closest('button') || (e.pointerType==='mouse' && e.button)) return; SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now()}; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(er){} }
@@ -307,6 +357,17 @@ function setOn(v){
 function sync(){        /* the board picks up where the dock is */
   try{ var KK=window._altoLanesKids; if(S.path.length && KK && KK.go){ S.path.forEach(function(p){ KK.open(p, true); }); KK.go(S.f); } else if(window._altoLanesStep) window._altoLanesStep(S.f); }catch(e){}
 }
+/* Index (what the menu calls Map): a button of its own between search and MENU; it does exactly what the menu's item did (taps the page's own minimap toggle) */
+function idxBtn(){
+  if(document.getElementById('lnd-idx')) return; var b=document.createElement('button'); b.id='lnd-idx'; b.type='button'; b.setAttribute('aria-label', 'Index'); b.title='Index';
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><circle cx="4.5" cy="7" r=".9" fill="currentColor"/><circle cx="4.5" cy="12" r=".9" fill="currentColor"/><circle cx="4.5" cy="17" r=".9" fill="currentColor"/></svg>';
+  var go=function(e){ e.stopPropagation(); var t=document.getElementById('minimap-toggle'); if(!t) return; var ev=new Event('touchend', {bubbles:true, cancelable:true}); Object.defineProperty(ev, 'changedTouches', {value:[]}); Object.defineProperty(ev, 'touches', {value:[]}); t.dispatchEvent(ev); };
+  /* a finger acts on touchend, as search and MENU do (iOS drops the click of some taps); a mouse or the keyboard clicks */
+  var t0=null; b.addEventListener('touchstart', function(e){ var t=e.touches[0]; t0=t && [t.clientX, t.clientY]; }, {passive:true});
+  b.addEventListener('touchend', function(e){ var t=e.changedTouches && e.changedTouches[0], ok=t0 && (!t || Math.abs(t.clientX-t0[0])<10 && Math.abs(t.clientY-t0[1])<10); t0=null; if(!ok) return; e.preventDefault(); go(e); }, {passive:false});
+  b.addEventListener('click', go);
+  document.body.appendChild(b);
+}
 function menuBtn(){
   var b=document.getElementById('nav-drawer-body'); if(!b) return; var x=document.getElementById('drawer-dock-btn'), on=de.classList.contains('ln-dock');
   if(!x){ x=document.createElement('button'); x.id='drawer-dock-btn'; x.type='button'; x.className='drawer-btn'; x.onclick=function(){ setOn(!de.classList.contains('ln-dock')); var t=document.getElementById('hamburger-tab'); if(t && de.classList.contains('drawer-open')) t.click(); }; }
@@ -328,6 +389,7 @@ function start(){
   if(sv && sv.f && (sv.path||[]).every(function(p, i){ return (i ? kids(sv.path[i-1]) : MAIN).indexOf(p)>=0; }) && (sv.path.length ? kids(sv.path[sv.path.length-1]) : MAIN).indexOf(sv.f)>=0) S={path:sv.path, f:sv.f};
   else S={path:[], f:(c0 && MAIN.indexOf(c0)>=0) ? c0 : MAIN[0]};
   if(want()) de.classList.add('ln-dock');
+  idxBtn();
   look(); render(); menuBtn();
   R.addEventListener('click', click);
   var D=document.getElementById('lnd-dock'), C=document.getElementById('lnd-card');
