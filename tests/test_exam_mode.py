@@ -1627,3 +1627,35 @@ def test_element_search_on_a_phone(webkit, tmp_path):
     assert pg.evaluate("document.querySelector('#alto-exam .ex-body').scrollWidth <= document.querySelector('#alto-exam .ex-body').clientWidth + 1")
     assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
+
+
+def test_for_box_on_the_claim(webkit, page_file):
+    """Luke 2026-12-10: a "for" box after the claim, so two of the same claim between the same parties can name their objects."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    assert pg.locator("#alto-exam .ex-for").count() == 1
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true]').textContent").find("for") < 0   # empty: nothing extra
+    assert "for" not in pg.evaluate("window._altoExam.outline()").split("\n")[0].split(": ", 1)[-1]
+    pg.fill("#alto-exam .ex-for", "the bike")
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true]').textContent").endswith("\u2014 for the bike")
+    assert "\u2014 for the bike" in pg.evaluate("window._altoExam.outline()")
+    pg.reload()
+    pg.wait_for_timeout(900)
+    if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
+        pg.evaluate("window._altoExam.open()")
+    assert pg.input_value("#alto-exam .ex-for") == "the bike"
+    pg.click("#alto-exam .ex-fs")                               # full screen: still there
+    assert pg.is_visible("#alto-exam .ex-for")
+    assert not errs, errs
+    ctx.close()
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.fill("#alto-exam .ex-for", "a very long thing that goes on and on and on and on")
+    assert pg.evaluate("(() => { const b = document.getElementById('alto-exam').getBoundingClientRect(), r = document.querySelector('#alto-exam .ex-fw').getBoundingClientRect(); return r.right <= b.right && r.left >= b.left; })()")
+    ctx.close()

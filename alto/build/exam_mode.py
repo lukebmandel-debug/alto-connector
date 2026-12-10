@@ -299,6 +299,10 @@ html.mobile .ex-cb{width:13px;height:13px;}
 .ex-claim{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px;margin:2px 0 6px;font-size:16px;font-weight:600;}
 .ex-claim{align-items:flex-end;}
 /* P and D: captioned fill-in boxes, solid and tinted so they read as fields (Luke 2026-12-03) */
+.ex-fw{display:inline-flex;align-items:center;gap:6px;min-width:0;flex:1 1 180px;max-width:100%;}
+.ex-fl{font-size:13px;font-style:italic;color:var(--muted);}
+.ex-claim .ex-for{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;}
+html.ex-full:not(.mobile) .ex-fw{flex:0 1 340px;}
 .ex-pd{display:inline-flex;flex-direction:column;gap:2px;cursor:text;}
 .ex-pdc{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-left:2px;}
 .ex-claim input{font:inherit;color:inherit;width:6.5em;min-width:3em;padding:4px 8px;border:1.5px solid color-mix(in srgb,var(--text) 32%,transparent);border-radius:8px;
@@ -524,7 +528,7 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xcl{margin:0 0 16pt;} #alto-exam-print .xcl+.xcl{break-before:auto;}
   #alto-exam-print .xh{break-inside:avoid;break-after:avoid;background:#f2f4f8;border-radius:6pt;padding:7pt 10pt;margin-bottom:8pt;display:flex;flex-wrap:wrap;align-items:center;gap:4pt 10pt;}
   #alto-exam-print .xnum{background:#1d2230;color:#fff;border-radius:50%;width:18pt;height:18pt;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:9.5pt;}
-  #alto-exam-print .xpd{font:13pt/1.2 Georgia,serif;} #alto-exam-print .xpd b{font-weight:700;}
+  #alto-exam-print .xfor{font:italic 11pt Georgia,serif;margin-left:8pt;} #alto-exam-print .xpd{font:13pt/1.2 Georgia,serif;} #alto-exam-print .xpd b{font-weight:700;}
   #alto-exam-print .xct{font-weight:700;color:#fff;background:var(--uc);border-radius:999px;padding:1pt 9pt;font-size:10pt;}
   #alto-exam-print .xct small{font-weight:400;opacity:.85;}
   #alto-exam-print .xth{flex-basis:100%;font-size:9.5pt;color:#1d2230;} #alto-exam-print .xth b{color:#5a6478;text-transform:uppercase;font-size:8pt;letter-spacing:.06em;margin-right:4pt;}
@@ -1204,7 +1208,7 @@ JS = r"""<script id="alto-exam-js">
   // P and D read as fill-in fields: a small caption over a solid box (Luke 2026-12-03: "P/D boxes don't stand out enough")
   function pdField(inp, cap){ var w = el('label', 'ex-pd'); w.appendChild(el('span', 'ex-pdc', cap)); inp.type = 'text'; inp.setAttribute('autocomplete', 'off'); w.appendChild(inp); return w; }
   var BIN = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  function label(c){ var d = CL[c.c]; return ((c.p || '').trim() || 'P') + ' v. ' + ((c.d || '').trim() || 'D') + ': ' + (d ? d.t : ''); }
+  function label(c){ var d = CL[c.c], f = (c.fo || '').trim(); return ((c.p || '').trim() || 'P') + ' v. ' + ((c.d || '').trim() || 'D') + ': ' + (d ? d.t : '') + (f ? ' \u2014 for ' + f : ''); }
   function moveClaim(c, d){ var i = S.claims.indexOf(c), j = i + d; if(i < 0 || j < 0 || j >= S.claims.length) return;
     S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
   // a claim's progress (Luke 2026-12-03: "a check bubble to each claim so user knows when they have completed it"): every element and
@@ -1486,6 +1490,9 @@ JS = r"""<script id="alto-exam-js">
       pi.oninput = function(){ c.p = pi.value; save(); drawTabs(); }; di.oninput = function(){ c.d = di.value; save(); drawTabs(); };
       pi.onkeydown = di.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); home(); } };
       hd.appendChild(pdField(pi, 'Plaintiff')); hd.appendChild(el('span', 'ex-v', 'v.')); hd.appendChild(pdField(di, 'Defendant')); hd.appendChild(el('span', 'ex-ct', ': ' + d.t));
+      var fi = el('input', 'ex-for'); fi.type = 'text'; fi.setAttribute('autocomplete', 'off'); fi.value = c.fo || ''; fi.placeholder = 'what this claim is about \u2014 e.g. the bike'; fi.setAttribute('aria-label', 'What this claim is for');
+      fi.oninput = function(){ c.fo = fi.value; save(); drawTabs(); }; fi.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); home(); } };
+      var fw = el('label', 'ex-fw'); fw.appendChild(el('span', 'ex-fl', 'for')); fw.appendChild(fi); hd.appendChild(fw);
       // Delete claim: a real button (bin + words); the first click asks, Cancel or a second click deletes, and Undo brings it back
       var del = el('button', 'ex-del'); del.type = 'button'; del.innerHTML = BIN + '<span>Delete claim</span>'; del.title = 'Delete this claim and its tree (you can undo)';
       var no = el('button', 'ex-del-no', 'Cancel'); no.type = 'button'; no.onclick = function(){ del.classList.remove('sure'); del.lastChild.textContent = 'Delete claim'; no.remove(); };
@@ -1632,6 +1639,7 @@ JS = r"""<script id="alto-exam-js">
       var d = CL[c.c]; if(!d) return; n++; migrate(c);
       var okc = prog(c).ok; L.push(n + '. ' + label(c) + (okc ? ' \u2713' : ''));
       H.push('<section class="xcl"><header class="xh"><span class="xnum">' + n + '</span><span class="xpd"><b>' + esc((c.p || '').trim() || 'Plaintiff') + '</b> v. <b>' + esc((c.d || '').trim() || 'Defendant') + '</b></span>'
+        + ((c.fo || '').trim() ? '<span class="xfor">for ' + esc(c.fo.trim()) + '</span>' : '')
         + '<span class="xct" style="--uc:' + esc(d.c || '#5a6478') + '">' + esc(d.t) + (d.u && d.u !== d.t ? ' <small>' + esc(d.u) + '</small>' : '') + '</span>'
         + (okc ? '<span class="xok" title="Complete">\u2713</span>' : ''));
       if((c.th || []).length){ var tl = 'Theory: ' + c.th.map(function(t){ return t.lab + ' — ' + ((stages(c)[t.s] || {s:{}}).s.t || ''); }).join('; ');
