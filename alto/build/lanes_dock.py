@@ -361,7 +361,11 @@ function sync(){        /* the board picks up where the dock is */
 function idxBtn(){
   if(document.getElementById('lnd-idx')) return; var b=document.createElement('button'); b.id='lnd-idx'; b.type='button'; b.setAttribute('aria-label', 'Index'); b.title='Index';
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><circle cx="4.5" cy="7" r=".9" fill="currentColor"/><circle cx="4.5" cy="12" r=".9" fill="currentColor"/><circle cx="4.5" cy="17" r=".9" fill="currentColor"/></svg>';
-  b.addEventListener('click', function(e){ e.stopPropagation(); var t=document.getElementById('minimap-toggle'); if(!t) return; var ev=new Event('touchend', {bubbles:true, cancelable:true}); Object.defineProperty(ev, 'changedTouches', {value:[]}); Object.defineProperty(ev, 'touches', {value:[]}); t.dispatchEvent(ev); });
+  var go=function(e){ e.stopPropagation(); var t=document.getElementById('minimap-toggle'); if(!t) return; var ev=new Event('touchend', {bubbles:true, cancelable:true}); Object.defineProperty(ev, 'changedTouches', {value:[]}); Object.defineProperty(ev, 'touches', {value:[]}); t.dispatchEvent(ev); };
+  /* a finger acts on touchend, as search and MENU do (iOS drops the click of some taps); a mouse or the keyboard clicks */
+  var t0=null; b.addEventListener('touchstart', function(e){ var t=e.touches[0]; t0=t && [t.clientX, t.clientY]; }, {passive:true});
+  b.addEventListener('touchend', function(e){ var t=e.changedTouches && e.changedTouches[0], ok=t0 && (!t || Math.abs(t.clientX-t0[0])<10 && Math.abs(t.clientY-t0[1])<10); t0=null; if(!ok) return; e.preventDefault(); go(e); }, {passive:false});
+  b.addEventListener('click', go);
   document.body.appendChild(b);
 }
 function menuBtn(){
