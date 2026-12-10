@@ -1,0 +1,241 @@
+"""Exam Mode's balancing test (Luke 2026-12-10: "elemental analysis taking place first …, then below it having the balancing test and
+go through each factor, clicking which side it leans, with each claim being dimmed on either side, and the majority ends up lighting up
+the winner").
+
+A claim's `balance` is a stage for any spectrum between two outcomes, worked BELOW its elements:
+    {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text], override?: {label, side: "left"|"right"}}
+Each factor leans left, neutral or right and takes a note. The side more factors lean to is lit, as a guide; the reader can tap a side to
+overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. Every word shown comes
+from the caller (the user's own cards); nothing here is legal content.
+
+The claim's other cards (`also`, and the two sides' cards) join its title, its elements' options and its branch outline (the table's "al").
+
+The script changes are patches on exam_mode's script, applied ONLY when some claim has a balance or a second card, so any other page
+builds byte-identical. Each patch's text must occur exactly once, with or without exam_screens' patches (apply raises otherwise)."""
+
+MAX_FACTORS = 20
+SIDES = ("left", "right")
+
+
+def check(claim: dict) -> None:
+    """Shape of a claim's `title`, `also` and `balance`."""
+    from .brief import BriefError
+    where = f"exam.claims {claim.get('card')}"
+
+    def text(v, what, limit, required=True):
+        if v is None and not required:
+            return
+        if not isinstance(v, str) or (required and not v.strip()) or len(v) > limit:
+            raise BriefError(f"{where}: {what} is text of at most {limit} characters")
+
+    text(claim.get("title"), "title", 120, False)
+    also = claim.get("also")
+    if also is not None and not (isinstance(also, list) and all(isinstance(x, str) for x in also) and len(also) <= 5):
+        raise BriefError(f"{where}: also is a list of at most 5 card ids")
+    b = claim.get("balance")
+    if b is None:
+        return
+    shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text], override?: {label, side: 'left'|'right'}}"
+    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override"}:
+        raise BriefError(f"{where}: balance is {shape}")
+    text(b.get("title"), "balance.title", 120, False)
+    for k in SIDES:
+        s = b.get(k)
+        if not isinstance(s, dict) or set(s) - {"label", "card", "says"}:
+            raise BriefError(f"{where}: balance is {shape}")
+        text(s.get("label"), f"balance.{k}.label", 80)
+        text(s.get("card"), f"balance.{k}.card", 200, False)
+        text(s.get("says"), f"balance.{k}.says", 400, False)
+    f = b.get("factors")
+    if not isinstance(f, list) or not 1 <= len(f) <= MAX_FACTORS:
+        raise BriefError(f"{where}: balance.factors is a list of 1-{MAX_FACTORS} texts")
+    for x in f:
+        text(x, "each balance factor", 400)
+    if len({x.strip() for x in f}) != len(f):
+        raise BriefError(f"{where}: balance.factors repeats a factor")
+    o = b.get("override")
+    if o is not None:
+        if not isinstance(o, dict) or set(o) - {"label", "side"} or o.get("side") not in SIDES:
+            raise BriefError(f"{where}: balance.override is {{label, side: 'left'|'right'}}")
+        text(o.get("label"), "balance.override.label", 400)
+
+
+def card_ids(claim: dict) -> list:
+    """Every card a claim names besides its own: `also`, then the two sides'."""
+    b = claim.get("balance") or {}
+    ids = list(claim.get("also") or []) + [(b.get(k) or {}).get("card") for k in SIDES]
+    return [x for x in dict.fromkeys(ids) if x and x != claim.get("card")]
+
+
+def data(b: dict, by: dict) -> dict:
+    """The balance as the page's table carries it."""
+    def side(s):
+        return {"n": s["label"].strip(), **({"c": s["card"]} if s.get("card") in by else {}), **({"s": s["says"].strip()} if (s.get("says") or "").strip() else {})}
+    o = b.get("override")
+    return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
+            "f": [x.strip() for x in b["factors"]], **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {})}
+
+
+# Saved with the claim: bf {factor text: 'l'|'m'|'r'}, bn {factor text: note}, bo (override ticked), bc ('l'|'r', the reader's own call).
+# Kept by the factor's text, so reordering or adding factors keeps the work.
+_JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
+  function balRes(c){
+    var B = bal(c), l = 0, r = 0, m = 0; if(!B) return {};
+    B.f.forEach(function(f){ var v = (c.bf || {})[f]; if(v === 'l') l++; else if(v === 'r') r++; else if(v === 'm') m++; });
+    var lead = l > r ? 'l' : r > l ? 'r' : '', over = B.o && c.bo ? B.o.s : '', call = c.bc || '';
+    return {l:l, r:r, m:m, left:B.f.length - l - r - m, lead:lead, over:over, call:call, win:over || call || lead, overruled:!over && !!call && !!lead && call !== lead};
+  }
+  function balName(B, k){ return k === 'l' ? B.l.n : B.r.n; }
+  // "Factors lean: Conversion 4–1–1": the leader's count, the other side's, then neutral
+  function balLean(c){ var B = bal(c), x = balRes(c);
+    if(!x.l && !x.r && !x.m) return 'Factors lean: none weighed yet';
+    var t = x.lead ? balName(B, x.lead) + ' ' + Math.max(x.l, x.r) + '–' + Math.min(x.l, x.r) + '–' + x.m : 'neither side (' + x.l + '–' + x.r + '–' + x.m + ')';
+    return 'Factors lean: ' + t + (x.left ? ' (' + x.left + ' not weighed)' : ''); }
+  function balLine(c){ var B = bal(c), x = balRes(c);
+    if(x.over) return 'Override applies: ' + balName(B, x.over) + ' (' + B.o.t + ')';
+    return balLean(c) + (x.call ? '; your call: ' + balName(B, x.call) + (x.overruled ? ' (overrules the factors)' : '') : ''); }
+  function balGo(){ var s = body.querySelector('.ex-bal'); if(s) body.scrollTop += s.getBoundingClientRect().top - body.getBoundingClientRect().top - 12; }
+  // redraw in place, the keyboard staying on the control that was used
+  function balSet(key){ save(); keepDraw(); var t = body.querySelector('.ex-bal [data-bk="' + key + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(e){} }
+  function balEl(c){
+    var B = bal(c); if(!B) return null; var x = balRes(c);
+    var sec = el('section', 'ex-bal' + (x.win ? ' won' : '') + (x.over ? ' over' : '')); sec.setAttribute('aria-label', B.t);
+    var hd = el('div', 'ex-balh'); hd.appendChild(el('b', '', B.t));
+    var res = el('span', 'ex-balr', x.over ? 'Override applies' : x.overruled ? 'Your call overrules the factors' : x.call ? 'Your call' : x.lead ? 'The factors lead; tap a side to overrule' : x.l || x.r ? 'Tied: tap a side to call it' : 'Weigh each factor below');
+    res.setAttribute('aria-live', 'polite'); hd.appendChild(res); sec.appendChild(hd);
+    var two = el('div', 'ex-sides');
+    ['l', 'r'].forEach(function(k){
+      var s = B[k], on = x.win === k, p = el('div', 'ex-side ex-side-' + k + (on ? ' win' : x.win ? ' lose' : '')), b = el('button', 'ex-sideb');
+      b.type = 'button'; b.setAttribute('data-bk', 'side-' + k); b.setAttribute('aria-pressed', x.call === k && !x.over ? 'true' : 'false'); b.disabled = !!x.over;
+      b.appendChild(el('span', 'ex-siden', s.n)); if(s.s) b.appendChild(el('span', 'ex-sides-x', s.s));
+      var ft = el('span', 'ex-sidef'); ft.appendChild(el('span', 'ex-sidec', String(k === 'l' ? x.l : x.r))); ft.appendChild(el('span', '', (k === 'l' ? x.l : x.r) === 1 ? 'factor' : 'factors'));
+      if(on) ft.appendChild(el('span', 'ex-sidew', x.over ? 'Wins by override' : x.overruled ? 'Your call' : x.call ? 'Your call' : 'Leading'));
+      else if(x.overruled && x.lead === k) ft.appendChild(el('span', 'ex-sideo', 'Overruled'));
+      b.appendChild(ft);
+      b.onclick = function(){ if(c.bc === k) delete c.bc; else c.bc = k; balSet('side-' + k); };
+      p.appendChild(b);
+      if(s.c && card(s.c)){ var go = el('button', 'ex-sidego', 'Open card'); go.type = 'button'; go.setAttribute('aria-label', 'Open the card ' + card(s.c).title);
+        go.onclick = function(){ if(mobile() || full()){ keepY = body.scrollTop; keepF = null; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); } try{ window.showDetail('node', s.c); }catch(e){} }; p.appendChild(go); }
+      two.appendChild(p);
+    });
+    sec.appendChild(two);
+    // the beam: one block per factor, filling in from the side it leans to
+    var beam = el('div', 'ex-beam'); beam.setAttribute('role', 'img'); beam.setAttribute('aria-label', B.l.n + ' ' + x.l + ', neutral ' + x.m + ', ' + B.r.n + ' ' + x.r);
+    [['l', x.l], ['m', x.m], ['o', x.left], ['r', x.r]].forEach(function(q){ for(var j = 0; j < q[1]; j++) beam.appendChild(el('i', q[0])); });
+    sec.appendChild(beam);
+    if(B.o){ var ov = el('label', 'ex-balo' + (x.over ? ' on' : '')), ck = el('input'); ck.type = 'checkbox'; ck.checked = !!c.bo; ck.setAttribute('data-bk', 'over');
+      ck.onchange = function(){ if(ck.checked) c.bo = 1; else delete c.bo; balSet('over'); };
+      ov.appendChild(ck); var ot = el('span', '', B.o.t); ot.appendChild(el('small', '', balName(B, B.o.s) + ', whatever the factors say')); ov.appendChild(ot); sec.appendChild(ov); }
+    var list = el('ol', 'ex-facs');
+    B.f.forEach(function(f, i){
+      var v = (c.bf || {})[f] || '', li = el('li', 'ex-fac' + (v ? ' v-' + v : '')), name = el('div', 'ex-facn', f), seg = el('div', 'ex-seg');
+      seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Which way it leans: ' + f);
+      [['l', B.l.n], ['m', 'Neutral'], ['r', B.r.n]].forEach(function(q){
+        var b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), q[1]); b.type = 'button'; b.disabled = !!x.over; b.setAttribute('data-bk', i + '-' + q[0]); b.setAttribute('aria-pressed', v === q[0] ? 'true' : 'false');
+        b.onclick = function(){ c.bf = c.bf || {}; if(c.bf[f] === q[0]) delete c.bf[f]; else c.bf[f] = q[0]; balSet(i + '-' + q[0]); }; seg.appendChild(b); });
+      li.appendChild(name); li.appendChild(seg);
+      li.appendChild(txBox('ex-facx', '✎ why', (c.bn || {})[f], 'Note on ' + f, function(t){ c.bn = c.bn || {}; if(t) c.bn[f] = t; else delete c.bn[f]; }));
+      list.appendChild(li);
+    });
+    sec.appendChild(list);
+    return sec;
+  }
+  // Copy outline / Print: after the elements
+  function balOut(c, L, H, esc){
+    var B = bal(c); if(!B) return; var x = balRes(c), rows = '';
+    L.push('   ' + B.t + ': ' + B.l.n + ' vs. ' + B.r.n);
+    if(x.over) L.push('      Override: ' + B.o.t);
+    B.f.forEach(function(f){ var v = (c.bf || {})[f], n = ((c.bn || {})[f] || '').trim(); if(!v && !n) return;
+      var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';
+      L.push('      - ' + f + ': ' + side + (n ? ' — ' + n.replace(/\s*\n\s*/g, ' ') : ''));
+      rows += '<li><span class="xbf">' + esc(f) + '</span><span class="xbv">' + esc(side) + '</span>' + (n ? '<div class="xnote">' + esc(n).replace(/\n/g, '<br>') + '</div>' : '') + '</li>'; });
+    L.push('      ' + balLine(c));
+    L.push('      Result: ' + (x.win ? balName(B, x.win) + (B[x.win].s ? ' — ' + B[x.win].s : '') : 'open'));
+    H.push('<section class="xel xbal"><h3>' + esc(B.t) + '<span class="xres">' + esc(x.win ? balName(B, x.win) : 'Open') + '</span></h3><div class="xbs">'
+      + ['l', 'r'].map(function(k){ return '<div class="xbsd' + (x.win === k ? ' win' : x.win ? ' lose' : '') + '"><b>' + esc(B[k].n) + '</b>' + (B[k].s ? '<span>' + esc(B[k].s) + '</span>' : '') + '</div>'; }).join('')
+      + '</div>' + (x.over ? '<div class="xnote">Override: ' + esc(B.o.t) + '</div>' : '') + (rows ? '<ul class="xbl">' + rows + '</ul>' : '') + '<div class="xec"><b>Balance</b> ' + esc(balLine(c)) + '</div></section>');
+  }
+  """
+
+PATCHES = [
+    ("function bubble(c){", _JS + "function bubble(c){"),
+    # under the elements, above the claim's conclusion
+    ("var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');", "var bs = balEl(c); if(bs) body.appendChild(bs);\n      var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');"),
+    ("cv.appendChild(document.createTextNode(verdict(c)));",
+     "cv.appendChild(document.createTextNode(verdict(c))); if(bal(c)) cv.appendChild(el('div', 'ex-balv', bal(c).t + ': ' + (balRes(c).win ? balName(bal(c), balRes(c).win) : 'open') + '. ' + balLine(c)));"),
+    # the tally's last pill, and the claim's progress bubble (the result counts once; the factors never do)
+    ("ty.appendChild(t); });\n      body.appendChild(ty);",
+     "ty.appendChild(t); });\n      if(bal(c)){ var bw = balRes(c).win, tb = el('button', 'bal ' + (bw ? 'dec' : 'todo'), bal(c).t + (bw ? ': ' + balName(bal(c), bw) : '')); tb.type = 'button'; tb.onclick = balGo; ty.appendChild(tb); }\n      body.appendChild(ty);"),
+    ("return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }",
+     "var t = st.length; if(bal(c)){ t++; if(balRes(c).win) n++; } return {n:n, t:t, ok:t > 0 && n === t}; }"),
+    # Copy outline / Print
+    ("var v = verdict(c); L.push('   Conclusion: ' + v);", "balOut(c, L, H, esc); var v = verdict(c); L.push('   Conclusion: ' + v);"),
+    # the claim's other cards: in the branch outline, and their cases under its elements
+    ("[c.c].concat(rel).forEach(function(id){ tg[id] = 1;", "var al = (CL[c.c] || {}).al || []; rel = rel.filter(function(id){ return al.indexOf(id) < 0; });\n    [c.c].concat(al, rel).forEach(function(id){ tg[id] = 1;"),
+    ("var nm = [c.c].concat(B.rel).map(", "var nm = [c.c].concat((CL[c.c] || {}).al || [], B.rel).map("),
+    ("})(st.k === 'd' ? s.g : c.c, 0);\n    return q;",
+     "})(st.k === 'd' ? s.g : c.c, 0);\n    if(st.k !== 'd') ((CL[c.c] || {}).al || []).forEach(function(a){ (function dn(id, g){ (T.k[id] || []).forEach(function(j){ var k = card(j); if(k && (k.chars || []).indexOf(s.e) >= 0) cardChips(k).forEach(add); if(g < 40) dn(j, g + 1); }); })(a, 0); });\n    return q;"),
+]
+
+# The one lively thing is the result: two panels start quiet, the winner fills with the claim's own colour and the other fades back.
+CSS = """
+.ex-bal{--bc:var(--exc,var(--text));container-type:inline-size;margin:4px 0 12px 22px;padding:12px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);}
+html.ex-full:not(.mobile) .ex-bal{margin-left:0;padding:16px 18px 18px;}
+.ex-balh{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;margin:0 0 10px;}
+.ex-balh b{font-size:15px;} .ex-balr{font-size:12px;color:var(--muted);}
+.ex-sides{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.ex-side{position:relative;display:flex;flex-direction:column;border:1.5px solid var(--border);border-radius:12px;transition:opacity .2s,border-color .2s,background-color .2s,box-shadow .2s;}
+.ex-side.win{border-color:var(--bc);background:color-mix(in srgb,var(--bc) 13%,transparent);box-shadow:0 0 0 1.5px var(--bc),0 6px 22px color-mix(in srgb,var(--bc) 28%,transparent);}
+.ex-side.lose{opacity:.42;}
+#alto-exam .ex-sideb{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:100%;padding:11px 12px 10px;border:0;border-radius:11px;background:transparent;color:var(--text);font:inherit;text-align:left;cursor:pointer;}
+#alto-exam .ex-sideb:disabled{cursor:default;}
+#alto-exam .ex-side-r .ex-sideb{align-items:flex-end;text-align:right;}
+.ex-siden{font-size:16px;font-weight:700;line-height:1.2;}
+.ex-sides-x{font-size:12.5px;line-height:1.35;color:var(--muted);} .ex-side.win .ex-sides-x{color:var(--text);}
+.ex-sidef{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px;margin-top:auto;font-size:12px;color:var(--muted);}
+#alto-exam .ex-side-r .ex-sidef{justify-content:flex-end;}
+.ex-sidec{font-size:22px;font-weight:700;line-height:1;color:var(--text);font-variant-numeric:tabular-nums;}
+.ex-sidew{margin:0 4px;padding:2px 8px;border-radius:999px;background:var(--text);color:var(--surface,#fff);font-weight:700;}
+.ex-sideo{margin:0 4px;padding:1px 7px;border-radius:999px;border:1px dashed currentColor;font-weight:600;}
+#alto-exam .ex-sidego{align-self:flex-start;margin:0 12px 8px;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+#alto-exam .ex-side-r .ex-sidego{align-self:flex-end;}
+.ex-beam{display:flex;gap:3px;height:7px;margin:10px 0 2px;}
+.ex-beam i{flex:1;border-radius:3px;background:color-mix(in srgb,var(--text) 9%,transparent);}
+.ex-beam i.l,.ex-beam i.r{background:var(--bc);} .ex-beam i.m{background:color-mix(in srgb,var(--text) 32%,transparent);}
+.ex-balo{display:flex;gap:9px;align-items:flex-start;margin:10px 0 0;padding:9px 11px;border:1px dashed color-mix(in srgb,var(--text) 35%,transparent);border-radius:10px;font-size:13px;cursor:pointer;}
+.ex-balo input{margin:2px 0 0;width:15px;height:15px;flex:none;accent-color:var(--bc);}
+.ex-balo small{display:block;margin-top:1px;font-size:11.5px;color:var(--muted);}
+.ex-balo.on{border-style:solid;border-color:var(--bc);background:color-mix(in srgb,var(--bc) 9%,transparent);}
+.ex-facs{list-style:none;margin:8px 0 0;padding:0;transition:opacity .2s;}
+.ex-bal.over .ex-facs,.ex-bal.over .ex-beam{opacity:.35;filter:grayscale(1);}
+.ex-fac{display:grid;grid-template-columns:1fr;gap:6px;padding:10px 0;border-top:1px solid var(--border);}
+.ex-fac:last-child{padding-bottom:0;}
+.ex-facn{font-size:13.5px;line-height:1.35;}
+.ex-seg{display:grid;grid-template-columns:1fr .7fr 1fr;border:1px solid var(--border);border-radius:9px;overflow:hidden;align-self:start;}
+#alto-exam .ex-segb{min-width:0;min-height:32px;padding:4px 7px;border:0;border-radius:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;line-height:1.2;cursor:pointer;overflow-wrap:anywhere;}
+#alto-exam .ex-segb+.ex-segb{border-left:1px solid var(--border);}
+#alto-exam .ex-segb:hover:not(:disabled){color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent);}
+#alto-exam .ex-segb.on{color:var(--text);font-weight:700;background:color-mix(in srgb,var(--bc) 24%,transparent);box-shadow:inset 0 -3px 0 var(--bc);}
+#alto-exam .ex-segb.s-m.on{background:color-mix(in srgb,var(--text) 12%,transparent);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--text) 45%,transparent);}
+#alto-exam .ex-segb:disabled{cursor:default;}
+#alto-exam .ex-facx{width:100%;min-height:34px;box-sizing:border-box;}
+@container (min-width:760px){ .ex-fac{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;} .ex-facn{padding-top:6px;} }
+html.mobile #alto-exam .ex-segb{min-height:42px;font-size:13px;}
+html.mobile .ex-bal{margin-left:0;}
+.ex-balv{margin-top:4px;}
+#alto-exam .ex-tally .bal.dec{color:var(--text);border-color:var(--exc,var(--text));font-weight:600;}
+@media (prefers-reduced-motion:reduce){ .ex-side,.ex-facs{transition:none;} }
+html.alto-retro :is(.ex-bal,.ex-side,.ex-sideb,.ex-balo,.ex-seg,.ex-beam i,.ex-sidew,.ex-sideo){border-radius:0 !important;}
+#alto-exam-print .xbs{display:flex;gap:8px;margin:4px 0;}
+#alto-exam-print .xbsd{flex:1;border:1px solid #bbb;border-radius:6px;padding:4px 8px;} #alto-exam-print .xbsd span{display:block;font-size:.88em;}
+#alto-exam-print .xbsd.win{border:2px solid #000;} #alto-exam-print .xbsd.lose{color:#777;}
+#alto-exam-print .xbl{margin:4px 0;padding-left:16px;} #alto-exam-print .xbv{font-weight:700;margin-left:6px;}
+"""
+
+
+def apply(js: str, css: str) -> tuple[str, str]:
+    for old, new in PATCHES:
+        if js.count(old) != 1:
+            raise RuntimeError(f"exam balance: patch anchor found {js.count(old)} times: {old[:70]!r}")
+        js = js.replace(old, new)
+    return js, css + CSS
