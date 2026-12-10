@@ -237,12 +237,12 @@ def test_menu_holds_what_left_the_page(pg, site):
     pg.evaluate("window.openNavDrawer()")
     pg.wait_for_timeout(400)
     labels = pg.evaluate("[...document.querySelectorAll('#nav-drawer-body .drawer-label')].map(e => e.textContent.trim())")
-    for want in ("Overview", "Dark / Light", "Scene", "Map", "Notes", "Filter", "How to use"):
+    for want in ("Overview", "Dark / Light", "Scene", "Index", "Notes", "Filter", "How to use"):
         assert want in labels, (want, labels)
     assert pg.evaluate("[...document.querySelectorAll('#nav-drawer-body .drawer-section-label')].some(e => e.textContent.trim() === 'View')")
     sq = pg.evaluate("(() => { const r = document.getElementById('pmin-minimap-toggle').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()")
     assert sq[0] == sq[1] and sq[0] > 60                                            # a square button
-    pg.tap("#pmin-minimap-toggle")                                                  # the Map square opens the MAP list
+    pg.tap("#pmin-minimap-toggle")                                                  # the Index square opens the Index list
     pg.wait_for_timeout(700)
     assert pg.evaluate("document.getElementById('minimap-wrap').classList.contains('expanded')")
 

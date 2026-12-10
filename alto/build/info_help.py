@@ -145,10 +145,10 @@ def phone(key, sections):
     """The sheet's items, whole: JS array items for the engine's tutorial-body list."""
     fmt = FMT[key]
     out = _h("Find and MENU", "<strong>FIND</strong> (bottom-left) searches cards, pages and phrases. "
-             "<strong>MENU</strong> (bottom-right) holds Overview, Dark / Light, Scene, Map, Notes, Filter and "
+             "<strong>MENU</strong> (bottom-right) holds Overview, Dark / Light, Scene, Index, Notes, Filter and "
              "this How to use" + _MENU_EXTRA.get(key, "") + ". <strong>Filter</strong> narrows the cards; double-tap "
              "it to switch every filter off, and again to bring them back.")
-    out += _h("Map and Overview", "<strong>Map</strong> lists every card, grouped by section; tap one to feature it, "
+    out += _h("Index and Overview", "<strong>Index</strong> lists every card, grouped by section; tap one to feature it, "
               "or, from a detail page, to jump to it. Tap a phrase in the <strong>Overview</strong> to jump to its card.")
     out += _h("Scene", "<strong>Scene</strong> in MENU will " + _SCENE_M.get(key, _SCENE_M_OWN).format(fmt=fmt))
     out += _h("MARK and NOTES", "On a page, tap <strong>MARK</strong> (bottom-right), then drag over text to highlight "
