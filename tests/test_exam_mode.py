@@ -1677,20 +1677,97 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
     assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}   # hub, claim subtree, and Slight (shares Beta)
     assert pg.locator("#alto-exam .ex-brs path").count() == 2
-    pg.click("#alto-exam .ex-brn[data-bid=poke-alpha] .node-title")      # opens the real detail page; Back returns to full screen exam
-    pg.wait_for_timeout(700)
-    assert "Alpha Questions" in pg.inner_text("#detail-page")
-    pg.evaluate("history.back()")
-    pg.wait_for_timeout(800)
-    assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
+    # what is really on top in the middle of the window (text in a page hidden behind Exam would still read)
+    top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
+    pg.evaluate("(() => { document.querySelector('#alto-exam .ex-body').scrollTop = 9999; const v = document.querySelector('#alto-exam .ex-brv'); v.scrollLeft = 60; v.scrollTop = 40; })()")
+    pg.wait_for_timeout(200)
+    at = "[document.querySelector('#alto-exam .ex-body').scrollTop, document.querySelector('#alto-exam .ex-brv').scrollLeft, document.querySelector('#alto-exam .ex-brv').scrollTop]"
+    for bid in ids:                                              # every card opens its page, on top; Back returns to the same spot
+        pg.evaluate("(b) => document.querySelector('#alto-exam .ex-brn[data-bid=\"' + b + '\"] .node-title').scrollIntoView({block:'nearest', inline:'nearest'})", bid)
+        pg.wait_for_timeout(100)
+        was = pg.evaluate(at)
+        pg.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)
+        pg.wait_for_timeout(700)
+        assert pg.evaluate("[window._currentDetailType, window._currentDetailId]") == ["node", bid]
+        assert pg.evaluate(top) == "detail", bid
+        pg.evaluate("history.back()")
+        pg.wait_for_timeout(800)
+        assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
+        assert pg.evaluate(top) == "exam" and all(abs(x - y) <= 2 for x, y in zip(pg.evaluate(at), was)), (bid, was, pg.evaluate(at))
     pg.click("#alto-exam .ex-brn[data-bid=poke] .csym-btn >> nth=0")     # a chip opens its page
     pg.wait_for_timeout(700)
-    assert pg.evaluate("window._currentDetailType") == "char"
+    assert pg.evaluate("window._currentDetailType") == "char" and pg.evaluate(top) == "detail"
     pg.evaluate("history.back()")
     pg.wait_for_timeout(800)
+    assert pg.evaluate(top) == "exam"
     pg.click("#alto-exam .ex-fs")                                        # side panel again: the branch goes, the outline is untouched
     assert not pg.is_visible("#alto-exam .ex-br")
     assert pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')") == before
+    assert not errs, errs
+    ctx.close()
+
+
+def test_branch_outline_in_the_offline_copy(webkit, page_file, tmp_path):
+    """Luke 2026-12-10: the downloaded file (artifacts/offline.html, what /t/{tid}/download serves), opened from disk with no network,
+    shows the same branch as the web page, and every card in it opens its page."""
+    from alto.build.single_file import bundle
+    b, _, html = built()
+    f = tmp_path / "offline.html"
+    f.write_text(bundle(b, html), encoding="utf-8")
+
+    def branch(p):
+        p.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+        p.wait_for_selector("#alto-exam .ex-search")
+        p.locator("#alto-exam .ex-search").first.focus()
+        p.keyboard.type("poke")
+        p.keyboard.press("Enter")
+        p.click("#alto-exam .ex-fs")
+        p.wait_for_timeout(300)
+        return (p.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => [e.dataset.bid, e.querySelector('.node-title').textContent])"),
+                p.evaluate("document.querySelector('#alto-exam .ex-brs path').getAttribute('d').split('M').length"))
+
+    ctx, pg, errs = _open(webkit, page_file)
+    online = branch(pg)
+    ctx.close()
+
+    ctx = webkit.new_context(viewport={"width": 1400, "height": 900})
+    asked = []
+    ctx.route(re.compile(r"^(?!file:|data:|blob:|about:).*"), lambda r: (asked.append(r.request.url), r.abort()))
+    ctx.set_offline(True)
+    pg = ctx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: None if "ResizeObserver loop" in str(e) else errs.append(str(e)))
+    pg.goto(f.as_uri())
+    pg.wait_for_timeout(900)
+    pg.evaluate("window.__altoSwap('t_0.html')")                  # the outline's tile on the file's home screen
+    pg.wait_for_timeout(1500)
+    fr = pg.query_selector("#stage").content_frame()
+
+    class In:                                                     # the outline runs in the file's frame; keys go to the page
+        evaluate, wait_for_selector, locator, click, is_visible, wait_for_timeout, keyboard = (
+            fr.evaluate, fr.wait_for_selector, fr.locator, fr.click, fr.is_visible, fr.wait_for_timeout, pg.keyboard)
+
+    offline = branch(In)
+    assert offline == online
+    assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}
+    top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
+    for bid, title in offline[0]:
+        fr.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)
+        pg.wait_for_timeout(700)
+        assert fr.evaluate("[window._currentDetailType, window._currentDetailId]") == ["node", bid]
+        assert fr.evaluate(top) == "detail" and title.strip() in fr.inner_text("#detail-page"), bid
+        if bid == "poke-alpha":
+            pg.screenshot(path=str(tmp_path / "offline-detail.png"))
+        fr.evaluate("history.back()")
+        pg.wait_for_timeout(800)
+        assert fr.evaluate(top) == "exam", bid
+    fr.click("#alto-exam .ex-brn[data-bid=poke] .csym-btn >> nth=0")     # a chip opens its page
+    pg.wait_for_timeout(700)
+    assert fr.evaluate("window._currentDetailType") == "char" and fr.evaluate(top) == "detail"
+    fr.evaluate("history.back()")
+    pg.wait_for_timeout(800)
+    assert fr.evaluate(top) == "exam"
+    assert not [u for u in asked if "fonts." not in u], asked
     assert not errs, errs
     ctx.close()
 
