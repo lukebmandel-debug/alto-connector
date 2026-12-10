@@ -339,8 +339,9 @@ function syncBtnVars(){
 }
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
-function cardDown(e){ if(e.target.closest('button') || (e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
-  SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0}; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(er){} }
+function cardDown(e){ if((e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
+  /* a swipe may start on a button (Dive, Open sit low in the card, where a thumb often lands): the card only takes the finger once it has moved, so a plain tap still reaches the button */
+  SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0, btn:!!e.target.closest('button')}; }
 function sideId(d){ var r=row(), i=r.indexOf(S.f); return r[i+d] || ''; }
 function dropNb(){ if(SW && SW.nb && SW.nb.parentNode) SW.nb.parentNode.removeChild(SW.nb); if(SW){ SW.nb=null; SW.nbId=''; SW.nbS=0; } }
 /* a vertical drag: up pulls the first card inside up from below (Dive), down pulls the parent down from above (Rise); where there is nothing, a little resistance */
@@ -354,7 +355,7 @@ function vmove(c, dy){
 }
 function cardMove(e){ if(!SW || e.pointerId!==SW.id) return; e.preventDefault();
   var c=document.getElementById('lnd-card'), dx=e.clientX-SW.x, dy=e.clientY-SW.y;
-  if(!SW.ax && Math.max(Math.abs(dx), Math.abs(dy))>8) SW.ax=(Math.abs(dy)>=1.7*Math.abs(dx)) ? 'v' : 'h';   /* vertical only within ~30 degrees of straight up or down; anything else is sideways */
+  if(!SW.ax && Math.max(Math.abs(dx), Math.abs(dy))>8){ SW.ax=(Math.abs(dy)>=1.7*Math.abs(dx)) ? 'v' : 'h'; try{ c.setPointerCapture(SW.id); }catch(er){} }   /* vertical only within ~30 degrees of straight up or down; anything else is sideways */
   if(SW.ax==='v'){ vmove(c, dy); return; }
   if(SW.ax!=='h') return;
   var sg=dx<0 ? 1 : -1, id=sideId(sg);
@@ -364,7 +365,7 @@ function cardMove(e){ if(!SW || e.pointerId!==SW.id) return; e.preventDefault();
 }
 function cardUp(e){
   if(!SW || e.pointerId!==SW.id) return; var dx=e.clientX-SW.x, dy=e.clientY-SW.y, dt=Math.max(1, Date.now()-SW.t), sw=SW, c=document.getElementById('lnd-card');
-  if(sw.ax==='' && Math.abs(dx)<10 && Math.abs(dy)<10){ SW=null; c.style.transform=''; if(dt<600) open(); return; }
+  if(sw.ax==='' && Math.abs(dx)<10 && Math.abs(dy)<10){ SW=null; c.style.transform=''; if(dt<600 && !sw.btn) open(); return; }
   if(sw.ax==='v'){
     var vv=dy/dt, ok=sw.nb && (Math.abs(dy)>70 || (Math.abs(dy)>30 && Math.abs(vv)>.4 && (vv<0)===(dy<0)));
     if(ok){ PEND={inFrom:offs(sw.nb), inOp:parseFloat(getComputedStyle(sw.nb).opacity), outOp:parseFloat(getComputedStyle(c).opacity)}; var up=sw.nbS<0; dropNb(); SW=null; c.style.opacity=''; if(up) dive(); else climb(); return; }

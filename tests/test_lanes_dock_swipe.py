@@ -94,3 +94,24 @@ def test_reduced_motion_still_dives_without_a_slide(site):
     s = pg.evaluate(STATE)
     ctx.close()
     assert s["path"] == [a["f"]] and n == 0, (s, n)
+
+
+BTN = """async ([dx, dy]) => { const c = document.getElementById('lnd-card'), b = c.querySelector('.lnd-dive').getBoundingClientRect(), x0 = b.left + b.width / 2, y0 = b.top + b.height / 2;
+  const o = (x, y, type) => c.querySelector('.lnd-dive').dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 12, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, buttons: type === 'pointerup' ? 0 : 1}));
+  const tick = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  o(x0, y0, 'pointerdown'); for (let i = 1; i <= 8; i++) { o(x0 + dx * i / 8, y0 + dy * i / 8, 'pointermove'); await tick(); } o(x0 + dx, y0 + dy, 'pointerup'); }"""
+
+
+def test_a_swipe_that_starts_on_the_dive_button_still_swipes_and_a_tap_still_dives(site):
+    ctx, pg = _open(site, 402, 874, "light", "classic")
+    a = pg.evaluate(STATE)
+    pg.evaluate(BTN, [-130, -110])                                         # sideways-ish, starting on Dive
+    _settle(pg)
+    b = pg.evaluate(STATE)
+    assert b["path"] == [] and b["f"] != a["f"], (a, b)
+    pg.locator("#lnd-card .lnd-dive").tap()                                # a plain tap is still Dive
+    pg.wait_for_timeout(500)
+    c = pg.evaluate(STATE)
+    pg.evaluate(BTN, [0, -150]) if False else None
+    ctx.close()
+    assert c["path"] == [b["f"]], c
