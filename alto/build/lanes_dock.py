@@ -24,7 +24,7 @@ DOCK_CSS = r"""
   html.phone-whole.alto-lanes.ln-dock :is(#canvas,#lanes-nav,#ln-trail,#ln-mm):not(#_){ visibility:hidden !important; pointer-events:none !important; }
   /* the search and MENU buttons ride the dock's bottom row: there they never fade with the phone's idle fade (phone_minimal.py), which otherwise
      leaves them at .01 on the dock's glass (Board review 2026-12-04) */
-  html.pmin.pmin-idle.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#_):not(#_){ opacity:1 !important; }
+  html.pmin.pmin-idle.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#_):not(#_){ opacity:1 !important; }
   #lnd{ position:fixed; left:0; top:0; width:100%; height:100%; z-index:240;   /* (under the search and menu buttons, the drawer and every panel) */ pointer-events:none; color:var(--lnd-fg, var(--text));
     -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
   html.rw #lnd{ position:absolute; }
@@ -104,6 +104,7 @@ DOCK_CSS = r"""
   #lnd-lab{ position:absolute; top:-15px; height:26px; max-width:min(240px, 70%); padding:0 12px; border-radius:13px; background:var(--lnd-ac); color:var(--lnd-on, #fff);
     font:600 12.5px/26px -apple-system, system-ui, sans-serif; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; transform:translateX(-50%); pointer-events:none;
   }
+  #lnd-idx{ display:none; }
   #lnd-row{ position:absolute; left:0; right:0; height:44px; display:flex; align-items:center; justify-content:center; gap:4px; }
   #lnd-row button{ width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:22px; font-size:24px; line-height:1; color:var(--lnd-tc); }
   #lnd-row button:disabled{ opacity:.25; cursor:default; }
@@ -116,48 +117,20 @@ DOCK_CSS = r"""
   /* the search and MENU buttons in the dock's rounded corners (portrait; sideways the dock is the right half, so the search button stays under the card).
      Both variants: one 44pt button per bottom corner, the icon centred, nothing past the box. */
   @media not ((orientation:landscape) and (max-height:520px)){
-    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ z-index:296 !important; color:var(--lnd-tc) !important; }
-    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___){ color:inherit !important; stroke:currentColor !important; }
-    /* A: tucked inside, concentric with the corner (the dock's radius 28 less its border less the inset; the inset is what makes a 44pt circle fit that arc) */
-    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){
-      --lnd-in:max(3px, calc(6px - var(--lnd-bw, 1px)));
-      bottom:calc(8px + var(--lnd-bw, 1px) + var(--lnd-in) + env(safe-area-inset-bottom, 0px)) !important; width:44px !important; height:44px !important;
-      border-radius:calc(28px - var(--lnd-bw, 1px) - var(--lnd-in)) !important; background:color-mix(in srgb, var(--lnd-tc) 10%, var(--lnd-bg-solid)) !important;
-      border:1.5px solid color-mix(in srgb, var(--lnd-tc) 38%, var(--lnd-bg-solid)) !important; box-shadow:none !important; }
-    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(8px + var(--lnd-bw, 1px) + max(3px, calc(6px - var(--lnd-bw, 1px)))) !important; }
-    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(8px + var(--lnd-bw, 1px) + max(3px, calc(6px - var(--lnd-bw, 1px)))) !important; }
-    /* B: corner tabs that are part of the frame: the box's own border colour fills the corner, its outer curve is the box's (28pt), its inner corners soft, the icon in the plate's colour */
-    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){
-      bottom:calc(8px + env(safe-area-inset-bottom, 0px)) !important; width:56px !important; height:50px !important; box-shadow:none !important; border:0 !important;
-      background:var(--lnd-fr, var(--lnd-tc)) !important; color:var(--lnd-fri, var(--lnd-bg-solid)) !important; }
-    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:8px !important; border-radius:14px 14px 14px 28px !important; }
-    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:8px !important; left:auto !important; border-radius:14px 14px 28px 14px !important; }
-    /* C: no button shapes. Search and menu are plain icons on the counter's own row, the same ink as the arrows: one control strip, [search  < 3/22 >  menu] */
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:48px !important; height:44px !important; bottom:calc(8px + env(safe-area-inset-bottom, 0px) + var(--lnd-rg, 14px)) !important; border:0 !important; border-radius:14px !important; background:transparent !important; box-shadow:none !important; }
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(calc(8px + var(--lnd-bw, 1px)) + 6px) !important; }
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(calc(8px + var(--lnd-bw, 1px)) + 6px) !important; left:auto !important; }
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 14%, transparent) !important; }
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___):not(#____){ stroke-width:1.5px !important; }
-    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) svg:not(#_):not(#__):not(#___):not(#____){ width:22px !important; height:22px !important; }
-    /* D: the bottom row is a segmented strip: a hairline across the box above it, two dividers, the outer segments hold the icons and their outer corners follow the box's curve */
-    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:64px !important; bottom:calc(8px + var(--lnd-bw, 1px) + env(safe-area-inset-bottom, 0px)) !important; height:calc(var(--lnd-rg, 14px) + 44px - var(--lnd-bw, 1px)) !important; background:transparent !important; box-shadow:none !important; border:0 !important; border-top:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; }
-    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(8px + var(--lnd-bw, 1px)) !important; border-right:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; border-radius:0 0 0 calc(28px - var(--lnd-bw, 1px)) !important; }
-    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(8px + var(--lnd-bw, 1px)) !important; left:auto !important; border-left:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; border-radius:0 0 calc(28px - var(--lnd-bw, 1px)) 0 !important; }
-    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 14%, transparent) !important; }
-    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-row::before{ content:""; position:absolute; left:64px; right:64px; top:0; height:1px; background:color-mix(in srgb, var(--lnd-tc) 30%, transparent); }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ z-index:296 !important; color:var(--lnd-tc) !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___){ color:inherit !important; stroke:currentColor !important; }
     /* E: the icons go up to the trail's row, as pills of the same plate; the trail stops short of them, so the bottom row is the counter alone */
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-trail:not(#_):not(#__):not(#___):not(#____){ right:104px !important; }
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:44px !important; height:44px !important; top:var(--lnd-tt, 96px) !important; bottom:auto !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:56px !important; left:auto !important; }
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; }
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____)::before{ content:""; position:absolute; z-index:-1; left:5px; right:5px; top:5px; bottom:5px; border-radius:17px; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
-    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____)::before{ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
-    /* F: one quiet pill outside the box, floating over its top-right corner, search and menu together */
-    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:48px !important; height:44px !important; bottom:calc(8px + env(safe-area-inset-bottom, 0px) + var(--lnd-dkh, 120px) + 8px) !important; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
-    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:60px !important; left:auto !important; border-radius:22px 0 0 22px !important; border-right-width:1px !important; }
-    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; border-radius:0 22px 22px 0 !important; border-left-width:1px !important; }
-    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
-    @media (max-height:740px){ html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-peek:not(#_):not(#__){ right:124px; } }   /* the pill sits over the right peek's place: it steps left */
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-trail:not(#_):not(#__):not(#___):not(#____){ right:148px !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:44px !important; height:44px !important; top:var(--lnd-tt, 96px) !important; bottom:auto !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:100px !important; left:auto !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx:not(#_):not(#__):not(#___):not(#____){ right:56px !important; left:auto !important; }
+    /* Index (the old Map) is the dock's own button here, so the menu does not list it a second time */
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-minimap-toggle:not(#_):not(#__){ display:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx{ position:fixed; z-index:296; display:flex; align-items:center; justify-content:center; padding:0; margin:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-idx svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.5; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):not(#_):not(#__):not(#___):not(#____)::before{ content:""; position:absolute; z-index:-1; left:5px; right:5px; top:5px; bottom:5px; border-radius:17px; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#lnd-idx,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____)::before{ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
   }
   /* sideways: the card on the left, the dock on the right (the search button keeps its corner under the card) */
   @media (orientation:landscape) and (max-height:520px){
@@ -250,7 +223,7 @@ function layout(){
   var top=60; ['#header .title','.title','#page-title','#header'].some(function(s){ var r=vis(document.querySelector(s)); if(r && r.bottom>0 && r.bottom<vh/2){ top=r.bottom; return true; } });
   top=Math.round(top-oy+16);
   var btn=vis(document.getElementById('search-toggle')) || vis(document.getElementById('hamburger-tab'));
-  var dkE=document.getElementById('lnd-dock'), own=!land && dkE && /ln-btn-[c-f]/.test(de.className);   /* C-F: the buttons are not the row's anchor (the row sits 28pt over the dock's outer bottom, as it did beside A) */
+  var dkE=document.getElementById('lnd-dock'), own=!land && dkE;   /* the buttons sit up in the trail's row, so they are not the counter row's anchor: it sits 28pt over the dock's outer bottom */
   var rowC=own ? dkE.getBoundingClientRect().bottom-28-oy : btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
   var dh=Math.round(22+n*TH+(land ? 50 : 54));
   var g=[land, top, TH, dh, Math.round(rowC)].join(',');
@@ -302,7 +275,7 @@ function render(dir){
   out+='</svg>';
   var lab='<div id="lnd-lab" style="left:'+xs[lv.length-1].x(j).toFixed(1)+'px;top:'+(xs[lv.length-1].top-14)+'px">'+esc(I.t)+'</div>';
   var rowTop=Math.round(G.rowC-(D.getBoundingClientRect().top-R.getBoundingClientRect().top)-22);
-  if(!G.land && /ln-btn-[c-f]/.test(de.className)) rowTop=D.clientHeight-50;   /* C-F: the row sits 6pt over the box's inner bottom whatever its border (the old line ignored a thick border and let the row run past it) */
+  if(!G.land) rowTop=D.clientHeight-50;   /* the row sits 6pt over the box's inner bottom whatever its border (the old line ignored a thick border and let the row run past it) */
   var cnt='<b>'+(ix+1)+'</b><span>/</span><span>'+rw.length+'</span>'+(S.path.length ? '<small>in '+esc(info(S.path[S.path.length-1]).t)+'</small>' : '');
   D.innerHTML=out+tracks+lab+'<div id="lnd-row" style="top:'+rowTop+'px"><button type="button" data-a="prev" aria-label="Previous"'+(ix>0 ? '' : ' disabled')+'>‹</button><span class="lnd-n" aria-live="polite">'+cnt+'</span><button type="button" data-a="next" aria-label="Next"'+(ix<rw.length-1 ? '' : ' disabled')+'>›</button></div>';
   var lb=document.getElementById('lnd-lab'); if(lb) clampLab(lb, xs[lv.length-1].x(j), W);
@@ -384,6 +357,13 @@ function setOn(v){
 function sync(){        /* the board picks up where the dock is */
   try{ var KK=window._altoLanesKids; if(S.path.length && KK && KK.go){ S.path.forEach(function(p){ KK.open(p, true); }); KK.go(S.f); } else if(window._altoLanesStep) window._altoLanesStep(S.f); }catch(e){}
 }
+/* Index (what the menu calls Map): a button of its own between search and MENU; it does exactly what the menu's item did (taps the page's own minimap toggle) */
+function idxBtn(){
+  if(document.getElementById('lnd-idx')) return; var b=document.createElement('button'); b.id='lnd-idx'; b.type='button'; b.setAttribute('aria-label', 'Index'); b.title='Index';
+  b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><circle cx="4.5" cy="7" r=".9" fill="currentColor"/><circle cx="4.5" cy="12" r=".9" fill="currentColor"/><circle cx="4.5" cy="17" r=".9" fill="currentColor"/></svg>';
+  b.addEventListener('click', function(e){ e.stopPropagation(); var t=document.getElementById('minimap-toggle'); if(!t) return; var ev=new Event('touchend', {bubbles:true, cancelable:true}); Object.defineProperty(ev, 'changedTouches', {value:[]}); Object.defineProperty(ev, 'touches', {value:[]}); t.dispatchEvent(ev); });
+  document.body.appendChild(b);
+}
 function menuBtn(){
   var b=document.getElementById('nav-drawer-body'); if(!b) return; var x=document.getElementById('drawer-dock-btn'), on=de.classList.contains('ln-dock');
   if(!x){ x=document.createElement('button'); x.id='drawer-dock-btn'; x.type='button'; x.className='drawer-btn'; x.onclick=function(){ setOn(!de.classList.contains('ln-dock')); var t=document.getElementById('hamburger-tab'); if(t && de.classList.contains('drawer-open')) t.click(); }; }
@@ -405,7 +385,7 @@ function start(){
   if(sv && sv.f && (sv.path||[]).every(function(p, i){ return (i ? kids(sv.path[i-1]) : MAIN).indexOf(p)>=0; }) && (sv.path.length ? kids(sv.path[sv.path.length-1]) : MAIN).indexOf(sv.f)>=0) S={path:sv.path, f:sv.f};
   else S={path:[], f:(c0 && MAIN.indexOf(c0)>=0) ? c0 : MAIN[0]};
   if(want()) de.classList.add('ln-dock');
-  var bq=/[?&]dockbtn=([a-f])/.exec(location.search); de.classList.add('ln-btn-'+(bq ? bq[1] : 'a'));   /* TEMPORARY: the two corner-button designs, until Luke picks */
+  idxBtn();
   look(); render(); menuBtn();
   R.addEventListener('click', click);
   var D=document.getElementById('lnd-dock'), C=document.getElementById('lnd-card');
