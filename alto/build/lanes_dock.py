@@ -251,9 +251,9 @@ function ghostOf(c){
   [].forEach.call(g.querySelectorAll('button'), function(b){ b.tabIndex=-1; }); R.insertBefore(g, c); return g; }
 function slide(c, g, dir, from){
   var hz=dir==='l' || dir==='r', D=reach2(dir, c), sg=(dir==='l' || dir==='u') ? -1 : 1, dur=hz ? 320 : 300;
-  var end=hz ? [sg*D, 0] : [0, sg*D], inFrom=(PEND && PEND.inFrom) || (hz ? [-sg*D, 0] : [0, -sg*D]); PEND=null;
-  g.animate([{transform:T(from[0], from[1]), opacity:1}, {transform:T(end[0], end[1]), opacity:hz ? 1 : 0}], {duration:dur, easing:EASE, fill:'forwards'}).onfinish=function(){ if(g.parentNode) g.parentNode.removeChild(g); };
-  c.animate([{transform:T(inFrom[0], inFrom[1]), opacity:hz ? 1 : 0}, {transform:T(0, 0), opacity:1}], {duration:dur, easing:EASE});
+  var pe=PEND; PEND=null; var end=hz ? [sg*D, 0] : [0, sg*D], inFrom=(pe && pe.inFrom) || (hz ? [-sg*D, 0] : [0, -sg*D]);
+  g.animate([{transform:T(from[0], from[1]), opacity:pe ? pe.outOp : 1}, {transform:T(end[0], end[1]), opacity:hz ? 1 : 0}], {duration:dur, easing:EASE, fill:'forwards'}).onfinish=function(){ if(g.parentNode) g.parentNode.removeChild(g); };
+  c.animate([{transform:T(inFrom[0], inFrom[1]), opacity:pe ? pe.inOp : (hz ? 1 : 0)}, {transform:T(0, 0), opacity:1}], {duration:dur, easing:EASE});
 }
 /* ── draw ── */
 function render(dir){
@@ -339,14 +339,24 @@ function syncBtnVars(){
 }
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
-function cardDown(e){ if(e.target.closest('button') || (e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
-  SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0}; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(er){} }
+function cardDown(e){ if((e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
+  /* a swipe may start on a button (Dive, Open sit low in the card, where a thumb often lands): the card only takes the finger once it has moved, so a plain tap still reaches the button */
+  SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0, btn:!!e.target.closest('button')}; }
 function sideId(d){ var r=row(), i=r.indexOf(S.f); return r[i+d] || ''; }
 function dropNb(){ if(SW && SW.nb && SW.nb.parentNode) SW.nb.parentNode.removeChild(SW.nb); if(SW){ SW.nb=null; SW.nbId=''; SW.nbS=0; } }
+/* a vertical drag: up pulls the first card inside up from below (Dive), down pulls the parent down from above (Rise); where there is nothing, a little resistance */
+function vTarget(dy){ if(dy<0){ var ks=kids(S.f); return ks.length ? ks[0] : ''; } return S.path.length ? S.path[S.path.length-1] : ''; }
+function vmove(c, dy){
+  var id=vTarget(dy), sg=dy<0 ? -1 : 1;
+  if(!id){ dropNb(); c.style.opacity=''; c.style.transform=T(0, dy*.25); return; }
+  if(SW.nbS!==sg){ dropNb(); var nb=document.createElement('article'); nb.id='lnd-nb'; nb.className='lnd-glass'; nb.setAttribute('aria-hidden', 'true'); fill(nb, id); R.insertBefore(nb, c.nextSibling); SW.nb=nb; SW.nbId=id; SW.nbS=sg; }
+  var D=reach2('u', c), y=dy*.6, p=Math.min(1, Math.abs(y)/D);
+  c.style.transform=T(0, y); c.style.opacity=(1-p).toFixed(3); SW.nb.style.transform=T(0, y-sg*D); SW.nb.style.opacity=p.toFixed(3);
+}
 function cardMove(e){ if(!SW || e.pointerId!==SW.id) return; e.preventDefault();
   var c=document.getElementById('lnd-card'), dx=e.clientX-SW.x, dy=e.clientY-SW.y;
-  if(!SW.ax && Math.max(Math.abs(dx), Math.abs(dy))>8) SW.ax=(Math.abs(dy)>=1.7*Math.abs(dx)) ? 'v' : 'h';   /* vertical only within ~30 degrees of straight up or down; anything else is sideways */
-  if(SW.ax==='v'){ c.style.transform=T(0, dy*.25); return; }
+  if(!SW.ax && Math.max(Math.abs(dx), Math.abs(dy))>8){ SW.ax=(Math.abs(dy)>=1.7*Math.abs(dx)) ? 'v' : 'h'; try{ c.setPointerCapture(SW.id); }catch(er){} }   /* vertical only within ~30 degrees of straight up or down; anything else is sideways */
+  if(SW.ax==='v'){ vmove(c, dy); return; }
   if(SW.ax!=='h') return;
   var sg=dx<0 ? 1 : -1, id=sideId(sg);
   if(!id){ dropNb(); c.style.transform=T(dx*.3, 0); return; }                       /* the end of the track: a little resistance */
@@ -355,8 +365,15 @@ function cardMove(e){ if(!SW || e.pointerId!==SW.id) return; e.preventDefault();
 }
 function cardUp(e){
   if(!SW || e.pointerId!==SW.id) return; var dx=e.clientX-SW.x, dy=e.clientY-SW.y, dt=Math.max(1, Date.now()-SW.t), sw=SW, c=document.getElementById('lnd-card');
-  if(sw.ax==='' && Math.abs(dx)<10 && Math.abs(dy)<10){ SW=null; c.style.transform=''; if(dt<600) open(); return; }
-  if(sw.ax==='v'){ SW=null; c.style.transform=''; if(Math.abs(dy)>40){ if(dy<0) dive(); else climb(); } return; }
+  if(sw.ax==='' && Math.abs(dx)<10 && Math.abs(dy)<10){ SW=null; c.style.transform=''; if(dt<600 && !sw.btn) open(); return; }
+  if(sw.ax==='v'){
+    var vv=dy/dt, ok=sw.nb && (Math.abs(dy)>70 || (Math.abs(dy)>30 && Math.abs(vv)>.4 && (vv<0)===(dy<0)));
+    if(ok){ PEND={inFrom:offs(sw.nb), inOp:parseFloat(getComputedStyle(sw.nb).opacity), outOp:parseFloat(getComputedStyle(c).opacity)}; var up=sw.nbS<0; dropNb(); SW=null; c.style.opacity=''; if(up) dive(); else climb(); return; }
+    var f0=offs(c), o0=parseFloat(getComputedStyle(c).opacity), nb0=sw.nb, nf=nb0 ? offs(nb0) : null, DV=reach2('u', c); SW=null; c.style.transform=''; c.style.opacity='';
+    if(c.animate && !still()){ c.animate([{transform:T(f0[0], f0[1]), opacity:o0}, {transform:'none', opacity:1}], {duration:260, easing:EASE});
+      if(nb0) nb0.animate([{transform:T(nf[0], nf[1]), opacity:parseFloat(getComputedStyle(nb0).opacity)}, {transform:T(0, nf[1]<0 ? -DV : DV), opacity:0}], {duration:260, easing:EASE, fill:'forwards'}).onfinish=function(){ if(nb0.parentNode) nb0.parentNode.removeChild(nb0); }; }
+    else if(nb0 && nb0.parentNode) nb0.parentNode.removeChild(nb0);
+    return; }
   var vel=dx/dt, go1=sw.nb && (Math.abs(dx)>c.offsetWidth*.22 || (Math.abs(dx)>24 && Math.abs(vel)>.35 && (vel<0)===(dx<0)));
   if(go1){ PEND={inFrom:offs(sw.nb)}; var id=sw.nbId, sg=sw.nbS; dropNb(); SW=null; go(id, sg>0 ? 'l' : 'r'); return; }
   /* not far enough: both cards settle back */
@@ -365,7 +382,7 @@ function cardUp(e){
     if(nb){ var tgt=nbFrom[0]>0 ? D : -D; nb.animate([{transform:T(nbFrom[0], 0)}, {transform:T(tgt, 0)}], {duration:240, easing:EASE, fill:'forwards'}).onfinish=function(){ if(nb.parentNode) nb.parentNode.removeChild(nb); }; } }
   else if(nb && nb.parentNode) nb.parentNode.removeChild(nb);
 }
-function cardCancel(){ var c=document.getElementById('lnd-card'); if(SW) dropNb(); SW=null; c.style.transform=''; }
+function cardCancel(){ var c=document.getElementById('lnd-card'); if(SW) dropNb(); SW=null; c.style.transform=''; c.style.opacity=''; }
 function click(e){
   var b=e.target.closest('button'); if(!b || !R.contains(b)) return;
   var a=b.getAttribute('data-a'), lv=b.getAttribute('data-lv');
