@@ -303,6 +303,19 @@ html.mobile .ex-cb{width:13px;height:13px;}
 .ex-fl{font-size:13px;font-style:italic;color:var(--muted);}
 .ex-claim .ex-for{flex:1 1 auto;min-width:0;width:100%;box-sizing:border-box;}
 html.ex-full:not(.mobile) .ex-fw{flex:0 1 340px;}
+.ex-br{display:none;}
+html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
+.ex-brh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-size:13px;color:var(--muted);} .ex-brh b{font-size:14px;color:var(--text);}
+.ex-brv{position:relative;overflow:auto;max-height:min(74vh,900px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior:contain;}
+.ex-brv.drag{cursor:grabbing;user-select:none;}
+.ex-brw{position:relative;}
+.ex-brs{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
+.ex-brs .ex-brl{fill:none;stroke:color-mix(in srgb,var(--text) 62%,var(--bg,#888));stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;opacity:.9;}
+.ex-brs .ex-brsh{fill:none;stroke:color-mix(in srgb,var(--surface,#fff) 70%,transparent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
+.ex-brw .ex-brn{position:absolute !important;margin:0 !important;transform:none !important;cursor:pointer;}
+.ex-brw .ex-brn::before,.ex-brw .ex-brn::after{display:none !important;}
+.ex-brw .ex-brn .node-card{width:100%;box-sizing:border-box;height:100%;}
+.ex-brw .ex-brn.ex-brt .node-card{box-shadow:0 0 0 2px var(--exc,var(--muted));}
 .ex-pd{display:inline-flex;flex-direction:column;gap:2px;cursor:text;}
 .ex-pdc{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-left:2px;}
 .ex-claim input{font:inherit;color:inherit;width:6.5em;min-width:3em;padding:4px 8px;border:1.5px solid color-mix(in srgb,var(--text) 32%,transparent);border-radius:8px;
@@ -1607,6 +1620,7 @@ JS = r"""<script id="alto-exam-js">
       cc.appendChild(cv); cc.appendChild(cn); setTimeout(cgrow, 0); body.appendChild(cc);
       if(!a){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
         dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if((e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY')){ e.preventDefault(); redo(c); return; } if(e.key === 'Escape'){ e.preventDefault(); undo(c); } }; inp = dn; }
+      brDraw(c);
     }
     colView(); if(full()) setTimeout(colView, 0);   // again after the notes grow (their layout made WebKit re-snap the row to its start)
     if(focus && inp){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }
@@ -1619,6 +1633,92 @@ JS = r"""<script id="alto-exam-js">
     var l = nw.offsetLeft - cs.offsetLeft, r = l + nw.offsetWidth, x = cs.scrollLeft, w = cs.clientWidth, to = x;
     if(l < x || r > x + w) to = l - 2;   // its start, where the snap holds it (aligning its end let the snap pull it back, clipped)
     to = Math.max(0, Math.min(Math.round(to), cs.scrollWidth - cs.clientWidth)); if(to !== x) cs.scrollLeft = to;
+  }
+  // ── the branch outline (Luke 2026-12-10), full screen only: below the claim, a severed piece of the real outline for the claim in front ──
+  // The claim card's unit hub, the cards between, the claim card and everything under it, and every other exam claim that shares a
+  // claim-specific element with it (a chip only a few claims use; Intent, which most claims use, pulls in nothing). The cards are copies of the
+  // page's own, laid out afresh; a click is handed to the real card or chip, so the detail pages, their Back and the chips all behave as on the page.
+  var BR = {box:null, key:'', sx:0, sy:0};
+  function brTree(){   // the outline's containment, read off the page's spine lines (parent -> child), children in the page's card order
+    var p = {}, k = {}, ix = {};
+    try{ NODES_SRC.forEach(function(n, i){ ix[n.id] = i; }); CONNECTIONS.forEach(function(e){ if(e[2] === 'spine' && !p[e[1]] && e[0] !== e[1]){ p[e[1]] = e[0]; (k[e[0]] = k[e[0]] || []).push(e[1]); } }); }catch(x){}
+    Object.keys(k).forEach(function(id){ k[id].sort(function(a, b){ return (ix[a] || 0) - (ix[b] || 0); }); });
+    return {p:p, k:k, ix:ix};
+  }
+  function brRelated(c){
+    var ids = Object.keys(CL), n = ids.length, cnt = {}, lim = Math.max(2, Math.floor(n / 4)), mine = {};
+    ids.forEach(function(id){ var seen = {}; CL[id].st.forEach(function(s){ if(!seen[s.e]){ seen[s.e] = 1; cnt[s.e] = (cnt[s.e] || 0) + 1; } }); });
+    (CL[c.c] ? CL[c.c].st : []).forEach(function(s){ if(cnt[s.e] >= 2 && cnt[s.e] <= lim) mine[s.e] = 1; });
+    return ids.filter(function(id){ return id !== c.c && CL[id].st.some(function(s){ return mine[s.e]; }); });
+  }
+  function brIds(c){
+    var T = brTree(), inc = {}, rel = brRelated(c), tg = {};
+    [c.c].concat(rel).forEach(function(id){ tg[id] = 1;
+      for(var x = id, g = 0; x && g < 40; x = T.p[x], g++) inc[x] = 1;
+      (function dn(i, g2){ inc[i] = 1; if(g2 < 40) (T.k[i] || []).forEach(function(j){ dn(j, g2 + 1); }); })(id, 0); });
+    return {T:T, inc:inc, tg:tg, rel:rel};
+  }
+  function brBuild(c, B){
+    var T = B.T, live = {}, roots = [];
+    Object.keys(B.inc).forEach(function(id){ if(document.getElementById('node-' + id)) live[id] = 1; });
+    if(!live[c.c]) return null;
+    Object.keys(live).forEach(function(id){ var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(!x) roots.push(id); });
+    roots.sort(function(a, b){ return (T.ix[a] || 0) - (T.ix[b] || 0); });
+    var sec = el('section', 'ex-br'), hd = el('div', 'ex-brh'), vp = el('div', 'ex-brv'), wd = el('div', 'ex-brw'), NS = 'http:' + '//www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+    hd.appendChild(el('b', '', 'In your outline')); var nm = [c.c].concat(B.rel).map(function(id){ var k = card(id); return k ? k.title : ''; }).filter(Boolean);
+    hd.appendChild(el('span', '', nm.join(' \u00b7 '))); sec.appendChild(hd);
+    svg.setAttribute('class', 'ex-brs'); wd.appendChild(svg); vp.appendChild(wd); sec.appendChild(vp);
+    var els = {}, kids = {};
+    Object.keys(live).forEach(function(id){
+      var src = document.getElementById('node-' + id), k = src.cloneNode(true); k.removeAttribute('id'); k.removeAttribute('style');
+      Array.prototype.forEach.call(k.querySelectorAll('[id]'), function(e){ e.removeAttribute('id'); });
+      k.classList.add('ex-brn'); if(B.tg[id]) k.classList.add('ex-brt'); k.setAttribute('data-bid', id); els[id] = k; wd.appendChild(k);
+      var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(x) (kids[x] = kids[x] || []).push(id); });
+    // measure, then lay out (once it is on screen): depth across, leaves down, a parent centred on its children
+    function lay(){ if(sec._laid || !sec.offsetWidth) return;
+    var W = 0, H = 0; Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; W = Math.max(W, cd.offsetWidth); H = Math.max(H, cd.scrollHeight + 4); });
+    W = W || 240; H = H || 110; var GX = 46, GY = 16, row = 0, pos = {};
+    function put(id, d){ var ks = kids[id] || [], y;
+      if(!ks.length){ y = row++; } else { ks.forEach(function(k){ put(k, d + 1); }); y = (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2; }
+      pos[id] = {x:d, y:y}; }
+    roots.forEach(function(r){ put(r, 0); });
+    var mx = 0; Object.keys(pos).forEach(function(id){ mx = Math.max(mx, pos[id].x); });
+    var PAD = 18, w = PAD * 2 + (mx + 1) * W + mx * GX, h = PAD * 2 + Math.max(row, 1) * (H + GY) - GY;
+    wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h);
+    var d = '';
+    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), top = PAD + q.y * (H + GY), e = els[id];
+      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.width = W + 'px'; e.style.height = H + 'px';
+      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H / 2, x2 = PAD + r.x * (W + GX), y2 = PAD + r.y * (H + GY) + H / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
+        d += Math.abs(y2 - y1) < 1 ? 'M' + x1 + ' ' + y1 + 'H' + x2 : 'M' + x1 + ' ' + y1 + 'H' + (mid - rr) + 'Q' + mid + ' ' + y1 + ' ' + mid + ' ' + (y1 + sg * rr) + 'V' + (y2 - sg * rr) + 'Q' + mid + ' ' + y2 + ' ' + (mid + rr) + ' ' + y2 + 'H' + x2; }); });
+    ['ex-brl', 'ex-brsh'].forEach(function(cl){ var pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); pth.setAttribute('class', cl); svg.appendChild(pth); });
+    sec._laid = 1; }
+    sec._lay = lay;
+    // interactive: a click on a card opens its page (as on the outline); a chip is handed to the real chip on the page
+    sec.addEventListener('click', function(e){
+      var nd = e.target.closest && e.target.closest('.ex-brn'); if(!nd) return;
+      var id = nd.getAttribute('data-bid'), src = document.getElementById('node-' + id), b = e.target.closest('button');
+      e.stopPropagation(); e.preventDefault(); if(!src) return;
+      if(b && nd.contains(b)){ var path = [], x = b; while(x && x !== nd){ path.unshift(Array.prototype.indexOf.call(x.parentNode.children, x)); x = x.parentNode; }
+        var o = src; path.forEach(function(i){ o = o && o.children[i]; }); if(o && o.click){ o.click(); return; } }
+      try{ window.showDetail('node', id); }catch(x2){}
+    }, true);
+    vp.addEventListener('scroll', function(){ BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }, {passive:true});
+    // drag the background to move around it
+    var dr = null;
+    vp.addEventListener('pointerdown', function(e){ if(e.button || e.pointerType !== 'mouse' || (e.target.closest && e.target.closest('.ex-brn'))) return; dr = {x:e.clientX, y:e.clientY, l:vp.scrollLeft, t:vp.scrollTop}; vp.classList.add('drag'); try{ vp.setPointerCapture(e.pointerId); }catch(x){} });
+    vp.addEventListener('pointermove', function(e){ if(!dr) return; vp.scrollLeft = dr.l - (e.clientX - dr.x); vp.scrollTop = dr.t - (e.clientY - dr.y); });
+    ['pointerup', 'pointercancel'].forEach(function(t){ vp.addEventListener(t, function(){ dr = null; vp.classList.remove('drag'); }); });
+    return sec;
+  }
+  function brBack(){ if(BR.box && BR.box.isConnected){ var v = BR.box.querySelector('.ex-brv'); if(v){ v.scrollLeft = BR.sx; v.scrollTop = BR.sy; } } }
+  function brDraw(c){
+    if(!full() || mobile() || !CL[c.c]){ return; }
+    var B = brIds(c), key = c.c + '|' + Object.keys(B.inc).sort().join(',');
+    if(!BR.box || BR.key !== key){ BR.box = brBuild(c, B); BR.key = key; BR.sx = BR.sy = 0; }
+    if(!BR.box) return;
+    if(BR.box.parentNode !== body || BR.box !== body.lastChild){ body.appendChild(BR.box); }
+    if(BR.box._lay) BR.box._lay();
+    brBack();
   }
   // ── Copy outline / Print: every tree, issue by issue (IRAC); considerations in order, "Alternatively," / "On the other hand," ──
   function outline(){
@@ -1802,7 +1902,7 @@ JS = r"""<script id="alto-exam-js">
     if(fsb){ var h = (on ? FS_OUT : FS_IN) + '<span>' + (on ? 'Side panel' : 'Full screen') + '</span>'; if(fsb.innerHTML !== h) fsb.innerHTML = h;
       fsb.title = on ? 'Back to the side panel beside your outline' : 'Exam over the whole screen (your outline is a click away: Side panel)'; fsb.setAttribute('aria-pressed', on ? 'true' : 'false'); }
     if(!keep) try{ if(on) localStorage.setItem(KEY + ':full', '1'); else localStorage.removeItem(KEY + ':full'); }catch(e){}
-    if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); if(body) colView(); }
+    if(de.classList.contains('alto-exam-open')){ settle = true; dock(true); if(body){ colView(); var bc = cur(); if(bc) brDraw(bc); } }
   }
   function setOpen(on){
     build(); if(!S) load();
@@ -1812,7 +1912,7 @@ JS = r"""<script id="alto-exam-js">
     var t = document.getElementById('exam-toggle'); if(t) t.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(on){ closeNotes();
       if(!drawn){ drawn = true; if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; draw(!mobile()); }
-      else if(wasMin){ body.scrollTop = keepY; if(keepF && keepF.isConnected) try{ keepF.focus({preventScroll:true}); }catch(e){} } }
+      else if(wasMin){ body.scrollTop = keepY; brBack(); if(keepF && keepF.isConnected) try{ keepF.focus({preventScroll:true}); }catch(e){} } }
     dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
     try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
   }

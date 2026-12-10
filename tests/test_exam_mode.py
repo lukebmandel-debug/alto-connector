@@ -1659,3 +1659,34 @@ def test_for_box_on_the_claim(webkit, page_file):
     pg.fill("#alto-exam .ex-for", "a very long thing that goes on and on and on and on")
     assert pg.evaluate("(() => { const b = document.getElementById('alto-exam').getBoundingClientRect(), r = document.querySelector('#alto-exam .ex-fw').getBoundingClientRect(); return r.right <= b.right && r.left >= b.left; })()")
     ctx.close()
+
+
+def test_branch_outline_in_full_screen(webkit, page_file):
+    """Luke 2026-12-10: in full screen, below the claim, the outline's own branch: hub, path, the claim's subtree, and the claims sharing a claim-specific element."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    assert not pg.is_visible("#alto-exam .ex-br")                # side panel: none
+    before = pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')")
+    pg.click("#alto-exam .ex-fs")
+    ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
+    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}   # hub, claim subtree, and Slight (shares Beta)
+    assert pg.locator("#alto-exam .ex-brs path").count() == 2
+    pg.click("#alto-exam .ex-brn[data-bid=poke-alpha] .node-title")      # opens the real detail page; Back returns to full screen exam
+    pg.wait_for_timeout(700)
+    assert "Alpha Questions" in pg.inner_text("#detail-page")
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(800)
+    assert pg.evaluate("document.documentElement.classList.contains('ex-full')") and pg.is_visible("#alto-exam .ex-br")
+    pg.click("#alto-exam .ex-brn[data-bid=poke] .csym-btn >> nth=0")     # a chip opens its page
+    pg.wait_for_timeout(700)
+    assert pg.evaluate("window._currentDetailType") == "char"
+    pg.evaluate("history.back()")
+    pg.wait_for_timeout(800)
+    pg.click("#alto-exam .ex-fs")                                        # side panel again: the branch goes, the outline is untouched
+    assert not pg.is_visible("#alto-exam .ex-br")
+    assert pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')") == before
+    assert not errs, errs
+    ctx.close()
