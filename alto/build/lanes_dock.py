@@ -39,13 +39,16 @@ DOCK_CSS = r"""
     scrollbar-width:none; touch-action:pan-x; }
   #lnd-trail::-webkit-scrollbar{ display:none; }
   #lnd-trail button{ flex:0 1 auto; min-width:84px; max-width:var(--lnd-pill, 150px); height:44px; display:flex; align-items:center; padding:0 2px; }
-  #lnd-trail button>span{ display:block; height:34px; line-height:32px; padding:0 13px; border-radius:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  #lnd-trail button>span{ display:block; box-sizing:border-box; height:34px; line-height:30px; padding:0 13px; border-radius:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     font-family:var(--lnd-tf); font-size:13.5px; color:var(--lnd-tc); }
   #lnd-trail button[data-lv="0"]{ flex-shrink:0; min-width:44px; position:sticky; left:0; z-index:1; }
   #lnd-trail button:last-of-type{ flex-shrink:0; }
   #lnd-trail button>span b{ display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 7px 1px -2px; vertical-align:middle; }
-  #lnd-trail .lnd-glass{ -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--lnd-bg-solid, var(--lnd-bg)); }
-  #lnd-trail button.on>span{ box-shadow:0 0 0 1.5px var(--lnd-ac), var(--lnd-sh, none); }
+  /* one outline, never two: a 2pt border at most (the card's own can be 4pt, which left the text 26pt of room in a 34pt pill and clipped it), no offset shadow, and the
+     pill you are on says so with its border colour instead of a second ring */
+  #lnd-trail .lnd-glass{ -webkit-backdrop-filter:none; backdrop-filter:none; background-color:var(--lnd-bg-solid, var(--lnd-bg)); background-image:none;
+    border-width:min(var(--lnd-bw, 1px), 2px); box-shadow:none; }
+  #lnd-trail button.on>span{ border-color:var(--lnd-ac); }
   #lnd-trail i{ flex:0 0 auto; font-style:normal; opacity:.5; font-size:15px; padding:0 1px; }
 
   /* the card */
@@ -55,7 +58,7 @@ DOCK_CSS = r"""
   #lnd-card .lnd-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; min-height:14px; }
   #lnd-card .lnd-tag{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; opacity:.65; }
+  #lnd-card .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; color:var(--lnd-dc); }
   #lnd-card .lnd-title{ font-family:var(--lnd-tf); font-weight:var(--lnd-tw, normal); font-size:24px; line-height:1.18; color:var(--lnd-tc); margin-top:6px;
     overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
   #lnd-card .lnd-desc{ font-family:var(--lnd-df); font-size:16px; line-height:1.5; color:var(--lnd-dc); margin-top:10px; flex:1 1 auto; min-height:0; overflow:hidden; }
@@ -63,9 +66,9 @@ DOCK_CSS = r"""
   #lnd-card .lnd-in{ flex:0 0 auto; margin-top:12px; padding-top:9px; border-top:1px solid var(--lnd-bd); }
   #lnd-card .lnd-in div{ font-family:var(--lnd-df); font-size:14.5px; line-height:1.45; color:var(--lnd-dc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #lnd-card .lnd-foot{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
-  #lnd-card .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc); opacity:.8;
+  #lnd-card .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gcx, var(--lnd-gc));
     flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-ac); flex:0 0 auto; }
+  #lnd-card .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-acx, var(--lnd-ac)); flex:0 0 auto; }
   #lnd-card .lnd-dive{ height:44px; padding:0 20px; border-radius:22px; display:flex; align-items:center; gap:6px; flex:0 0 auto;
     background:var(--lnd-ac); color:var(--lnd-on, #fff); font:600 16px/1 -apple-system, system-ui, sans-serif; }
   #lnd-card.go-l{ animation:lnd-l .22s cubic-bezier(.2,.8,.2,1); } #lnd-card.go-r{ animation:lnd-r .22s cubic-bezier(.2,.8,.2,1); }
@@ -75,8 +78,9 @@ DOCK_CSS = r"""
 
   /* what is next along this track */
   #lnd-peek{ left:12px; right:12px; top:var(--lnd-pt, 600px); height:44px; display:flex; justify-content:space-between; gap:8px; }
-  #lnd-peek button{ height:44px; max-width:48%; padding:0 6px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:13.5px; color:var(--lnd-tc); opacity:.78; }
-  #lnd-peek button span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #lnd-peek button{ height:44px; max-width:48%; padding:0 6px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:13.5px; color:var(--lnd-tc); }
+  #lnd-peek button span{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; box-sizing:border-box; height:30px; line-height:28px; padding:0 12px; border-radius:15px;
+    background:var(--lnd-bg-solid, var(--lnd-bg)); border:1px solid var(--lnd-bd); }   /* a solid plate, as the trail's: the label never sits straight on the scene */
   #lnd-peek button[hidden]{ visibility:hidden; display:flex; }
 
   /* the dock */
@@ -108,6 +112,27 @@ DOCK_CSS = r"""
   #lnd-row .lnd-n{ display:flex; align-items:baseline; justify-content:center; gap:4px; }
   #lnd-row .lnd-n b{ font-weight:700; } #lnd-row .lnd-n small{ font-size:11.5px; opacity:.6; margin-left:3px; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 
+
+  /* the search and MENU buttons in the dock's rounded corners (portrait; sideways the dock is the right half, so the search button stays under the card).
+     Both variants: one 44pt button per bottom corner, the icon centred, nothing past the box. */
+  @media not ((orientation:landscape) and (max-height:520px)){
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ z-index:296 !important; color:var(--lnd-tc) !important; }
+    html.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___){ color:inherit !important; stroke:currentColor !important; }
+    /* A: tucked inside, concentric with the corner (the dock's radius 28 less its border less the inset; the inset is what makes a 44pt circle fit that arc) */
+    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){
+      --lnd-in:max(3px, calc(6px - var(--lnd-bw, 1px)));
+      bottom:calc(8px + var(--lnd-bw, 1px) + var(--lnd-in) + env(safe-area-inset-bottom, 0px)) !important; width:44px !important; height:44px !important;
+      border-radius:calc(28px - var(--lnd-bw, 1px) - var(--lnd-in)) !important; background:color-mix(in srgb, var(--lnd-tc) 10%, var(--lnd-bg-solid)) !important;
+      border:1.5px solid color-mix(in srgb, var(--lnd-tc) 38%, var(--lnd-bg-solid)) !important; box-shadow:none !important; }
+    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(8px + var(--lnd-bw, 1px) + max(3px, calc(6px - var(--lnd-bw, 1px)))) !important; }
+    html.ln-btn-a.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(8px + var(--lnd-bw, 1px) + max(3px, calc(6px - var(--lnd-bw, 1px)))) !important; }
+    /* B: corner tabs that are part of the frame: the box's own border colour fills the corner, its outer curve is the box's (28pt), its inner corners soft, the icon in the plate's colour */
+    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){
+      bottom:calc(8px + env(safe-area-inset-bottom, 0px)) !important; width:56px !important; height:50px !important; box-shadow:none !important; border:0 !important;
+      background:var(--lnd-fr, var(--lnd-tc)) !important; color:var(--lnd-fri, var(--lnd-bg-solid)) !important; }
+    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:8px !important; border-radius:14px 14px 14px 28px !important; }
+    html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:8px !important; left:auto !important; border-radius:14px 14px 28px 14px !important; }
+  }
   /* sideways: the card on the left, the dock on the right (the search button keeps its corner under the card) */
   @media (orientation:landscape) and (max-height:520px){
     #lnd-card{ right:calc(50% + 6px); padding:14px 18px 10px; height:calc(100% - var(--lnd-top, 60px) - 52px - var(--lnd-cb, 76px)); max-height:none; }
@@ -158,6 +183,13 @@ function unitCol(id){
   try{ var a=NODE_ACT[id], m=PHASE_META[a]; if(m) return (m.cssVar && m.colorRaw) ? m.cssVar.replace(/\)\s*$/, ', '+m.colorRaw+')') : (m.cssVar || m.colorRaw); }catch(e){}
   return 'var(--lnd-ac)';
 }
+/* colour helpers: rgb() text -> {r,g,b,a}; WCAG contrast; hold() pulls a colour toward the fallback ink until it reads 4.5:1 on the plate */
+function rgb(x){ var m=/rgba?\(\s*([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)(?:[ ,/]+([\d.]+%?))?/.exec(x||''); if(!m) return null; var a=m[4]==null ? 1 : (/%$/.test(m[4]) ? parseFloat(m[4])/100 : parseFloat(m[4])); return {r:+m[1], g:+m[2], b:+m[3], a:a}; }
+function css(c){ return 'rgb('+Math.round(c.r)+', '+Math.round(c.g)+', '+Math.round(c.b)+')'; }
+function lum(c){ var f=function(v){ v/=255; return v<=.03928 ? v/12.92 : Math.pow((v+.055)/1.055, 2.4); }; return .2126*f(c.r)+.7152*f(c.g)+.0722*f(c.b); }
+function cr(a, b){ var x=lum(a), y=lum(b); return (Math.max(x, y)+.05)/(Math.min(x, y)+.05); }
+var PL=null, INK=null;
+function hold(c, plate, ink, orig){ if(!c) return orig; if(c.a<1) c={r:c.r*c.a+plate.r*(1-c.a), g:c.g*c.a+plate.g*(1-c.a), b:c.b*c.a+plate.b*(1-c.a), a:1}; if(cr(c, plate)>=4.55) return css(c); for(var t=.05;t<=1.001;t+=.05){ var m={r:c.r+(ink.r-c.r)*t, g:c.g+(ink.g-c.g)*t, b:c.b+(ink.b-c.b)*t}; if(cr(m, plate)>=4.55) return css(m); } return css(ink); }
 /* the page's own look (Classic, Retro, Holo, Amber; dark or light): read off a main-line card, set as the dock's tokens */
 function look(){
   var c=null; for(var i=0;i<MAIN.length && !c;i++){ var x=node(MAIN[i]); if(x && !x.closest('.ln-cur')) c=x; }
@@ -170,9 +202,19 @@ function look(){
     '--lnd-rad':Math.max(14, parseFloat(cs.borderTopLeftRadius)||0)+'px', '--lnd-sh':cs.boxShadow, '--lnd-bf':cs.webkitBackdropFilter || cs.backdropFilter || 'none',
     '--lnd-fg':cs.color, '--lnd-tf':t.fontFamily, '--lnd-tw':t.fontWeight, '--lnd-tc':t.color, '--lnd-df':d.fontFamily, '--lnd-dc':d.color,
     '--lnd-gf':g.fontFamily, '--lnd-gc':g.color, '--lnd-gls':g.letterSpacing==='normal' ? '.12em' : g.letterSpacing, '--lnd-gtt':g.textTransform, '--lnd-ac':ac};
+  /* text is never faded: every ink the dock sets on the card's plate (and the peek labels on the page itself) is held to 4.5:1 (WCAG AA), pulled toward the title's ink or the page's if it is not */
+  var under=null; for(var an=document.body; an && !under; an=an.parentElement){ var ab=rgb(getComputedStyle(an).backgroundColor); if(ab && ab.a>.9) under=ab; }
+  if(!under) under=de.classList.contains('dark') ? {r:30,g:22,b:18,a:1} : {r:255,g:255,b:255,a:1};
+  var pb=rgb(bg), plate=pb ? {r:pb.r*pb.a+under.r*(1-pb.a), g:pb.g*pb.a+under.g*(1-pb.a), b:pb.b*pb.a+under.b*(1-pb.a), a:1} : under, ink=rgb(t.color);
+  if(plate && ink){
+    PL=plate; INK=ink;
+    v['--lnd-dc']=hold(rgb(d.color), plate, ink, v['--lnd-dc']); v['--lnd-acx']=hold(rgb(ac), plate, ink, ac); v['--lnd-gcx']=hold(rgb(g.color), plate, ink, g.color);
+    var fr=rgb(cs.borderTopColor), solidFr=fr && fr.a>.9 && cr(fr, plate)>=4.5 ? fr : ink; v['--lnd-fr']=css(solidFr); v['--lnd-fri']=css(cr(plate, solidFr)>=4.5 ? plate : (lum(solidFr)<.5 ? {r:255,g:255,b:255} : {r:20,g:12,b:8}));
+  }
   UC={}; [].forEach.call(document.querySelectorAll('#lanes-ulabels .lu-chip[data-unit]'), function(ch){ var u=ch.getAttribute('data-unit'), cc=getComputedStyle(ch), x=cc.color || cc.getPropertyValue('--unit-color').trim(); if(x) UC[u]=x; });
   var k=JSON.stringify(v)+JSON.stringify(UC); if(k===ST) return; ST=k;
   for(var p in v) R.style.setProperty(p, v[p]==='none' && p==='--lnd-sh' ? 'none' : v[p]);
+  ['--lnd-bw','--lnd-bg-solid','--lnd-tc','--lnd-ac','--lnd-fr','--lnd-fri','--lnd-bd'].forEach(function(p){ if(v[p]!=null) de.style.setProperty(p, v[p]); });   /* the search and MENU buttons are outside #lnd: they read the dock's tokens off the page root */
 }
 /* where things go: under the title, above the search and menu buttons' line */
 function vis(e){ if(!e) return null; var r=e.getBoundingClientRect(), c=getComputedStyle(e); return (r.width>0 && c.display!=='none' && c.visibility!=='hidden') ? r : null; }
@@ -180,7 +222,7 @@ var _geo='';
 function layout(){
   var vw=innerWidth, vh=innerHeight, land=vw>vh && vh<=520, rr=R.getBoundingClientRect(), oy=rr.top;
   var top=60; ['#header .title','.title','#page-title','#header'].some(function(s){ var r=vis(document.querySelector(s)); if(r && r.bottom>0 && r.bottom<vh/2){ top=r.bottom; return true; } });
-  top=Math.round(top-oy+6);
+  top=Math.round(top-oy+16);
   var btn=vis(document.getElementById('search-toggle')) || vis(document.getElementById('hamburger-tab'));
   var rowC=btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
   var dh=Math.round(22+n*TH+(land ? 50 : 54));
@@ -203,7 +245,7 @@ function render(dir){
   h+='<div class="lnd-foot"><button type="button" class="lnd-open" data-a="open">Open</button><span class="lnd-cnt">'+(ks.length ? ks.length+' inside · '+deep(f)+' in all' : '')+'</span>'
     +(ks.length ? '<button type="button" class="lnd-dive" data-a="dive" aria-label="Dive into '+esc(I.t)+'">Dive <span aria-hidden="true">↓</span></button>' : '')+'</div>';
   c.innerHTML=h; c.setAttribute('aria-label', I.t);
-  var tg=c.querySelector('.lnd-tag'), rc=node(f) && node(f).querySelector('.node-tag'); if(tg && rc) tg.style.color=getComputedStyle(rc).color;
+  var tg=c.querySelector('.lnd-tag'), rc=node(f) && node(f).querySelector('.node-tag'); if(tg && rc) tg.style.color=(PL && INK) ? hold(rgb(getComputedStyle(rc).color), PL, INK, getComputedStyle(rc).color) : getComputedStyle(rc).color;
   if(dir){ c.classList.remove('go-l','go-r','go-u','go-d'); void c.offsetWidth; c.classList.add('go-'+dir); }
   R.style.setProperty('--lnd-pt', Math.round(c.offsetTop+c.offsetHeight+4)+'px');
   var dd=c.querySelector('.lnd-desc'); if(dd) dd.classList.toggle('more', dd.scrollHeight>dd.clientHeight+2);
@@ -328,6 +370,7 @@ function start(){
   if(sv && sv.f && (sv.path||[]).every(function(p, i){ return (i ? kids(sv.path[i-1]) : MAIN).indexOf(p)>=0; }) && (sv.path.length ? kids(sv.path[sv.path.length-1]) : MAIN).indexOf(sv.f)>=0) S={path:sv.path, f:sv.f};
   else S={path:[], f:(c0 && MAIN.indexOf(c0)>=0) ? c0 : MAIN[0]};
   if(want()) de.classList.add('ln-dock');
+  var bq=/[?&]dockbtn=([ab])/.exec(location.search); de.classList.add('ln-btn-'+(bq ? bq[1] : 'a'));   /* TEMPORARY: the two corner-button designs, until Luke picks */
   look(); render(); menuBtn();
   R.addEventListener('click', click);
   var D=document.getElementById('lnd-dock'), C=document.getElementById('lnd-card');
