@@ -958,6 +958,15 @@
   /* Print: each choice names itself and says what it prints */
   .share-menu .sm-pick{ height:auto; padding:10px 14px; text-align:left; }
   .share-menu .sm-sheets{ display:flex; align-items:center; gap:8px; margin:2px 0 4px; font-size:12.5px; color:var(--muted); }
+  .share-menu .sm-density{ display:flex; flex-direction:column; gap:3px; margin:2px 0 6px; font-size:12.5px; color:var(--muted); text-align:center; }
+  .share-menu .sm-density b{ color:var(--text); font-weight:600; }
+  .share-menu .sm-density input{ width:100%; margin:2px 0; padding:0; accent-color:var(--text); }
+  .share-menu .sm-density .sd-ends{ display:flex; justify-content:space-between; font-size:11px; }
+  .share-menu .sm-density .sd-hint{ font-size:11px; line-height:1.35; min-height:2.7em; }
+  .share-menu .sm-include{ display:flex; flex-direction:column; gap:4px; margin:2px 0 6px; font-size:12.5px; color:var(--text); }
+  .share-menu .sm-include .si-h{ text-align:center; color:var(--muted); }
+  .share-menu .sm-include label{ display:flex; align-items:center; gap:8px; line-height:1.3; }
+  .share-menu .sm-include input{ margin:0; flex:none; }
   .share-menu .sm-sheets select{ flex:1; height:32px; padding:0 8px; border-radius:10px; border:1px solid var(--btn-border);
     background:var(--chip-glass-bg); color:var(--text); font:inherit; font-size:12.5px; }
   .share-menu .sm-pick small{ display:block; margin-top:3px; font-size:11.5px; line-height:1.45; color:var(--muted); white-space:normal; }
@@ -1930,8 +1939,27 @@ function printChoices(f){
 function altoInkSheets(){ try{ return Math.max(0, Math.min(8, +localStorage.getItem('alto-ink-sheets') || 0)); }catch(e){ return 0; } }
 // how many sheets the Picture may be blown up over: 1 = the whole picture on one sheet. Remembered, and passed in the link.
 function altoPicSheets(){ try{ const v = +(localStorage.getItem('alto-pic-fit') || 0); return v >= 4 ? 4 : v >= 2 ? 2 : v === 1 ? 1 : 0; }catch(e){ return 0; } }   // 0 = as few sheets as still read
+// how dense the ink-saver print is: 0 = roomy ... 4 = densest (the default, the print as it was). Remembered, and passed in the link.
+const INK_DENSITY = [['Roomy', 'Widest gaps between columns and roomy headings; bigger type when the sheets allow.'], ['Relaxed', 'Wide gaps; bigger type when the sheets allow.'],
+  ['Balanced', 'Narrower gaps and snug headings; a little bigger type when the sheets allow.'], ['Compact', 'Tight gaps; the smallest type allowed.'], ['Densest', 'Tightest gaps; the smallest type allowed.']];
+// what the ink-saver sheets print: [id, words, on by default] (alto/build/print_views.py INK_INC has the same list; a box for what only some timelines have
+// (the star notes, considerations, checklists, their short names) is in the timeline's own print box, which knows its page). Remembered, and passed in the link.
+const INK_INC = [['units', 'Unit headings', 1], ['nums', 'Card numbers', 1], ['kinds', 'Kind of each card (EVENT, RULE ...)', 0], ['sums', 'Card summaries', 1],
+  ['chips', 'Case and rule names under a card', 1], ['stars', '\u2605 case summaries', 1], ['cons', 'Considerations', 1], ['ck', 'Run-down checklists', 1],
+  ['srule', 'Short forms: R. and \u00a7', 1], ['swords', 'Short words in summaries (ct., w/, &)', 1], ['stitles', 'Short titles and headings', 1], ['snames', 'Short names for considerations', 1]];
+const INK_INC_HOME = ['units', 'nums', 'kinds', 'sums', 'chips', 'srule', 'swords', 'stitles'];
+function altoInkInclude(){
+  let st = {}; try{ st = JSON.parse(localStorage.getItem('alto-ink-include') || 'null') || {}; }catch(e){}
+  const o = {}; INK_INC.forEach(x => { o[x[0]] = st[x[0]] == null ? x[2] : (+st[x[0]] ? 1 : 0); }); return o;
+}
+function altoInkDensity(){ try{ const v = localStorage.getItem('alto-ink-density'); if(v == null || v === '') return 4; const n = Math.round(+v); return n >= 0 && n <= 4 ? n : 4; }catch(e){ return 4; } }
+// only what differs from the default is put in the link, so a device that never touched the box asks for exactly what it always did
+function altoInkExtras(){
+  const v = altoInkInclude(), ch = INK_INC.filter(x => v[x[0]] !== x[2]).map(x => x[0] + ':' + v[x[0]]);
+  return (altoInkDensity() !== 4 ? '&density=' + altoInkDensity() : '') + (ch.length ? '&inc=' + ch.join(',') : '');
+}
 function altoPrintUrl(pg, mode){
-  return privateHref(pg) + '#altoprint=' + mode + (mode === 'ink' ? '&sheets=' + altoInkSheets() : mode === 'pic' ? '&picsheets=' + altoPicSheets() : '');
+  return privateHref(pg) + '#altoprint=' + mode + (mode === 'ink' ? '&sheets=' + altoInkSheets() + altoInkExtras() : mode === 'pic' ? '&picsheets=' + altoPicSheets() : '');
 }
 // The line under the Print... note for a format whose print opens with a study sheet (alto/build/study_sheet.py,
 // DIALOG_LABELS: the same words). Other formats print as before and get no line. Shared with phones (gate L-1101-120225).
@@ -2039,6 +2067,28 @@ function altoPrintMenu(pg){
   sel.addEventListener('change', () => { try{ localStorage.setItem('alto-ink-sheets', sel.value); }catch(e){} });
   sel.addEventListener('click', e => e.stopPropagation());
   sh.appendChild(sel); body.appendChild(sh);
+  if(pg.fmt !== 'outline'){                                          // the density of the ink-saver print (an outline's sheets are as ever)
+    const dn = document.createElement('div'); dn.className = 'sm-density';
+    dn.innerHTML = '<span>Ink-saver spacing: <b class="sd-name"></b></span><input type="range" min="0" max="4" step="1" aria-label="Ink-saver spacing">' +
+      '<span class="sd-ends"><span>Roomy</span><span>Densest</span></span><span class="sd-hint"></span>';
+    const rg = dn.querySelector('input'), show = () => { const v = +rg.value; dn.querySelector('.sd-name').textContent = INK_DENSITY[v][0]; dn.querySelector('.sd-hint').textContent = INK_DENSITY[v][1]; };
+    rg.value = String(altoInkDensity()); show();
+    rg.addEventListener('input', () => { show(); try{ localStorage.setItem('alto-ink-density', rg.value); }catch(e){} });
+    rg.addEventListener('change', () => { try{ localStorage.setItem('alto-ink-density', rg.value); }catch(e){} });
+    dn.addEventListener('click', e => e.stopPropagation());
+    body.appendChild(dn);
+    const ic = document.createElement('div'); ic.className = 'sm-include';
+    const iv = altoInkInclude();
+    ic.innerHTML = '<span class="si-h">Ink-saver includes:</span>';
+    INK_INC.filter(x => INK_INC_HOME.indexOf(x[0]) >= 0).forEach(x => {
+      const lb = document.createElement('label'), cb = document.createElement('input'), tx = document.createElement('span');
+      cb.type = 'checkbox'; cb.checked = !!iv[x[0]]; tx.textContent = x[1]; lb.appendChild(cb); lb.appendChild(tx);
+      cb.addEventListener('change', () => { const v = altoInkInclude(); v[x[0]] = cb.checked ? 1 : 0; try{ localStorage.setItem('alto-ink-include', JSON.stringify(v)); }catch(e){} });
+      ic.appendChild(lb);
+    });
+    ic.addEventListener('click', e => e.stopPropagation());
+    body.appendChild(ic);
+  }
   const ph = document.createElement('label'); ph.className = 'sm-sheets';
   ph.appendChild(document.createTextNode('Picture: sheets '));
   const ps = document.createElement('select');

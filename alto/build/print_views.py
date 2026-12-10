@@ -48,6 +48,17 @@ PRINT_CSS = r"""<style id="alto-print-views">
   .print-sheets{display:flex;align-items:center;gap:8px;margin-top:2px;font-size:12px;color:var(--muted,#888);}
   .print-sheets select{flex:1;min-width:0;padding:5px 7px;border-radius:8px;border:1px solid var(--border,#ccc);background:var(--surface,#fff);
     color:var(--text,#222);font:inherit;font-size:12px;}
+  .print-density{display:flex;flex-direction:column;align-items:stretch;gap:3px;margin-top:4px;font-size:12px;color:var(--muted,#888);text-align:center;}
+  #share-dialog{max-height:calc(100vh - 216px);overflow-y:auto;overscroll-behavior:contain;}   /* (the box is taller with the spacing slider and the include list: it scrolls, never runs off the screen) */
+  .print-density[hidden],.print-include[hidden],.print-include label[hidden]{display:none;}
+  .print-include{display:flex;flex-direction:column;gap:3px;margin-top:4px;font-size:12px;color:var(--muted,#888);}
+  .print-include .pi-h{text-align:center;}
+  .print-include label{display:flex;align-items:center;gap:7px;line-height:1.3;color:var(--text,#222);}
+  .print-include input{margin:0;flex:none;}
+  .print-density b{color:var(--text,#222);font-weight:600;}
+  .print-density input[type=range]{width:100%;margin:2px 0;padding:0;accent-color:var(--text,#222);}
+  .print-density .pd-ends{display:flex;justify-content:space-between;font-size:11px;}
+  .print-density .pd-hint{font-size:11px;line-height:1.35;min-height:2.7em;}
   #alto-print-msg.on{display:block;position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:2147483000;
     width:min(380px,88vw);box-sizing:border-box;padding:18px 22px 16px;border-radius:16px;background:var(--surface,#fff);color:var(--text,#222);
     border:1px solid var(--border,#ccc);box-shadow:0 14px 40px rgba(0,0,0,.3);font:14px/1.4 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
@@ -127,8 +138,9 @@ PRINT_CSS = r"""<style id="alto-print-views">
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-d3{border-left:3px dotted #555 !important;}
   html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp.ink-unit{padding:2px 5px !important;}
   /* a unit heading ("16 TRIAL") is a hub card: its box is snug on paper (Luke 2026-12-08), normal cards keep their padding */
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub.ink-unit{padding:2px 9px 2px !important;}
-  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-unit :is(.node-title,.node-order){line-height:1.1 !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.hub.ink-unit.ink-snug{padding:2px 9px 2px !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-unit.ink-snug :is(.node-title,.node-order){line-height:1.1 !important;}
+  html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-comp .node-title .ink-kind{font-weight:400 !important;color:#666 !important;text-transform:uppercase !important;white-space:nowrap !important;}   /* (the kind word: on at the roomy density levels only) */
   .ink-world,.ink-world *{animation:none !important;transition:none !important;}   /* the picture is a still */
   html.print-pic .ink-tile{-webkit-print-color-adjust:exact;print-color-adjust:exact;}
   #alto-ink-host.pic-light .ink-world :is(*,*::before,*::after){-webkit-filter:none;filter:none;}
@@ -330,6 +342,56 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   }
   window._altoInkPack = packColumns;
 
+  /* The ink-saver DENSITY and INCLUDE list (Luke 2026-12-09, "a density slider on ink saver printing, with the least dense being how it was before we
+     started seriously shrinking it", then "not just a sliding scale, but a checklist of what a user wants to include in ink saver").
+     The slider is spacing and size only. Level 4 (the default) is the print as 1.9.538 sets it; level 0 is the print as 1.9.502 set it. Per level: gap = the
+     column gap in print px (gm: that many times the gap between boxes instead), cap = how far above the type floor a set number of sheets may grow the type
+     (1 = never: the 1.9.530 rule; 1e9 = as 1.9.502), snug = the unit headings' small box, runin = the cases and rules run on after the summary (a layout of the
+     dense end). Never touched at any level: the type floor, the card clipping / overlap fixes, the Letter sheet, the paper reserve. The checklist (INK_INC)
+     is what is printed; its default is the print as 1.9.538 sets it (all on, but the kind word). An outline's sheets are as ever. */
+  var INK_LEVELS = [
+    {n:'Roomy',    gap:20,  gm:0,   cap:1e9,  runin:0, snug:0},
+    {n:'Relaxed',  gap:12,  gm:0,   cap:1.12, runin:0, snug:0},
+    {n:'Balanced', gap:7.5, gm:0,   cap:1.04, runin:1, snug:1},
+    {n:'Compact',  gap:0,   gm:2.5, cap:1,    runin:1, snug:1},
+    {n:'Densest',  gap:0,   gm:1,   cap:1,    runin:1, snug:1}
+  ];
+  var DENSITY_HINT = ['Widest gaps between columns and roomy headings; bigger type when the sheets allow.', 'Wide gaps; bigger type when the sheets allow.',
+    'Narrower gaps and snug headings; a little bigger type when the sheets allow.', 'Tight gaps; the smallest type allowed.', 'Tightest gaps; the smallest type allowed.'];
+  // what the sheets may print: [id, words, on by default, needs]. needs: a page's own data the box only means something with (the box is hidden without it)
+  var INK_INC = [
+    ['units',   'Unit headings', 1, ''], ['nums', 'Card numbers', 1, ''], ['kinds', 'Kind of each card (EVENT, RULE ...)', 0, ''],
+    ['sums',    'Card summaries', 1, ''], ['chips', 'Case and rule names under a card', 1, ''], ['stars', '★ case summaries', 1, 'stars'],
+    ['cons',    'Considerations', 1, 'cons'], ['ck', 'Run-down checklists', 1, 'ck'],
+    ['srule',   'Short forms: R. and §', 1, ''], ['swords', 'Short words in summaries (ct., w/, &)', 1, ''], ['stitles', 'Short titles and headings', 1, ''],
+    ['snames',  'Short names for considerations', 1, 'names']
+  ];
+  function incHas(need){                                          // (the names are built, so a page without them carries no trace of them: its print block is byte-identical)
+    if(!need) return true;
+    var D = function(k){ return window['_ALTO_' + k] || null; };
+    if(need === 'stars'){ var t = D('CHIP' + 'SUM'); return !!t && Object.keys(t).length > 0; }
+    if(need === 'cons'){ var c = D('INK' + 'CONS'); return !!c && Object.keys(c).length > 0; }
+    if(need === 'ck'){ var k = D('INK' + 'CK'); return !!k && k.length > 0; }
+    if(need === 'names'){ var n = D('INK' + 'CONS') || {}; return Object.keys(n).some(function(x){ return n[x] !== x; }); }
+    return true;
+  }
+  function wantInc(){
+    var o = {}, st = {}, v = window._altoInkInclude;
+    if(v == null){ try{ v = JSON.parse(localStorage.getItem('alto-ink-include') || 'null'); }catch(e){ v = null; } }
+    if(v && typeof v === 'object') st = v;
+    INK_INC.forEach(function(x){ o[x[0]] = st[x[0]] == null ? x[2] : (+st[x[0]] ? 1 : 0); });
+    return o;
+  }
+  function wantDensity(){
+    var v = window._altoInkDensity;
+    if(v == null){ try{ v = localStorage.getItem('alto-ink-density'); }catch(e){ v = null; } }
+    if(v == null || v === '') return 4;
+    v = Math.round(+v);
+    return v >= 0 && v <= 4 ? v : 4;
+  }
+  window._altoInkLevels = INK_LEVELS;
+  var dens = INK_LEVELS[4], inc = wantInc();                      // the level and the include list the print being staged uses (flowStage sets them)
+
   function wantSheets(){
     var v = window._altoInkSheets;
     if(v == null){ try{ v = +localStorage.getItem('alto-ink-sheets'); }catch(e){ v = 0; } }
@@ -374,6 +436,27 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }
     sel.value = String(v);
     if(sel.value !== String(v)) sel.value = '0';
+    var dl = document.getElementById('ink-density-box');                 // the density slider, with the Ink-saver choice only; an outline's sheets are as ever
+    if(!dl){
+      dl = document.createElement('div'); dl.id = 'ink-density-box'; dl.className = 'print-density';
+      dl.innerHTML = '<span>Ink-saver spacing: <b class="pd-name"></b></span><input type="range" id="ink-density" min="0" max="4" step="1" aria-label="Ink-saver spacing">' +
+        '<span class="pd-ends"><span>Roomy</span><span>Densest</span></span><span class="pd-hint"></span>';
+      var ll2 = sel.parentNode; ll2.parentNode.insertBefore(dl, ll2.nextSibling);
+    }
+    dl.hidden = fmtName() === 'Outline';
+    var il = document.getElementById('ink-include-box');
+    if(!il){
+      il = document.createElement('div'); il.id = 'ink-include-box'; il.className = 'print-include';
+      il.innerHTML = '<span class="pi-h">Ink-saver includes:</span>' + INK_INC.map(function(x){
+        return '<label data-need="' + x[3] + '"><input type="checkbox" data-inc="' + x[0] + '"> <span></span></label>'; }).join('');
+      il.querySelectorAll('label').forEach(function(lb, i){ lb.querySelector('span').textContent = INK_INC[i][1]; });
+      dl.parentNode.insertBefore(il, dl.nextSibling);
+    }
+    il.hidden = dl.hidden;
+    var iv = wantInc();
+    il.querySelectorAll('label').forEach(function(lb){ var cb = lb.querySelector('input'); cb.checked = !!iv[cb.getAttribute('data-inc')]; lb.hidden = !incHas(lb.getAttribute('data-need')); });
+    var dv = wantDensity(); dl.querySelector('input').value = String(dv);
+    dl.querySelector('.pd-name').textContent = INK_LEVELS[dv].n; dl.querySelector('.pd-hint').textContent = DENSITY_HINT[dv];
     var pic = document.querySelector('#share-dialog .print-opt[data-print="pic"]');
     if(pic && !document.getElementById('pic-sheets')){
       var pl = document.createElement('label'); pl.className = 'print-sheets';
@@ -382,9 +465,24 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       pl.querySelector('select').value = String(picSheets());
     }
   }
+  function density(t){
+    var v = Math.max(0, Math.min(4, Math.round(+t.value) || 0));
+    window._altoInkDensity = v;
+    try{ localStorage.setItem('alto-ink-density', String(v)); }catch(err){}
+    var b = t.closest('.print-density');
+    if(b){ b.querySelector('.pd-name').textContent = INK_LEVELS[v].n; b.querySelector('.pd-hint').textContent = DENSITY_HINT[v]; }
+  }
+  document.addEventListener('input', function(e){ if(e.target && e.target.id === 'ink-density') density(e.target); }, true);
+  document.addEventListener('change', function(e){
+    var t = e.target, id = t && t.getAttribute && t.getAttribute('data-inc');
+    if(!id) return;
+    var iv = wantInc(); iv[id] = t.checked ? 1 : 0; window._altoInkInclude = iv;
+    try{ localStorage.setItem('alto-ink-include', JSON.stringify(iv)); }catch(err){}
+  }, true);
   document.addEventListener('change', function(e){
     var t = e.target;
     if(t && t.id === 'pic-sheets'){ window._altoPicSheets = +t.value || 0; try{ localStorage.setItem('alto-pic-fit', String(window._altoPicSheets)); }catch(err){} return; }
+    if(t && t.id === 'ink-density'){ density(t); return; }
     if(!t || t.id !== 'ink-sheets') return;
     window._altoInkSheets = +t.value || 0;
     try{ localStorage.setItem('alto-ink-sheets', String(window._altoInkSheets)); }catch(err){}
@@ -580,12 +678,15 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     var te = cl.querySelector('.node-title'), no = cl.querySelector('.node-order'), tg = cl.querySelector('.node-tag');
     if(te){
       if(!no && nm){ no = document.createElement('span'); no.className = 'node-order'; no.textContent = nm; }
-      if(no){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
+      if(no && inc.nums){ no.textContent = arabicUnit(no.textContent.trim()); te.insertBefore(no, te.firstChild); }
     }
-    cl.querySelectorAll('.node-desc').forEach(inkWordsIn);   // the summary's words, short (INK_WORDS)
-    inkTitleIn(te, false);                                     // and the title's (INK_TITLE)
-    // no kind word (EVENT, DOCTRINE, RULE, ...) on paper: it cost a line on many cards (Luke 2026-12-07, "Lets cut those labels out entirely for ink saver print")
-    if(tg) tg.remove();
+    if(!inc.sums) cl.querySelectorAll('.node-desc').forEach(function(e){ e.remove(); });
+    if(!inc.nums && no){ no.remove(); no = null; }
+    if(inc.swords) cl.querySelectorAll('.node-desc').forEach(inkWordsIn);   // the summary's words, short (INK_WORDS)
+    if(inc.stitles) inkTitleIn(te, false);                                  // and the title's (INK_TITLE)
+    // no kind word (EVENT, DOCTRINE, RULE, ...) on paper: it cost a line on many cards (Luke 2026-12-07, "Lets cut those labels out entirely for ink saver print");
+    // the roomiest density level has it back, as 1.9.502 printed it
+    if(tg){ if(inc.kinds && te){ tg.classList.add('ink-kind'); te.appendChild(document.createTextNode(' ')); te.appendChild(tg); } else tg.remove(); }
     var foot = cl.querySelector('.node-footer'), names = [];
     cl.querySelectorAll('.node-footer .ink-ent, .node-footer .esym-btn').forEach(function(b){
       var t = (b.getAttribute('title') || '').trim(); if(!t){ var c = b.cloneNode(true); c.querySelectorAll('.alto-lbl').forEach(function(e){ e.remove(); }); t = c.textContent.replace(/\s+/g, ' ').trim(); }
@@ -595,6 +696,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
       sp.textContent = t; if(lb) sp.appendChild(lb.cloneNode(true));
       names.push(sp);
     });
+    if(!inc.chips) names.length = 0;                          // (the case and rule names under a card: off)
     if(foot){
       /* the running line may start on the description's last line when the whole first name fits in the room left there (Luke 2026-12-07: his
          "Fed. R. Civ. P. 16" sat alone under "...pretrial order."). Each name is one unbreakable piece (inline-block: it goes on a line whole or starts the
@@ -611,7 +713,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         while(host && host.lastElementChild && /^(P|DIV|UL|OL|LI|BLOCKQUOTE)$/.test(host.lastElementChild.tagName) &&
               !/\S/.test(host.lastElementChild.nextSibling ? host.lastElementChild.nextSibling.textContent || '' : '')) host = host.lastElementChild;
         if(host && /^(UL|OL)$/.test(host.tagName)) host = null;
-        if(host){
+        if(host && dens.runin){
           var ri = document.createElement('span'); ri.className = 'ink-run ink-runin';
           while(run.firstChild) ri.appendChild(run.firstChild);
           host.appendChild(document.createTextNode(' ')); host.appendChild(ri); foot.remove();
@@ -619,7 +721,7 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         else foot.replaceWith(run);
       }
     }
-    inkShortAll(cl);
+    if(inc.srule) inkShortAll(cl);
   }
   // Deal cards (item indices) into a flex-column box, a unit heading and the card after it in one group; w: the column's width (layout px).
   function dealCards(box, items, list, w){
@@ -652,6 +754,8 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     /* a horizontal timeline's sheets are set compact (Luke 2026-11-29, four sheets for his exam): one running head per sheet, the number and kind on the title
        line, the cases and rules as one running line, nesting by the weight of the left edge, half the padding and gaps. Type sizes are as they were. */
     var COMP = !!LT, HEADPX = COMP ? 11 : 0;
+    dens = INK_LEVELS[COMP ? wantDensity() : 4];                   // (the density slider and the include list: horizontal timelines and the like; an outline's sheets are as ever)
+    inc = {}; INK_INC.forEach(function(x){ inc[x[0]] = x[2]; }); if(COMP) inc = wantInc();
     /* A compact print is NOT packed into columns by us: the engine flows the cards down a CSS multi-column box, each column as full as the sheet
        really allows (no slack: Luke 2026-12-05). We pick the text scale by a next-fit count, then deal the engine's own columns out to the sheets. */
     var PW = SHEET_W, PH = SHEET_H;
@@ -659,24 +763,28 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     FL.COLGAP = COMP ? 10 : 20;   // compact (lanes) sheets: half the old gap between columns; the freed width goes to the cards (Luke 2026-12-05)
     /* a compact sheet's gap between columns is the gap between its boxes (Luke 2026-12-07, "shrink the margins between columns to be the same as margins
        between boxes"; this replaces the 75% cap): FL.GAP layout px, so FL.GAP * s print px at text scale s. Other sheets: FL.COLGAP print px, as ever. */
-    var colGap = function(s){ return COMP ? FL.GAP * s : FL.COLGAP; };
+    var colGap = function(s){ return COMP ? (dens.gm ? FL.GAP * s * dens.gm : dens.gap) : FL.COLGAP; };
     var NUMOF = function(id){ return COMP ? (((typeof NODE_ORDER_MAP !== 'undefined' && NODE_ORDER_MAP[id]) || '') + '') : (num[id] || ''); };
     var sumSeen = {};
       @@INKCONS0@@
     NODES.forEach(function(n){ byId[n.id] = n; });
+    var curUA = null;                                                 // the unit (its index) the cards being walked are under: a heading may be left off, the unit stays
     function walk(id, dep, up){
       if(!byId[id] || seen[id]) return;
-      seen[id] = 1; items.push({id:id, d:dep, p:par[id] || up || ''});
+      seen[id] = 1; items.push({id:id, d:dep, p:par[id] || up || '', ua:curUA});
       (kids[id] || []).forEach(function(k){ walk(k, dep + 1); });
     }
     if(LT && LT.units.length){
       LT.units.forEach(function(u){
+        curUA = u.a;
         var hid = '\u0001u' + u.a; items.push({id:hid, d:0, p:'', unit:u, title:u.n + '  ' + u.t}); seen[hid] = 1;
         LT.order.forEach(function(n){ if(!par[n.id] && LT.act[n.id] === u.a) walk(n.id, 1, hid); });
       });
+      curUA = null;
       LT.order.forEach(function(n){ if(!par[n.id]) walk(n.id, 1); });
     }
     else (LT ? LT.order : NODES).forEach(function(n){ if(!par[n.id]) walk(n.id, 0); });
+    if(!inc.units) items = items.filter(function(it){ return !it.unit; });         // (the headings off: each card still knows its unit, for the colour and the sheet's running head)
     if(items.filter(function(it){ return !it.unit; }).length !== NODES.length) return false;
     var idx = {}; items.forEach(function(it, i){ idx[it.id] = i; });
 
@@ -695,12 +803,13 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     }, curU = '';
     // one compact copy of every card
     for(var i = 0; i < items.length; i++){
-      if(items[i].unit) curU = unitCol(items[i].unit.a);
+      if(items[i].unit) curU = unitCol(items[i].unit.a); else if(items[i].ua != null) curU = unitCol(items[i].ua);
       items[i].u = COMP ? curU : '';
       if(items[i].unit){                                               // a unit's heading (a horizontal timeline): its numeral and name, as the line's label has them
         var uh = document.createElement('div'); uh.className = 'node-card ink-card hub ink-unit';
         uh.innerHTML = '<span class="node-order"></span><span class="node-title"></span>';
-        uh.querySelector('.node-order').textContent = items[i].unit.n; uh.querySelector('.node-title').textContent = COMP ? inkTitle(items[i].unit.t, true) : items[i].unit.t;
+        uh.querySelector('.node-order').textContent = items[i].unit.n; uh.querySelector('.node-title').textContent = COMP && inc.stitles ? inkTitle(items[i].unit.t, true) : items[i].unit.t;
+        if(COMP && dens.snug) uh.classList.add('ink-snug');
         items[i].el = uh; continue;
       }
       var el = document.getElementById('node-' + items[i].id), card = el && el.querySelector('.node-card');
@@ -794,7 +903,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
         // under the floor: the floor, with the columns the fit chose (the cards then need more than the sheets asked for: the loop below)
         // over the floor: the floor too (Luke 2026-12-08: freed room went into bigger type, 4.27pt not 4.16pt, and Safari spilled 2 cards onto a 5th sheet;
         // the room the short forms and snug headings free is the paper's reserve, never bigger text)
-        if(result && FLOOR && result.s !== FLOOR){ var up = result.s > FLOOR, Wf = (PW - (result.C - 1) * colGap(FLOOR)) / result.C / FLOOR; result = {s:FLOOR, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:!up}; }
+        // (the density level's cap: the roomier levels let the type grow above the floor, up to FLOOR * cap, as 1.9.502 did without a limit)
+        var sT = result && FLOOR ? Math.max(FLOOR, Math.min(result.s, FLOOR * dens.cap)) : 0;
+        if(result && FLOOR && result.s !== sT){ var up = result.s > FLOOR, Wf = (PW - (result.C - 1) * colGap(sT)) / result.C / sT; result = {s:sT, C:result.C, Wl:Wf, h:heightsAt(Wf), cols:null, sheets:want, over:!up}; }
       }
       else for(var sh = 1; sh <= 8; sh++){
         var rr = bestFor(sh, sh < Math.min(8, n) ? AUTO_SCALE / (COMP ? SLACK : 1) : 0);
@@ -853,7 +964,9 @@ PRINT_JS = r"""<script id="alto-print-views-js">
     if(!result){ meas.remove(); return false; }
 
     // the running head of a sheet: the units on it (and, when its first column starts inside an event, which one)
-    var unitOf = function(i){ for(var j = i; j >= 0; j--) if(items[j].unit) return items[j].unit; return null; };
+    var unitOf = function(i){ for(var j = i; j >= 0; j--){ if(items[j].unit) return items[j].unit;
+        if(items[j].ua != null) for(var q = 0; q < LT.units.length; q++) if(LT.units[q].a === items[j].ua) return LT.units[q]; }
+      return null; };
     var headFor = function(cs){
       if(!cs.length) return '';
       var a = cs[0][0], b = cs[cs.length - 1][1] - 1, u0 = unitOf(a), u1 = unitOf(b), t = [];
@@ -1471,6 +1584,10 @@ PRINT_JS = r"""<script id="alto-print-views-js">
   if(mp) window._altoPicSheets = +mp[1];                           // how many sheets the Picture may be blown up over (0 = as few as read, 1 = one sheet)
   var ms = /[#&]sheets=(\d+)/.exec(hashNow());
   if(ms) window._altoInkSheets = +ms[1];                          // how many sheets the ink-saver print may use (0 = as few as read)
+  var md = /[#&]density=(\d)/.exec(hashNow());
+  if(md) window._altoInkDensity = +md[1];                         // the ink-saver density the homepage's box was set to (0 roomy ... 4 densest)
+  var mi = /[#&]inc=([\w:,]+)/.exec(hashNow());
+  if(mi){ var io = {}; mi[1].split(',').forEach(function(kv){ var q = kv.split(':'); if(q[0]) io[q[0]] = +q[1] ? 1 : 0; }); window._altoInkInclude = io; }   // the include list the homepage's box was set to
   var MODE = {outline:'timeline', full:'full', all:'all', ink:'ink', pic:'pic'}[m[1]];
   try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}   // a reload must not print again
   window.addEventListener('afterprint', function(){

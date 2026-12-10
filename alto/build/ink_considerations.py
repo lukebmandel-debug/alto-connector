@@ -24,7 +24,7 @@ GRAB = ("var consOn = [];\n"
 # after the card is set (inkCompact): the names, in italics, with the card's other subchips (Luke 2026-12-08: "moving consideration tags to where
 # other subchips are"): at the end of its running line of cases and rules; a card with none: run on at the end of its summary, else after its
 # title. An outline's sheets: a line of their own under the card. Each name is the print's short one when the owner gave one (brief.ink_names).
-LINE = ("if(consOn.length){\n"
+LINE = ("if(consOn.length && inc.cons){\n"
         "        var ct = null, cr = document.createElement(COMP ? 'span' : 'div'), cls = 'ink-cons';\n"
         "        if(COMP){\n"
         "          ct = cl.querySelector('.ink-runin') || cl.querySelector('.ink-run');\n"
@@ -36,7 +36,7 @@ LINE = ("if(consOn.length){\n"
         "        cr.className = cls;\n"
         "        if(ct){ if(/\\bink-run\\b/.test(ct.className) && ct.lastChild){ var d0 = document.createElement('span'); d0.className = 'ink-dot'; d0.textContent = '\\u00a0\\u00b7'; ct.lastChild.appendChild ? ct.lastChild.appendChild(d0) : ct.appendChild(d0); }\n"
         "          ct.appendChild(document.createTextNode(' ')); ct.appendChild(cr); } else cl.appendChild(cr);\n"
-        "        consOn.forEach(function(nm, k){ var pc = document.createElement('span'); pc.className = 'ink-pc'; var ci = document.createElement('span'); ci.className = 'ink-cn'; ci.textContent = CONS[nm] || nm; pc.appendChild(ci);\n"
+        "        consOn.forEach(function(nm, k){ var pc = document.createElement('span'); pc.className = 'ink-pc'; var ci = document.createElement('span'); ci.className = 'ink-cn'; ci.textContent = (inc.snames ? CONS[nm] : nm) || nm; pc.appendChild(ci);\n"
         "          if(k < consOn.length - 1){ var dd = document.createElement('span'); dd.className = 'ink-dot'; dd.textContent = '\\u00a0\\u00b7'; pc.appendChild(dd); }\n"
         "          if(k) cr.appendChild(document.createTextNode(' ')); cr.appendChild(pc); });\n"
         "      }")

@@ -14,7 +14,7 @@ CSS = ("<style id=\"alto-ink-ck-css\">html :is(#alto-ink-host,#alto-ink-measure)
        "html :is(#alto-ink-host,#alto-ink-measure) .ink-card.ink-ck .ink-ck-n{font-weight:700 !important;}</style>\n")
 
 # before the cards are measured: one box a checklist, after the last card
-ADD = ("(window._ALTO_INKCK || []).forEach(function(ck, ci){\n"
+ADD = ("if(inc.ck) (window._ALTO_INKCK || []).forEach(function(ck, ci){\n"
        "      var bx = document.createElement('div'); bx.className = 'node-card ink-card ink-ck';\n"
        "      var ds = document.createElement('div'); ds.className = 'node-desc'; bx.appendChild(ds);\n"
        "      var tt = document.createElement('b'); tt.className = 'ink-ck-t'; tt.textContent = '\\u2713 ' + ck.t + ':'; ds.appendChild(tt);\n"
