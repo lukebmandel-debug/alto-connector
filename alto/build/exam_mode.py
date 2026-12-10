@@ -339,13 +339,22 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-size:13px;color:var(--muted);} .ex-brh b{font-size:14px;color:var(--text);}
 .ex-brv{position:relative;overflow:auto;max-height:min(74vh,900px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior:contain;}
 .ex-brv.drag{cursor:grabbing;user-select:none;}
-.ex-brw{position:relative;}
+.ex-brw{position:relative;margin:0 auto;}
 .ex-brs{position:absolute;left:0;top:0;pointer-events:none;overflow:visible;}
 .ex-brs .ex-brl{fill:none;stroke:color-mix(in srgb,var(--text) 62%,var(--bg,#888));stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;opacity:.9;}
 .ex-brs .ex-brsh{fill:none;stroke:color-mix(in srgb,var(--surface,#fff) 70%,transparent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
 .ex-brw .ex-brn{position:absolute !important;margin:0 !important;transform:none !important;cursor:pointer;}
 .ex-brw .ex-brn::before,.ex-brw .ex-brn::after{display:none !important;}
 .ex-brw .ex-brn .node-card{width:100%;box-sizing:border-box;height:100%;}
+#alto-exam .ex-brw .ex-brn .node-card{width:100% !important;padding:8px 10px !important;}
+#alto-exam .ex-brw .ex-brn .node-tag{font-size:8.5px !important;margin:0 0 2px !important;}
+#alto-exam .ex-brw .ex-brn .node-title{font-size:13px !important;line-height:1.25 !important;margin:0 0 3px !important;}
+#alto-exam .ex-brw .ex-brn .node-desc{font-size:10.5px !important;line-height:1.35 !important;margin:0 !important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
+#alto-exam .ex-brw .ex-brn .node-footer{display:flex;flex-wrap:wrap;gap:3px !important;margin:5px 0 0 !important;padding:0 !important;}
+#alto-exam .ex-brw .ex-brn .footer-sep,#alto-exam .ex-brw .ex-brn .ex-brx{display:none !important;}
+.ex-brm{font-size:9px;line-height:15px;color:var(--muted);}
+#alto-exam .ex-brw .ex-brn .csym-btn{width:17px !important;height:17px !important;min-width:0 !important;min-height:0 !important;padding:2px !important;}
+#alto-exam .ex-brw .ex-brn :is(.esym-btn,.tsym-btn){display:inline-block;max-width:102px;min-width:0 !important;min-height:0 !important;margin:0 !important;padding:0 4px !important;font-size:9px !important;line-height:15px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ex-brw .ex-brn.ex-brt .node-card{box-shadow:0 0 0 2px var(--exc,var(--muted));}
 .ex-pd{display:inline-flex;flex-direction:column;gap:2px;cursor:text;}
 .ex-pdc{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-left:2px;}
@@ -1775,13 +1784,17 @@ JS = r"""<script id="alto-exam-js">
     var ids = Object.keys(CL), n = ids.length, cnt = {}, lim = Math.max(2, Math.floor(n / 4)), mine = {};
     ids.forEach(function(id){ var seen = {}; CL[id].st.forEach(function(s){ if(!seen[s.e]){ seen[s.e] = 1; cnt[s.e] = (cnt[s.e] || 0) + 1; } }); });
     (CL[c.c] ? CL[c.c].st : []).forEach(function(s){ if(cnt[s.e] >= 2 && cnt[s.e] <= lim) mine[s.e] = 1; });
-    return ids.filter(function(id){ return id !== c.c && CL[id].st.some(function(s){ return mine[s.e]; }); });
+    var out = ids.filter(function(id){ return id !== c.c && CL[id].st.some(function(s){ return mine[s.e]; }); }); out.shared = mine; return out;
   }
   function brIds(c){
-    var T = brTree(), inc = {}, rel = brRelated(c), tg = {};
+    var T = brTree(), inc = {}, rel = brRelated(c), shared = rel.shared, tg = {};
     [c.c].concat(rel).forEach(function(id){ tg[id] = 1;
       for(var x = id, g = 0; x && g < 40; x = T.p[x], g++) inc[x] = 1;
-      (function dn(i, g2){ inc[i] = 1; if(g2 < 40) (T.k[i] || []).forEach(function(j){ dn(j, g2 + 1); }); })(id, 0); });
+      inc[id] = 1;
+      // the claim in front brings everything under it; a related claim only the cards on the element they share (and the way to them)
+      (function dn(i, g2){ var k = card(i), hit = rel.indexOf(id) < 0 || ((k && k.chars) || []).some(function(e){ return shared[e]; });
+        if(g2 < 40) (T.k[i] || []).forEach(function(j){ if(dn(j, g2 + 1)) hit = true; });
+        if(hit) inc[i] = 1; return hit; })(id, 0); });
     return {T:T, inc:inc, tg:tg, rel:rel};
   }
   function brBuild(c, B){
@@ -1789,7 +1802,8 @@ JS = r"""<script id="alto-exam-js">
     Object.keys(B.inc).forEach(function(id){ if(document.getElementById('node-' + id)) live[id] = 1; });
     if(!live[c.c]) return null;
     Object.keys(live).forEach(function(id){ var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(!x) roots.push(id); });
-    roots.sort(function(a, b){ return (T.ix[a] || 0) - (T.ix[b] || 0); });
+    var top = c.c; while(T.p[top]){ var up = T.p[top]; while(up && !live[up]) up = T.p[up]; if(!up) break; top = up; }
+    roots.sort(function(a, b){ return (b === top) - (a === top) || (T.ix[a] || 0) - (T.ix[b] || 0); });   // the claim in front's tree on top
     var sec = el('section', 'ex-br'), hd = el('div', 'ex-brh'), vp = el('div', 'ex-brv'), wd = el('div', 'ex-brw'), NS = 'http:' + '//www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     hd.appendChild(el('b', '', 'In your outline')); var nm = [c.c].concat(B.rel).map(function(id){ var k = card(id); return k ? k.title : ''; }).filter(Boolean);
     hd.appendChild(el('span', '', nm.join(' \u00b7 '))); sec.appendChild(hd);
@@ -1798,26 +1812,45 @@ JS = r"""<script id="alto-exam-js">
     Object.keys(live).forEach(function(id){
       var src = document.getElementById('node-' + id), k = src.cloneNode(true); k.removeAttribute('id'); k.removeAttribute('style');
       Array.prototype.forEach.call(k.querySelectorAll('[id]'), function(e){ e.removeAttribute('id'); });
+      // three cases / Restatements to a card, then a count: the rest are on its page (hidden, not removed — a chip is matched by its place)
+      var more = k.querySelectorAll('.esym-btn,.tsym-btn');
+      if(more.length > 3){ Array.prototype.slice.call(more, 3).forEach(function(b){ b.classList.add('ex-brx'); }); more[0].parentNode.appendChild(el('span', 'ex-brm', '+' + (more.length - 3))); }
       k.classList.add('ex-brn'); if(B.tg[id]) k.classList.add('ex-brt'); k.setAttribute('data-bid', id); els[id] = k; wd.appendChild(k);
       var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(x) (kids[x] = kids[x] || []).push(id); });
     // measure, then lay out (once it is on screen): depth across, leaves down, a parent centred on its children
     function lay(){ if(sec._laid || !sec.offsetWidth) return;
-    var W = 0, H = 0; Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; W = Math.max(W, cd.offsetWidth); H = Math.max(H, cd.scrollHeight + 4); });
-    W = W || 240; H = H || 110; var GX = 46, GY = 16, row = 0, pos = {};
-    function put(id, d){ var ks = kids[id] || [], y;
-      if(!ks.length){ y = row++; } else { ks.forEach(function(k){ put(k, d + 1); }); y = (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2; }
-      pos[id] = {x:d, y:y}; }
-    roots.forEach(function(r){ put(r, 0); });
-    var mx = 0; Object.keys(pos).forEach(function(id){ mx = Math.max(mx, pos[id].x); });
-    var PAD = 18, w = PAD * 2 + (mx + 1) * W + mx * GX, h = PAD * 2 + Math.max(row, 1) * (H + GY) - GY;
+    // every card at one small width (a copy with no width of its own stretches to the whole panel) and at its own height
+    var W = 230, H = {}; Object.keys(els).forEach(function(id){ els[id].style.width = W + 'px'; });
+    Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; H[id] = (cd.scrollHeight + 4) || 90; });
+    var GX = 28, GY = 8, PAD = 12, pos = {}, off = 0;
+    function tall(id){ var t = 0; (kids[id] || []).forEach(function(k){ t += tall(k) + GY; }); return Math.max(H[id], t - GY); }
+    function put(id, d, top){ var ks = kids[id] || [], all = tall(id), y = top + (all - H[id]) / 2;
+      if(ks.length){ var t = -GY; ks.forEach(function(k){ t += tall(k) + GY; }); var at = top + (all - t) / 2;
+        ks.forEach(function(k){ put(k, d + 1, at); at += tall(k) + GY; });
+        var a = ks[0], z = ks[ks.length - 1]; y = (pos[a].top + H[a] / 2 + pos[z].top + H[z] / 2) / 2 - H[id] / 2; y = Math.max(top, Math.min(y, top + all - H[id])); }
+      pos[id] = {x:d, off:off, top:y}; }
+    // the trees go one under another or side by side, whichever fits the box at the larger size
+    function deep(id){ var n = 0; (kids[id] || []).forEach(function(k){ n = Math.max(n, deep(k) + 1); }); return n; }
+    var bw = vp.clientWidth - 2, bh = Math.min(window.innerHeight * .74, 900) - 2, ws = roots.map(function(r){ var n = deep(r); return (n + 1) * W + n * GX; }), hs = roots.map(tall), gap = 2 * GX;
+    function sum(a, g){ return a.reduce(function(t, v){ return t + v + g; }, -g); }
+    function fit(w, h){ return Math.min(1, bw / (w + 2 * PAD), bh / (h + 2 * PAD)); }
+    var side = fit(sum(ws, gap), Math.max.apply(null, hs)) > fit(Math.max.apply(null, ws), sum(hs, 3 * GY));
+    var w = PAD * 2 + (side ? sum(ws, gap) : Math.max.apply(null, ws)), h = PAD * 2 + (side ? Math.max.apply(null, hs) : sum(hs, 3 * GY)), at0 = PAD;
+    roots.forEach(function(r, i){ off = side ? at0 - PAD : 0; put(r, 0, side ? PAD : at0); at0 += (side ? ws[i] + gap : hs[i] + 3 * GY); });
     wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h);
     var d = '';
-    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), top = PAD + q.y * (H + GY), e = els[id];
-      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.width = W + 'px'; e.style.height = H + 'px';
-      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H / 2, x2 = PAD + r.x * (W + GX), y2 = PAD + r.y * (H + GY) + H / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
+    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.off + q.x * (W + GX), top = q.top, e = els[id];
+      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.height = H[id] + 'px';
+      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H[id] / 2, x2 = PAD + r.off + r.x * (W + GX), y2 = r.top + H[k] / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
         d += Math.abs(y2 - y1) < 1 ? 'M' + x1 + ' ' + y1 + 'H' + x2 : 'M' + x1 + ' ' + y1 + 'H' + (mid - rr) + 'Q' + mid + ' ' + y1 + ' ' + mid + ' ' + (y1 + sg * rr) + 'V' + (y2 - sg * rr) + 'Q' + mid + ' ' + y2 + ' ' + (mid + rr) + ' ' + y2 + 'H' + x2; }); });
     ['ex-brl', 'ex-brsh'].forEach(function(cl){ var pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); pth.setAttribute('class', cl); svg.appendChild(pth); });
-    sec._laid = 1; }
+    sec._laid = 1;
+    // scaled down to fit the box where it can (never below 65%, so it stays readable), the box only as tall as what is in it;
+    // what still doesn't fit opens on the claim in front
+    wd.style.zoom = Math.max(.65, Math.min(1, bw / w, bh / h));
+    var mr = els[c.c].getBoundingClientRect(), vr = vp.getBoundingClientRect();
+    vp.scrollLeft += (mr.left + mr.width / 2) - (vr.left + vr.width / 2); vp.scrollTop += (mr.top + mr.height / 2) - (vr.top + vr.height / 2);
+    BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }
     sec._lay = lay;
     // interactive: a click on a card opens its page (as on the outline); a chip is handed to the real chip on the page
     sec.addEventListener('click', function(e){
