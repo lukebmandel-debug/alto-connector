@@ -95,10 +95,12 @@ def test_dive_swipe_climb_on_a_phone(site, w, h):
         assert pg.evaluate("() => getComputedStyle(document.getElementById('canvas')).visibility") == "hidden"
         b0 = pg.evaluate(BOX)
         assert not b0["over"] and b0["small"] == 0 and b0["off"] == [], b0
-        pg.locator("#lnd-card .lnd-dive").tap()                     # Dive: a second track
+        pg.locator("#lnd-card .lnd-dive").tap()                     # Dive: still ONE straight dot line (the level you are on), no fan
         pg.wait_for_timeout(400)
         b = pg.evaluate(D)
-        assert b["path"] == [a["f"]] and b["f"] == b["row"][0] and pg.locator("#lnd-dock .lnd-tr").count() == 2
+        assert b["path"] == [a["f"]] and b["f"] == b["row"][0] and pg.locator("#lnd-dock .lnd-tr").count() == 1
+        assert pg.locator("#lnd-dock svg, #lnd-dock path").count() == 0 and pg.locator("#lnd-dock .lnd-dot").count() == len(b["row"])
+        assert "›" in pg.locator("#lnd-lab").inner_text() and pg.locator("#lnd-lab").inner_text().endswith("/" + str(len(b["row"])))   # the title pill says where: "Parent › 1/6"
         pg.evaluate(SWIPE, [-120, 0])                               # across: along the branch, never the main line (pain 3)
         pg.wait_for_timeout(400)
         c = pg.evaluate(D)

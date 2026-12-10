@@ -83,8 +83,6 @@ DOCK_CSS = r"""
 
   /* the dock */
   #lnd-dock{ left:8px; right:8px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); height:var(--lnd-dh, 120px); border-radius:28px; touch-action:none; }
-  #lnd-fan{ position:absolute; left:0; top:0; width:100%; height:100%; overflow:visible; pointer-events:none; }
-  #lnd-fan path{ fill:var(--lnd-ac); opacity:.16; }
   #lnd-dock .lnd-tr{ position:absolute; left:0; right:0; height:var(--lnd-th, 44px); transition:top .26s cubic-bezier(.2,.8,.2,1), opacity .2s; }
   #lnd-dock .lnd-tr.rise{ animation:lnd-rise .28s cubic-bezier(.2,.8,.2,1); }
   @keyframes lnd-rise{ from{ transform:translateY(22px); opacity:0; } }
@@ -222,7 +220,7 @@ function layout(){
   top=Math.round(top-oy+16);
   var btn=vis(document.getElementById('search-toggle')) || vis(document.getElementById('hamburger-tab'));
   var dkE=document.getElementById('lnd-dock'), own=!land && dkE;   /* the buttons sit up in the trail's row, so they are not the counter row's anchor: it sits 28pt over the dock's outer bottom */
-  var rowC=own ? dkE.getBoundingClientRect().bottom-28-oy : btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
+  var rowC=own ? dkE.getBoundingClientRect().bottom-28-oy : btn ? btn.top+btn.height/2-oy : vh-36-oy, n=1, TH=land ? 40 : 44;
   var dh=Math.round(22+n*TH+(land ? 50 : 54));
   var g=[land, top, TH, dh, Math.round(rowC)].join(',');
   R.style.setProperty('--lnd-top', top+'px'); R.style.setProperty('--lnd-th', TH+'px'); R.style.setProperty('--lnd-dh', dh+'px');
@@ -276,31 +274,23 @@ function render(dir){
   var pv=rw[ix-1], nx=rw[ix+1], pk=document.getElementById('lnd-peek');
   pk.innerHTML='<button type="button" data-a="prev"'+(pv ? '' : ' hidden')+'><span>‹ '+esc(pv ? info(pv).t : '')+'</span></button><button type="button" data-a="next"'+(nx ? '' : ' hidden')+'><span>'+esc(nx ? info(nx).t : '')+' ›</span></button>';
   /* the dock */
-  var D=document.getElementById('lnd-dock'), W=D.clientWidth, lv=[MAIN].concat(S.path.map(kids)), on=S.path.concat([f]), L0=Math.max(0, lv.length-G.n), y0=22;
-  var xs=[], out='<svg id="lnd-fan" aria-hidden="true">', tracks='';
-  for(var L=L0; L<lv.length; L++){
-    var r=lv[L], top=y0+(lv.length-1-L)*G.TH, cur=L===lv.length-1, j=r.indexOf(on[L]), x0=28, x1=W-28, st=r.length>1 ? (x1-x0)/(r.length-1) : 0;
-    xs[L]={x:function(k){ return r.length>1 ? x0+k*st : W/2; }, top:top, r:r};
-    var X=xs[L].x;
-    tracks+='<div class="lnd-tr'+(cur ? ' cur' : '')+(cur && dir==='u' ? ' rise' : '')+'" data-lv="'+L+'" style="top:'+top+'px"><div class="lnd-ln"></div>';
-    r.forEach(function(id, k){ var n=kids(id).length, col=unitCol(id);
-      tracks+='<span class="lnd-dot'+(k===j && !cur ? ' on' : '')+'" style="left:'+X(k).toFixed(1)+'px;--c:'+col+'"></span>';
-      if(n) tracks+='<span class="lnd-mk" style="left:'+X(k).toFixed(1)+'px;height:'+Math.min(8, 2+2*Math.floor(Math.log2(n+1)/1.3))+'px;--c:'+col+'"></span>'; });
-    if(cur) tracks+='<span class="lnd-knob" style="left:'+X(j).toFixed(1)+'px"></span>';
-    tracks+='</div>';
-    if(L>L0){ var pb=xs[L-1], px=pb.x(pb.r.indexOf(on[L-1])), yb=pb.top+G.TH/2, yt=top+G.TH/2+2;
-      out+='<path d="M'+(px-5)+' '+yb+' L'+(px+5)+' '+yb+' L'+(x1-10)+' '+yt+' L'+(x0-10)+' '+yt+' Z"/>'; }
-  }
-  out+='</svg>';
-  var lab='<div id="lnd-lab" style="left:'+xs[lv.length-1].x(j).toFixed(1)+'px;top:'+(xs[lv.length-1].top-14)+'px">'+esc(I.t)+'</div>';
+  /* one straight dot line: the level you are on. Where you are and the way back up are the title pill ("Parent › 2/3"), the trail above and a swipe down; no fan, no diagonal */
+  var D=document.getElementById('lnd-dock'), W=D.clientWidth, Lv=S.path.length, top0=22, j=ix, x0=28, x1=W-28, st=rw.length>1 ? (x1-x0)/(rw.length-1) : 0, out='', tracks='';
+  var X=function(k){ return rw.length>1 ? x0+k*st : W/2; };
+  tracks+='<div class="lnd-tr cur'+(dir==='u' ? ' rise' : '')+'" data-lv="'+Lv+'" style="top:'+top0+'px"><div class="lnd-ln"></div>';
+  rw.forEach(function(id, k){ var n=kids(id).length, col=unitCol(id);
+    tracks+='<span class="lnd-dot" style="left:'+X(k).toFixed(1)+'px;--c:'+col+'"></span>';
+    if(n) tracks+='<span class="lnd-mk" style="left:'+X(k).toFixed(1)+'px;height:'+Math.min(8, 2+2*Math.floor(Math.log2(n+1)/1.3))+'px;--c:'+col+'"></span>'; });
+  tracks+='<span class="lnd-knob" style="left:'+X(j).toFixed(1)+'px"></span></div>';
+  var pt=S.path.length ? info(S.path[S.path.length-1]).t : '';
+  var lab='<div id="lnd-lab" style="left:'+X(j).toFixed(1)+'px;top:'+(top0-14)+'px">'+(pt ? esc(pt)+' › '+(ix+1)+'/'+rw.length : esc(I.t))+'</div>';
   var rowTop=Math.round(G.rowC-(D.getBoundingClientRect().top-R.getBoundingClientRect().top)-22);
   if(!G.land) rowTop=D.clientHeight-50;   /* the row sits 6pt over the box's inner bottom whatever its border (the old line ignored a thick border and let the row run past it) */
-  var cnt='<b>'+(ix+1)+'</b><span>/</span><span>'+rw.length+'</span>'+(S.path.length ? '<small>in '+esc(info(S.path[S.path.length-1]).t)+'</small>' : '');
+  var cnt='<b>'+(ix+1)+'</b><span>/</span><span>'+rw.length+'</span>';
   D.innerHTML=out+tracks+lab+'<div id="lnd-row" style="top:'+rowTop+'px"><button type="button" data-a="prev" aria-label="Previous"'+(ix>0 ? '' : ' disabled')+'>‹</button><span class="lnd-n" aria-live="polite">'+cnt+'</span><button type="button" data-a="next" aria-label="Next"'+(ix<rw.length-1 ? '' : ' disabled')+'>›</button></div>';
-  var lb=document.getElementById('lnd-lab'); if(lb) clampLab(lb, xs[lv.length-1].x(j), W);
+  var lb=document.getElementById('lnd-lab'); if(lb) clampLab(lb, X(j), W);
   D.setAttribute('aria-label', 'Timeline: '+(ix+1)+' of '+rw.length);
   syncBtnVars();
-  var fan=document.getElementById('lnd-fan'); if(fan){ fan.setAttribute('width', W); fan.setAttribute('height', D.clientHeight); }
   try{ sessionStorage.setItem(KEY+':at', JSON.stringify(S)); }catch(e){}
 }
 function clampLab(lb, x, W){ var h=lb.offsetWidth/2+10; lb.style.left=Math.max(h, Math.min(W-h, x)).toFixed(1)+'px'; }
