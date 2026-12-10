@@ -52,29 +52,27 @@ DOCK_CSS = r"""
   #lnd-trail i{ flex:0 0 auto; font-style:normal; opacity:.5; font-size:15px; padding:0 1px; }
 
   /* the card */
-  #lnd-card{ left:16px; right:16px; top:calc(var(--lnd-top, 96px) + 52px); max-height:calc(100% - var(--lnd-top, 96px) - 52px - var(--lnd-cb, 330px)); min-height:min(260px, calc(100% - var(--lnd-top, 96px) - 52px - var(--lnd-cb, 330px))); border-radius:var(--lnd-rad, 16px);
+  :is(#lnd-card,.lnd-ghost,#lnd-nb){ left:16px; right:16px; top:calc(var(--lnd-top, 96px) + 52px); max-height:calc(100% - var(--lnd-top, 96px) - 52px - var(--lnd-cb, 330px)); min-height:min(260px, calc(100% - var(--lnd-top, 96px) - 52px - var(--lnd-cb, 330px))); border-radius:var(--lnd-rad, 16px);
     padding:18px 20px 14px; display:flex; flex-direction:column; overflow:hidden; touch-action:none;
     box-shadow:0 0 0 2px var(--lnd-ac), var(--lnd-sh, none); }
-  #lnd-card .lnd-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; min-height:14px; }
-  #lnd-card .lnd-tag{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc);
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-head{ display:flex; justify-content:space-between; align-items:baseline; gap:10px; min-height:14px; }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-tag{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gc);
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; color:var(--lnd-dc); }
-  #lnd-card .lnd-title{ font-family:var(--lnd-tf); font-weight:var(--lnd-tw, normal); font-size:24px; line-height:1.18; color:var(--lnd-tc); margin-top:6px;
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-num{ font-family:var(--lnd-df); font-size:12px; font-style:italic; color:var(--lnd-dc); }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-title{ font-family:var(--lnd-tf); font-weight:var(--lnd-tw, normal); font-size:24px; line-height:1.18; color:var(--lnd-tc); margin-top:6px;
     overflow-wrap:break-word; hyphens:auto; -webkit-hyphens:auto; }
-  #lnd-card .lnd-desc{ font-family:var(--lnd-df); font-size:16px; line-height:1.5; color:var(--lnd-dc); margin-top:10px; flex:1 1 auto; min-height:0; overflow:hidden; }
-  #lnd-card .lnd-desc.more{ -webkit-mask-image:linear-gradient(#000 calc(100% - 30px), transparent); mask-image:linear-gradient(#000 calc(100% - 30px), transparent); }
-  #lnd-card .lnd-in{ flex:0 0 auto; margin-top:12px; padding-top:9px; border-top:1px solid var(--lnd-bd); }
-  #lnd-card .lnd-in div{ font-family:var(--lnd-df); font-size:14.5px; line-height:1.45; color:var(--lnd-dc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-foot{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
-  #lnd-card .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gcx, var(--lnd-gc));
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-desc{ font-family:var(--lnd-df); font-size:16px; line-height:1.5; color:var(--lnd-dc); margin-top:10px; flex:1 1 auto; min-height:0; overflow:hidden; }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-desc.more{ -webkit-mask-image:linear-gradient(#000 calc(100% - 30px), transparent); mask-image:linear-gradient(#000 calc(100% - 30px), transparent); }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-in{ flex:0 0 auto; margin-top:12px; padding-top:9px; border-top:1px solid var(--lnd-bd); }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-in div{ font-family:var(--lnd-df); font-size:14.5px; line-height:1.45; color:var(--lnd-dc); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-foot{ flex:0 0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-cnt{ font-family:var(--lnd-gf); font-size:11px; letter-spacing:var(--lnd-gls, .12em); text-transform:var(--lnd-gtt, uppercase); color:var(--lnd-gcx, var(--lnd-gc));
     flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #lnd-card .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-acx, var(--lnd-ac)); flex:0 0 auto; }
-  #lnd-card .lnd-dive{ height:44px; padding:0 20px; border-radius:22px; display:flex; align-items:center; gap:6px; flex:0 0 auto;
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-open{ height:44px; padding:0 14px 0 2px; display:flex; align-items:center; font-family:var(--lnd-df); font-size:15px; color:var(--lnd-acx, var(--lnd-ac)); flex:0 0 auto; }
+  :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-dive{ height:44px; padding:0 20px; border-radius:22px; display:flex; align-items:center; gap:6px; flex:0 0 auto;
     background:var(--lnd-ac); color:var(--lnd-on, #fff); font:600 16px/1 -apple-system, system-ui, sans-serif; }
-  #lnd-card.go-l{ animation:lnd-l .22s cubic-bezier(.2,.8,.2,1); } #lnd-card.go-r{ animation:lnd-r .22s cubic-bezier(.2,.8,.2,1); }
-  #lnd-card.go-u{ animation:lnd-u .24s cubic-bezier(.2,.8,.2,1); } #lnd-card.go-d{ animation:lnd-d .24s cubic-bezier(.2,.8,.2,1); }
-  @keyframes lnd-l{ from{ transform:translateX(28px); opacity:.35; } } @keyframes lnd-r{ from{ transform:translateX(-28px); opacity:.35; } }
-  @keyframes lnd-u{ from{ transform:translateY(34px) scale(.97); opacity:.3; } } @keyframes lnd-d{ from{ transform:translateY(-34px) scale(.97); opacity:.3; } }
+  #lnd>.lnd-ghost, #lnd>#lnd-nb{ pointer-events:none; }
+  #lnd-card, .lnd-ghost, #lnd-nb{ will-change:transform; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
 
   /* what is next along this track */
   #lnd-peek{ left:12px; right:12px; top:var(--lnd-pt, 600px); height:44px; display:flex; justify-content:space-between; gap:8px; }
@@ -134,17 +132,17 @@ DOCK_CSS = r"""
   }
   /* sideways: the card on the left, the dock on the right (the search button keeps its corner under the card) */
   @media (orientation:landscape) and (max-height:520px){
-    #lnd-card{ right:calc(50% + 6px); padding:14px 18px 10px; height:calc(100% - var(--lnd-top, 60px) - 52px - var(--lnd-cb, 76px)); max-height:none; }
-    #lnd-card .lnd-title{ font-size:20px; margin-top:4px; }
-    #lnd-card .lnd-desc{ font-size:15px; margin-top:6px; }
-    #lnd-card .lnd-in{ display:none; }
-    #lnd-card .lnd-foot{ margin-top:6px; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb){ right:calc(50% + 6px); padding:14px 18px 10px; height:calc(100% - var(--lnd-top, 60px) - 52px - var(--lnd-cb, 76px)); max-height:none; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-title{ font-size:20px; margin-top:4px; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-desc{ font-size:15px; margin-top:6px; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-in{ display:none; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb) .lnd-foot{ margin-top:6px; }
     #lnd-peek{ display:none; }
     #lnd-dock{ left:calc(50% + 2px); right:calc(8px + env(safe-area-inset-right, 0px)); }
     #lnd-trail{ right:calc(50% + 6px); }
   }
   @media (prefers-reduced-motion:reduce){
-    #lnd-card, #lnd-dock .lnd-tr, #lnd-dock .lnd-knob, #lnd-lab{ animation:none !important; transition:none !important; }
+    :is(#lnd-card,.lnd-ghost,#lnd-nb), #lnd-dock .lnd-tr, #lnd-dock .lnd-knob, #lnd-lab{ animation:none !important; transition:none !important; }
   }
 """
 
@@ -233,12 +231,9 @@ function layout(){
   R.style.setProperty('--lnd-pill', land ? '230px' : '140px');
   _geo=g; return {land:land, TH:TH, dh:dh, n:n, rowC:rowC};
 }
-/* ── draw ── */
-function render(dir){
-  if(!R) return;
-  var G=layout(), f=S.f, I=info(f), ks=kids(f), rw=row(), ix=rw.indexOf(f);
-  /* the card */
-  var c=document.getElementById('lnd-card');
+/* ── the card, filled for any node; and the slide between two cards (a carousel: the old one leaves as the new one arrives, transforms only) ── */
+function fill(c, f){
+  var I=info(f), ks=kids(f);
   var h='<div class="lnd-head"><span class="lnd-tag">'+esc(I.g)+'</span><span class="lnd-num">'+esc(I.n)+'</span></div>'
     +'<div class="lnd-title">'+esc(I.t)+'</div><div class="lnd-desc">'+esc(I.d)+'</div>';
   if(ks.length) h+='<div class="lnd-in">'+ks.slice(0,4).map(function(k){ return '<div>· '+esc(info(k).t)+'</div>'; }).join('')+(ks.length>4 ? '<div>· and '+(ks.length-4)+' more</div>' : '')+'</div>';
@@ -246,7 +241,31 @@ function render(dir){
     +(ks.length ? '<button type="button" class="lnd-dive" data-a="dive" aria-label="Dive into '+esc(I.t)+'">Dive <span aria-hidden="true">↓</span></button>' : '')+'</div>';
   c.innerHTML=h; c.setAttribute('aria-label', I.t);
   var tg=c.querySelector('.lnd-tag'), rc=node(f) && node(f).querySelector('.node-tag'); if(tg && rc) tg.style.color=(PL && INK) ? hold(rgb(getComputedStyle(rc).color), PL, INK, getComputedStyle(rc).color) : getComputedStyle(rc).color;
-  if(dir){ c.classList.remove('go-l','go-r','go-u','go-d'); void c.offsetWidth; c.classList.add('go-'+dir); }
+}
+function still(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches); }
+function T(x, y){ return 'translate3d('+(+x).toFixed(1)+'px,'+(+y).toFixed(1)+'px,0)'; }
+function offs(el){ var m=/matrix\(([^)]+)\)/.exec(getComputedStyle(el).transform||''); if(!m) return [0, 0]; var a=m[1].split(','); return [+a[4]||0, +a[5]||0]; }
+function reach2(dir, c){        /* how far the cards travel: sideways a whole card, up or down a short way while they cross-fade */
+  return (dir==='l' || dir==='r') ? c.offsetWidth+24 : Math.min(c.offsetHeight*.5, 160); }
+var EASE='cubic-bezier(.22,.9,.28,1)', PEND=null;
+function ghostOf(c){
+  var g=c.cloneNode(true); g.removeAttribute('id'); g.className='lnd-glass lnd-ghost'; g.setAttribute('aria-hidden', 'true'); g.style.transform=T.apply(null, offs(c));
+  [].forEach.call(g.querySelectorAll('button'), function(b){ b.tabIndex=-1; }); R.insertBefore(g, c); return g; }
+function slide(c, g, dir, from){
+  var hz=dir==='l' || dir==='r', D=reach2(dir, c), sg=(dir==='l' || dir==='u') ? -1 : 1, dur=hz ? 320 : 300;
+  var end=hz ? [sg*D, 0] : [0, sg*D], inFrom=(PEND && PEND.inFrom) || (hz ? [-sg*D, 0] : [0, -sg*D]); PEND=null;
+  g.animate([{transform:T(from[0], from[1]), opacity:1}, {transform:T(end[0], end[1]), opacity:hz ? 1 : 0}], {duration:dur, easing:EASE, fill:'forwards'}).onfinish=function(){ if(g.parentNode) g.parentNode.removeChild(g); };
+  c.animate([{transform:T(inFrom[0], inFrom[1]), opacity:hz ? 1 : 0}, {transform:T(0, 0), opacity:1}], {duration:dur, easing:EASE});
+}
+/* ── draw ── */
+function render(dir){
+  if(!R) return;
+  var G=layout(), f=S.f, I=info(f), ks=kids(f), rw=row(), ix=rw.indexOf(f);
+  /* the card */
+  var c=document.getElementById('lnd-card'), g=null, from=[0, 0];
+  if(dir && !still() && c.firstChild && c.animate){ from=offs(c); g=ghostOf(c); }
+  c.style.transform=''; fill(c, f);
+  if(g) slide(c, g, dir, from); else PEND=null;
   R.style.setProperty('--lnd-pt', Math.round(c.offsetTop+c.offsetHeight+4)+'px');
   var dd=c.querySelector('.lnd-desc'); if(dd) dd.classList.toggle('more', dd.scrollHeight>dd.clientHeight+2);
   /* the trail */
@@ -330,17 +349,33 @@ function syncBtnVars(){
 }
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
-function cardDown(e){ if(e.target.closest('button') || (e.pointerType==='mouse' && e.button)) return; SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now()}; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(er){} }
+function cardDown(e){ if(e.target.closest('button') || (e.pointerType==='mouse' && e.button) || e.clientX<10 || e.clientX>innerWidth-10) return;   /* (the edges are iOS's own back gesture) */
+  SW={id:e.pointerId, x:e.clientX, y:e.clientY, t:Date.now(), ax:'', nb:null, nbId:'', nbS:0}; try{ e.currentTarget.setPointerCapture(e.pointerId); }catch(er){} }
+function sideId(d){ var r=row(), i=r.indexOf(S.f); return r[i+d] || ''; }
+function dropNb(){ if(SW && SW.nb && SW.nb.parentNode) SW.nb.parentNode.removeChild(SW.nb); if(SW){ SW.nb=null; SW.nbId=''; SW.nbS=0; } }
 function cardMove(e){ if(!SW || e.pointerId!==SW.id) return; e.preventDefault();
-  var c=document.getElementById('lnd-card'), dx=e.clientX-SW.x, dy=e.clientY-SW.y, ax=Math.abs(dx)>Math.abs(dy);
-  c.style.transform=ax ? 'translateX('+(dx*.35).toFixed(1)+'px)' : 'translateY('+(dy*.25).toFixed(1)+'px)'; }
-function cardUp(e){
-  if(!SW || e.pointerId!==SW.id) return; var dx=e.clientX-SW.x, dy=e.clientY-SW.y, dt=Date.now()-SW.t; SW=null;
-  var c=document.getElementById('lnd-card'); c.style.transform='';
-  if(Math.abs(dx)<10 && Math.abs(dy)<10){ if(dt<600) open(); return; }
-  if(Math.abs(dy)>40 && Math.abs(dy)>1.2*Math.abs(dx)){ if(dy<0) dive(); else climb(); return; }
-  if(Math.abs(dx)>40) step(dx<0 ? 1 : -1);
+  var c=document.getElementById('lnd-card'), dx=e.clientX-SW.x, dy=e.clientY-SW.y;
+  if(!SW.ax && Math.max(Math.abs(dx), Math.abs(dy))>8) SW.ax=(Math.abs(dy)>=1.7*Math.abs(dx)) ? 'v' : 'h';   /* vertical only within ~30 degrees of straight up or down; anything else is sideways */
+  if(SW.ax==='v'){ c.style.transform=T(0, dy*.25); return; }
+  if(SW.ax!=='h') return;
+  var sg=dx<0 ? 1 : -1, id=sideId(sg);
+  if(!id){ dropNb(); c.style.transform=T(dx*.3, 0); return; }                       /* the end of the track: a little resistance */
+  if(SW.nbS!==sg){ dropNb(); var nb=document.createElement('article'); nb.id='lnd-nb'; nb.className='lnd-glass'; nb.setAttribute('aria-hidden', 'true'); fill(nb, id); R.insertBefore(nb, c.nextSibling); SW.nb=nb; SW.nbId=id; SW.nbS=sg; }
+  var D=reach2('l', c); c.style.transform=T(dx, 0); SW.nb.style.transform=T(dx+sg*D, 0);
 }
+function cardUp(e){
+  if(!SW || e.pointerId!==SW.id) return; var dx=e.clientX-SW.x, dy=e.clientY-SW.y, dt=Math.max(1, Date.now()-SW.t), sw=SW, c=document.getElementById('lnd-card');
+  if(sw.ax==='' && Math.abs(dx)<10 && Math.abs(dy)<10){ SW=null; c.style.transform=''; if(dt<600) open(); return; }
+  if(sw.ax==='v'){ SW=null; c.style.transform=''; if(Math.abs(dy)>40){ if(dy<0) dive(); else climb(); } return; }
+  var vel=dx/dt, go1=sw.nb && (Math.abs(dx)>c.offsetWidth*.22 || (Math.abs(dx)>24 && Math.abs(vel)>.35 && (vel<0)===(dx<0)));
+  if(go1){ PEND={inFrom:offs(sw.nb)}; var id=sw.nbId, sg=sw.nbS; dropNb(); SW=null; go(id, sg>0 ? 'l' : 'r'); return; }
+  /* not far enough: both cards settle back */
+  var from=offs(c), nbFrom=sw.nb ? offs(sw.nb) : null, nb=sw.nb, D=reach2('l', c); SW=null; c.style.transform='';
+  if(c.animate && !still()){ c.animate([{transform:T(from[0], from[1])}, {transform:'none'}], {duration:240, easing:EASE});
+    if(nb){ var tgt=nbFrom[0]>0 ? D : -D; nb.animate([{transform:T(nbFrom[0], 0)}, {transform:T(tgt, 0)}], {duration:240, easing:EASE, fill:'forwards'}).onfinish=function(){ if(nb.parentNode) nb.parentNode.removeChild(nb); }; } }
+  else if(nb && nb.parentNode) nb.parentNode.removeChild(nb);
+}
+function cardCancel(){ var c=document.getElementById('lnd-card'); if(SW) dropNb(); SW=null; c.style.transform=''; }
 function click(e){
   var b=e.target.closest('button'); if(!b || !R.contains(b)) return;
   var a=b.getAttribute('data-a'), lv=b.getAttribute('data-lv');
@@ -395,7 +430,7 @@ function start(){
   var D=document.getElementById('lnd-dock'), C=document.getElementById('lnd-card');
   D.addEventListener('pointerdown', dockDown); D.addEventListener('pointermove', dockMove); D.addEventListener('pointerup', dockUp); D.addEventListener('pointercancel', dockUp);
   C.addEventListener('pointerdown', cardDown); C.addEventListener('pointermove', cardMove); C.addEventListener('pointerup', cardUp);
-  C.addEventListener('pointercancel', function(){ SW=null; C.style.transform=''; });
+  C.addEventListener('pointercancel', cardCancel);
   /* (the page under it never hears the dock's fingers: no pinch of the hidden board, no runway drag) */
   ['touchstart','touchmove','gesturestart','gesturechange','wheel'].forEach(function(t){ R.addEventListener(t, function(e){ if(t!=='touchstart' || e.touches.length>1) e.preventDefault(); e.stopPropagation(); }, {passive:false}); });
   addEventListener('resize', soon); addEventListener('orientationchange', function(){ setTimeout(soon, 250); });
