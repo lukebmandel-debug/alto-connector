@@ -60,8 +60,8 @@ _PORTRAIT = r"""
   :is(#account-btn,#bg-toggle,#info-btn,#mode-toggle):not(.expanded)X,#bin-btn:not(.open)X{display:none !important;}
   #search-btnX{left:20px !important;right:72px !important;width:auto !important;}
   #search-btn:not(.expanded)X{justify-content:flex-start !important;}
-  #hb-menu{display:flex;top:calc(63px + env(safe-area-inset-top,0px));right:20px;width:44px;height:44px;border-radius:12px;}
-  #hb-sheet{top:calc(115px + env(safe-area-inset-top,0px));right:20px;transform-origin:top right;}
+  #hb-menu{display:flex;top:calc(52px + env(safe-area-inset-top,0px));right:20px;width:44px;height:44px;border-radius:12px;}
+  #hb-sheet{top:calc(104px + env(safe-area-inset-top,0px));right:20px;transform-origin:top right;}
   /* Info opens where it always did, from the menu tile's own spot */
   #bin-btn.openX{right:20px !important;z-index:303;}   /* (Recently deleted, home_look.py: shown only while its list is open, as the list's close control) */
 }
