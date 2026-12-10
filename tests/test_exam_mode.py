@@ -1675,7 +1675,7 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     before = pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')")
     pg.click("#alto-exam .ex-fs")
     ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
-    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}   # hub, claim subtree, and Slight (shares Beta)
+    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y"}   # hub, claim subtree, and of Slight only what is on the shared Beta
     assert pg.locator("#alto-exam .ex-brs path").count() == 2
     # 2026-12-10 (the box came up blank on Torts): cards keep a card's width, not the panel's, and the box opens with the claim card in view
     assert pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].every(e => e.offsetWidth >= 200 && e.offsetWidth <= 320)")
@@ -1755,7 +1755,7 @@ def test_branch_outline_in_the_offline_copy(webkit, page_file, tmp_path):
 
     offline = branch(In)
     assert offline == online
-    assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}
+    assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y"}
     top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
     for bid, title in offline[0]:
         fr.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)
