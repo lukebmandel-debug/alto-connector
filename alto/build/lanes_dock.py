@@ -132,6 +132,32 @@ DOCK_CSS = r"""
       background:var(--lnd-fr, var(--lnd-tc)) !important; color:var(--lnd-fri, var(--lnd-bg-solid)) !important; }
     html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:8px !important; border-radius:14px 14px 14px 28px !important; }
     html.ln-btn-b.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:8px !important; left:auto !important; border-radius:14px 14px 28px 14px !important; }
+    /* C: no button shapes. Search and menu are plain icons on the counter's own row, the same ink as the arrows: one control strip, [search  < 3/22 >  menu] */
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:48px !important; height:44px !important; bottom:calc(8px + env(safe-area-inset-bottom, 0px) + var(--lnd-rg, 14px)) !important; border:0 !important; border-radius:14px !important; background:transparent !important; box-shadow:none !important; }
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(calc(8px + var(--lnd-bw, 1px)) + 6px) !important; }
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(calc(8px + var(--lnd-bw, 1px)) + 6px) !important; left:auto !important; }
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 14%, transparent) !important; }
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) :is(svg,svg *):not(#_):not(#__):not(#___):not(#____){ stroke-width:1.5px !important; }
+    html.ln-btn-c.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab) svg:not(#_):not(#__):not(#___):not(#____){ width:22px !important; height:22px !important; }
+    /* D: the bottom row is a segmented strip: a hairline across the box above it, two dividers, the outer segments hold the icons and their outer corners follow the box's curve */
+    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:64px !important; bottom:calc(8px + var(--lnd-bw, 1px) + env(safe-area-inset-bottom, 0px)) !important; height:calc(var(--lnd-rg, 14px) + 44px - var(--lnd-bw, 1px)) !important; background:transparent !important; box-shadow:none !important; border:0 !important; border-top:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; }
+    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ left:calc(8px + var(--lnd-bw, 1px)) !important; border-right:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; border-radius:0 0 0 calc(28px - var(--lnd-bw, 1px)) !important; }
+    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:calc(8px + var(--lnd-bw, 1px)) !important; left:auto !important; border-left:1px solid color-mix(in srgb, var(--lnd-tc) 30%, transparent) !important; border-radius:0 0 calc(28px - var(--lnd-bw, 1px)) 0 !important; }
+    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 14%, transparent) !important; }
+    html.ln-btn-d.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-row::before{ content:""; position:absolute; left:64px; right:64px; top:0; height:1px; background:color-mix(in srgb, var(--lnd-tc) 30%, transparent); }
+    /* E: the icons go up to the trail's row, as pills of the same plate; the trail stops short of them, so the bottom row is the counter alone */
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-trail:not(#_):not(#__):not(#___):not(#____){ right:104px !important; }
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:44px !important; height:44px !important; top:var(--lnd-tt, 96px) !important; bottom:auto !important; background:transparent !important; border:0 !important; box-shadow:none !important; }
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:56px !important; left:auto !important; }
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; }
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____)::before{ content:""; position:absolute; z-index:-1; left:5px; right:5px; top:5px; bottom:5px; border-radius:17px; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
+    html.ln-btn-e.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____)::before{ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
+    /* F: one quiet pill outside the box, floating over its top-right corner, search and menu together */
+    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):not(#_):not(#__):not(#___):not(#____){ width:48px !important; height:44px !important; bottom:calc(8px + env(safe-area-inset-bottom, 0px) + var(--lnd-dkh, 120px) + 8px) !important; border:min(var(--lnd-bw, 1px), 2px) solid var(--lnd-bd) !important; background:var(--lnd-bg-solid) !important; box-shadow:none !important; }
+    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #pmin-find:not(#_):not(#__):not(#___):not(#____){ right:60px !important; left:auto !important; border-radius:22px 0 0 22px !important; border-right-width:1px !important; }
+    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #hamburger-tab:not(#_):not(#__):not(#___):not(#____){ right:12px !important; left:auto !important; border-radius:0 22px 22px 0 !important; border-left-width:1px !important; }
+    html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) :is(#pmin-find,#hamburger-tab):active:not(#_):not(#__):not(#___):not(#____){ background:color-mix(in srgb, var(--lnd-tc) 12%, var(--lnd-bg-solid)) !important; }
+    @media (max-height:740px){ html.ln-btn-f.phone-whole.alto-lanes.ln-dock:not(.detail-open) #lnd-peek:not(#_):not(#__){ right:124px; } }   /* the pill sits over the right peek's place: it steps left */
   }
   /* sideways: the card on the left, the dock on the right (the search button keeps its corner under the card) */
   @media (orientation:landscape) and (max-height:520px){
@@ -224,7 +250,8 @@ function layout(){
   var top=60; ['#header .title','.title','#page-title','#header'].some(function(s){ var r=vis(document.querySelector(s)); if(r && r.bottom>0 && r.bottom<vh/2){ top=r.bottom; return true; } });
   top=Math.round(top-oy+16);
   var btn=vis(document.getElementById('search-toggle')) || vis(document.getElementById('hamburger-tab'));
-  var rowC=btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
+  var dkE=document.getElementById('lnd-dock'), own=!land && dkE && /ln-btn-[c-f]/.test(de.className);   /* C-F: the buttons are not the row's anchor (the row sits 28pt over the dock's outer bottom, as it did beside A) */
+  var rowC=own ? dkE.getBoundingClientRect().bottom-28-oy : btn ? btn.top+btn.height/2-oy : vh-36-oy, n=Math.min(4, S.path.length+1), TH=land ? 40 : 44;
   var dh=Math.round(22+n*TH+(land ? 50 : 54));
   var g=[land, top, TH, dh, Math.round(rowC)].join(',');
   R.style.setProperty('--lnd-top', top+'px'); R.style.setProperty('--lnd-th', TH+'px'); R.style.setProperty('--lnd-dh', dh+'px');
@@ -275,10 +302,12 @@ function render(dir){
   out+='</svg>';
   var lab='<div id="lnd-lab" style="left:'+xs[lv.length-1].x(j).toFixed(1)+'px;top:'+(xs[lv.length-1].top-14)+'px">'+esc(I.t)+'</div>';
   var rowTop=Math.round(G.rowC-(D.getBoundingClientRect().top-R.getBoundingClientRect().top)-22);
+  if(!G.land && /ln-btn-[c-f]/.test(de.className)) rowTop=D.clientHeight-50;   /* C-F: the row sits 6pt over the box's inner bottom whatever its border (the old line ignored a thick border and let the row run past it) */
   var cnt='<b>'+(ix+1)+'</b><span>/</span><span>'+rw.length+'</span>'+(S.path.length ? '<small>in '+esc(info(S.path[S.path.length-1]).t)+'</small>' : '');
   D.innerHTML=out+tracks+lab+'<div id="lnd-row" style="top:'+rowTop+'px"><button type="button" data-a="prev" aria-label="Previous"'+(ix>0 ? '' : ' disabled')+'>‹</button><span class="lnd-n" aria-live="polite">'+cnt+'</span><button type="button" data-a="next" aria-label="Next"'+(ix<rw.length-1 ? '' : ' disabled')+'>›</button></div>';
   var lb=document.getElementById('lnd-lab'); if(lb) clampLab(lb, xs[lv.length-1].x(j), W);
   D.setAttribute('aria-label', 'Timeline: '+(ix+1)+' of '+rw.length);
+  syncBtnVars();
   var fan=document.getElementById('lnd-fan'); if(fan){ fan.setAttribute('width', W); fan.setAttribute('height', D.clientHeight); }
   try{ sessionStorage.setItem(KEY+':at', JSON.stringify(S)); }catch(e){}
 }
@@ -319,6 +348,12 @@ function dockMove(e){
   if(n.id!==S.f) go(n.id);
   var k=document.querySelector('#lnd-dock .lnd-knob'), lb=document.getElementById('lnd-lab'), W=document.getElementById('lnd-dock').clientWidth;
   if(k) k.style.left=n.x+'px'; if(lb) clampLab(lb, n.x, W);
+}
+/* where the row, the dock and the trail are, for the corner buttons (distances from the viewport's bottom / the trail's top) */
+function syncBtnVars(){
+  var rw=document.getElementById('lnd-row'), dk=document.getElementById('lnd-dock'), tl=document.getElementById('lnd-trail'), st=de.style;
+  if(rw && dk){ var d=dk.getBoundingClientRect(); st.setProperty('--lnd-rg', Math.round(d.bottom-rw.getBoundingClientRect().bottom)+'px'); st.setProperty('--lnd-dkh', Math.round(d.height)+'px'); }   /* relative to the dock, so a slide in progress does not skew them */
+  if(tl) st.setProperty('--lnd-tt', Math.round(tl.getBoundingClientRect().top)+'px');
 }
 function dockUp(e){ if(!DRAG || e.pointerId!==DRAG.id) return; DRAG=null; var D=document.getElementById('lnd-dock'); D.classList.remove('drag'); render(); }
 /* the card: up dives, down climbs, across moves along this track; a tap opens it */
@@ -370,7 +405,7 @@ function start(){
   if(sv && sv.f && (sv.path||[]).every(function(p, i){ return (i ? kids(sv.path[i-1]) : MAIN).indexOf(p)>=0; }) && (sv.path.length ? kids(sv.path[sv.path.length-1]) : MAIN).indexOf(sv.f)>=0) S={path:sv.path, f:sv.f};
   else S={path:[], f:(c0 && MAIN.indexOf(c0)>=0) ? c0 : MAIN[0]};
   if(want()) de.classList.add('ln-dock');
-  var bq=/[?&]dockbtn=([ab])/.exec(location.search); de.classList.add('ln-btn-'+(bq ? bq[1] : 'a'));   /* TEMPORARY: the two corner-button designs, until Luke picks */
+  var bq=/[?&]dockbtn=([a-f])/.exec(location.search); de.classList.add('ln-btn-'+(bq ? bq[1] : 'a'));   /* TEMPORARY: the two corner-button designs, until Luke picks */
   look(); render(); menuBtn();
   R.addEventListener('click', click);
   var D=document.getElementById('lnd-dock'), C=document.getElementById('lnd-card');

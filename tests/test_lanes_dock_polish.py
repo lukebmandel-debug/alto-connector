@@ -119,7 +119,7 @@ def test_pill_and_card_sit_lower_and_still_clear_the_dock(site, w, h):
     assert r["peek"] is None or r["peek"]["b"] <= r["dock"]["t"] + 0.5, f"peek over the dock: {r}"
 
 
-@pytest.mark.parametrize("btn", ["a", "b"])
+@pytest.mark.parametrize("btn", ["a", "b", "c", "d"])
 @pytest.mark.parametrize("w,h", [(402, 874), (375, 667)])
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_search_and_menu_sit_inside_the_dock_box(site, btn, w, h, theme):
@@ -135,3 +135,65 @@ def test_search_and_menu_sit_inside_the_dock_box(site, btn, w, h, theme):
         assert b["w"] >= 43.5 and b["h"] >= 43.5, f"{k} too small to tap: {b}"
     for k in ("fg", "mg"):
         assert all(abs(v) <= 1 for v in r[k]["svg"]), f"icon not centred: {r[k]}"
+
+
+NEW = """() => {
+  const R = e => { const r = e.getBoundingClientRect(); return {l: r.left, t: r.top, r: r.right, b: r.bottom}; };
+  const all = s => [...document.querySelectorAll(s)].filter(e => e.getBoundingClientRect().width).map(R);
+  const rgb = x => { const m = /rgba?\\(\\s*([\\d.]+)[ ,]+([\\d.]+)[ ,]+([\\d.]+)(?:[ ,/]+([\\d.]+))?/.exec(x); return m ? [+m[1], +m[2], +m[3], m[4] == null ? 1 : +m[4]] : null; };
+  const L = c => { const f = v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }; return .2126 * f(c[0]) + .7152 * f(c[1]) + .0722 * f(c[2]); };
+  const dark = document.documentElement.classList.contains('dark');
+  const flat = (e, pseudo) => { let under = dark ? [30, 22, 18, 1] : [255, 255, 255, 1], chain = []; for (let n = e; n && n.nodeType === 1; n = n.parentElement) chain.push(n);
+    const bgs = chain.reverse().map(n => getComputedStyle(n).backgroundColor); if (pseudo) bgs.push(getComputedStyle(e, '::before').backgroundColor);
+    for (const x of bgs) { const c = rgb(x); if (c && c[3] > 0) under = [c[0]*c[3]+under[0]*(1-c[3]), c[1]*c[3]+under[1]*(1-c[3]), c[2]*c[3]+under[2]*(1-c[3]), 1]; } return under; };
+  const cls = document.documentElement.className, v = /ln-btn-(\\w)/.exec(cls)[1];
+  const out = {v, btn: {}, op: {}, cr: {}};
+  for (const [k, s] of [['find', '#pmin-find'], ['menu', '#hamburger-tab']]) {
+    const e = document.querySelector(s); out.btn[k] = R(e); out.op[k] = parseFloat(getComputedStyle(e).opacity) * parseFloat(getComputedStyle(e.querySelector('svg')).opacity);
+    const under = flat(v === 'c' || v === 'd' ? document.querySelector('#lnd-dock') : e, v === 'e'), fg = rgb(getComputedStyle(e).color);
+    const a = L(fg), b = L(under); out.cr[k] = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
+  }
+  out.dock = R(document.querySelector('#lnd-dock')); out.view = [innerWidth, innerHeight];
+  out.avoid = {counter: all('#lnd-row .lnd-n, #lnd-row button'), dots: all('#lnd-dock .lnd-dot, #lnd-dock .lnd-knob'), lab: all('#lnd-lab'), trail: all('#lnd-trail button, #lnd-trail span'),
+    card: all('#lnd-card'), peek: all('#lnd-peek button:not([hidden]) span')};
+  return out; }"""
+
+
+def _hit(a, b):
+    return a["l"] < b["r"] - 0.5 and b["l"] < a["r"] - 0.5 and a["t"] < b["b"] - 0.5 and b["t"] < a["b"] - 0.5
+
+
+@pytest.mark.parametrize("btn", ["c", "d", "e", "f"])
+@pytest.mark.parametrize("w,h", [(402, 874), (375, 667), (430, 932)])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_new_button_designs_clear_everything(site, btn, w, h, theme):
+    ctx, pg = _open(site, w, h, theme, "amber", btn)
+    r = pg.evaluate(NEW)
+    ctx.close()
+    assert r["v"] == btn
+    for k in ("find", "menu"):
+        b = r["btn"][k]
+        assert b["r"] - b["l"] >= 43.5 and b["b"] - b["t"] >= 43.5, f"{k} too small: {b}"
+        assert b["l"] >= 0 and b["r"] <= r["view"][0] and b["t"] >= 0 and b["b"] <= r["view"][1], f"{k} off screen: {b}"
+        assert r["op"][k] == 1, f"{k} faded: {r['op']}"
+        assert r["cr"][k] >= 4.5, f"{k} contrast {r['cr']}"
+        for name, rects in r["avoid"].items():
+            for q in rects:
+                assert not _hit(b, q), f"{k} overlaps {name} {q}: {b}"
+        if btn in ("c", "d"):
+            d = r["dock"]
+            assert b["l"] >= d["l"] - 0.5 and b["r"] <= d["r"] + 0.5 and b["t"] >= d["t"] - 0.5 and b["b"] <= d["b"] + 0.5, f"{k} outside the box: {b} vs {d}"
+    assert not _hit(r["btn"]["find"], r["btn"]["menu"]), r["btn"]
+
+
+@pytest.mark.parametrize("btn", ["c", "d", "e", "f"])
+@pytest.mark.parametrize("look,theme", [("classic", "light"), ("classic", "dark"), ("retro", "dark")])
+def test_new_button_designs_in_other_looks(site, btn, look, theme):
+    ctx, pg = _open(site, 402, 874, theme, look, btn)
+    r = pg.evaluate(NEW)
+    ctx.close()
+    assert not pg.errs, pg.errs
+    for k in ("find", "menu"):
+        assert r["op"][k] == 1 and r["cr"][k] >= 4.5, f"{look}/{theme} {k}: {r['cr']} {r['op']}"
+        for name, rects in r["avoid"].items():
+            assert not any(_hit(r["btn"][k], q) for q in rects), f"{look}/{theme} {k} overlaps {name}"
