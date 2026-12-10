@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.550"
+__version__ = "1.9.551"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1517,8 +1517,13 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     heading names the claim and the outcome cards (the page's two-value
     filter, e.g. Liable / Not Liable) under the claim carrying that chip.
     Override only what the user says: elements: [chip ids] in their order,
-    defenses: [node ids]. off=true removes Exam Mode. Rebuild and publish
-    afterwards."""
+    defenses: [node ids]. screens: [chip ids] — prerequisite screens, ONLY
+    when the user says a question is a screen rather than an element (e.g.
+    which of two overlapping claims applies): shown before the elements,
+    worked the same way (text box and the chip's cases), never counted as an
+    element; a chip listed here is dropped from that claim's elements.
+    Example: {card: "<claim node>", elements: ["intent", "harm"], screens:
+    ["x-or-y"]}. off=true removes Exam Mode. Rebuild and publish afterwards."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -1529,15 +1534,16 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
         brief.pop("exam", None)
     else:
         if not isinstance(claims, list) or not claims:
-            return {"error": "invalid_exam", "message": "claims: [{card: node id, elements?, defenses?}] — at least one"}
+            return {"error": "invalid_exam", "message": "claims: [{card: node id, elements?, screens?, defenses?}] — at least one"}
         known = {n["id"] for n in get_store().list_nodes(uid(), timeline_id)}
         chips = {e.get("id") for e in brief.get("entities") or []}
         bad = [c.get("card") for c in claims if not isinstance(c, dict) or c.get("card") not in known]
         bad += [x for c in claims if isinstance(c, dict) for x in (c.get("defenses") or []) if x not in known]
         bad += [x for c in claims if isinstance(c, dict) for x in (c.get("elements") or []) if x not in chips]
+        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("screens") or []) if x not in chips]
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "elements", "defenses") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "elements", "screens", "defenses") if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}
@@ -1557,8 +1563,8 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     if off:
         return {"exam": False, "warnings": warnings}
     return {"exam": True, "warnings": warnings,
-            "claims": [{"card": c["id"], "stages": [s["t"] for s in c["st"]] + ["Defense: " + d["t"] for d in c["df"]],
-                        "empty_stages": [s["t"] for s in c["st"] if not s["tr"] and not s["cd"]]} for c in (t or {}).get("claims", [])]}
+            "claims": [{"card": c["id"], "stages": ["Screen: " + s["t"] for s in c.get("sc", [])] + [s["t"] for s in c["st"]] + ["Defense: " + d["t"] for d in c["df"]],
+                        "empty_stages": [s["t"] for s in c.get("sc", []) + c["st"] if not s["tr"] and not s["cd"]]} for c in (t or {}).get("claims", [])]}
 
 
 @mcp.tool(title="Set chip summaries", annotations=RW)

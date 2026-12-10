@@ -500,7 +500,7 @@ class Brief:
     # Run-down checklists after the last card of the ink-saver print, one per major section (ink_checklists.py; Luke 2026-12-08):
     # [{title, steps: [{q, nodes: [node id, ...]}]}]. None (the default): no checklists, the print is as it was.
     ink_checklists: list | None = None
-    # Exam Mode (exam_mode.py; Luke 2026-12-02): {claims: [{card, elements?, defenses?}]} — the claim cards a reader can build a decision
+    # Exam Mode (exam_mode.py; Luke 2026-12-02): {claims: [{card, elements?, screens?, defenses?}]} — the claim cards a reader can build a decision
     # tree for while reading a hypo. None (the default): no Exam on the page. Set by set_exam_mode.
     exam: dict | None = None
     # Where individual cards go, {node id: hints} (layout.outline_plan). The
