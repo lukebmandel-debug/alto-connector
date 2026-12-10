@@ -47,13 +47,13 @@ def check(exam) -> None:
     if exam is None:
         return
     if not isinstance(exam, dict) or not isinstance(exam.get("claims"), list) or not 1 <= len(exam["claims"]) <= MAX_CLAIMS:
-        raise BriefError(f"exam: {{claims: [{{card, elements?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
+        raise BriefError(f"exam: {{claims: [{{card, elements?, screens?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
     if exam.get("input", "text") not in ("text", "search"):
         raise BriefError("exam.input: 'text' (a text box per element; the default) or 'search' (search and preloaded questions)")
     for c in exam["claims"]:
         if not isinstance(c, dict) or not isinstance(c.get("card"), str) or not c["card"]:
-            raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], defenses?: [node ids], undisputed?: [chip ids]}")
-        for k in ("elements", "defenses", "undisputed"):
+            raise BriefError("exam.claims: each claim is {card: node id, elements?: [chip ids], screens?: [chip ids], defenses?: [node ids], undisputed?: [chip ids]}")
+        for k in ("elements", "screens", "defenses", "undisputed"):
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
 
@@ -150,6 +150,9 @@ def table(brief, nodes) -> dict | None:
                 els += [x for x in anc[0].entity_ids or [] if x not in els]
             els = sorted((x for x in dict.fromkeys(els) if x in ents),
                          key=lambda x: (len(units_of.get(x, ())) != 1, eorder[x]))
+        # prerequisite screens (exam_screens.py): worked before the elements, and never one of them
+        scr = list(dict.fromkeys(x for x in spec.get("screens") or [] if x in ents))
+        els = [x for x in els if x not in scr]
         sibs = [by[c["card"]] for c in wanted if c["card"] != card.id and by[c["card"]].parent == card.parent]
         mine = _stems(card.title) | set().union(*(_stems(a.title) for a in anc)) if anc else _stems(card.title)
         clash = set().union(*(_stems(s.title) for s in sibs)) - mine if sibs else set()
@@ -165,7 +168,7 @@ def table(brief, nodes) -> dict | None:
                     top = max(c[0] for c in cand)
                     return [[k, sc] for s_, k, sc in cand if s_ == top]
             return []
-        for el in els:
+        for el in scr + els:
             pick = best(trees.get(el, []))
             # the claim's own rule line: the "met or not" section of the tree it uses, else the one that names the claim; never another tort's
             rl = [r for r, sc, _ in rules.get(el, []) if pick and sc == pick[0][1]] or [k for k, _ in best(rules.get(el, []))]
@@ -177,7 +180,7 @@ def table(brief, nodes) -> dict | None:
             if mc:
                 st["mc"] = mc
             # starts "Not in dispute" (Luke 2026-12-03: damages is never in dispute, just mentioned): the claim's own list, else a damages element by id
-            if el in (spec.get("undisputed") or []) or ("undisputed" not in spec and _DAMAGES.match(el)):
+            if el not in scr and (el in (spec.get("undisputed") or []) or ("undisputed" not in spec and _DAMAGES.match(el))):
                 st["nd"] = 1
             stages.append(st)
         dfs = []
@@ -193,7 +196,7 @@ def table(brief, nodes) -> dict | None:
                 dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards, **({"tr": dtr} if dtr else {})})
         act = brief.acts[card.act] if 0 <= card.act < len(brief.acts) else None
         claims.append({"id": card.id, "t": card.title, "u": act.short if act else "", "c": act.color if act else "",
-                       "st": stages, "df": dfs})
+                       "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {})})
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
@@ -210,7 +213,11 @@ def block(brief, nodes) -> str:
     # (reidentify.strip_local here, _reidentify in alto-cloud.js) — so a share link carries no Exam byte, while the owner's own page,
     # preview and offline copy keep it whole. The style is put back where the <style> stood, just before this script.
     css = CSS[CSS.index(">") + 1:CSS.rindex("</style>")]
-    js = _lean(JS)
+    js = JS
+    if any(c.get("sc") for c in t["claims"]):
+        from .exam_screens import apply
+        js, css = apply(js, css)
+    js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
             + "(function(){var s=document.createElement('style'),m=document.currentScript;s.id='alto-exam-css';s.textContent="
