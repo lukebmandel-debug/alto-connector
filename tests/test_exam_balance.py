@@ -163,3 +163,74 @@ def test_balance_in_search_mode_and_full_screen_outline(webkit, tmp_path):
     assert {"poke", "poke-alpha", "slight", "dodge"} <= set(ids), ids
     assert not errs, errs
     ctx.close()
+
+
+LABELS = [("Extent and duration of D's control", "Brief, limited control", "Long or complete control"),
+          ("D's intent to assert a right inconsistent with P's control", "Meant to give it back; used it as allowed", "Acted as owner, in defiance of P, or beyond the use allowed"),
+          ("D's good faith", "Honest mistake while trying to return it", "Bad faith or defiance"),
+          ("Extent and duration of the interference with P's control", "P kept from it briefly", "P kept from it long or for good"),
+          ("Harm done to the chattel", "Damaged, repairable", "Destroyed or as good as taken"),
+          ("Inconvenience and expense to P", "Minor", "Substantial")]
+LABELLED = {**CLAIM, "balance": {**BAL, "factors": [{"text": t, "left": a, "right": b} for t, a, b in LABELS]}}
+
+
+def test_factor_answers_in_the_table():
+    claim = copy.deepcopy(LABELLED)
+    claim["balance"]["factors"][0]["mid"] = "Somewhere between"
+    claim["balance"]["factors"].append("Plain one")
+    b, nodes = load_brief(_payload(claim=claim))[:2]
+    bl = exam_mode.table(b, nodes)["claims"][0]["bl"]
+    assert bl["f"] == [t for t, _, _ in LABELS] + ["Plain one"] and "Plain one" not in bl["a"]
+    assert bl["a"][LABELS[0][0]] == [LABELS[0][1], LABELS[0][2], "Somewhere between"] and bl["a"][LABELS[1][0]][2] == "Mixed"
+    for bad in ({"text": "x", "left": "a"}, {"text": "x", "left": "a", "right": "b" * 81}, {"text": "x", "left": "a", "right": "b", "no": 1}):
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(_payload(claim={**CLAIM, "balance": {**BAL, "factors": [bad]}}))[0])
+
+
+def test_plain_factors_build_without_the_answer_code():
+    assert "balAns" not in _html(_payload()) and "balAns" in _html(_payload(claim=LABELLED))
+    for js in (exam_mode.JS, exam_screens.apply(exam_mode.JS, "")[0]):
+        assert "balAns" in exam_balance.apply(js, "", labels=True)[0]
+
+
+def test_factor_answers_on_the_buttons_and_in_the_outline(webkit, tmp_path):
+    claim = copy.deepcopy(LABELLED)
+    claim["balance"]["factors"].append("Plain one")
+    ctx, pg, errs = T._open(webkit, _page(tmp_path, claim=claim))
+    _claim(pg)
+    texts = lambda i: pg.locator("#alto-exam .ex-fac").nth(i).locator(".ex-segb").evaluate_all("b => b.map(x => [...x.childNodes].map(n => n.textContent))")
+    assert texts(4) == [["Damaged, repairable", "Small"], ["Mixed"], ["Destroyed or as good as taken", "Big"]]
+    assert texts(6) == [["Small"], ["Neutral"], ["Big"]]
+    _lean(pg, 4, "r")
+    _lean(pg, 5, "l")
+    _lean(pg, 0, "m")
+    _lean(pg, 6, "r")
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "- Harm done to the chattel: Destroyed or as good as taken (leans Big)" in out and "- Inconvenience and expense to P: Minor (leans Small)" in out
+    assert "- Extent and duration of D's control: Mixed" in out and "- Plain one: Big" in out and "Factors lean: Big 2–1–1" in out
+    assert not errs, errs
+    ctx.close()
+
+
+def test_an_element_not_met_means_no_winner(webkit, tmp_path):
+    ctx, pg, errs = T._open(webkit, _page(tmp_path))
+    _claim(pg)
+    for i in range(3):
+        _lean(pg, i, "l")
+    pg.locator("#alto-exam .ex-side-r .ex-sideb").click()                         # a call that overrules the factors
+    assert _won(pg) == ["lose", "win"]
+    el = lambda name: pg.locator("#alto-exam .ex-stage").nth(1).locator(".ex-cw").get_by_role("button", name=name, exact=True)
+    el("Not met").click()
+    line = "No liability: Beta not met — the balance only sorts a claim whose elements are met"
+    assert _won(pg) == ["lose", "lose"] and pg.locator("#alto-exam .ex-balno").inner_text() == line
+    assert pg.locator("#alto-exam .ex-sideb:disabled").count() == 2 and pg.locator("#alto-exam .ex-balo input").is_disabled()
+    assert pg.locator("#alto-exam .ex-sidew").count() == 0 and pg.locator("#alto-exam .ex-sidec").all_inner_texts() == ["3", "0"]
+    assert line in pg.locator("#alto-exam .ex-tab .ex-cb").get_attribute("title")
+    assert pg.locator("#alto-exam .ex-tally .bal").inner_text() == "Which one: No liability"
+    out = pg.evaluate("window._altoExam.outline()")
+    assert line in out and "Result: No liability" in out and "your call" not in out
+    el("Met").click()                                                             # undone: the call is back
+    assert _won(pg) == ["lose", "win"] and pg.locator("#alto-exam .ex-balno").count() == 0
+    assert "your call: Big (overrules the factors)" in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()

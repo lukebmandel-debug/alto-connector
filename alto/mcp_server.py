@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.552"
+__version__ = "1.9.553"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1527,14 +1527,19 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
 
     A BALANCING TEST, ONLY when the user asks for two outcomes to be weighed
     on one spectrum: one claim with balance: {title?, left: {label, card?,
-    says?}, right: {label, card?, says?}, factors: [text, ...],
+    says?}, right: {label, card?, says?}, factors: [text or {text, left,
+    right, mid?}, ...],
     override?: {label, side: "left"|"right"}}. It sits below the claim's
     elements: two panels (label + says, a one-line consequence), and each
     factor is tapped left / neutral / right with a note. The side with more
     factors lights up as a guide; the user can tap the other to overrule it.
     Ticking the override (a rule that decides it outright) gives its side the
-    result whatever the factors say. Every string is copied from the user's
-    own cards, never written by you (§0). To make the two cards ONE claim:
+    result whatever the factors say. A factor as {text, left, right, mid?}
+    puts its own short answers (at most 80 characters) on its buttons, e.g.
+    {text: "Harm done", left: "Repairable", right: "Destroyed"}, with the
+    claim each leans to named under it; mid defaults to "Mixed". A factor
+    as plain text offers the two sides' labels and "Neutral". Every string is
+    from the user's own materials, never invented by you (§0). To make the two cards ONE claim:
     card is one of them, also: [the other card ids] (the sides' cards are
     included anyway), title: the claim's name (default: the card titles
     joined with " / "). Factors are never elements.
