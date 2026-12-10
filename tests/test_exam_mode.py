@@ -1677,6 +1677,12 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
     assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}   # hub, claim subtree, and Slight (shares Beta)
     assert pg.locator("#alto-exam .ex-brs path").count() == 2
+    # 2026-12-10 (the box came up blank on Torts): cards keep a card's width, not the panel's, and the box opens with the claim card in view
+    assert pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].every(e => e.offsetWidth >= 200 && e.offsetWidth <= 320)")
+    assert pg.evaluate("""(() => { const v = document.querySelector('#alto-exam .ex-brv').getBoundingClientRect(), c = document.querySelector('#alto-exam .ex-brn[data-bid=poke]').getBoundingClientRect();
+        return c.left >= v.left - 1 && c.right <= v.right + 1 && c.top < v.bottom && c.bottom > v.top; })()""")
+    assert pg.evaluate("""(() => { const r = [...document.querySelectorAll('#alto-exam .ex-brn')].map(e => [e.offsetLeft, e.offsetTop, e.offsetTop + e.offsetHeight]);
+        return r.every((a, i) => r.every((b, j) => i === j || a[0] !== b[0] || a[2] <= b[1] + 1 || b[2] <= a[1] + 1)); })()""")   # no two overlap
     # what is really on top in the middle of the window (text in a page hidden behind Exam would still read)
     top = "(() => { const e = document.elementFromPoint(innerWidth / 2, innerHeight * .6); return e.closest('#alto-exam') ? 'exam' : e.closest('#detail-page') ? 'detail' : e.tagName + '#' + e.id; })()"
     pg.evaluate("(() => { document.querySelector('#alto-exam .ex-body').scrollTop = 9999; const v = document.querySelector('#alto-exam .ex-brv'); v.scrollLeft = 60; v.scrollTop = 40; })()")

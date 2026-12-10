@@ -1801,22 +1801,34 @@ JS = r"""<script id="alto-exam-js">
       var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(x) (kids[x] = kids[x] || []).push(id); });
     // measure, then lay out (once it is on screen): depth across, leaves down, a parent centred on its children
     function lay(){ if(sec._laid || !sec.offsetWidth) return;
-    var W = 0, H = 0; Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; W = Math.max(W, cd.offsetWidth); H = Math.max(H, cd.scrollHeight + 4); });
-    W = W || 240; H = H || 110; var GX = 46, GY = 16, row = 0, pos = {};
-    function put(id, d){ var ks = kids[id] || [], y;
-      if(!ks.length){ y = row++; } else { ks.forEach(function(k){ put(k, d + 1); }); y = (pos[ks[0]].y + pos[ks[ks.length - 1]].y) / 2; }
-      pos[id] = {x:d, y:y}; }
-    roots.forEach(function(r){ put(r, 0); });
+    // the width is the page's own cards' (270, or what the page gives them): a copy with no width of its own stretches to the whole panel,
+    // which spread a big branch over thousands of pixels and left the box blank. Each card keeps its own height, so one long card
+    // doesn't space out every other
+    var W = 0, H = {}; Object.keys(els).forEach(function(id){ var s = document.getElementById('node-' + id), o = s && s.querySelector('.node-card'); W = Math.max(W, o ? o.offsetWidth : 0); });
+    W = Math.max(200, Math.min(W || 270, 320));
+    Object.keys(els).forEach(function(id){ els[id].style.width = W + 'px'; });
+    Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; H[id] = (cd.scrollHeight + 4) || 110; });
+    var GX = 46, GY = 16, PAD = 18, pos = {};
+    function tall(id){ var t = 0; (kids[id] || []).forEach(function(k){ t += tall(k) + GY; }); return Math.max(H[id], t - GY); }
+    function put(id, d, top){ var ks = kids[id] || [], all = tall(id), y = top + (all - H[id]) / 2;
+      if(ks.length){ var t = -GY; ks.forEach(function(k){ t += tall(k) + GY; }); var at = top + (all - t) / 2;
+        ks.forEach(function(k){ put(k, d + 1, at); at += tall(k) + GY; });
+        var a = ks[0], z = ks[ks.length - 1]; y = (pos[a].top + H[a] / 2 + pos[z].top + H[z] / 2) / 2 - H[id] / 2; y = Math.max(top, Math.min(y, top + all - H[id])); }
+      pos[id] = {x:d, top:y}; }
+    var end = PAD; roots.forEach(function(r){ put(r, 0, end); end += tall(r) + GY; });
     var mx = 0; Object.keys(pos).forEach(function(id){ mx = Math.max(mx, pos[id].x); });
-    var PAD = 18, w = PAD * 2 + (mx + 1) * W + mx * GX, h = PAD * 2 + Math.max(row, 1) * (H + GY) - GY;
+    var w = PAD * 2 + (mx + 1) * W + mx * GX, h = end - GY + PAD;
     wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h);
     var d = '';
-    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), top = PAD + q.y * (H + GY), e = els[id];
-      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.width = W + 'px'; e.style.height = H + 'px';
-      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H / 2, x2 = PAD + r.x * (W + GX), y2 = PAD + r.y * (H + GY) + H / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
+    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), top = q.top, e = els[id];
+      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.height = H[id] + 'px';
+      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H[id] / 2, x2 = PAD + r.x * (W + GX), y2 = r.top + H[k] / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
         d += Math.abs(y2 - y1) < 1 ? 'M' + x1 + ' ' + y1 + 'H' + x2 : 'M' + x1 + ' ' + y1 + 'H' + (mid - rr) + 'Q' + mid + ' ' + y1 + ' ' + mid + ' ' + (y1 + sg * rr) + 'V' + (y2 - sg * rr) + 'Q' + mid + ' ' + y2 + ' ' + (mid + rr) + ' ' + y2 + 'H' + x2; }); });
     ['ex-brl', 'ex-brsh'].forEach(function(cl){ var pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); pth.setAttribute('class', cl); svg.appendChild(pth); });
-    sec._laid = 1; }
+    sec._laid = 1;
+    // it opens on the claim in front, in the middle: a tall branch has nothing but blank in its top left corner
+    var me = els[c.c]; vp.scrollLeft = Math.max(0, parseFloat(me.style.left) + W / 2 - vp.clientWidth / 2); vp.scrollTop = Math.max(0, parseFloat(me.style.top) + H[c.c] / 2 - vp.clientHeight / 2);
+    BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }
     sec._lay = lay;
     // interactive: a click on a card opens its page (as on the outline); a chip is handed to the real chip on the page
     sec.addEventListener('click', function(e){
