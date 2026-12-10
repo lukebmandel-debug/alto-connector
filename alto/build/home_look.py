@@ -283,7 +283,7 @@ html.dark #bin-panel{ background:rgba(18,20,30,.95); }
 #bin-panel .bin-list{ margin-top:8px; }
 @media (max-width:640px){
   #bin-btn::after{ content:''; position:absolute; inset:-5px; }
-  #bin-btn{ position:fixed !important; top:calc(63px + env(safe-area-inset-top,0px)); bottom:auto; left:auto; right:140px; width:44px; height:44px; border-radius:12px; }
+  #bin-btn{ position:fixed !important; top:calc(52px + env(safe-area-inset-top,0px)); bottom:auto; left:auto; right:140px; width:44px; height:44px; border-radius:12px; }
   html:not(.alto-holo):not(.alto-retro) #bin-btn{ right:170px; }   /* (past the Scene tile, which grew to 44 and sits at right 118) */
   #bin-panel{ left:14px; right:14px; width:auto; max-width:none; top:calc(106px + env(safe-area-inset-top,0px)); bottom:auto; }
 }

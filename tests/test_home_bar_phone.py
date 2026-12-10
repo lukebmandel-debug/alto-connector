@@ -219,3 +219,22 @@ def test_recently_deleted_joins_the_sheet_when_there_is_any(env, size):
         assert r["hb-menu"] is None or pg.evaluate("getComputedStyle(document.getElementById('hb-menu')).visibility") == "hidden"
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("vw,vh", [(375, 667), (430, 932)])
+@pytest.mark.parametrize("scheme", ["dark", "light"])
+def test_search_row_meets_top_bar_when_scrolled(env, vw, vh, scheme):
+    """The Search pill and Menu tile sit flush under the HOME bar: no strip of scrolling page shows between them, at rest and scrolled."""
+    url, b, dev = env
+    ctx = b.new_context(**{**dev, "viewport": {"width": vw, "height": vh}, "color_scheme": scheme})
+    pg = ctx.new_page()
+    pg.goto(url)
+    pg.wait_for_timeout(800)
+    pg.evaluate(f"()=>document.documentElement.classList.toggle('dark', {str(scheme == 'dark').lower()})")
+    for y in (0, 200):
+        pg.evaluate(f"()=>{{document.body.style.minHeight='3000px';window.scrollTo(0,{y})}}")
+        pg.wait_for_timeout(200)
+        r = pg.evaluate("()=>{const t=document.querySelector('#title-bar').getBoundingClientRect().bottom;"
+                        "return ['#search-btn','#hb-menu'].map(q=>document.querySelector(q).getBoundingClientRect().top-t)}")
+        assert all(abs(d) <= 1 for d in r), (vw, scheme, y, r)
+    ctx.close()
