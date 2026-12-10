@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 
+from . import exam_balance
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -47,7 +48,7 @@ def check(exam) -> None:
     if exam is None:
         return
     if not isinstance(exam, dict) or not isinstance(exam.get("claims"), list) or not 1 <= len(exam["claims"]) <= MAX_CLAIMS:
-        raise BriefError(f"exam: {{claims: [{{card, elements?, screens?, defenses?}}]}} with 1-{MAX_CLAIMS} claims")
+        raise BriefError(f"exam: {{claims: [{{card, title?, also?, elements?, screens?, defenses?, balance?}}]}} with 1-{MAX_CLAIMS} claims")
     if exam.get("input", "text") not in ("text", "search"):
         raise BriefError("exam.input: 'text' (a text box per element; the default) or 'search' (search and preloaded questions)")
     for c in exam["claims"]:
@@ -56,6 +57,7 @@ def check(exam) -> None:
         for k in ("elements", "screens", "defenses", "undisputed"):
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
+        exam_balance.check(c)
 
 
 def table(brief, nodes) -> dict | None:
@@ -142,12 +144,15 @@ def table(brief, nodes) -> dict | None:
     for spec in wanted:
         card = by[spec["card"]]
         anc = chain(card)
+        # the claim's other cards (a second card, a balance's two sides: exam_balance.py): their chips, trees and cards are the claim's too
+        also = [by[x] for x in exam_balance.card_ids(spec) if x in by]
         if spec.get("elements"):
             els = [x for x in spec["elements"] if x in ents]
         else:
             els = list(card.entity_ids or [])
             if anc and anc[0].parent:      # the parent, unless it is a unit's top card
                 els += [x for x in anc[0].entity_ids or [] if x not in els]
+            els += [x for a in also for x in a.entity_ids or []]
             els = sorted((x for x in dict.fromkeys(els) if x in ents),
                          key=lambda x: (len(units_of.get(x, ())) != 1, eorder[x]))
         # prerequisite screens (exam_screens.py): worked before the elements, and never one of them
@@ -157,9 +162,16 @@ def table(brief, nodes) -> dict | None:
         mine = _stems(card.title) | set().union(*(_stems(a.title) for a in anc)) if anc else _stems(card.title)
         clash = set().union(*(_stems(s.title) for s in sibs)) - mine if sibs else set()
         inside = [n for n in under(card)]
+        for a in also:
+            inside += [n for n in [a] + under(a) if n.id != card.id and n not in inside]
         stages = []
         def best(pool):
-            for li, lv in enumerate([card] + anc):
+            out = best_for(pool, [card] + anc)
+            for a in also:
+                out += [x for x in best_for(pool, [a] + chain(a)) if x not in out]
+            return out
+        def best_for(pool, levels):
+            for li, lv in enumerate(levels):
                 own = _stems(lv.title)
                 if not own:
                     continue
@@ -195,8 +207,10 @@ def table(brief, nodes) -> dict | None:
             if cards or dtr:
                 dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards, **({"tr": dtr} if dtr else {})})
         act = brief.acts[card.act] if 0 <= card.act < len(brief.acts) else None
-        claims.append({"id": card.id, "t": card.title, "u": act.short if act else "", "c": act.color if act else "",
-                       "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {})})
+        title = (spec.get("title") or "").strip() or " / ".join([card.title] + [a.title for a in also])
+        extra = {**({"al": [a.id for a in also]} if also else {}), **({"bl": exam_balance.data(spec["balance"], by)} if spec.get("balance") else {})}
+        claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
+                       "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
@@ -217,6 +231,8 @@ def block(brief, nodes) -> str:
     if any(c.get("sc") for c in t["claims"]):
         from .exam_screens import apply
         js, css = apply(js, css)
+    if any(c.get("bl") or c.get("al") for c in t["claims"]):
+        js, css = exam_balance.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
