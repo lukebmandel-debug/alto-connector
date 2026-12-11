@@ -91,7 +91,8 @@ def _factor(x) -> str:
 
 def card_ids(claim: dict) -> list:
     """Every card a claim names besides its own: `also`, then each balance's two sides'."""
-    bs = [claim.get("balance") or {}] + list(claim.get("balances") or [])
+    from .exam_subs import balances as part_balances
+    bs = [claim.get("balance") or {}] + list(claim.get("balances") or []) + [b for _e, _c, b in part_balances(claim)]
     ids = list(claim.get("also") or []) + [(b.get(k) or {}).get("card") for b in bs for k in SIDES]
     return [x for x in dict.fromkeys(ids) if x and x != claim.get("card")]
 

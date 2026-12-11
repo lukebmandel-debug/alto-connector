@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.567"
+__version__ = "1.9.568"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1590,7 +1590,9 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     options: [{id, label, met?: true, cards?: [node id | {card, group}]}]}}]. Each part is marked Not relevant or Analyze (own text box,
     own cases and Restatements, own Met / Not met); the element's conclusion stays below. card defaults to the shallowest card carrying
     the chip; cards orders/limits the parts (default: its non-outcome children). A gate asks first (misfeasance / nonfeasance): the answer
-    shows that option's cards (group = a heading), met: true marks the element Met.
+    shows that option's cards (group = a heading), met: true marks the element Met. A card item may be {card, group?, balance: {a
+    balance as above, + sets?: "part"}}: that part's Analyze panel then carries the balancing test (below its cases, above its Met /
+    Not met), hidden while the part is Not relevant; sets: "part" lets the winner mark the part Met (left) / Not met (right) until set.
     Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
 
     off=true removes Exam Mode. Rebuild and publish afterwards."""
