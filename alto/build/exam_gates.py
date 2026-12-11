@@ -279,7 +279,7 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
         var r = chipsEl(gQ(it.ch)); if(r) li.appendChild(r); ul.appendChild(li); });
       sec.appendChild(ul);
     } else sec.appendChild(txBox('ex-tx', f.g ? 'Your analysis of ' + f.t + '…' : 'Your notes…', x.t, f.t, function(v){ var s = fsPut(c, f.i); if(v) s.t = v; else delete s.t; }));
-    if(f.ch){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch); sec.appendChild(txChipBlock(fsPut(c, f.i), key)); }
+    if(f.ch){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch); sec.appendChild(txChipBlock(fsPut(c, f.i), key, c)); }
     if(f.g){
       var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
       var cw = el('span', 'ex-cw'); cw.setAttribute('role', 'group'); cw.setAttribute('aria-label', 'Conclusion on ' + f.t);
@@ -342,7 +342,7 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
       var concl = !f.g ? '' : oc.k === 'l' ? 'Met' : oc.k === 'n' ? 'Not met' : 'Open'; if(oc && oc.set) concl += ' (' + oc.set + ')';
       var tx = (x.t || '').trim(), on = x.on || [], note = (x.note || '').trim(), cites = [];
       var ck = (x.ck || {})['f:' + c.c + '/' + f.i] || [];
-      ck.forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]); if(nm) cites.push(nm); });
+      ck.forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) cites.push(nm + (sa ? ' \u2014 ' + sa : '')); });
       L.push('   ' + f.t + (f.g ? ' — ' + concl : ''));
       if(tx) L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      '));
       if(f.it){ on.forEach(function(t){ L.push('      [x] ' + t); }); if(!on.length) L.push('      None ticked'); }
