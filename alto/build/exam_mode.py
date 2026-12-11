@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance
+from . import exam_balance, exam_gates
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -48,7 +48,7 @@ def check(exam) -> None:
     if exam is None:
         return
     if not isinstance(exam, dict) or not isinstance(exam.get("claims"), list) or not 1 <= len(exam["claims"]) <= MAX_CLAIMS:
-        raise BriefError(f"exam: {{claims: [{{card, title?, also?, elements?, screens?, defenses?, balance?}}]}} with 1-{MAX_CLAIMS} claims")
+        raise BriefError(f"exam: {{claims: [{{card, title?, also?, elements?, screens?, defenses?, balance?, balances?, steps?}}]}} with 1-{MAX_CLAIMS} claims")
     if exam.get("input", "text") not in ("text", "search"):
         raise BriefError("exam.input: 'text' (a text box per element; the default) or 'search' (search and preloaded questions)")
     for c in exam["claims"]:
@@ -58,6 +58,7 @@ def check(exam) -> None:
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
         exam_balance.check(c)
+        exam_gates.check(c)
 
 
 def table(brief, nodes) -> dict | None:
@@ -141,12 +142,13 @@ def table(brief, nodes) -> dict | None:
 
     wanted = [c for c in exam.get("claims") or [] if c.get("card") in by]
     claims = []
+    gated = any(exam_gates.used(c) for c in wanted)
     for spec in wanted:
         card = by[spec["card"]]
         anc = chain(card)
         # the claim's other cards (a second card, a balance's two sides: exam_balance.py): their chips, trees and cards are the claim's too
         also = [by[x] for x in exam_balance.card_ids(spec) if x in by]
-        if spec.get("elements"):
+        if spec.get("elements") or (exam_gates.used(spec) and "elements" in spec):   # steps alone: elements: [] means none
             els = [x for x in spec["elements"] if x in ents]
         else:
             els = list(card.entity_ids or [])
@@ -208,7 +210,11 @@ def table(brief, nodes) -> dict | None:
                 dfs.append({"g": gnode.id, "t": gnode.title, "cd": cards, **({"tr": dtr} if dtr else {})})
         act = brief.acts[card.act] if 0 <= card.act < len(brief.acts) else None
         title = (spec.get("title") or "").strip() or " / ".join([card.title] + [a.title for a in also])
-        extra = {**({"al": [a.id for a in also]} if also else {}), **({"bl": exam_balance.data(spec["balance"], by)} if spec.get("balance") else {})}
+        extra = {"al": [a.id for a in also]} if also else {}
+        if gated:      # steps or several balances anywhere on the page (exam_gates.py)
+            extra.update(exam_gates.data(spec, by, scr, els, len(dfs)))
+        elif spec.get("balance"):
+            extra["bl"] = exam_balance.data(spec["balance"], by)
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
     if not claims:
@@ -231,7 +237,9 @@ def block(brief, nodes) -> str:
     if any(c.get("sc") for c in t["claims"]):
         from .exam_screens import apply
         js, css = apply(js, css)
-    if any(c.get("bl") or c.get("al") for c in t["claims"]):
+    if any(c.get("or") for c in t["claims"]):
+        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for c in t["claims"] for b in c.get("bs") or []))
+    elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]))
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]

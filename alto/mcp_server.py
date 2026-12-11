@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.557"
+__version__ = "1.9.558"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1547,8 +1547,36 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     elements: ["intent", "harm"], balance: {left: {label: "X", card:
     "<node x>", says: "..."}, right: {label: "Y", card: "<node y>",
     says: "..."}, factors: ["...", "..."], override: {label: "...",
-    side: "right"}}}. off=true removes Exam Mode. Rebuild and publish
-    afterwards."""
+    side: "right"}}}.
+
+    GATES, ONLY when the user's analysis runs as a chain of tests rather
+    than a list of element chips (e.g. a threshold test, then elements; or
+    several questions that must all pass):
+      steps: [{id, title, hint?, chips?: [chip ids], at?, kind?: "text"|
+      "checklist", items?: [{label, chips?}], gate?: false}] — a step tied
+      to no element chip: a text box (with its chips to tick), or items to
+      tick. It has Open / Met / Not met and counts in the conclusion unless
+      gate: false (plain notes); a checklist named by an `unless` is not a
+      gate by default.
+      balances: [{id?, at?, sets?, ...a balance as above}] — several
+      balancing tests (`balance` still works as one of them).
+      sets: {step: <step id or element chip id>, met: "left"|"right",
+      unless?: <checklist step id>} — the test's winner marks that gate Met
+      (the `met` side) or Not met, until the user answers it themself; with
+      unless, any item ticked there keeps it Met.
+      at: "start" (before the elements), "end" (after them, before the
+      defenses; the default) or "after:<element, step or balance id>"; at
+      the same place steps come before balances, each in list order.
+      elements: [] on such a claim means it has no element chips.
+    The claim reads Liable only when every gate and element is Met, Not
+    liable when any is Not met.
+    Example: {card: "<node>", elements: ["harm"], steps: [{id: "what",
+    title: "...", gate: false, at: "start"}, {id: "passes", title: "...",
+    at: "after:test"}], balances: [{id: "test", at: "start", sets: {step:
+    "passes", met: "left"}, left: {label: "..."}, right: {label: "..."},
+    factors: ["...", "..."]}]}.
+
+    off=true removes Exam Mode. Rebuild and publish afterwards."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -1559,22 +1587,37 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
         brief.pop("exam", None)
     else:
         if not isinstance(claims, list) or not claims:
-            return {"error": "invalid_exam", "message": "claims: [{card: node id, title?, also?, elements?, screens?, defenses?, balance?}] — at least one"}
+            return {"error": "invalid_exam", "message": "claims: [{card: node id, title?, also?, elements?, screens?, defenses?, balance?, balances?, steps?}] — at least one"}
         known = {n["id"] for n in get_store().list_nodes(uid(), timeline_id)}
         chips = {e.get("id") for e in brief.get("entities") or []}
+        values = {v.get("id") for a in brief.get("axes") or [] for v in a.get("values") or []}
         bad = [c.get("card") for c in claims if not isinstance(c, dict) or c.get("card") not in known]
         bad += [x for c in claims if isinstance(c, dict) for x in (c.get("defenses") or []) if x not in known]
         bad += [x for c in claims if isinstance(c, dict) for x in (c.get("elements") or []) if x not in chips]
         bad += [x for c in claims if isinstance(c, dict) for x in (c.get("screens") or []) if x not in chips]
         for c in claims:
             if isinstance(c, dict):
-                sides = c["balance"] if isinstance(c.get("balance"), dict) else {}
+                dicts = lambda v: [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
                 named = [x for x in (c.get("also") if isinstance(c.get("also"), list) else [])]
-                named += [sides[k]["card"] for k in ("left", "right") if isinstance(sides.get(k), dict) and sides[k].get("card")]
+                for sides in dicts([c.get("balance")]) + dicts(c.get("balances")):
+                    named += [sides[k]["card"] for k in ("left", "right") if isinstance(sides.get(k), dict) and sides[k].get("card")]
                 bad += [x for x in named if not isinstance(x, str) or x not in known]
+                # a step's chips, a gate a test sets and an `after:` place name chips or the claim's own steps and balances
+                steps, bals = dicts(c.get("steps")), dicts(c.get("balances"))
+                own = {x.get("id") or f"b{n}" for n, x in enumerate(bals, 1)} | {x.get("id") for x in steps}
+                own |= {"bal"} if c.get("balance") else set()
+                for s in steps:
+                    for holder in [s] + dicts(s.get("items")):
+                        bad += [x for x in (holder.get("chips") or []) if x not in chips and x not in values]
+                for x in steps + bals:
+                    at, sets = x.get("at"), x.get("sets")
+                    if isinstance(at, str) and at.startswith("after:") and at[6:] not in own | chips:
+                        bad.append(at[6:])
+                    if isinstance(sets, dict) and isinstance(sets.get("step"), str) and sets["step"] not in own | chips:
+                        bad.append(sets["step"])
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps") if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}
@@ -1593,8 +1636,16 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     get_store().put_timeline(uid(), timeline_id, doc)
     if off:
         return {"exam": False, "warnings": warnings}
+    def stage_names(c):
+        names = ["Screen: " + s["t"] for s in c.get("sc", [])] + [s["t"] for s in c["st"]] + ["Defense: " + d["t"] for d in c["df"]]
+        if not c.get("or"):
+            return names
+        fs = {f["i"]: ("Gate: " if f["g"] else "Notes: ") + f["t"] for f in c.get("fs", [])}
+        bs = {b["i"]: "Balance: " + b["t"] for b in c.get("bs", [])}
+        return [names[i] if k == "s" else (fs if k == "f" else bs)[i] for k, i in c["or"]]
+
     return {"exam": True, "warnings": warnings,
-            "claims": [{"card": c["id"], "stages": ["Screen: " + s["t"] for s in c.get("sc", [])] + [s["t"] for s in c["st"]] + ["Defense: " + d["t"] for d in c["df"]],
+            "claims": [{"card": c["id"], "stages": stage_names(c),
                         "empty_stages": [s["t"] for s in c.get("sc", []) + c["st"] if not s["tr"] and not s["cd"]],
                         **({"title": c["t"], "balance": {"between": [c["bl"]["l"]["n"], c["bl"]["r"]["n"]], "factors": len(c["bl"]["f"])}} if c.get("bl") else {})}
                        for c in (t or {}).get("claims", [])]}
