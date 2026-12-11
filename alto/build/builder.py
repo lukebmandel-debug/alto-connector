@@ -177,7 +177,7 @@ def run_layout(brief: Brief, nodes: list[Node], connections: list = None):
                      "flow": line_crossings(edges, fx, positions, heights, False)}
         categories = outline_has_categories(nodes)
         placed = (brief.outcomes == "beside"
-                  or any(set(h) - {"order"} for h in (brief.placement or {}).values()))
+                  or any(set(h) - {"order", "line_from"} for h in (brief.placement or {}).values()))
         if brief.layout == "tree" or placed or (
                 categories and crossings["tree"] <= crossings["flow"]):
             positions, heights, world_h = ty, th, tworld

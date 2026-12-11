@@ -323,7 +323,7 @@ OUTCOME_LAYOUTS = ("stack", "beside")
 # this module, so it cannot be imported here; a test holds the two equal).
 ARRANGEMENTS = ("auto", "column", "row", "branches")
 PLACE_KEYS = ("arrange", "x", "dx", "y", "dy", "w", "child_w", "float", "order", "tier",
-              "shift", "slide", "at")
+              "shift", "slide", "at", "line_from")
 PLACE_WORLD_W = 1700
 PLACE_MAX_SHIFT = 2000
 PLACE_MAX_Y = 40000
@@ -1346,13 +1346,15 @@ def _check_placement(b: Brief, warnings: list[str]) -> None:
                 number(nid, "at y", v[1], -PLACE_MAX_Y, PLACE_MAX_Y)
                 for q in v[2:]:
                     number(nid, "at shift", q, -PLACE_MAX_Y, PLACE_MAX_Y)
+            elif key == "line_from" and v is not None and not isinstance(v, str):
+                raise BriefError(f"placement {nid}: line_from must be a card id (or null to remove it)")
             elif key == "float" and not isinstance(v, bool):
                 raise BriefError(f"placement {nid}: float must be true or false")
             elif key in ("order", "tier") and (isinstance(v, bool) or not isinstance(v, int) or v < 1):
                 raise BriefError(f"placement {nid}: {key} must be a whole number "
                                  "from 1" + (" (first among its siblings)" if key == "order"
                                              else " (the first line of its parent's row)"))
-    if b.layout in ("flow", "solar") and any(set(h) - {"order"} for h in pl.values()):
+    if b.layout in ("flow", "solar") and any(set(h) - {"order", "line_from"} for h in pl.values()):
         warnings.append(f"placement: layout is {b.layout!r}, which ignores everything "
                         "but `order` — use layout 'auto' or 'tree' to see the rest")
 
@@ -1379,6 +1381,12 @@ def _validate_outline_tree(b: Brief, nodes: list[Node]) -> list[str]:
                         + (" …" if len(stray) > 6 else "")
                         + ": not nodes in this one, so ignored")
 
+    for k, h in (b.placement or {}).items():
+        lf = h.get("line_from") if isinstance(h, dict) else None
+        if lf and (lf == k or lf not in ids):
+            warnings.append(f"placement {k}: line_from {lf!r} is "
+                            + ("the card itself" if lf == k else "not a node in this one")
+                            + ", so the normal line is drawn")
     for n in nodes:
         if not n.parent:
             continue
