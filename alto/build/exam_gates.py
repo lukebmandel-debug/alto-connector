@@ -244,7 +244,7 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
   function fsOc(c, id){ var m = fsGet(c, id).mo; return m ? {k:m} : setOc(c, id) || {k:'open'}; }
   // the gates not met that leave a balance without a winner. A test that decides a gate looks only at the gates before it (and, of
   // those another test sets, only an earlier test's, so two tests never wait on each other); any other balance looks at them all.
-  function gNo(v){ var c = v.claim, B = v.B;
+  function gNo(v){ var c = v.claim, B = v.B; if(B.sb) return [];   // a part's balance (exam_subs.py) weighs its own part only
     return gGates(c).filter(function(g){
       if(B.set){ if(g.id === B.set.s || g.pos > B.pos) return false; var y = balBy(c, g.id); if(y && y.n >= B.n && !gMine(c, g)) return false; }
       return gOc(c, g).k === 'n'; }).map(function(g){ return g.t; }); }

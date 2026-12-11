@@ -9,6 +9,11 @@ and has concept children); `cards` orders / limits them (default: every child th
 value). One level deep. A GATE asks a question first: options: [{id, label, met?: true, cards?: [node id | {card, group}]}]; the answer shows
 that option's cards (under the optional `group` heading) and `met: true` marks the element Met until the reader answers it themself.
 
+A part may carry its own BALANCING TEST (Luke 2026-12-11: keep balancing tests within the element): a card item (in `cards` or a gate option's
+`cards`) may be {card, group?, balance: {title?, left, right, factors, override?, guide?, sets?: "part"}}. It renders inside that part's Analyze
+panel (below its cases, above its Met / Not met), hidden while the part is Not relevant, with every balance feature. `sets: "part"` lets the
+winner mark the part Met (left wins) or Not met (right wins) until the reader sets it themself. Its state is saved under the part.
+
 The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
 Nothing here is legal content: every word comes from the caller's outline."""
 import re
@@ -16,16 +21,65 @@ import re
 MAX_SUBS = 12
 MAX_OPTS = 6
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
-_SHAPE = "{element, card?, cards?: [node ids], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group}]}]}}"
+_SHAPE = "{element, card?, cards?: [node id | {card, group?, balance?}], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group?, balance?}]}]}}"
 
 
 def used(claim: dict) -> bool:
     return bool(claim.get("subsections"))
 
 
+def _cid(x):
+    return x.get("card") if isinstance(x, dict) else x
+
+
+def _item(x, bad):
+    """A card item: a node id, or {card, group?, balance?} (the balance is a part's own balancing test)."""
+    if isinstance(x, str) and x:
+        return
+    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance"}
+            and isinstance(x.get("group", ""), str)):
+        bad("a card item is a node id or {card, group?, balance?}")
+    b = x.get("balance")
+    if b is None:
+        return
+    from . import exam_balance
+    if not isinstance(b, dict):
+        bad("a part's balance is a balance object")
+    if b.get("sets") not in (None, "part"):
+        bad("a part balance's sets is 'part'")
+    exam_balance.check({"card": x["card"], "balance": {k: v for k, v in b.items() if k != "sets"}})
+
+
 def _cards(v, where, bad):
-    if not (isinstance(v, list) and len(v) <= 30 and all(isinstance(x, str) and x for x in v)):
+    if not (isinstance(v, list) and len(v) <= 30):
         bad(f"{where} is a list of at most 30 node ids")
+    for x in v:
+        _item(x, bad)
+
+
+def balances(claim: dict) -> list:
+    """[(element, card id, balance)] a claim's subsections carry (the first for a card named twice in one element)."""
+    out, seen = [], set()
+    for s in claim.get("subsections") or []:
+        if not isinstance(s, dict):
+            continue
+        items = list(s.get("cards") or [])
+        for o in (s.get("gate") or {}).get("options") or []:
+            items += (o.get("cards") or []) if isinstance(o, dict) else []
+        for x in items:
+            if isinstance(x, dict) and isinstance(x.get("balance"), dict) and (s.get("element"), x.get("card")) not in seen:
+                seen.add((s.get("element"), x.get("card")))
+                out.append((s.get("element"), x["card"], x["balance"]))
+    return out
+
+
+def has_balance(claim: dict) -> bool:
+    return bool(balances(claim))
+
+
+def table_balances(t: dict) -> list:
+    """Every part balance in a built table (for the page's label / guide switches)."""
+    return [x["bl"] for c in t["claims"] for s in c["st"] for x in s.get("sub") or [] if x.get("bl")]
 
 
 def check(claim: dict) -> None:
@@ -74,10 +128,8 @@ def check(claim: dict) -> None:
                 bad("a gate option's label is text of at most 120 characters")
             if "met" in o and not isinstance(o["met"], bool):
                 bad("a gate option's met is true or false")
-            for x in o.get("cards") or []:
-                if not (isinstance(x, str) and x) and not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"]
-                                                           and set(x) <= {"card", "group"} and isinstance(x.get("group", ""), str)):
-                    bad("a gate option's cards are node ids or {card, group}")
+            if "cards" in o:
+                _cards(o["cards"], "a gate option's cards", bad)
             ids.append(o["id"])
         if len(set(ids)) != len(ids):
             bad("a gate's options repeat an id")
@@ -91,10 +143,12 @@ def card_ids(claim: dict) -> list:
     for s in claim.get("subsections") or []:
         if not isinstance(s, dict):
             continue
-        out += [s.get("card")] + list(s.get("cards") or [])
+        out += [s.get("card")] + [_cid(x) for x in s.get("cards") or []]
         for o in (s.get("gate") or {}).get("options") or []:
             if isinstance(o, dict):
-                out += [x.get("card") if isinstance(x, dict) else x for x in o.get("cards") or []]
+                out += [_cid(x) for x in o.get("cards") or []]
+    for _e, _c, b in balances(claim):      # a part balance's two sides' cards
+        out += [(b.get(k) or {}).get("card") for k in ("left", "right") if isinstance(b.get(k), dict)]
     return [x for x in out if isinstance(x, str) and x]
 
 
@@ -107,9 +161,12 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     if parent is None:
         cand = [n for n in inside if element in (n.entity_ids or []) and any(concept(k) for k in kids.get(n.id, []))]
         parent = min(cand, key=chain_len) if cand else None   # min keeps the first of equal depth: the outline's own order
-    given = [x for x in spec_sub.get("cards") or [] if x in by]
+    given = [_cid(x) for x in spec_sub.get("cards") or [] if _cid(x) in by]
     gate = spec_sub.get("gate")
-    title = {}
+    title, bals = {}, {}
+    for x in list(spec_sub.get("cards") or []) + [y for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
+        if isinstance(x, dict) and isinstance(x.get("balance"), dict):
+            bals.setdefault(x["card"], x["balance"])
     if gate:
         for o in gate["options"]:
             for x in o.get("cards") or []:
@@ -126,17 +183,20 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         ids = []
     if not ids:
         return {}
-    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {})} for i in ids]
+    from . import exam_balance
+    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}),
+            **({"bl": {**exam_balance.data(bals[i], by), "i": f"{element}/{i}", "sb": 1, **({"ps": 1} if bals[i].get("sets") == "part" else {})}} if i in bals else {})}
+           for i in ids]
     out = {"sub": sub}
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}),
-                            "c": [ (x["card"] if isinstance(x, dict) else x) for x in o.get("cards") or [] if (x["card"] if isinstance(x, dict) else x) in ids]}
+                            "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
 
 
-# Saved with the claim: sb {element chip id: {g: gate answer id, au: 1 when the answer set Met, r: {card id: {v: 'n'|'a', t: text, ck: [chip keys], mo: 'l'|'n'}}}}.
+# Saved with the claim: sb {element chip id: {g: gate answer id, au: 1 when the answer set Met, r: {card id: {v: 'n'|'a', t: text, ck: [chip keys], mo: 'l'|'n', bl: {bf, bn, bo, bc}}}}}.
 _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
   function sbPut(c, e){ c.sb = c.sb || {}; return c.sb[e] || (c.sb[e] = {}); }
   function sbRow(c, e, id){ var s = sbPut(c, e); s.r = s.r || {}; return s.r[id] || (s.r[id] = {}); }
@@ -178,6 +238,11 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     opts.forEach(function(q){ var on = cur === q[0], b = el('button', 'ex-ln' + (on ? ' on' : ''), q[1]); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.onclick = function(){ pick(q[0]); }; w.appendChild(b); });
     return w; }
+  // a part's own balancing test: the balance code reads its saved work (bf, bn, bo, bc) from the part's row, as it does a claim's
+  function sbView(c, e, sb){ var r = sbRow(c, e, sb.i), B = sb.bl; r.bl = r.bl || {};
+    return new Proxy(r.bl, {get:function(t, k){ return k === 'c' ? c.c : k === 'B' ? B : k === 'claim' ? c : t[k]; }}); }
+  // what the winner makes of the part, until the reader answers it: left wins = Met, right wins = Not met
+  function sbAuto(c, e, sb, r){ if(!sb.bl || !sb.bl.ps || r.v !== 'a') return ''; var w = balRes(sbView(c, e, sb)).win; return w === 'l' ? 'l' : w === 'r' ? 'n' : ''; }
   function sbEl(c, i, s, sec){
     var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs'); wrap.setAttribute('data-sb', e);
     wrap.appendChild(el('div', 'ex-lead', 'Parts of ' + s.t));
@@ -196,18 +261,22 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
       if(v === 'a'){
         row.appendChild(txBox('ex-tx', 'Your analysis of ' + sb.t + '…', r.t, 'Your analysis of ' + sb.t, function(t){ var rr = sbRow(c, e, sb.i); if(t) rr.t = t; else delete rr.t; }));
         row.appendChild(sbChipBlock(c, e, sb.i));
-        var ec = el('div', 'ex-ec slim k-' + (r.mo || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
-        ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], r.mo || '', function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
+        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
+        var au = sbAuto(c, e, sb, r), cur = r.mo || au, ec = el('div', 'ex-ec slim k-' + (cur || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+        ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], cur, function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
+        if(au && !r.mo) ev.appendChild(el('div', 'ex-setby', 'Set by the balancing test \u00b7 tap an answer to overrule it'));
+        else if(au && r.mo !== au) ev.appendChild(el('div', 'ex-setby', 'Your answer \u00b7 the balancing test says ' + (au === 'l' ? 'Met' : 'Not met') + ' (tap Open to follow it)'));
         ec.appendChild(ev); row.appendChild(ec); }
       wrap.appendChild(row); });
     sec.appendChild(wrap); }
   function sbOut(c, s, L, H, esc, noteH){
     var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;
     sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
-      var cl = v === 'n' ? 'not relevant' : r.mo === 'l' ? 'Met' : r.mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
+      var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
       (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' \u2014 ' + sa : '')); });
       L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
-      if(v === 'a'){ if(tx) L.push('          ' + tx.replace(/\s*\n\s*/g, '\n          ')); if(qs.length) L.push('          Cases and Restatements: ' + qs.join('; ')); } });
+      if(v === 'a'){ if(tx) L.push('          ' + tx.replace(/\s*\n\s*/g, '\n          ')); if(qs.length) L.push('          Cases and Restatements: ' + qs.join('; '));
+        if(sb.bl){ var n0 = L.length; balOut(sbView(c, d.e, sb), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '        ' + L[j]; } } });
   }
   function txStages(c, cols){"""
 
@@ -231,6 +300,7 @@ CSS = """
 .ex-sb.off{opacity:.55;border-style:dashed;padding-top:4px;padding-bottom:4px;} .ex-sb.off .ex-sbt{font-weight:400;text-decoration:line-through;text-decoration-thickness:1px;}
 .ex-sb .ex-tx{margin-top:7px;}
 .ex-sb .ex-ec{margin:6px 0 0;padding:0;border:0;}
+.ex-sb .ex-bal,html.ex-full:not(.mobile) .ex-sb .ex-bal{margin:10px 0 0;padding:10px;}
 html.alto-retro .ex-sb{border-radius:0 !important;}
 """
 

@@ -143,7 +143,7 @@ def table(brief, nodes) -> dict | None:
 
     wanted = [c for c in exam.get("claims") or [] if c.get("card") in by]
     claims = []
-    gated = any(exam_gates.used(c) for c in wanted)
+    gated = any(exam_gates.used(c) or exam_subs.has_balance(c) for c in wanted)
     for spec in wanted:
         card = by[spec["card"]]
         anc = chain(card)
@@ -241,9 +241,10 @@ def block(brief, nodes) -> str:
     if any(c.get("sc") for c in t["claims"]):
         from .exam_screens import apply
         js, css = apply(js, css)
-    if any(c.get("or") for c in t["claims"]):
-        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for c in t["claims"] for b in c.get("bs") or []),
-                                  guide=any(b.get("gu") for c in t["claims"] for b in c.get("bs") or []))
+    pb = exam_subs.table_balances(t)     # a part's own balance (exam_subs.py) runs on the gates' balance code
+    if any(c.get("or") for c in t["claims"]) or pb:
+        allb = pb + [b for c in t["claims"] for b in c.get("bs") or []]
+        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for b in allb), guide=any(b.get("gu") for b in allb))
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
                                      guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]))
