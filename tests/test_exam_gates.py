@@ -134,15 +134,22 @@ def test_set_exam_mode_takes_steps_and_balances():
     assert M.get_timeline(tid)["brief"]["exam"]["claims"] == [ACT, BOSS]
 
 
-def _open(webkit, tmp, claims, word, input_="text"):
+def _open(webkit, tmp, claims, word, input_="text", ready="#alto-exam .ex-free", **kw):
     f = tmp / "gates.html"
     f.write_text(_html(_payload(claims, input_)), encoding="utf-8")
-    ctx, pg, errs = T._open(webkit, f)
-    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    ctx, pg, errs = T._open(webkit, f, **kw)
+    if kw.get("is_mobile"):      # the phone's Notes sheet: Exam is its third mode
+        pg.evaluate("localStorage.clear(); sessionStorage.clear(); document.getElementById('notes-toggle').click()")
+        pg.wait_for_timeout(500)
+        pg.evaluate("document.querySelector('#fw-seg [data-m=ex]').click()")
+    else:
+        pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
     pg.wait_for_selector("#alto-exam .ex-search")
+    if kw.get("is_mobile"):
+        pg.locator("#alto-exam .ex-search").first.focus()
     pg.keyboard.type(word)
     pg.keyboard.press("Enter")
-    pg.wait_for_selector("#alto-exam .ex-free")
+    pg.wait_for_selector(ready, **({"state": "attached"} if kw else {}))
     return ctx, pg, errs
 
 
@@ -260,4 +267,103 @@ def test_a_balance_can_set_an_element(webkit, tmp_path):
     assert _verdict(pg) == "Open: Alpha still to decide"
     assert "B. Beta — Met (set by the balancing test)" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
+    ctx.close()
+
+
+# a balance with a `guide`: one factor alone is not enough, several usually are, not all are required (Restatement §520 cmt. f). Sample text only.
+GUIDED = {"card": "poke", "title": "Guided", "elements": ["alpha"],
+          "balances": [{"id": "t", "title": "Six-factor test", "at": "start", "sets": {"step": "alpha", "met": "left"},
+                        "left": {"label": "Risky kind", "says": "Pays whatever the care."}, "right": {"label": "Ordinary", "says": "Ordinary rules."},
+                        "factors": [f"Factor {n}" for n in range(1, 7)],
+                        "guide": {"side": "left", "min": 2, "below": "One factor alone is not enough (cmt. f).",
+                                  "decide": "Several usually needed, not all required. Is the risk so unusual that D should pay even with all reasonable care?"}}]}
+
+
+def _guided(**g):
+    c = copy.deepcopy(GUIDED)
+    c["balances"][0]["guide"] = g
+    return c
+
+
+@pytest.mark.parametrize("g", [{"side": "up", "min": 1}, {"side": "left", "min": 0}, {"side": "left", "min": 7}, {"side": "left", "min": True},
+                               {"side": "left", "min": "2"}, {"side": "left", "min": 2, "below": "x" * 201},
+                               {"side": "left", "min": 2, "extra": 1}, {"min": 2}])
+def test_a_bad_guide_is_refused(g):
+    with pytest.raises(BriefError):
+        _claims(_guided(**g))
+
+
+def test_a_guide_is_carried_and_plain_balances_are_unchanged():
+    assert _claims(GUIDED)[0]["bs"][0]["gu"]["m"] == 2
+    plain = copy.deepcopy(GUIDED)
+    del plain["balances"][0]["guide"]
+    assert "gu" not in _claims(plain)[0]["bs"][0]
+    assert "balGuide" not in _html(_payload([plain])) and "balGuide" in _html(_payload([GUIDED]))
+    one = {"card": "poke", "title": "One", "elements": ["alpha"], "balance": {**copy.deepcopy(GUIDED["balances"][0]), "id": None}}
+    one["balance"].pop("id"), one["balance"].pop("sets"), one["balance"].pop("at")
+    assert "balGuide" in _html(_payload([one]))
+
+
+def test_a_guided_balance(webkit, tmp_path):
+    import os
+    shots = os.environ.get("BALSHOTS")
+    ctx, pg, errs = _open(webkit, tmp_path, [GUIDED], "guided", ready="#alto-exam .ex-bal")
+    bal = '#alto-exam .ex-bal[data-bal="t"]'
+
+    def state():
+        return pg.evaluate("(b) => { const s = document.querySelector(b); return {win: [...s.querySelectorAll('.ex-side')].map(e => e.classList.contains('win')), "
+                           "g: (s.querySelector('.ex-balg') || {}).innerText, cls: (s.querySelector('.ex-balg') || {}).className} }", bal)
+
+    def shot(n):
+        if shots:
+            pg.locator(bal).scroll_into_view_if_needed()
+            pg.locator("#alto-exam").screenshot(path=f"{shots}/{n}.png")
+    s = state()      # nothing tapped: no lean, no below text, the gate stays open, just the count
+    assert s["win"] == [False, False] and s["g"].strip() == "0 of 6 factors lean Risky kind" and _verdict(pg).startswith("Open")
+    _lean(pg, "t", 3, "m")      # a neutral tap counts as weighing: the below-min lean starts
+    assert state()["win"] == [False, True]
+    _lean(pg, "t", 3, "m")
+    assert state()["win"] == [False, False]
+    _lean(pg, "t", 0, "l")
+    s = state()
+    assert s["win"] == [False, True] and "1 of 6 factors lean Risky kind" in s["g"] and "One factor alone is not enough" in s["g"]
+    assert _verdict(pg).startswith("Not Liable")      # the lean marks the gate Not met
+    shot("1-one-factor")
+    _lean(pg, "t", 1, "l")
+    _lean(pg, "t", 2, "l")
+    s = state()
+    assert s["win"] == [False, False] and "3 of 6 factors lean Risky kind" in s["g"] and "decide" in s["cls"] and "reasonable care" in s["g"]
+    assert _verdict(pg).startswith("Open")      # no gate marked by a head count
+    shot("2-three-factors")
+    pg.locator(f"{bal} .ex-side-l .ex-sideb").click()
+    assert state()["win"] == [True, False]
+    shot("3-user-tapped-left")
+    pg.locator(f"{bal} .ex-side-l .ex-sideb").click()     # untap: back to no winner
+    assert state()["win"] == [False, False]
+    pg.locator(f"{bal} .ex-side-r .ex-sideb").click()     # a tapped side always wins, even against the count
+    assert state()["win"] == [False, True]
+    assert "Guide: 3 of 6 factors lean Risky kind" in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()
+
+
+_PHONE = dict(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True,
+              user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+
+
+@pytest.mark.parametrize("name,kw,cls", [("4-phone", _PHONE, ""), ("5-dark", {}, "dark"), ("5-retro", {}, "alto-retro")])
+def test_guided_balance_looks_right(webkit, tmp_path, name, kw, cls):
+    """Screenshots only (set BALSHOTS to a folder); the layout checks are the page's own."""
+    import os
+    shots = os.environ.get("BALSHOTS")
+    if not shots:
+        pytest.skip("screenshots only")
+    ctx, pg, errs = _open(webkit, tmp_path, [GUIDED], "guided", ready="#alto-exam .ex-bal", **kw)
+    if cls:
+        pg.evaluate("c => document.documentElement.classList.add(c)", cls)
+    for i in (0, 1, 2):
+        pg.locator(f'#alto-exam .ex-bal[data-bal="t"] .ex-fac').nth(i).locator(".ex-segb.s-l").evaluate("e => e.click()")
+    pg.locator("#alto-exam .ex-bal").scroll_into_view_if_needed()
+    pg.screenshot(path=f"{shots}/{name}.png")
+    assert not [e for e in errs if "phone/" not in e], errs      # (the hosted phone layer cannot load from a file)
     ctx.close()

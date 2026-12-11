@@ -417,7 +417,7 @@ html.alto-retro :is(.ex-checks li,.ex-sets b){border-radius:0 !important;}
 _CARDS_FROM = "})(st.k === 'd' ? s.g : c.c, 0);\n    return q;"
 
 
-def apply(js: str, css: str, labels: bool = False) -> tuple[str, str]:
+def apply(js: str, css: str, labels: bool = False, guide: bool = False) -> tuple[str, str]:
     def patch(src, pairs):
         for old, new in pairs:
             if src.count(old) != 1:
@@ -428,8 +428,10 @@ def apply(js: str, css: str, labels: bool = False) -> tuple[str, str]:
     bal = exam_balance._JS
     if labels:
         bal = patch(bal, exam_balance.LABEL_PATCHES)
+    if guide:
+        bal = patch(bal, exam_balance.GUIDE_PATCHES)
     bal = patch(bal, BAL_PATCHES)
     first = next(n for n, (old, _) in enumerate(exam_balance.PATCHES) if old == _CARDS_FROM)
     js = patch(js, PATCHES)
     js = patch(js, [("function bubble(c){", bal + _JS + "function bubble(c){")] + exam_balance.PATCHES[first:])
-    return js, css + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + CSS
+    return js, css + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS
