@@ -413,8 +413,8 @@ html.alto-retro :is(.ex-checks li,.ex-sets b){border-radius:0 !important;}
 #alto-exam-print .xel.xfs .xx{margin:2px 0;}
 """
 
-# exam_balance's patches that give a claim's other cards their place (its balance-placing ones are replaced by the ones above)
-_CARDS_FROM = "[c.c].concat(rel).forEach(function(id){ tg[id] = 1;"
+# exam_balance's patch that gives a claim's other cards their cases (its balance-placing ones are replaced by the ones above)
+_CARDS_FROM = "})(st.k === 'd' ? s.g : c.c, 0);\n    return q;"
 
 
 def apply(js: str, css: str, labels: bool = False) -> tuple[str, str]:

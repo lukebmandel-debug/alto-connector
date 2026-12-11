@@ -179,7 +179,7 @@ def test_a_chain_of_gates(webkit, tmp_path):
     assert "Set by the balancing test" in pg.locator('#alto-exam [data-fs="servant"] .ex-setby').inner_text()
     # an exception keeps it Met while the test still says contractor
     pg.locator('#alto-exam [data-fs="exc"] input').first.click()
-    assert _is(pg, "servant") == "Met" and "an exception applies: Duty that cannot be handed off" in pg.locator('#alto-exam [data-fs="servant"] .ex-setby').inner_text().lower().replace("duty that cannot be handed off", "Duty that cannot be handed off")
+    assert _is(pg, "servant") == "Met" and pg.locator('#alto-exam [data-fs="servant"] .ex-setby').inner_text().startswith("An exception applies: Duty that cannot be handed off")
     pg.locator('#alto-exam [data-fs="exc"] input').first.click()
     assert _is(pg, "servant") == "Not met"
     _lean(pg, "kind", 1, "l")
