@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance, exam_gates
+from . import exam_balance, exam_gates, exam_subs
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -59,6 +59,7 @@ def check(exam) -> None:
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
         exam_balance.check(c)
         exam_gates.check(c)
+        exam_subs.check(c)
 
 
 def table(brief, nodes) -> dict | None:
@@ -196,6 +197,9 @@ def table(brief, nodes) -> dict | None:
             # starts "Not in dispute" (Luke 2026-12-03: damages is never in dispute, just mentioned): the claim's own list, else a damages element by id
             if el not in scr and (el in (spec.get("undisputed") or []) or ("undisputed" not in spec and _DAMAGES.match(el))):
                 st["nd"] = 1
+            sb = next((x for x in spec.get("subsections") or [] if x.get("element") == el), None)
+            if sb and el not in scr:      # the element opens into its outline card's child concept cards (exam_subs.py)
+                st.update(exam_subs.stage_data(sb, el, inside, kids, by, side, lambda n: len(chain(n))))
             stages.append(st)
         dfs = []
         groups = [by[x] for x in spec.get("defenses") or [] if x in by]
@@ -241,6 +245,8 @@ def block(brief, nodes) -> str:
         js, css = exam_gates.apply(js, css, labels=any(b.get("a") for c in t["claims"] for b in c.get("bs") or []))
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]))
+    if any(s.get("sub") for c in t["claims"] for s in c["st"]):
+        js, css = exam_subs.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"

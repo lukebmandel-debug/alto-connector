@@ -1576,6 +1576,14 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     "passes", met: "left"}, left: {label: "..."}, right: {label: "..."},
     factors: ["...", "..."]}]}.
 
+    SUBSECTIONS, ONLY when the user wants an element worked through its outline card's parts (e.g. breach: negligence standard, Hand
+    formula, custom, res ipsa, negligence per se): subsections: [{element: <chip id>, card?: <node id>, cards?: [node ids], gate?: {title?,
+    options: [{id, label, met?: true, cards?: [node id | {card, group}]}]}}]. Each part is marked Not relevant or Analyze (own text box,
+    own cases and Restatements, own Met / Not met); the element's conclusion stays below. card defaults to the shallowest card carrying
+    the chip; cards orders/limits the parts (default: its non-outcome children). A gate asks first (misfeasance / nonfeasance): the answer
+    shows that option's cards (group = a heading), met: true marks the element Met.
+    Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
+
     off=true removes Exam Mode. Rebuild and publish afterwards."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
@@ -1587,7 +1595,7 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
         brief.pop("exam", None)
     else:
         if not isinstance(claims, list) or not claims:
-            return {"error": "invalid_exam", "message": "claims: [{card: node id, title?, also?, elements?, screens?, defenses?, balance?, balances?, steps?}] — at least one"}
+            return {"error": "invalid_exam", "message": "claims: [{card: node id, title?, also?, elements?, screens?, defenses?, balance?, balances?, steps?, subsections?}] — at least one"}
         known = {n["id"] for n in get_store().list_nodes(uid(), timeline_id)}
         chips = {e.get("id") for e in brief.get("entities") or []}
         values = {v.get("id") for a in brief.get("axes") or [] for v in a.get("values") or []}
@@ -1602,6 +1610,9 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
                 for sides in dicts([c.get("balance")]) + dicts(c.get("balances")):
                     named += [sides[k]["card"] for k in ("left", "right") if isinstance(sides.get(k), dict) and sides[k].get("card")]
                 bad += [x for x in named if not isinstance(x, str) or x not in known]
+                from .build.exam_subs import card_ids as _sub_cards
+                bad += [x for x in _sub_cards(c) if x not in known]
+                bad += [s.get("element") for s in dicts(c.get("subsections")) if s.get("element") not in chips]
                 # a step's chips, a gate a test sets and an `after:` place name chips or the claim's own steps and balances
                 steps, bals = dicts(c.get("steps")), dicts(c.get("balances"))
                 own = {x.get("id") or f"b{n}" for n, x in enumerate(bals, 1)} | {x.get("id") for x in steps}
@@ -1617,7 +1628,7 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
                         bad.append(sets["step"])
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections") if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}
