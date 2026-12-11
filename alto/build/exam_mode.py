@@ -242,9 +242,11 @@ def block(brief, nodes) -> str:
         from .exam_screens import apply
         js, css = apply(js, css)
     if any(c.get("or") for c in t["claims"]):
-        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for c in t["claims"] for b in c.get("bs") or []))
+        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for c in t["claims"] for b in c.get("bs") or []),
+                                  guide=any(b.get("gu") for c in t["claims"] for b in c.get("bs") or []))
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
-        js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]))
+        js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
+                                     guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]))
     if any(s.get("sub") for c in t["claims"] for s in c["st"]):
         js, css = exam_subs.apply(js, css)
     js = _lean(js)

@@ -4,11 +4,14 @@ the winner").
 
 A claim's `balance` is a stage for any spectrum between two outcomes, worked BELOW its elements:
     {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}],
-     override?: {label, side: "left"|"right"}}
+     override?: {label, side: "left"|"right"}, guide?: {side: "left"|"right", min, below?, decide?}}
 Each factor leans left, neutral or right and takes a note. A factor given as an object has its own short answers on its buttons (Luke
 2026-12-10: the two claims' names as every factor's answers "don't make sense"), each leaning side's claim named small under it; its
 middle answer is `mid`, "Mixed" if not given. The side more factors lean to is lit, as a guide; the reader can tap a side to
-overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. While any element is Not met the balance has no winner (Luke 2026-12-10: "is it not possible that every
+overrule it. Ticking the override gives its side the result whatever the factors say. Factors are never elements. The optional `guide` (Luke 2026-12-11, Restatement §520 cmt. f: "one factor alone is insufficient, but not all are
+required") replaces the head count: fewer than `min` factors on `side` -> the guide leans to the other side and shows `below`; `min` or more ->
+no automatic winner, `decide` is shown and the reader taps a side (a tapped side always wins; a gate a test sets is never marked from a count
+alone). A live "n of N factors lean X" line is shown. Without `guide` nothing changes. While any element is Not met the balance has no winner (Luke 2026-12-10: "is it not possible that every
 factor leans towards trespass to chattels, and still there is no liability?"): the page says No liability, and the leans, the call and
 the override are kept for when the element is changed back. Every word shown comes
 from the caller (the user's own cards); nothing here is legal content.
@@ -41,7 +44,7 @@ def check(claim: dict) -> None:
     if b is None:
         return
     shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}], override?: {label, side: 'left'|'right'}}"
-    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override"}:
+    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
     for k in SIDES:
@@ -66,6 +69,15 @@ def check(claim: dict) -> None:
             text(x, "each balance factor", 400)
     if len({_factor(x) for x in f}) != len(f):
         raise BriefError(f"{where}: balance.factors repeats a factor")
+    g = b.get("guide")
+    if g is not None:
+        gs = "balance.guide is {side: 'left'|'right', min: 1-number of factors, below?: text, decide?: text}"
+        if not isinstance(g, dict) or set(g) - {"side", "min", "below", "decide"} or g.get("side") not in SIDES:
+            raise BriefError(f"{where}: {gs}")
+        if not isinstance(g.get("min"), int) or isinstance(g.get("min"), bool) or not 1 <= g["min"] <= len(f):
+            raise BriefError(f"{where}: {gs}")
+        text(g.get("below"), "balance.guide.below", 200, False)
+        text(g.get("decide"), "balance.guide.decide", 200, False)
     o = b.get("override")
     if o is not None:
         if not isinstance(o, dict) or set(o) - {"label", "side"} or o.get("side") not in SIDES:
@@ -88,11 +100,12 @@ def data(b: dict, by: dict) -> dict:
     """The balance as the page's table carries it."""
     def side(s):
         return {"n": s["label"].strip(), **({"c": s["card"]} if s.get("card") in by else {}), **({"s": s["says"].strip()} if (s.get("says") or "").strip() else {})}
-    o = b.get("override")
+    o, g = b.get("override"), b.get("guide")
     # "a": the factors with their own answers, {factor: [left, right, middle]}; absent when every factor is plain text
     own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict)}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {})}
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
+            **({"gu": {"s": g["side"][0], "m": g["min"], **{k[0]: g[k].strip() for k in ("below", "decide") if (g.get(k) or "").strip()}}} if g else {})}
 
 
 # Saved with the claim: bf {factor text: 'l'|'m'|'r'}, bn {factor text: note}, bo (override ticked), bc ('l'|'r', the reader's own call).
@@ -278,9 +291,28 @@ LABEL_CSS = """
 """
 
 
-def apply(js: str, css: str, labels: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (LABEL_PATCHES if labels else []):
+# a balance with a `guide` (the head count is replaced by "min factors on one side"): applied ONLY when some balance has one
+GUIDE_PATCHES = [
+    ("lead = l > r ? 'l' : r > l ? 'r' : '', over",
+     "gd = B.gu ? {n:B.gu.s === 'l' ? l : r, m:B.gu.m} : null, lead = gd ? (gd.n < gd.m ? (B.gu.s === 'l' ? 'r' : 'l') : '') : l > r ? 'l' : r > l ? 'r' : '', over"),
+    ("win:over || call || lead, overruled", "win:over || call || lead, gd:gd, overruled"),
+    ("function balGo(){", "function balGuide(B, x){ if(!x.gd || x.no || x.over) return null; var d = el('div', 'ex-balg ' + (x.lead ? 'below' : 'decide')), t = x.lead ? B.gu.b : B.gu.d;\n"
+     "    d.setAttribute('role', 'status'); d.appendChild(el('b', '', x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s))); if(t) d.appendChild(el('span', '', t)); return d; }\n  function balGo(){"),
+    ("x.call ? 'Your call' : x.lead ?", "x.call ? 'Your call' : x.gd && !x.lead ? 'Tap a side to call it' : x.lead ?"),
+    ("sec.appendChild(beam);", "sec.appendChild(beam); var gl = balGuide(B, x); if(gl) sec.appendChild(gl);"),
+    ("L.push('      ' + balLine(c));", "L.push('      ' + balLine(c)); if(x.gd){ var gt = x.lead ? B.gu.b : B.gu.d; L.push('      Guide: ' + x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s) + (gt ? ' \\u2014 ' + gt : '')); }"),
+]
+GUIDE_CSS = """
+.ex-balg{display:flex;flex-direction:column;gap:2px;margin:8px 0 0;padding:7px 10px;border-left:3px solid color-mix(in srgb,var(--text) 30%,transparent);background:color-mix(in srgb,var(--text) 4%,transparent);font-size:12.5px;line-height:1.4;}
+.ex-balg b{font-size:12.5px;font-variant-numeric:tabular-nums;} .ex-balg span{color:var(--muted);}
+.ex-balg.decide{border-left-color:var(--bc);} .ex-balg.decide span{color:var(--text);}
+html.alto-retro .ex-balg{border-radius:0 !important;}
+"""
+
+
+def apply(js: str, css: str, labels: bool = False, guide: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (LABEL_PATCHES if labels else []) + (GUIDE_PATCHES if guide else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam balance: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (LABEL_CSS if labels else "")
+    return js, css + CSS + (LABEL_CSS if labels else "") + (GUIDE_CSS if guide else "")

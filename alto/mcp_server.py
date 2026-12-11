@@ -1529,10 +1529,19 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     on one spectrum: one claim with balance: {title?, left: {label, card?,
     says?}, right: {label, card?, says?}, factors: [text or {text, left,
     right, mid?}, ...],
-    override?: {label, side: "left"|"right"}}. It sits below the claim's
+    override?: {label, side: "left"|"right"}, guide?: {...}}. It sits below the claim's
     elements: two panels (label + says, a one-line consequence), and each
     factor is tapped left / neutral / right with a note. The side with more
     factors lights up as a guide; the user can tap the other to overrule it.
+    OPTIONAL guide: {side: "left"|"right", min: 1..number of factors,
+    below?: text, decide?: text} (each text at most 200 characters, from the
+    user's materials) replaces that head count, e.g. Restatement 520 cmt. f
+    ("no factor sufficient alone, not all required"): fewer than `min`
+    factors on `side` -> the guide leans to the other side and shows `below`;
+    `min` or more -> no automatic winner, `decide` is shown and the reader
+    taps a side (a tapped side always wins; a gate `sets` marks is never set
+    by a count alone). It shows "n of N factors lean <side>". Use it only
+    when the user's notes say so; without it nothing changes.
     Ticking the override (a rule that decides it outright) gives its side the
     result whatever the factors say. A factor as {text, left, right, mid?}
     puts its own short answers (at most 80 characters) on its buttons, e.g.
