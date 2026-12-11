@@ -152,3 +152,19 @@ def test_search_and_menu_stay_clear_on_the_dock(site):
     finally:
         pg.context.close()
 
+
+
+def test_a_deep_trail_scrolls_beside_the_line_pill_never_under_it(site):
+    """Luke 2026-12-11 (iPhone): on a deep path the Line pill sat sticky over scrolled chips, which showed through it (a stray ring, a half "(" and two labels in one pill)."""
+    pg = _open(site, 390, 844)
+    try:
+        for _ in range(3):
+            pg.evaluate("() => window._altoLanesDock.dive()"); pg.wait_for_timeout(450)
+        r = pg.evaluate("""() => { const t = document.getElementById('lnd-trail'), s = t.querySelector('.lnd-ts'), h = t.querySelector('button[data-lv="0"]'), hr = h.getBoundingClientRect(), sr = s.getBoundingClientRect();
+          return {home: getComputedStyle(h).position, homeInScroller: s.contains(h), gap: sr.left - hr.right,
+          reach: s.scrollLeft + s.clientWidth >= s.scrollWidth - 1}; }""")
+        assert r["home"] != "sticky" and not r["homeInScroller"] and r["gap"] >= 0 and r["reach"], r
+        assert pg.evaluate("() => { const h = document.querySelector('#lnd-trail button[data-lv=\"0\"]').getBoundingClientRect(), s = document.querySelector('#lnd-trail .lnd-ts').getBoundingClientRect(); return s.left >= h.right; }")
+        assert pg.errs == []
+    finally:
+        pg.context.close()
