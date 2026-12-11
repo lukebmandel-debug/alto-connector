@@ -234,3 +234,17 @@ def test_an_element_not_met_means_no_winner(webkit, tmp_path):
     assert "your call: Big (overrules the factors)" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
+
+
+def test_branch_outline_takes_in_the_cards_the_claim_names(webkit, tmp_path):
+    """Luke: "for trespass to chattels we would want all the trespass to chattels and conversion nodes"."""
+    ctx, pg, errs = T._open(webkit, _page(tmp_path))
+    _claim(pg)
+    pg.click("#alto-exam .ex-fs")
+    pg.wait_for_timeout(500)
+    ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
+    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y", "slight-defenses", "dodge", "dodge-y", "dodge-n"}
+    got = pg.evaluate(T.BR_FIT)
+    assert got["out"] == [] and got["over"] == [], got
+    assert not errs, errs
+    ctx.close()

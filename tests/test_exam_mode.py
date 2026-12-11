@@ -1664,6 +1664,40 @@ def test_for_box_on_the_claim(webkit, page_file):
     ctx.close()
 
 
+BR_FIT = """(() => { const R = e => e.getBoundingClientRect(), ns = [...document.querySelectorAll('#alto-exam .ex-brn')], out = [], over = [];
+  ns.forEach(n => { const c = R(n.querySelector('.node-card')); n.querySelectorAll('.node-card *').forEach(e => { const r = R(e);
+    if(r.width && r.height && !e.closest('.chip-tip') && (r.left < c.left - 1 || r.right > c.right + 1 || r.top < c.top - 1 || r.bottom > c.bottom + 1)) out.push([n.dataset.bid, e.className]); }); });
+  ns.forEach((a, i) => ns.slice(i + 1).forEach(b => { const p = R(a.querySelector('.node-card')), q = R(b.querySelector('.node-card'));
+    if(p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) over.push([a.dataset.bid, b.dataset.bid]); }));
+  return {out, over, chips: ns.map(n => n.querySelectorAll('.csym-btn,.esym-btn,.tsym-btn').length)}; })()"""
+
+
+@pytest.mark.parametrize("width", [1400, 900])
+def test_branch_outline_cards_hold_their_chips(webkit, page_file, width):
+    """Luke 2026-12-10 ("a problem with subchips here"): every copied card holds all its chips, as on the outline; no card overlaps another."""
+    ctx, pg, errs = _open(webkit, page_file, viewport={"width": width, "height": 850})
+    pg.evaluate("localStorage.clear(); sessionStorage.clear()")
+    # cards with many long case chips, like his Products Liability
+    pg.evaluate("""['poke', 'poke-alpha-y', 'poke-alpha-n'].forEach(id => { const c = document.querySelector('#node-' + id + ' .node-card'), f = c.querySelector('.node-footer') || c;
+      for(let i = 0; i < 9; i++){ const b = document.createElement('button'); b.className = 'esym-btn'; b.textContent = 'Longname v. Another Party ' + i; f.appendChild(b); } })""")
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    pg.click("#alto-exam .ex-fs")
+    pg.wait_for_timeout(500)
+    got = pg.evaluate(BR_FIT)
+    assert got["out"] == [] and got["over"] == [] and max(got["chips"]) >= 9, got
+    assert pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn .esym-btn')].every(b => b.offsetWidth > 0)")   # none hidden behind a "+N"
+    # a card that grows after the layout (a late font) is laid out again
+    pg.evaluate("document.querySelector('#alto-exam .ex-brn[data-bid=poke-alpha-y] .node-card').insertAdjacentHTML('beforeend', '<p>' + 'More words. '.repeat(40) + '</p>')")
+    pg.wait_for_timeout(300)
+    got = pg.evaluate(BR_FIT)
+    assert got["out"] == [] and got["over"] == [], got
+    assert not errs, errs
+    ctx.close()
+
+
 def test_branch_outline_in_full_screen(webkit, page_file):
     """Luke 2026-12-10: in full screen, below the claim, the outline's own branch: hub, path, the claim's subtree, and the claims sharing a claim-specific element."""
     ctx, pg, errs = _open(webkit, page_file)
@@ -1675,7 +1709,7 @@ def test_branch_outline_in_full_screen(webkit, page_file):
     before = pg.evaluate("[...document.querySelectorAll('#world .node')].map(n => n.id + n.style.cssText + n.className).join('|')")
     pg.click("#alto-exam .ex-fs")
     ids = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].map(e => e.dataset.bid)")
-    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y"}   # hub, claim subtree, and of Slight only what is on the shared Beta
+    assert set(ids) == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n"}   # hub and claim subtree; Slight shares Beta and stays out
     assert pg.locator("#alto-exam .ex-brs path").count() == 2
     # 2026-12-10 (the box came up blank on Torts): cards keep a card's width, not the panel's, and the box opens with the claim card in view
     assert pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-brn')].every(e => e.offsetWidth >= 200 && e.offsetWidth <= 320)")
@@ -1778,7 +1812,7 @@ def test_branch_outline_in_the_offline_copy(webkit, page_file, tmp_path):
 
     offline = branch(In)
     assert offline == online
-    assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n", "slight", "slight-beta-y"}
+    assert {i for i, _ in offline[0]} == {"harms", "poke", "poke-alpha", "poke-alpha-y", "poke-alpha-n"}
     top = "(() => { const r = document.querySelector('#alto-exam .ex-br').getBoundingClientRect(), e = document.elementFromPoint(innerWidth / 2, (Math.max(r.top + 60, 0) + Math.min(r.bottom, innerHeight)) / 2); return e.closest('#detail-page') ? (e.closest('#alto-exam .ex-brd') ? 'detail' : 'page') : e.closest('#alto-exam') ? 'exam' : e.tagName + '#' + e.id; })()"
     for bid, title in offline[0]:
         fr.click("#alto-exam .ex-brn[data-bid=%s] .node-title" % bid)

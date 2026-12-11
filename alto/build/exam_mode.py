@@ -337,7 +337,7 @@ html.ex-full:not(.mobile) .ex-fw{flex:0 1 340px;}
 .ex-br{display:none;}
 html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-size:13px;color:var(--muted);} .ex-brh b{font-size:14px;color:var(--text);}
-.ex-brv{position:relative;overflow:auto;max-height:min(74vh,900px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior:contain;}
+.ex-brv{position:relative;overflow:auto;max-height:min(86vh,1100px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior:contain;}
 .ex-brv.drag{cursor:grabbing;user-select:none;}
 .ex-brw{position:relative;margin:0 auto;}
 .ex-br{position:relative;}
@@ -351,16 +351,7 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brs .ex-brsh{fill:none;stroke:color-mix(in srgb,var(--surface,#fff) 70%,transparent);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;}
 .ex-brw .ex-brn{position:absolute !important;margin:0 !important;transform:none !important;cursor:pointer;}
 .ex-brw .ex-brn::before,.ex-brw .ex-brn::after{display:none !important;}
-.ex-brw .ex-brn .node-card{width:100%;box-sizing:border-box;height:100%;}
-#alto-exam .ex-brw .ex-brn .node-card{width:100% !important;padding:8px 10px !important;}
-#alto-exam .ex-brw .ex-brn .node-tag{font-size:8.5px !important;margin:0 0 2px !important;}
-#alto-exam .ex-brw .ex-brn .node-title{font-size:13px !important;line-height:1.25 !important;margin:0 0 3px !important;}
-#alto-exam .ex-brw .ex-brn .node-desc{font-size:10.5px !important;line-height:1.35 !important;margin:0 !important;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;}
-#alto-exam .ex-brw .ex-brn .node-footer{display:flex;flex-wrap:wrap;gap:3px !important;margin:5px 0 0 !important;padding:0 !important;}
-#alto-exam .ex-brw .ex-brn .footer-sep,#alto-exam .ex-brw .ex-brn .ex-brx{display:none !important;}
-.ex-brm{font-size:9px;line-height:15px;color:var(--muted);}
-#alto-exam .ex-brw .ex-brn .csym-btn{width:17px !important;height:17px !important;min-width:0 !important;min-height:0 !important;padding:2px !important;}
-#alto-exam .ex-brw .ex-brn :is(.esym-btn,.tsym-btn){display:inline-block;max-width:102px;min-width:0 !important;min-height:0 !important;margin:0 !important;padding:0 4px !important;font-size:9px !important;line-height:15px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#alto-exam .ex-brw .ex-brn .node-card{width:100% !important;box-sizing:border-box;height:auto !important;}
 .ex-brw .ex-brn.ex-brt .node-card{box-shadow:0 0 0 2px var(--exc,var(--muted));}
 .ex-pd{display:inline-flex;flex-direction:column;gap:2px;cursor:text;}
 .ex-pdc{font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding-left:2px;}
@@ -1778,8 +1769,8 @@ JS = r"""<script id="alto-exam-js">
     if((c.th || []).length && !c.tt) c.tt = c.th.map(function(t){ return t.lab + ' · ' + ((stages(c)[t.s] || {s:{}}).s.t || ''); }).join('\n');
   }
   // ── the branch outline (Luke 2026-12-10), full screen only: below the claim, a severed piece of the real outline for the claim in front ──
-  // The claim card's unit hub, the cards between, the claim card and everything under it, and every other exam claim that shares a
-  // claim-specific element with it (a chip only a few claims use; Intent, which most claims use, pulls in nothing). The cards are copies of the
+  // The claim card's unit hub, the cards between, the claim card and everything under it, plus the same for any other card the claim's own
+  // config names (`also`, a balance's two sides). Nothing is inferred from shared elements (Luke: "only showing the relevant branch/branches"). The cards are copies of the
   // page's own, laid out afresh; a click is handed to the real card or chip, so the detail pages, their Back and the chips all behave as on the page.
   var BR = {box:null, key:'', sx:0, sy:0};
   function brTree(){   // the outline's containment, read off the page's spine lines (parent -> child), children in the page's card order
@@ -1788,22 +1779,12 @@ JS = r"""<script id="alto-exam-js">
     Object.keys(k).forEach(function(id){ k[id].sort(function(a, b){ return (ix[a] || 0) - (ix[b] || 0); }); });
     return {p:p, k:k, ix:ix};
   }
-  function brRelated(c){
-    var ids = Object.keys(CL), n = ids.length, cnt = {}, lim = Math.max(2, Math.floor(n / 4)), mine = {};
-    ids.forEach(function(id){ var seen = {}; CL[id].st.forEach(function(s){ if(!seen[s.e]){ seen[s.e] = 1; cnt[s.e] = (cnt[s.e] || 0) + 1; } }); });
-    (CL[c.c] ? CL[c.c].st : []).forEach(function(s){ if(cnt[s.e] >= 2 && cnt[s.e] <= lim) mine[s.e] = 1; });
-    var out = ids.filter(function(id){ return id !== c.c && CL[id].st.some(function(s){ return mine[s.e]; }); }); out.shared = mine; return out;
-  }
   function brIds(c){
-    var T = brTree(), inc = {}, rel = brRelated(c), shared = rel.shared, tg = {};
-    [c.c].concat(rel).forEach(function(id){ tg[id] = 1;
+    var T = brTree(), inc = {}, tg = {}, named = [c.c].concat((CL[c.c] && CL[c.c].al) || []);
+    named.forEach(function(id){ tg[id] = 1;
       for(var x = id, g = 0; x && g < 40; x = T.p[x], g++) inc[x] = 1;
-      inc[id] = 1;
-      // the claim in front brings everything under it; a related claim only the cards on the element they share (and the way to them)
-      (function dn(i, g2){ var k = card(i), hit = rel.indexOf(id) < 0 || ((k && k.chars) || []).some(function(e){ return shared[e]; });
-        if(g2 < 40) (T.k[i] || []).forEach(function(j){ if(dn(j, g2 + 1)) hit = true; });
-        if(hit) inc[i] = 1; return hit; })(id, 0); });
-    return {T:T, inc:inc, tg:tg, rel:rel};
+      (function dn(i, g2){ inc[i] = 1; if(g2 < 40) (T.k[i] || []).forEach(function(j){ dn(j, g2 + 1); }); })(id, 0); });
+    return {T:T, inc:inc, tg:tg, named:named};
   }
   function brBuild(c, B){
     var T = B.T, live = {}, roots = [];
@@ -1813,52 +1794,55 @@ JS = r"""<script id="alto-exam-js">
     var top = c.c; while(T.p[top]){ var up = T.p[top]; while(up && !live[up]) up = T.p[up]; if(!up) break; top = up; }
     roots.sort(function(a, b){ return (b === top) - (a === top) || (T.ix[a] || 0) - (T.ix[b] || 0); });   // the claim in front's tree on top
     var sec = el('section', 'ex-br'), hd = el('div', 'ex-brh'), vp = el('div', 'ex-brv'), wd = el('div', 'ex-brw'), NS = 'http:' + '//www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
-    hd.appendChild(el('b', '', 'In your outline')); var nm = [c.c].concat(B.rel).map(function(id){ var k = card(id); return k ? k.title : ''; }).filter(Boolean);
+    hd.appendChild(el('b', '', 'In your outline')); var nm = B.named.map(function(id){ var k = card(id); return k ? k.title : ''; }).filter(Boolean);
     hd.appendChild(el('span', '', nm.join(' \u00b7 '))); sec.appendChild(hd);
     svg.setAttribute('class', 'ex-brs'); wd.appendChild(svg); vp.appendChild(wd); sec.appendChild(vp);
     var els = {}, kids = {};
     Object.keys(live).forEach(function(id){
       var src = document.getElementById('node-' + id), k = src.cloneNode(true); k.removeAttribute('id'); k.removeAttribute('style');
       Array.prototype.forEach.call(k.querySelectorAll('[id]'), function(e){ e.removeAttribute('id'); });
-      // three cases / Restatements to a card, then a count: the rest are on its page (hidden, not removed — a chip is matched by its place)
-      var more = k.querySelectorAll('.esym-btn,.tsym-btn');
-      if(more.length > 3){ Array.prototype.slice.call(more, 3).forEach(function(b){ b.classList.add('ex-brx'); }); more[0].parentNode.appendChild(el('span', 'ex-brm', '+' + (more.length - 3))); }
+      // the card as the outline draws it, chips and all, minus whatever state the page's own copy is in (a filter's dimming, a focus)
+      k.classList.remove('focused', 'crisp', 'search-flash');
+      Array.prototype.forEach.call(k.querySelectorAll('.node-card'), function(e){ e.classList.remove('dimmed'); e.removeAttribute('style'); });
       k.classList.add('ex-brn'); if(B.tg[id]) k.classList.add('ex-brt'); k.setAttribute('data-bid', id); els[id] = k; wd.appendChild(k);
       var x = T.p[id]; while(x && !live[x]) x = T.p[x]; if(x) (kids[x] = kids[x] || []).push(id); });
-    // measure, then lay out (once it is on screen): depth across, leaves down, a parent centred on its children
-    function lay(){ if(sec._laid || !sec.offsetWidth) return;
-    // every card at one small width (a copy with no width of its own stretches to the whole panel) and at its own height
-    var W = 230, H = {}; Object.keys(els).forEach(function(id){ els[id].style.width = W + 'px'; });
-    Object.keys(els).forEach(function(id){ var cd = els[id].querySelector('.node-card') || els[id]; H[id] = (cd.scrollHeight + 4) || 90; });
-    var GX = 28, GY = 8, PAD = 12, pos = {}, off = 0;
-    function tall(id){ var t = 0; (kids[id] || []).forEach(function(k){ t += tall(k) + GY; }); return Math.max(H[id], t - GY); }
+    // lay out once it is on screen, and again if a card's height changes (a late font): depth across, a parent centred on its children.
+    // Cards are at the outline's own size, never scaled, and each takes the room it really needs
+    var ids = Object.keys(els), GX = 30, GY = 14, PAD = 18;
+    function deep(id){ var n = 0; (kids[id] || []).forEach(function(k){ n = Math.max(n, deep(k) + 1); }); return n; }
+    var cols = 1 + Math.max.apply(null, roots.map(deep));
+    function lay(){ if(!vp.clientWidth) return;
+    // the outline's card width, a little narrower if that is all it takes to fit the box without scrolling sideways
+    var W = Math.max(236, Math.min(270, Math.floor((vp.clientWidth - 2 * PAD - (cols - 1) * GX) / cols))), H = {};
+    ids.forEach(function(id){ if(els[id].style.width !== W + 'px') els[id].style.width = W + 'px'; });
+    ids.forEach(function(id){ H[id] = els[id].offsetHeight; });
+    var sig = W + ':' + ids.map(function(id){ return H[id]; }).join(','), first = !sec._sig;
+    if(sig === sec._sig) return; sec._sig = sig;
+    var pos = {};
+    function stack(ks){ var t = -GY; ks.forEach(function(k){ t += tall(k) + GY; }); return t; }
+    function tall(id){ return Math.max(H[id], stack(kids[id] || [])); }
     function put(id, d, top){ var ks = kids[id] || [], all = tall(id), y = top + (all - H[id]) / 2;
-      if(ks.length){ var t = -GY; ks.forEach(function(k){ t += tall(k) + GY; }); var at = top + (all - t) / 2;
+      if(ks.length){ var at = top + (all - stack(ks)) / 2;
         ks.forEach(function(k){ put(k, d + 1, at); at += tall(k) + GY; });
         var a = ks[0], z = ks[ks.length - 1]; y = (pos[a].top + H[a] / 2 + pos[z].top + H[z] / 2) / 2 - H[id] / 2; y = Math.max(top, Math.min(y, top + all - H[id])); }
-      pos[id] = {x:d, off:off, top:y}; }
-    // the trees go one under another or side by side, whichever fits the box at the larger size
-    function deep(id){ var n = 0; (kids[id] || []).forEach(function(k){ n = Math.max(n, deep(k) + 1); }); return n; }
-    var bw = vp.clientWidth - 2, bh = Math.min(window.innerHeight * .74, 900) - 2, ws = roots.map(function(r){ var n = deep(r); return (n + 1) * W + n * GX; }), hs = roots.map(tall), gap = 2 * GX;
-    function sum(a, g){ return a.reduce(function(t, v){ return t + v + g; }, -g); }
-    function fit(w, h){ return Math.min(1, bw / (w + 2 * PAD), bh / (h + 2 * PAD)); }
-    var side = fit(sum(ws, gap), Math.max.apply(null, hs)) > fit(Math.max.apply(null, ws), sum(hs, 3 * GY));
-    var w = PAD * 2 + (side ? sum(ws, gap) : Math.max.apply(null, ws)), h = PAD * 2 + (side ? Math.max.apply(null, hs) : sum(hs, 3 * GY)), at0 = PAD;
-    roots.forEach(function(r, i){ off = side ? at0 - PAD : 0; put(r, 0, side ? PAD : at0); at0 += (side ? ws[i] + gap : hs[i] + 3 * GY); });
+      pos[id] = {x:d, top:Math.round(y)}; }
+    var at0 = PAD; roots.forEach(function(r){ put(r, 0, at0); at0 += tall(r) + 2 * GY; });
+    var w = PAD * 2 + cols * W + (cols - 1) * GX, h = at0 - 2 * GY + PAD;
     wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h);
     var d = '';
-    Object.keys(pos).forEach(function(id){ var q = pos[id], left = PAD + q.off + q.x * (W + GX), top = q.top, e = els[id];
-      e.style.left = left + 'px'; e.style.top = top + 'px'; e.style.height = H[id] + 'px';
-      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = top + H[id] / 2, x2 = PAD + r.off + r.x * (W + GX), y2 = r.top + H[k] / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
+    ids.forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), e = els[id];
+      e.style.left = left + 'px'; e.style.top = q.top + 'px';
+      (kids[id] || []).forEach(function(k){ var r = pos[k], x1 = left + W, y1 = q.top + H[id] / 2, x2 = PAD + r.x * (W + GX), y2 = r.top + H[k] / 2, mid = x1 + GX / 2, rr = Math.min(12, Math.abs(y2 - y1) / 2), sg = y2 > y1 ? 1 : -1;
         d += Math.abs(y2 - y1) < 1 ? 'M' + x1 + ' ' + y1 + 'H' + x2 : 'M' + x1 + ' ' + y1 + 'H' + (mid - rr) + 'Q' + mid + ' ' + y1 + ' ' + mid + ' ' + (y1 + sg * rr) + 'V' + (y2 - sg * rr) + 'Q' + mid + ' ' + y2 + ' ' + (mid + rr) + ' ' + y2 + 'H' + x2; }); });
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
     ['ex-brl', 'ex-brsh'].forEach(function(cl){ var pth = document.createElementNS(NS, 'path'); pth.setAttribute('d', d); pth.setAttribute('class', cl); svg.appendChild(pth); });
-    sec._laid = 1;
-    // scaled down to fit the box where it can (never below 65%, so it stays readable), the box only as tall as what is in it;
-    // what still doesn't fit opens on the claim in front
-    wd.style.zoom = Math.max(.65, Math.min(1, bw / w, bh / h));
+    if(!first) return;
+    // it opens on the claim in front
     var mr = els[c.c].getBoundingClientRect(), vr = vp.getBoundingClientRect();
     vp.scrollLeft += (mr.left + mr.width / 2) - (vr.left + vr.width / 2); vp.scrollTop += (mr.top + mr.height / 2) - (vr.top + vr.height / 2);
     BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }
+    if(window.ResizeObserver){ var due = 0, ro = new ResizeObserver(function(){ if(!due) due = requestAnimationFrame(function(){ due = 0; lay(); }); });
+      ro.observe(vp); ids.forEach(function(id){ ro.observe(els[id]); }); }
     sec._lay = lay;
     // interactive: a click on a card opens its page (as on the outline); a chip is handed to the real chip on the page
     sec.addEventListener('click', function(e){

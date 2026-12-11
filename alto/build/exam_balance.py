@@ -194,9 +194,7 @@ PATCHES = [
     ("b.title = t; b.setAttribute('role', 'img')", "if(bal(c) && balRes(c).no) t += '. ' + balRes(c).no;\n    b.title = t; b.setAttribute('role', 'img')"),
     # Copy outline / Print
     ("var v = verdict(c); L.push('   Conclusion: ' + v);", "balOut(c, L, H, esc); var v = verdict(c); L.push('   Conclusion: ' + v);"),
-    # the claim's other cards: in the branch outline, and their cases under its elements
-    ("[c.c].concat(rel).forEach(function(id){ tg[id] = 1;", "var al = (CL[c.c] || {}).al || []; rel = rel.filter(function(id){ return al.indexOf(id) < 0; });\n    [c.c].concat(al, rel).forEach(function(id){ tg[id] = 1;"),
-    ("var nm = [c.c].concat(B.rel).map(", "var nm = [c.c].concat((CL[c.c] || {}).al || [], B.rel).map("),
+    # the claim's other cards: their cases under its elements (the branch outline reads them itself)
     ("})(st.k === 'd' ? s.g : c.c, 0);\n    return q;",
      "})(st.k === 'd' ? s.g : c.c, 0);\n    if(st.k !== 'd') ((CL[c.c] || {}).al || []).forEach(function(a){ (function dn(id, g){ (T.k[id] || []).forEach(function(j){ var k = card(j); if(k && (k.chars || []).indexOf(s.e) >= 0) cardChips(k).forEach(add); if(g < 40) dn(j, g + 1); }); })(a, 0); });\n    return q;"),
 ]
