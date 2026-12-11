@@ -35,13 +35,14 @@ DOCK_CSS = r"""
     box-shadow:var(--lnd-sh, none); -webkit-backdrop-filter:var(--lnd-bf, none); backdrop-filter:var(--lnd-bf, none); }
 
   /* the trail */
-  #lnd-trail{ left:16px; right:16px; top:var(--lnd-top, 96px); height:44px; display:flex; align-items:center; gap:2px; overflow-x:auto; overflow-y:hidden;
-    scrollbar-width:none; touch-action:pan-x; }
-  #lnd-trail::-webkit-scrollbar{ display:none; }
+  #lnd-trail{ left:16px; right:16px; top:var(--lnd-top, 96px); height:44px; display:flex; align-items:center; gap:2px; overflow:hidden; touch-action:pan-x; }
+  /* the Line pill is its own flex cell and only the rest scrolls beside it: a sticky Line over a scrolled trail let the chips under it show through (a stray ring, a half "(" and two labels in one pill on a deep path) */
+  #lnd-trail .lnd-ts{ flex:1 1 0; min-width:0; height:44px; display:flex; align-items:center; gap:2px; overflow-x:auto; overflow-y:hidden; scrollbar-width:none; touch-action:pan-x; }
+  #lnd-trail .lnd-ts::-webkit-scrollbar{ display:none; }
   #lnd-trail button{ flex:0 1 auto; min-width:84px; max-width:var(--lnd-pill, 150px); height:44px; display:flex; align-items:center; padding:0 2px; }
   #lnd-trail button>span{ display:block; box-sizing:border-box; height:34px; line-height:30px; padding:0 13px; border-radius:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     font-family:var(--lnd-tf); font-size:13.5px; color:var(--lnd-tc); }
-  #lnd-trail button[data-lv="0"]{ flex-shrink:0; min-width:44px; position:sticky; left:0; z-index:1; }
+  #lnd-trail button[data-lv="0"]{ flex:0 0 auto; min-width:44px; }
   #lnd-trail button:last-of-type{ flex-shrink:0; }
   #lnd-trail button>span b{ display:inline-block; width:7px; height:7px; border-radius:50%; margin:0 7px 1px -2px; vertical-align:middle; }
   /* one outline, never two: a 2pt border at most (the card's own can be 4pt, which left the text 26pt of room in a 34pt pill and clipped it), no offset shadow, and the
@@ -273,9 +274,10 @@ function render(dir){
   R.style.setProperty('--lnd-pt', Math.round(c.offsetTop+c.offsetHeight+4)+'px');
   var dd=c.querySelector('.lnd-desc'); if(dd) dd.classList.toggle('more', dd.scrollHeight>dd.clientHeight+2);
   /* the trail */
-  var t='<button type="button" data-lv="0"'+(S.path.length ? '' : ' class="on"')+'><span class="lnd-glass">⌂ Line</span></button>';
+  var t='<button type="button" data-lv="0"'+(S.path.length ? '' : ' class="on"')+'><span class="lnd-glass">⌂ Line</span></button><div class="lnd-ts">';
   S.path.forEach(function(p, i){ t+='<i aria-hidden="true">›</i><button type="button" data-lv="'+(i+1)+'"'+(i===S.path.length-1 ? ' class="on"' : '')+'><span class="lnd-glass"><b style="background:'+unitCol(p)+'"></b>'+esc(info(p).t)+'</span></button>'; });
-  var tr=document.getElementById('lnd-trail'); tr.innerHTML=t; tr.scrollLeft=tr.scrollWidth;
+  t+='</div>';
+  var tr=document.getElementById('lnd-trail'); tr.innerHTML=t; var ts=tr.querySelector('.lnd-ts'); ts.scrollLeft=ts.scrollWidth;
   /* what is either side */
   var pv=rw[ix-1], nx=rw[ix+1], pk=document.getElementById('lnd-peek');
   pk.innerHTML='<button type="button" data-a="prev"'+(pv ? '' : ' hidden')+'><span>‹ '+esc(pv ? info(pv).t : '')+'</span></button><button type="button" data-a="next"'+(nx ? '' : ' hidden')+'><span>'+esc(nx ? info(nx).t : '')+' ›</span></button>';
