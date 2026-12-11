@@ -1777,7 +1777,8 @@ JS = r"""<script id="alto-exam-js">
   // reuse counter (Luke 2026-12-11): claims are worked in tab order; a case or Restatement ticked in an earlier claim shows its use count
   // (2, 3…) in a later claim that ticks it, a faint marker in a later claim that does not, and Copy outline says "see above (claim)"
   function tickSet(c){ var o = {}; function add(a){ (a || []).forEach(function(k){ o[k] = 1; }); }
-    Object.keys(c.ck || {}).forEach(function(i){ if(String(i).indexOf('f:') !== 0) add(c.ck[i]); });
+    Object.keys(c.ck || {}).forEach(function(i){ add(c.ck[i]); });
+    Object.keys(c.fs || {}).forEach(function(id){ var m = (c.fs[id] || {}).ck || {}; Object.keys(m).forEach(function(i){ add(m[i]); }); });   // steps and checklist items (exam_gates.py)
     Object.keys(c.sb || {}).forEach(function(e){ var r = (c.sb[e] || {}).r || {}; Object.keys(r).forEach(function(id){ add(r[id].ck); }); }); return o; }
   function reuseOf(c, k){ var n = 0, first = null, mine = false;
     for(var i = 0; i < S.claims.length; i++){ var x = S.claims[i]; if(!CL[x.c]) continue; var has = !!tickSet(x)[k];
@@ -1787,7 +1788,7 @@ JS = r"""<script id="alto-exam-js">
   function reuseMark(c, k, bb, chip, on){ if(S.claims.indexOf(c) < 0) return; var u = reuseOf(c, k); if(!u.first) return; var w = 'Used above in ' + label(u.first);
     if(on){ bb.classList.add('ru'); bb.textContent = String(u.n); bb.title = w + ' (use ' + u.n + '): click to leave it out'; chip.title = w; }
     else { bb.classList.add('ruf'); bb.title = w + ': click to use it here too'; chip.title = w; } }
-  function txChipBlock(c, i){
+  function txChipBlock(c, i, own){
     var all = txChips(c, i), wrap = el('div', 'ex-cc'), have = {}, ck = ((c.ck || {})[i] || []).slice();
     all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
     var list = [];
@@ -1801,10 +1802,10 @@ JS = r"""<script id="alto-exam-js">
       var bb = el('i', 'ex-ck' + (on ? ' on' : ''), on ? '✓' : ''); bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
       bb.title = on ? 'Using it: click to leave it out' : 'Click to use it (it moves to the top)';
       function tog(){ var a = ((c.ck || {})[i] || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k);
-        c.ck = c.ck || {}; if(a.length) c.ck[i] = a; else delete c.ck[i]; save(); var nb = txChipBlock(c, i); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
+        c.ck = c.ck || {}; if(a.length) c.ck[i] = a; else delete c.ck[i]; save(); var nb = txChipBlock(c, i, own); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
         var f = nb.querySelector('[data-k="' + k + '"]'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
       bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(); };
-      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off'); reuseMark(c, k, bb, chip, on);
+      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off'); reuseMark(own || c, k, bb, chip, on);
       chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(); } });
       row.appendChild(chip); });
     wrap.appendChild(row); return wrap;

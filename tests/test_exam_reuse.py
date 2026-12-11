@@ -117,3 +117,31 @@ def test_subsections_count_and_phone_has_move_controls(webkit, page):
 def _tab_any(pg, i):
     pg.click(f"#alto-exam .ex-tab >> nth={i}")
     pg.wait_for_selector("#alto-exam .ex-sbs")
+
+
+def test_step_chips_from_gates_count_too(webkit, tmp_path):
+    import test_exam_gates as G
+    f = tmp_path / "g.html"
+    f.write_text(G._html(G._payload((G.ACT, G.ACT))), encoding="utf-8")
+    ctx, pg, errs = T._open(webkit, f)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    for p, d in (("Ann", "Bo"), ("Cy", "Di")):
+        pg.click("#alto-exam .ex-new")
+        pg.fill("#alto-exam .ex-claim input >> nth=0", p)
+        pg.fill("#alto-exam .ex-claim input >> nth=1", d)
+        pg.click("#alto-exam .ex-search")
+        pg.keyboard.type("risky")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector(f'#alto-exam [data-fs="define"] {CK.split(" ", 1)[1]}')
+    ck = '#alto-exam [data-fs="define"] .ex-ccr .ex-chip .ex-ck'
+    pg.click("#alto-exam .ex-tab >> nth=0"); pg.wait_for_selector(ck)
+    pg.locator(ck).first.click(); pg.wait_for_timeout(150)
+    assert pg.locator(ck).first.text_content() == "✓"
+    pg.click("#alto-exam .ex-tab >> nth=1"); pg.wait_for_selector(ck)
+    assert "ruf" in pg.locator(ck).first.get_attribute("class")
+    pg.locator(ck).first.click(); pg.wait_for_timeout(150)
+    assert pg.locator(ck).first.text_content() == "2"
+    assert "see above (Ann v. Bo: Risky activity)" in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()
