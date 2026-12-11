@@ -1253,6 +1253,9 @@ _LANES_CENTRE_NEW = ("  function centreWorld(){\n    var cv=document.getElementB
 _LANES_HOOK_NEW = ("    nodeHeights[n.id] = h > 0 ? h : 260;\n  });\n"
                    "  if((window._altoLanes && window._altoLanes(nodeHeights)) || (window._altoPalace && window._altoPalace(nodeHeights))) return;\n")
 
+_LINEFROM_OLD = '  CONNECTIONS.forEach(([fromId, toId, colorKey])=>{\n    const src = nodeMap[fromId], tgt = nodeMap[toId];\n    if(!src || !tgt) return;\n    const pairKey'
+_LINEFROM_NEW = "  CONNECTIONS.forEach(([fromId, toId, colorKey])=>{\n    if(colorKey==='spine' && window._ALTO_LINE_FROM && window._ALTO_LINE_FROM[toId] && nodeMap[window._ALTO_LINE_FROM[toId]]) fromId = window._ALTO_LINE_FROM[toId];   // placement line_from: the line leaves another card\n    const src = nodeMap[fromId], tgt = nodeMap[toId];\n    if(!src || !tgt) return;\n    const pairKey"
+
 PATCHES = [
     {
         "name": "lanes-open-at-the-start",
@@ -3488,3 +3491,5 @@ _DP_GAP_NEW = ("  top: calc(var(--nav-bottom, 127px) + 36px) !important;  /* flu
 PATCHES += [
     {"name": "detail-page-meets-node-nav-bar", "old": _DP_GAP_OLD, "new": _DP_GAP_NEW, "count": 1},
 ]
+
+PATCHES += [{"name": "line-from-hint", "old": _LINEFROM_OLD, "new": _LINEFROM_NEW, "count": 1}]

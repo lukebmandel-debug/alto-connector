@@ -1564,6 +1564,7 @@ def timeline_blocks(b: Brief, nodes: list[Node], positions, heights,
                    + ",label:" + js_json(_label)
                    + ",kids:" + json.dumps(_kids)
                    + ",parent:" + json.dumps(_parent) + "};"
+                   + _line_from_js(b, nodes, tree)
                    + num_js(unit_nos(b)) + OUTLINE_BODY + OUTLINE_PRINT_GLUE
                    + dx.NODE_NAME_GLUE + dx.ELEMENT_TREE
                    + (dx.tree_glue(plan_js(tree_plan), plan_js(tree_off) if tree_off else None, tid, b.extend) if tree
@@ -1980,6 +1981,17 @@ def timeline_blocks(b: Brief, nodes: list[Node], positions, heights,
                            + ",".join(js_str(a.color + "cc") for a in b.acts) + "];"),
     }
     return regions, tokens
+
+
+def _line_from_js(b, nodes, tree) -> str:
+    """placement `line_from`: a card's tree line is drawn from another card (the desktop tree only;
+    the card's place, numbers and detail page stay with its real parent)."""
+    if not tree:
+        return ""
+    ids = {n.id for n in nodes}
+    m = {k: h["line_from"] for k, h in (b.placement or {}).items()
+         if isinstance(h, dict) and h.get("line_from") and k in ids and h["line_from"] in ids and h["line_from"] != k}
+    return ("window._ALTO_LINE_FROM=" + json.dumps(m) + ";") if m else ""
 
 
 def connections_block(connections: list) -> str:

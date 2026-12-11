@@ -3581,6 +3581,10 @@ def place_nodes(timeline_id: str, placements: dict[str, dict] | None = None,
       order    its place among its siblings, 1 = first. Moves the outline
                numbering too (II.A, II.B…), so the notes' order is only changed
                when the user asked for it.
+      line_from  a card id: the card stays exactly where it is, but its tree line
+               is drawn from that card instead of from its parent (desktop tree
+               only; numbering, detail pages and breadcrumbs keep the parent).
+               null removes it; an unknown id or itself is ignored with a warning.
     clear: node ids whose hints are all removed. reset: remove every hint.
     outcomes: a rule for the whole outline rather than one card. 'beside': every
     outcome card (a leaf whose tag differs from its parent's — Liable / Not
