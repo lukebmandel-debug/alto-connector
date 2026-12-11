@@ -1,0 +1,243 @@
+"""Exam Mode's subsections (Luke 2026-12-11, reviewing his Torts midterm: "if I'm looking at breach, I would need to go through all the
+concepts for how breach can be satisfied ... either say they're not relevant or dive into them"): an element that opens into the child
+concept cards of its outline card, each marked Not relevant or Analyze (its own text box, its own cases and Restatements, its own Met / Not met).
+
+A claim may carry
+    subsections: [{element: <element chip id>, card?: <node id>, cards?: [node ids], gate?: {title?, options: [...]}}]
+`card` is the outline card whose children are the subsections (default: the shallowest card under the claim that carries the element chip
+and has concept children); `cards` orders / limits them (default: every child that is not an outcome card, i.e. carries no Liable / Not Liable
+value). One level deep. A GATE asks a question first: options: [{id, label, met?: true, cards?: [node id | {card, group}]}]; the answer shows
+that option's cards (under the optional `group` heading) and `met: true` marks the element Met until the reader answers it themself.
+
+The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
+Nothing here is legal content: every word comes from the caller's outline."""
+import re
+
+MAX_SUBS = 12
+MAX_OPTS = 6
+_ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
+_SHAPE = "{element, card?, cards?: [node ids], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group}]}]}}"
+
+
+def used(claim: dict) -> bool:
+    return bool(claim.get("subsections"))
+
+
+def _cards(v, where, bad):
+    if not (isinstance(v, list) and len(v) <= 30 and all(isinstance(x, str) and x for x in v)):
+        bad(f"{where} is a list of at most 30 node ids")
+
+
+def check(claim: dict) -> None:
+    from .brief import BriefError
+    subs = claim.get("subsections")
+    if subs is None:
+        return
+    where = f"exam.claims {claim.get('card')}"
+
+    def bad(msg):
+        raise BriefError(f"{where}: {msg}")
+
+    if not (isinstance(subs, list) and 1 <= len(subs) <= MAX_SUBS):
+        bad(f"subsections is a list of 1-{MAX_SUBS} entries {_SHAPE}")
+    seen = set()
+    for s in subs:
+        if not isinstance(s, dict) or set(s) - {"element", "card", "cards", "gate"} or not isinstance(s.get("element"), str) or not s["element"]:
+            bad(f"a subsections entry is {_SHAPE}")
+        if s["element"] in seen:
+            bad(f"subsections names {s['element']!r} twice")
+        seen.add(s["element"])
+        given = claim.get("elements")
+        if given is not None and s["element"] not in given:
+            bad(f"subsections: {s['element']!r} is not one of the claim's elements")
+        if "card" in s and not (isinstance(s["card"], str) and s["card"]):
+            bad("a subsections card is a node id")
+        if "cards" in s:
+            _cards(s["cards"], "a subsections cards", bad)
+        g = s.get("gate")
+        if g is None:
+            continue
+        if not isinstance(g, dict) or set(g) - {"title", "options"}:
+            bad("a subsections gate is {title?, options: [...]}")
+        if g.get("title") is not None and not (isinstance(g["title"], str) and 0 < len(g["title"]) <= 160):
+            bad("a gate's title is text of at most 160 characters")
+        opts = g.get("options")
+        if not (isinstance(opts, list) and 2 <= len(opts) <= MAX_OPTS):
+            bad(f"a gate has 2-{MAX_OPTS} options")
+        ids = []
+        for o in opts:
+            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards"}:
+                bad("a gate option is {id, label, met?, cards?}")
+            if not isinstance(o.get("id"), str) or not _ID.match(o["id"]):
+                bad("a gate option's id is 1-60 letters, digits, . _ or -")
+            if not (isinstance(o.get("label"), str) and 0 < len(o["label"]) <= 120):
+                bad("a gate option's label is text of at most 120 characters")
+            if "met" in o and not isinstance(o["met"], bool):
+                bad("a gate option's met is true or false")
+            for x in o.get("cards") or []:
+                if not (isinstance(x, str) and x) and not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"]
+                                                           and set(x) <= {"card", "group"} and isinstance(x.get("group", ""), str)):
+                    bad("a gate option's cards are node ids or {card, group}")
+            ids.append(o["id"])
+        if len(set(ids)) != len(ids):
+            bad("a gate's options repeat an id")
+        if not s.get("cards") and not any(o.get("cards") for o in opts) and not s.get("card"):
+            bad("a gate needs cards on its options (or the entry's own cards)")
+
+
+def card_ids(claim: dict) -> list:
+    """Every node id a claim's subsections name (for the tool's id check)."""
+    out = []
+    for s in claim.get("subsections") or []:
+        if not isinstance(s, dict):
+            continue
+        out += [s.get("card")] + list(s.get("cards") or [])
+        for o in (s.get("gate") or {}).get("options") or []:
+            if isinstance(o, dict):
+                out += [x.get("card") if isinstance(x, dict) else x for x in o.get("cards") or []]
+    return [x for x in out if isinstance(x, str) and x]
+
+
+def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict, side, chain_len) -> dict:
+    """The stage's `sub` (the subsection cards) and `sg` (its gate), or {} when no card is found."""
+    def concept(n):       # an outcome card carries the page's two-value filter; a concept card does not
+        return not side(n)
+
+    parent = by.get(spec_sub.get("card")) if spec_sub.get("card") else None
+    if parent is None:
+        cand = [n for n in inside if element in (n.entity_ids or []) and any(concept(k) for k in kids.get(n.id, []))]
+        parent = min(cand, key=chain_len) if cand else None   # min keeps the first of equal depth: the outline's own order
+    given = [x for x in spec_sub.get("cards") or [] if x in by]
+    gate = spec_sub.get("gate")
+    title = {}
+    if gate:
+        for o in gate["options"]:
+            for x in o.get("cards") or []:
+                cid, grp = (x["card"], x.get("group", "")) if isinstance(x, dict) else (x, "")
+                if cid in by:
+                    title.setdefault(cid, grp)
+    if given:
+        ids = given
+    elif gate and title:
+        ids = list(title)
+    elif parent is not None:
+        ids = [k.id for k in kids.get(parent.id, []) if concept(k)]
+    else:
+        ids = []
+    if not ids:
+        return {}
+    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {})} for i in ids]
+    out = {"sub": sub}
+    if gate:
+        out["sg"] = {"t": (gate.get("title") or "").strip(),
+                     "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}),
+                            "c": [ (x["card"] if isinstance(x, dict) else x) for x in o.get("cards") or [] if (x["card"] if isinstance(x, dict) else x) in ids]}
+                           for o in gate["options"]]}
+    return out
+
+
+# Saved with the claim: sb {element chip id: {g: gate answer id, au: 1 when the answer set Met, r: {card id: {v: 'n'|'a', t: text, ck: [chip keys], mo: 'l'|'n'}}}}.
+_JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
+  function sbPut(c, e){ c.sb = c.sb || {}; return c.sb[e] || (c.sb[e] = {}); }
+  function sbRow(c, e, id){ var s = sbPut(c, e); s.r = s.r || {}; return s.r[id] || (s.r[id] = {}); }
+  function sbShown(s, g){ var subs = s.sub || []; if(!s.sg) return subs;
+    var o = s.sg.o.filter(function(x){ return x.i === g; })[0]; if(!o) return [];
+    return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }); }
+  // the cases and Restatements of one subsection card and the cards under it, never the whole element's
+  function sbChips(id){ var T = brTree(), q = [], seen = {};
+    (function dn(j, g){ cardChips(card(j)).forEach(function(x){ var k = x[0] + ':' + x[1]; if(x[0] !== 'char' && !seen[k] && reg(x[0])[x[1]]){ seen[k] = 1; q.push(x); } }); if(g < 40) (T.k[j] || []).forEach(function(m){ dn(m, g + 1); }); })(id, 0);
+    return q; }
+  function sbChipBlock(c, e, id){
+    var all = sbChips(id), wrap = el('div', 'ex-cc'), have = {}, ck = (sbRow(c, e, id).ck || []).slice(), list = [];
+    all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
+    ck.forEach(function(k){ var j = k.indexOf(':'), q = have[k] || [k.slice(0, j), k.slice(j + 1)]; if(reg(q[0])[q[1]]) list.push(q); });
+    all.forEach(function(q){ if(ck.indexOf(q[0] + ':' + q[1]) < 0) list.push(q); });
+    if(!list.length){ wrap.style.display = 'none'; return wrap; }
+    wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
+    var row = el('div', 'ex-chips ex-ccr');
+    list.forEach(function(q){
+      var k = q[0] + ':' + q[1], on = ck.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild;
+      var bb = el('i', 'ex-ck' + (on ? ' on' : ''), on ? '✓' : ''); bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
+      bb.title = on ? 'Using it: click to leave it out' : 'Click to use it (it moves to the top)';
+      function tog(){ var r = sbRow(c, e, id), a = (r.ck || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k);
+        if(a.length) r.ck = a; else delete r.ck; save(); var nb = sbChipBlock(c, e, id); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
+        var f = nb.querySelector('[data-k="' + k + '"]'); if(f) try{ f.focus({preventScroll:true}); }catch(x2){} }
+      bb.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); tog(); };
+      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off');
+      chip.addEventListener('keydown', function(ev){ if(ev.key === ' '){ ev.preventDefault(); ev.stopPropagation(); tog(); } });
+      row.appendChild(chip); });
+    wrap.appendChild(row); return wrap; }
+  // the gate's answer: a `met` answer marks the element Met until the reader answers it themself; leaving it takes that back
+  function sbGate(c, i, s, o){ var x = sbPut(c, s.e); c.mo = c.mo || {};
+    if(x.g === o.i){ delete x.g; o = {}; } else x.g = o.i;
+    if(x.au && !o.m){ if(c.mo[i] === 'l') delete c.mo[i]; delete x.au; }
+    if(o.m && !c.mo[i]){ c.mo[i] = 'l'; x.au = 1; }
+    save(); keepDraw(); }
+  function sbBtns(label, opts, cur, pick){
+    var w = el('span', 'ex-cw'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', label);
+    opts.forEach(function(q){ var on = cur === q[0], b = el('button', 'ex-ln' + (on ? ' on' : ''), q[1]); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.onclick = function(){ pick(q[0]); }; w.appendChild(b); });
+    return w; }
+  function sbEl(c, i, s, sec){
+    var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs'); wrap.setAttribute('data-sb', e);
+    wrap.appendChild(el('div', 'ex-lead', 'Parts of ' + s.t));
+    if(s.sg){ var gw = el('div', 'ex-sbg'); if(s.sg.t) gw.appendChild(el('span', 'ex-sbq', s.sg.t));
+      gw.appendChild(sbBtns(s.sg.t || 'Which applies', s.sg.o.map(function(o){ return [o.i, o.l]; }), st.g || null, function(id){ sbGate(c, i, s, s.sg.o.filter(function(o){ return o.i === id; })[0]); }));
+      wrap.appendChild(gw);
+      var go = s.sg.o.filter(function(o){ return o.i === st.g; })[0]; if(go && go.m) wrap.appendChild(el('div', 'ex-x2', go.l + ': ' + s.t + ' is met, so there is nothing more to work through here.')); }
+    var grp = null;
+    sbShown(s, st.g).forEach(function(sb){
+      if(sb.g && sb.g !== grp){ grp = sb.g; wrap.appendChild(el('div', 'ex-sbgrp', sb.g)); }
+      var r = sbGet(c, e).r && sbGet(c, e).r[sb.i] || {}, v = r.v || '', row = el('div', 'ex-sb' + (v === 'n' ? ' off' : v === 'a' ? ' open' : '')), hd = el('div', 'ex-sbh');
+      row.setAttribute('data-sub', sb.i);
+      hd.appendChild(el('span', 'ex-sbt', sb.t));
+      hd.appendChild(sbBtns(sb.t + ': relevance', [['n', 'Not relevant'], ['a', 'Analyze']], v, function(k){ var rr = sbRow(c, e, sb.i); if(rr.v === k) delete rr.v; else rr.v = k; save(); keepDraw(); }));
+      row.appendChild(hd);
+      if(v === 'a'){
+        row.appendChild(txBox('ex-tx', 'Your analysis of ' + sb.t + '…', r.t, 'Your analysis of ' + sb.t, function(t){ var rr = sbRow(c, e, sb.i); if(t) rr.t = t; else delete rr.t; }));
+        row.appendChild(sbChipBlock(c, e, sb.i));
+        var ec = el('div', 'ex-ec slim k-' + (r.mo || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+        ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], r.mo || '', function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
+        ec.appendChild(ev); row.appendChild(ec); }
+      wrap.appendChild(row); });
+    sec.appendChild(wrap); }
+  function sbOut(c, s, L, H, esc, noteH){
+    var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;
+    sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
+      var cl = v === 'n' ? 'not relevant' : r.mo === 'l' ? 'Met' : r.mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
+      (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]); if(nm) qs.push(nm); });
+      L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
+      if(v === 'a'){ if(tx) L.push('          ' + tx.replace(/\s*\n\s*/g, '\n          ')); if(qs.length) L.push('          Cases and Restatements: ' + qs.join('; ')); } });
+  }
+  function txStages(c, cols){"""
+
+PATCHES = [
+    ("function txStages(c, cols){", _JS),
+    ("sec.appendChild(txChipBlock(c, i)); }", "sec.appendChild(txChipBlock(c, i)); if(s.s.sub) sbEl(c, i, s.s, sec); }"),
+    ("      H.push('</section>');\n    }\n    S.claims.forEach(function(c){",
+     "      sbOut(c, s, L, H, esc, noteH);\n      H.push('</section>');\n    }\n    S.claims.forEach(function(c){"),
+]
+
+CSS = """
+.ex-sbs{margin:12px 0 4px;}
+.ex-sbg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 6px;}
+.ex-sbq{font-size:13px;font-weight:600;}
+.ex-sbgrp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 4px;padding-top:8px;border-top:1px dashed var(--border);}
+.ex-sb{border:1px solid var(--border);border-radius:10px;padding:7px 10px;margin:6px 0;}
+.ex-sb.open{border-color:color-mix(in srgb,var(--ecol,var(--text)) 55%,transparent);}
+.ex-sbh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;}
+.ex-sbt{font-size:13.5px;font-weight:600;min-width:0;}
+.ex-sbh .ex-cw{margin-left:0;}
+.ex-sb.off{opacity:.55;border-style:dashed;padding-top:4px;padding-bottom:4px;} .ex-sb.off .ex-sbt{font-weight:400;text-decoration:line-through;text-decoration-thickness:1px;}
+.ex-sb .ex-tx{margin-top:7px;}
+.ex-sb .ex-ec{margin:6px 0 0;padding:0;border:0;}
+html.alto-retro .ex-sb{border-radius:0 !important;}
+"""
+
+
+def apply(js: str, css: str) -> tuple[str, str]:
+    for old, new in PATCHES:
+        if js.count(old) != 1:
+            raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
+        js = js.replace(old, new)
+    return js, css + CSS
