@@ -318,6 +318,12 @@ def test_a_guided_balance(webkit, tmp_path):
         if shots:
             pg.locator(bal).scroll_into_view_if_needed()
             pg.locator("#alto-exam").screenshot(path=f"{shots}/{n}.png")
+    s = state()      # nothing tapped: no lean, no below text, the gate stays open, just the count
+    assert s["win"] == [False, False] and s["g"].strip() == "0 of 6 factors lean Risky kind" and _verdict(pg).startswith("Open")
+    _lean(pg, "t", 3, "m")      # a neutral tap counts as weighing: the below-min lean starts
+    assert state()["win"] == [False, True]
+    _lean(pg, "t", 3, "m")
+    assert state()["win"] == [False, False]
     _lean(pg, "t", 0, "l")
     s = state()
     assert s["win"] == [False, True] and "1 of 6 factors lean Risky kind" in s["g"] and "One factor alone is not enough" in s["g"]

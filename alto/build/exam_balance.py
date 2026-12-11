@@ -294,13 +294,13 @@ LABEL_CSS = """
 # a balance with a `guide` (the head count is replaced by "min factors on one side"): applied ONLY when some balance has one
 GUIDE_PATCHES = [
     ("lead = l > r ? 'l' : r > l ? 'r' : '', over",
-     "gd = B.gu ? {n:B.gu.s === 'l' ? l : r, m:B.gu.m} : null, lead = gd ? (gd.n < gd.m ? (B.gu.s === 'l' ? 'r' : 'l') : '') : l > r ? 'l' : r > l ? 'r' : '', over"),
+     "gd = B.gu ? {n:B.gu.s === 'l' ? l : r, m:B.gu.m, z:!(l + r + m)} : null, lead = gd ? (!gd.z && gd.n < gd.m ? (B.gu.s === 'l' ? 'r' : 'l') : '') : l > r ? 'l' : r > l ? 'r' : '', over"),
     ("win:over || call || lead, overruled", "win:over || call || lead, gd:gd, overruled"),
-    ("function balGo(){", "function balGuide(B, x){ if(!x.gd || x.no || x.over) return null; var d = el('div', 'ex-balg ' + (x.lead ? 'below' : 'decide')), t = x.lead ? B.gu.b : B.gu.d;\n"
+    ("function balGo(){", "function balGuide(B, x){ if(!x.gd || x.no || x.over) return null; var d = el('div', 'ex-balg ' + (x.lead ? 'below' : x.gd.z ? 'idle' : 'decide')), t = x.lead ? B.gu.b : x.gd.z ? '' : B.gu.d;\n"
      "    d.setAttribute('role', 'status'); d.appendChild(el('b', '', x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s))); if(t) d.appendChild(el('span', '', t)); return d; }\n  function balGo(){"),
-    ("x.call ? 'Your call' : x.lead ?", "x.call ? 'Your call' : x.gd && !x.lead ? 'Tap a side to call it' : x.lead ?"),
+    ("x.call ? 'Your call' : x.lead ?", "x.call ? 'Your call' : x.gd && !x.lead && !x.gd.z ? 'Tap a side to call it' : x.lead ?"),
     ("sec.appendChild(beam);", "sec.appendChild(beam); var gl = balGuide(B, x); if(gl) sec.appendChild(gl);"),
-    ("L.push('      ' + balLine(c));", "L.push('      ' + balLine(c)); if(x.gd){ var gt = x.lead ? B.gu.b : B.gu.d; L.push('      Guide: ' + x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s) + (gt ? ' \\u2014 ' + gt : '')); }"),
+    ("L.push('      ' + balLine(c));", "L.push('      ' + balLine(c)); if(x.gd){ var gt = x.lead ? B.gu.b : x.gd.z ? '' : B.gu.d; L.push('      Guide: ' + x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s) + (gt ? ' \\u2014 ' + gt : '')); }"),
 ]
 GUIDE_CSS = """
 .ex-balg{display:flex;flex-direction:column;gap:2px;margin:8px 0 0;padding:7px 10px;border-left:3px solid color-mix(in srgb,var(--text) 30%,transparent);background:color-mix(in srgb,var(--text) 4%,transparent);font-size:12.5px;line-height:1.4;}
