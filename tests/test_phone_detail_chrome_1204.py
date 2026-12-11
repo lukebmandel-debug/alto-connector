@@ -141,3 +141,25 @@ def test_the_page_runs_to_the_screens_foot_with_no_dock_band(rig, view, look, da
             assert _hex(m["root"]) == _hex(a), m                                               # an opaque page: the root is that ground
     finally:
         pg.context.close()
+
+
+@pytest.mark.parametrize("view", ["whole", "card"])
+def test_back_to_pill_is_in_the_pages_top_margin_not_floating_over_text(rig, view):
+    """B-1211-BACKPILL (Luke: "Bottom bar is back incorrectly"): "Back to <name>" sits in the page's top margin and scrolls away; it never floats over the text."""
+    pg = _open(rig, view, "classic", 0)
+    try:
+        ids = pg.evaluate("[...document.querySelectorAll('.node[id^=node-]')].map(n=>n.id.slice(5))")
+        pg.evaluate("document.getElementById('detail-content').dispatchEvent(new MouseEvent('click',{bubbles:true}))")
+        pg.evaluate(f"showDetail('node',{json.dumps(ids[-1])})"); pg.wait_for_timeout(1200)
+        pg.evaluate("document.documentElement.classList.remove('pmin-idle')")
+        m = pg.evaluate("""(()=>{const b=document.getElementById('alto-back-prev'),dp=document.getElementById('detail-page');if(!b||b.hidden)return null;
+          const c=getComputedStyle(b),t=document.querySelector('#detail-content .detail-name').getBoundingClientRect(),r=b.getBoundingClientRect();
+          return {inPage:dp.contains(b),pos:c.position,bottom:r.bottom,titleTop:t.top,vh:innerHeight,top:r.top}})()""")
+        assert m, "a hop from a detail page must offer Back to"
+        assert m["inPage"] and m["pos"] == "absolute", m
+        assert m["bottom"] <= m["titleTop"] + 1 and m["top"] < m["vh"] / 2, m
+        b0 = pg.evaluate("document.getElementById('alto-back-prev').getBoundingClientRect().top")
+        pg.evaluate("document.getElementById('detail-page').scrollTop=1e5"); pg.wait_for_timeout(300)
+        assert pg.evaluate("document.getElementById('alto-back-prev').getBoundingClientRect().top") < b0 - 4     # it scrolls away with the page
+    finally:
+        pg.context.close()

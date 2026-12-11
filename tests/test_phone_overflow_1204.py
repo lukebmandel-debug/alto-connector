@@ -127,10 +127,12 @@ def test_the_text_runs_to_the_screens_foot_and_its_last_line_clears_the_controls
         m = pg.evaluate(GEO)
         assert not m["dock"], m                                       # no opaque band at the foot
         assert m["dpBottom"] >= m["vh"] - 0.5, m                      # the scroll box reaches the screen's bottom
-        assert m["foot"], m                                           # "Back to" (or the names pill) floats there
+        if view == "card":
+            assert m["foot"], m                                       # the names pill floats there (B-1211-BACKPILL: "Back to" is in the page's top margin now, in both views)
         m = _scroll(pg, m["scrollMax"])
-        top = min(r[1] for r in m["foot"])
-        assert m["last"] is not None and m["last"] <= top - 4, (m["last"], m["foot"])
+        if m["foot"]:
+            top = min(r[1] for r in m["foot"])
+            assert m["last"] is not None and m["last"] <= top - 4, (m["last"], m["foot"])
     finally:
         pg.context.close()
 
