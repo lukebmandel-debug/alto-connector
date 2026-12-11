@@ -517,9 +517,12 @@ html.mobile .ex-ec,html.ex-full .ex-cols .ex-ec{flex-direction:column;align-item
 html.mobile .ex-ck::after{content:"";position:absolute;left:50%;top:50%;width:34px;height:34px;transform:translate(-50%,-50%);}   /* a 34px tap target around the bubble */
 .ex-ck.on{background:currentColor;-webkit-text-fill-color:#fff;}
 .ex-ck.used:not(.on){border-style:dashed;}
+.ex-ck.ru{font-size:9px;letter-spacing:-.02em;}
+.ex-ck.ruf:not(.on){opacity:1;border-style:dotted;width:9px;height:9px;margin:0 3px 0 -2px;border-style:dotted;}
+html.mobile .ex-ck.ruf{width:16px;height:16px;}
 .ex-o .ex-ck{width:11px;height:11px;font-size:8px;cursor:default;}
 html.mobile .ex-ck{width:22px;height:22px;font-size:13px;}
-.ex-mv{display:none;gap:4px;margin-left:6px;}
+.ex-mv{display:inline-flex;gap:4px;margin-left:6px;}
 .ex-lead .ex-mvb{display:none;}
 html.mobile .ex-grip{display:none;}
 html.mobile .ex-mv{display:inline-flex;} html.mobile .ex-lead .ex-mvb{display:inline-flex;}
@@ -1771,6 +1774,19 @@ JS = r"""<script id="alto-exam-js">
     (function dn(id, g){ (T.k[id] || []).forEach(function(j){ var k = card(j); if(k && (st.k === 'd' || (k.chars || []).indexOf(s.e) >= 0)) cardChips(k).forEach(add); if(g < 40) dn(j, g + 1); }); })(st.k === 'd' ? s.g : c.c, 0);
     return q;
   }
+  // reuse counter (Luke 2026-12-11): claims are worked in tab order; a case or Restatement ticked in an earlier claim shows its use count
+  // (2, 3…) in a later claim that ticks it, a faint marker in a later claim that does not, and Copy outline says "see above (claim)"
+  function tickSet(c){ var o = {}; function add(a){ (a || []).forEach(function(k){ o[k] = 1; }); }
+    Object.keys(c.ck || {}).forEach(function(i){ if(String(i).indexOf('f:') !== 0) add(c.ck[i]); });
+    Object.keys(c.sb || {}).forEach(function(e){ var r = (c.sb[e] || {}).r || {}; Object.keys(r).forEach(function(id){ add(r[id].ck); }); }); return o; }
+  function reuseOf(c, k){ var n = 0, first = null, mine = false;
+    for(var i = 0; i < S.claims.length; i++){ var x = S.claims[i]; if(!CL[x.c]) continue; var has = !!tickSet(x)[k];
+      if(x === c){ mine = has; if(has) n++; break; } if(has){ n++; if(!first) first = x; } }
+    return {n: n, first: first, mine: mine}; }
+  function seeAbove(c, k){ if(S.claims.indexOf(c) < 0) return ''; var u = reuseOf(c, k); return u.first ? 'see above (' + label(u.first) + ')' : ''; }
+  function reuseMark(c, k, bb, chip, on){ if(S.claims.indexOf(c) < 0) return; var u = reuseOf(c, k); if(!u.first) return; var w = 'Used above in ' + label(u.first);
+    if(on){ bb.classList.add('ru'); bb.textContent = String(u.n); bb.title = w + ' (use ' + u.n + '): click to leave it out'; chip.title = w; }
+    else { bb.classList.add('ruf'); bb.title = w + ': click to use it here too'; chip.title = w; } }
   function txChipBlock(c, i){
     var all = txChips(c, i), wrap = el('div', 'ex-cc'), have = {}, ck = ((c.ck || {})[i] || []).slice();
     all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
@@ -1788,7 +1804,7 @@ JS = r"""<script id="alto-exam-js">
         c.ck = c.ck || {}; if(a.length) c.ck[i] = a; else delete c.ck[i]; save(); var nb = txChipBlock(c, i); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
         var f = nb.querySelector('[data-k="' + k + '"]'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
       bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(); };
-      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off');
+      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off'); reuseMark(c, k, bb, chip, on);
       chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(); } });
       row.appendChild(chip); });
     wrap.appendChild(row); return wrap;
@@ -1960,8 +1976,8 @@ JS = r"""<script id="alto-exam-js">
       H.push('<section class="xel' + sideCls(sd) + (tx || qs.length || ndi ? '' : ' xna') + '" style="--ec:' + esc((ch && ch.color) || '#5a6478') + '"><h3><span class="xl0">' + L0 + '</span>' + (ch && ch.symbol ? ch.symbol : '')
         + esc((s.k === 'd' ? 'Defense: ' : '') + s.s.t) + '<span class="xres">' + esc(concl) + '</span></h3>');
       if(tx && !ndi){ L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      ')); H.push(noteH(tx)); }
-      if(qs.length){ L.push('      Cases and Restatements: ' + qs.map(function(x){ return x[1].name; }).join('; '));
-        H.push('<div class="xcs">' + qs.map(function(x){ return '<span class="xc" style="--cc:' + esc(chipCol(x[0], x[1])) + '">' + esc(x[1].name) + '</span>'; }).join('') + '</div>'); }
+      if(qs.length){ L.push('      Cases and Restatements: ' + qs.map(function(x){ var sa = seeAbove(c, x[0][0] + ':' + x[0][1]); return x[1].name + (sa ? ' \u2014 ' + sa : ''); }).join('; '));
+        H.push('<div class="xcs">' + qs.map(function(x){ var sa = seeAbove(c, x[0][0] + ':' + x[0][1]); return '<span class="xc' + (sa ? ' xr' : '') + '" style="--cc:' + esc(chipCol(x[0], x[1])) + '">' + esc(x[1].name) + (sa ? ' <i>' + esc(sa) + '</i>' : '') + '</span>'; }).join('') + '</div>'); }
       if(en){ L.push('      Note: ' + en.replace(/\s*\n\s*/g, '\n            ')); H.push(noteH(en)); }
       H.push('</section>');
     }
