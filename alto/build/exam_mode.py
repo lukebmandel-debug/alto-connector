@@ -313,6 +313,14 @@ html.mobile #alto-exam{left:0;width:auto;border-left:0;padding-top:env(safe-area
 .ex-h{font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);flex:1;}
 .ex-btn{font-size:12px !important;line-height:1;padding:7px 11px;border-radius:999px;border:1px solid var(--border);background:transparent;white-space:nowrap;}
 .ex-btn:hover{border-color:var(--muted);}
+.ex-head{flex-wrap:wrap;row-gap:6px;}
+.ex-warn,.ex-ask,.ex-hint{display:flex;align-items:center;gap:10px;margin:0 12px 8px 16px;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.35;}
+.ex-warn[hidden],.ex-ask[hidden],.ex-hint[hidden]{display:none;}
+.ex-warn{background:#b3261e;color:#fff;font-weight:600;border:2px solid #7f1a15;}
+.ex-warn .ex-btn{border-color:#fff;color:#fff;font-weight:700;}
+.ex-ask,.ex-hint{border:1px solid var(--border);background:var(--surface,transparent);color:var(--text);}
+.ex-warn .ex-wd,.ex-ask .ex-wd,.ex-hint .ex-wd{flex:1;}
+html.alto-retro :is(.ex-warn,.ex-ask,.ex-hint){border-radius:0;}
 .ex-x{width:30px;height:30px;padding:0;border-radius:50%;border:1px solid var(--border);background:transparent;font-size:16px !important;line-height:1;}
 html.mobile .ex-btn{padding:9px 13px;font-size:13px !important;}
 html.mobile .ex-x{width:38px;height:38px;}
@@ -568,7 +576,7 @@ html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
 html.alto-retro .ex-brd{border-radius:0 !important;}
-html.alto-retro :is(.ex-next,.ex-open,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x){border-radius:0 !important;}
+html.alto-retro :is(.ex-next,.ex-open,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x,.ex-wb){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* Download PDF: the completed trees as a colour document (Luke 2026-12-02) */
@@ -707,10 +715,50 @@ JS = r"""<script id="alto-exam-js">
   function mobile(){ return de.classList.contains('mobile'); }
   function el(tag, cls, txt){ var e = document.createElement(tag); if(cls) e.className = cls; if(txt != null) e.textContent = txt; return e; }
   // ── saved on this device only ──
-  function load(){ try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ S = null; }
-    if(!S || !Array.isArray(S.claims)) S = {v:1, cur:null, claims:[]};
-    S.claims = S.claims.filter(function(c){ return c && CL[c.c]; }); S.claims.forEach(migrate); S.claims.forEach(links); if(TXT) S.claims.forEach(function(c){ try{ txMigrate(c); }catch(e){} }); }
-  function save(){ S.claims.forEach(links); try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+  function norm(St){
+    if(!St || !Array.isArray(St.claims)) St = {v:1, cur:null, claims:[]};
+    St.claims = St.claims.filter(function(c){ return c && CL[c.c]; }); S = St; S.claims.forEach(migrate); S.claims.forEach(links); if(TXT) S.claims.forEach(function(c){ try{ txMigrate(c); }catch(e){} }); }
+  function load(){ var St = null; try{ St = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){ St = null; } norm(St); }
+  // ── never lose work (Luke 2026-12-11: the downloaded copy, used offline in Safari) ──
+  // every save goes to localStorage AND a second copy in IndexedDB; a write that throws or reads back wrong raises a red banner that stays
+  // until work is saved to a file (or a later write works); Save to file / Load from file move the whole state through a .json file;
+  // pagehide / visibilitychange write the state once more. No network anywhere.
+  var lsOK = true, wBar = null, idbQ = null, idbBusy = false;
+  function idbOpen(cb){ try{ var r = indexedDB.open('alto-exam', 1); r.onupgradeneeded = function(){ try{ r.result.createObjectStore('w'); }catch(e){} }; r.onsuccess = function(){ cb(r.result); }; r.onerror = r.onblocked = function(){ cb(null); }; }catch(e){ cb(null); } }
+  function idbPut(js, t){ idbQ = {js:js, t:t}; if(idbBusy) return; idbBusy = true;
+    idbOpen(function(db){ var q = idbQ; idbQ = null; if(!db){ idbBusy = false; return; }
+      try{ var tx = db.transaction('w', 'readwrite'); tx.objectStore('w').put(q, KEY); tx.oncomplete = tx.onerror = tx.onabort = function(){ db.close(); idbBusy = false; if(idbQ) idbPut(idbQ.js, idbQ.t); }; }catch(e){ try{ db.close(); }catch(x){} idbBusy = false; } }); }
+  function idbGet(cb){ idbOpen(function(db){ if(!db) return cb(null); try{ var g = db.transaction('w').objectStore('w').get(KEY); g.onsuccess = function(){ db.close(); cb(g.result || null); }; g.onerror = function(){ db.close(); cb(null); }; }catch(e){ cb(null); } }); }
+  function persist(bump){ if(!S) return; if(bump) S.t = Date.now(); var js = JSON.stringify(S), ok = false;
+    try{ localStorage.setItem(KEY, js); ok = localStorage.getItem(KEY) === js; }catch(e){ ok = false; }
+    lsOK = ok; warn(); idbPut(js, S.t || 0); }
+  function save(){ S.claims.forEach(links); persist(true); }
+  function warn(){ if(!wBar) return; var hn = box && box.querySelector('.ex-hint'); if(hn && S && S.claims.length) hn.hidden = true; if(lsOK){ wBar.hidden = true; return; } wBar.hidden = false; }
+  function restoreCopy(){ if(!S) load(); var raw = null; try{ raw = localStorage.getItem(KEY); }catch(e){}
+    idbGet(function(r){ if(!r || !r.js) return; var lt = (S && S.t) || 0; if(!(raw === null || r.t > lt) || r.js === JSON.stringify(S)) return;
+      var St = null; try{ St = JSON.parse(r.js); }catch(e){} if(!St || !Array.isArray(St.claims) || !St.claims.length) return;
+      norm(St); persist(false); if(drawn) draw(false); if(box) toast('Restored your work from the backup copy'); }); }
+  function stamp(){ var d = new Date(), z = function(n){ return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
+  function saveFile(){ if(!S) load();
+    var js = JSON.stringify({'alto-exam':1, tl:X.tl || '', saved:new Date().toISOString(), state:S}, null, 1);
+    var a = el('a'); a.download = ((X.tl || 'outline') + '-exam-work-' + stamp() + '.json').replace(/[^\w.\-]+/g, '-');
+    try{ a.href = URL.createObjectURL(new Blob([js], {type:'application/json'})); document.body.appendChild(a); a.click(); setTimeout(function(){ a.remove(); try{ URL.revokeObjectURL(a.href); }catch(e){} }, 4000); }catch(e){ toast('This browser blocked the download'); return; }
+    if(wBar && !lsOK){ wBar.querySelector('.ex-wd').textContent = 'Saved to a file. Keep it safe: it is your only copy until saving works again.'; }
+    toast('Saved ' + S.claims.length + (S.claims.length === 1 ? ' claim' : ' claims') + ' to a file'); }
+  function applyFile(St){ norm(St); if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; persist(true); if(drawn) draw(false); toast('Loaded ' + S.claims.length + (S.claims.length === 1 ? ' claim' : ' claims') + ' from the file'); }
+  function loadFile(f){ if(!f) return; var rd = new FileReader();
+    rd.onerror = function(){ toast('Could not read that file'); };
+    rd.onload = function(){ var o = null; try{ o = JSON.parse(String(rd.result)); }catch(e){}
+      var St = o && o['alto-exam'] && o.state; if(!St || !Array.isArray(St.claims)){ toast('That is not an Exam work file'); return; }
+      if(o.tl && X.tl && o.tl !== X.tl){ toast('That file is from a different outline'); return; }
+      if(!S) load();
+      if(!S.claims.length){ applyFile(St); return; }
+      var n = St.claims.length, ask = box.querySelector('.ex-ask'); ask.textContent = '';
+      ask.appendChild(el('span', 'ex-wd', 'Replace your ' + S.claims.length + (S.claims.length === 1 ? ' claim' : ' claims') + ' here with the ' + n + ' in the file?'));
+      var y = el('button', 'ex-btn ex-wb', 'Replace'), no = el('button', 'ex-btn ex-wb', 'Cancel'); y.type = no.type = 'button';
+      y.onclick = function(){ ask.hidden = true; applyFile(St); }; no.onclick = function(){ ask.hidden = true; };
+      ask.appendChild(y); ask.appendChild(no); ask.hidden = false; }; rd.readAsText(f); }
+  function fileProto(){ try{ return (window.top || window).location.protocol; }catch(e){ return location.protocol; } }
   // a step whose Restatement test spans other elements (tree step `links`, subtree.py: res ipsa's (b) and (c)) opens that step in each
   // linked element's stage, labelled "from …". Kept in step with the picks on every change: one per target however often it is picked,
   // gone when no pick links to it any more (undo, un-pick); its seeded steps (k0) are not undone on their own.
@@ -2043,10 +2091,21 @@ JS = r"""<script id="alto-exam-js">
     var ex = el('button', 'ex-btn ex-exit', 'Exit exam'); ex.type = 'button'; ex.title = 'Leave Exam Mode: the Notes toggle comes back (your claims are kept)'; ex.onclick = exitExam;
     // full screen (Luke 2026-12-03: "allow exam mode to take over the entire screen"): one toggle, its words say where it goes; kept per viewer
     fsb = el('button', 'ex-btn ex-fs'); fsb.type = 'button'; fsb.onclick = function(){ setFull(!full()); };
-    hd.appendChild(un); hd.appendChild(re); hd.appendChild(fsb); hd.appendChild(cp); hd.appendChild(pr); hd.appendChild(ex); hd.appendChild(x);
+        var sv = el('button', 'ex-btn ex-sv', 'Save to file'); sv.type = 'button'; sv.onclick = saveFile; sv.title = 'Download all your claims as a small file: works with no internet, and is your backup';
+    var ld = el('button', 'ex-btn ex-ld', 'Load from file'); ld.type = 'button'; ld.title = 'Bring back claims you saved to a file';
+    var fi = el('input'); fi.type = 'file'; fi.accept = '.json,application/json'; fi.hidden = true; fi.setAttribute('aria-hidden', 'true'); fi.tabIndex = -1;
+    ld.onclick = function(){ fi.value = ''; fi.click(); }; fi.onchange = function(){ var f0 = fi.files && fi.files[0]; fi.value = ''; loadFile(f0); };
+    hd.appendChild(un); hd.appendChild(re); hd.appendChild(fsb); hd.appendChild(cp); hd.appendChild(pr); hd.appendChild(sv); hd.appendChild(ld); hd.appendChild(fi); hd.appendChild(ex); hd.appendChild(x);
+    wBar = el('div', 'ex-warn'); wBar.setAttribute('role', 'alert'); wBar.hidden = true;
+    wBar.appendChild(el('span', 'ex-wd', 'Your work isn\u2019t being saved on this device. Use Save to file now.'));
+    var wb = el('button', 'ex-btn ex-wb', 'Save to file'); wb.type = 'button'; wb.onclick = saveFile; wBar.appendChild(wb);
+    var ask = el('div', 'ex-ask'); ask.hidden = true; ask.setAttribute('role', 'alert');
+    var hint = el('div', 'ex-hint'); hint.hidden = true; hint.appendChild(el('span', 'ex-wd', 'Opened a different copy? Use Load from file to bring your work back.'));
+    var hx = el('button', 'ex-btn ex-wb', 'Got it'); hx.type = 'button'; hint.appendChild(hx);
+    hx.onclick = function(){ hint.hidden = true; try{ localStorage.setItem(KEY + ':hint', '1'); }catch(e){} };
     tabsEl = el('div', 'ex-tabs'); tabsEl.setAttribute('role', 'tablist');
     body = el('div', 'ex-body');
-    box.appendChild(hd); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast'));
+    box.appendChild(hd); box.appendChild(wBar); box.appendChild(ask); box.appendChild(hint); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast')); warn();
     // desktop: drag the left edge to resize (360 px to 60% of the window, kept for this file); the tab on it tucks the panel away
     var rz = el('div', 'ex-rz'); rz.setAttribute('role', 'separator'); rz.setAttribute('aria-orientation', 'vertical'); rz.title = 'Drag to resize';
     var tuck = el('button', 'ex-tuck', '\u203a'); tuck.type = 'button'; tuck.title = 'Tuck Exam away (your trees stay)'; tuck.setAttribute('aria-label', 'Tuck Exam away');
@@ -2122,6 +2181,8 @@ JS = r"""<script id="alto-exam-js">
     var t = document.getElementById('exam-toggle'); if(t) t.setAttribute('aria-pressed', on ? 'true' : 'false');
     if(on){ closeNotes();
       if(!drawn){ drawn = true; if(!S.cur && S.claims.length) S.cur = S.claims[S.claims.length - 1].u; draw(!mobile()); }
+      var hn = box.querySelector('.ex-hint'), seen = false; try{ seen = !!localStorage.getItem(KEY + ':hint'); }catch(e){}
+      if(hn) hn.hidden = !(!S.claims.length && fileProto() === 'file:' && !seen);   // a downloaded copy with nothing in it: maybe the work is in another copy (Luke 2026-12-11)
       else if(wasMin){ body.scrollTop = keepY; brBack(); if(keepF && keepF.isConnected) try{ keepF.focus({preventScroll:true}); }catch(e){} } }
     dock(on); if(on) setTimeout(function(){ if(de.classList.contains('alto-exam-open')) dock(true); }, 450);
     try{ sessionStorage.setItem(KEY + ':open', on ? '1' : ''); }catch(e){}
@@ -2160,6 +2221,10 @@ JS = r"""<script id="alto-exam-js">
   function tab(){ seg(); relabel(); }
   function start(){
     tab(); setTimeout(tab, 900);
+    restoreCopy();
+    // every change already saves; on leaving, write again only if the last write failed (never over what another tab may have saved)
+    window.addEventListener('pagehide', function(){ if(!lsOK) persist(false); });
+    document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && !lsOK) persist(false); });
     // while Exam is his mode, the Notes toggle is the Exam toggle
     document.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('#notes-toggle');
       if(t && sticky()){ e.preventDefault(); e.stopPropagation(); setOpen(!de.classList.contains('alto-exam-open')); } }, true);
