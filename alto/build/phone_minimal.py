@@ -80,7 +80,9 @@ P.detail-open #hamburger-tab span X{display:block !important;}
 P.detail-open #detail-page X{padding-bottom:calc(var(--pm-dock,44px) + 28px) !important;}
 html.pmin.phone-whole.detail-open.pmin-dtop #detail-page X{top:var(--pm-dtop) !important;}
 /* the Whole view's "Back to" pill: floating low between FIND and NOTES */
-html.pmin.phone-whole.detail-open #alto-back-prev X{top:auto !important;bottom:calc(14px + env(safe-area-inset-bottom,0px)) !important;max-width:calc(100vw - 140px) !important;min-height:44px !important;box-sizing:border-box !important;}
+html.pmin.phone-whole.detail-open #alto-back-prev X{--bp-page:1;position:absolute !important;top:12px !important;bottom:auto !important;left:50% !important;right:auto !important;transform:translateX(-50%) !important;max-width:calc(100vw - 140px) !important;min-height:44px !important;box-sizing:border-box !important;}
+/* (B-1211-BACKPILL, Luke: "Bottom bar is back incorrectly": the Whole view's "Back to <name>" floated over the foot of the text, on top of the lines being read. It lives in the page's own top margin and scrolls away, as in the card view; the page reserves its room with padding) */
+html.pmin.phone-whole.detail-open:has(#alto-back-prev:not([hidden])) #detail-page X{padding-top:76px !important;}
 /* nothing reaches past the screen's sides: a closed drawer or NOTES panel waiting at +100vw made the body twice the screen's width, which Mobile Safari can take as the page's width */
 html.pmin:is(.mobile,.phone-whole) body X{overflow-x:clip !important;}
 P.detail-open #pmin-find X{display:none !important;}

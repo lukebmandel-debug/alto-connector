@@ -749,7 +749,7 @@ html.printing #alto-back-prev{ display:none !important; }
   // A phone on its side (phone_minimal's landscape rules set --bp-page): the pill lives inside the page, in its top margin, and scrolls away with the title.
   // Fixed to the screen it stayed over the text once the page was scrolled (Art look rel-223). Upright it is the floating pill at the foot, in <body>.
   function home(b){
-    if(!root.classList.contains('mobile')) return;
+    if(!root.classList.contains('mobile') && !root.classList.contains('phone-whole')) return;
     var dp=document.getElementById('detail-page'), inPage=false;
     try{ inPage=!!dp && getComputedStyle(b).getPropertyValue('--bp-page').trim()==='1'; }catch(e){}
     var want=inPage?dp:document.body;
