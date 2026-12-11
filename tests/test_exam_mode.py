@@ -1138,7 +1138,7 @@ def test_the_other_side_offers_ds_own_questions(webkit, tmp_path):
     assert "D: was delta really shown?" in pg.inner_text("#alto-exam-print .xoth")
     assert "D\u2019s questions" in pg.text_content("#alto-exam-print .xoth .xfrom")
     # P replying to a result D won: the same questions, headed by the side arguing (ALLTHEORIES 2026-12-03)
-    pg.evaluate("document.documentElement.classList.remove('ex-printing'); localStorage.clear(); location.reload()")
+    pg.evaluate("document.documentElement.classList.remove('ex-printing'); localStorage.clear(); new Promise(r => { const q = indexedDB.deleteDatabase('alto-exam'); q.onsuccess = q.onerror = q.onblocked = () => r(); }).then(() => location.reload())")
     pg.wait_for_timeout(900)
     pg.evaluate("window._altoExam.open()")
     pg.wait_for_selector("#alto-exam .ex-search")
@@ -1938,4 +1938,156 @@ def test_text_boxes_hold_their_text_evenly(webkit, page_file):
         assert len(set(b["pad"])) == 1, b
         assert abs(b["spare"]) <= 1.5, b
     assert not errs, errs
+    ctx.close()
+# ── never lose work offline (Luke 2026-12-11): second copy, save-failure banner, Save to / Load from file ─────────────────────────────
+
+def _type_work(pg, text="Alpha is plainly shown."):
+    _text_claim(pg)
+    pg.locator("#alto-exam .ex-stage .ex-tx").first.fill(text)
+    pg.locator("#alto-exam .ex-stage .ex-chip[data-k='env:c2'] .ex-ck").click()
+    pg.wait_for_timeout(300)
+
+
+FIRST = "document.querySelector('#alto-exam .ex-stage .ex-tx').value"
+
+
+def _reopen(pg):
+    pg.reload()
+    pg.wait_for_timeout(900)
+    if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
+        pg.evaluate("window._altoExam.open()")
+    pg.wait_for_timeout(300)
+
+
+def test_work_survives_reload_and_has_a_second_copy(webkit, text_file):
+    ctx, pg, errs = _open(webkit, text_file)
+    _type_work(pg)
+    assert pg.evaluate("JSON.parse(localStorage.getItem('alto-exam:wrongs')).t") > 0
+    idb = "new Promise(r => { const q = indexedDB.open('alto-exam', 1); q.onsuccess = () => { const g = q.result.transaction('w').objectStore('w').get('alto-exam:wrongs'); g.onsuccess = () => r(g.result && g.result.js); }; })"
+    assert pg.evaluate(idb) == pg.evaluate("localStorage.getItem('alto-exam:wrongs')")
+    _reopen(pg)
+    assert pg.evaluate(FIRST) == "Alpha is plainly shown."
+    assert pg.is_hidden("#alto-exam .ex-warn")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_indexeddb_restores_when_local_storage_is_gone_or_older(webkit, text_file):
+    ctx, pg, errs = _open(webkit, text_file)
+    _type_work(pg)
+    pg.evaluate("localStorage.removeItem('alto-exam:wrongs')")          # Safari cleared it
+    _reopen(pg)
+    assert pg.evaluate(FIRST) == "Alpha is plainly shown."
+    assert pg.evaluate("JSON.parse(localStorage.getItem('alto-exam:wrongs')).claims.length") == 1   # and put back
+    # LS older than the backup: the newer copy wins
+    pg.locator("#alto-exam .ex-stage .ex-tx").first.fill("Newer words.")
+    pg.wait_for_timeout(300)
+    pg.evaluate("(() => { const s = JSON.parse(localStorage.getItem('alto-exam:wrongs')); s.t = 1; localStorage.setItem('alto-exam:wrongs', JSON.stringify(s)); })()")
+    _reopen(pg)
+    assert pg.evaluate(FIRST) == "Newer words."
+    assert not errs, errs
+    ctx.close()
+
+
+def test_save_failure_raises_a_banner_that_stays(webkit, text_file, tmp_path):
+    ctx, pg, errs = _open(webkit, text_file)
+    _type_work(pg)
+    assert pg.is_hidden("#alto-exam .ex-warn")
+    pg.evaluate("(() => { const si = Storage.prototype.setItem; window.__unstub = () => Object.defineProperty(Storage.prototype, 'setItem', {value: si, configurable: true, writable: true}); Object.defineProperty(Storage.prototype, 'setItem', {configurable: true, writable: true, value: function(k){ if(String(k) === 'alto-exam:wrongs') throw new Error('quota'); return si.apply(this, arguments); }}); })()")
+    pg.locator("#alto-exam .ex-stage .ex-tx").first.fill("More words.")
+    pg.wait_for_timeout(300)
+    assert pg.is_visible("#alto-exam .ex-warn") and "isn’t being saved" in pg.inner_text("#alto-exam .ex-warn")
+    pg.locator("#alto-exam .ex-warn .ex-wb").click()                    # acting on it saves a file; the banner stays until saving works
+    pg.wait_for_timeout(300)
+    assert pg.is_visible("#alto-exam .ex-warn")
+    pg.evaluate("window.__unstub()")
+    pg.locator("#alto-exam .ex-stage .ex-tx").first.fill("More words again.")
+    pg.wait_for_timeout(300)
+    assert pg.is_hidden("#alto-exam .ex-warn")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_save_to_file_and_load_from_file_round_trip(webkit, text_file, tmp_path):
+    ctx, pg, errs = _open(webkit, text_file)
+    _type_work(pg)
+    with pg.expect_download() as dl:
+        pg.click("#alto-exam .ex-sv")
+    f = tmp_path / dl.value.suggested_filename
+    dl.value.save_as(str(f))
+    assert f.name.startswith("wrongs-exam-work-") and f.suffix == ".json"
+    saved = json.loads(f.read_text())
+    assert saved["alto-exam"] == 1 and saved["tl"] == "wrongs" and len(saved["state"]["claims"]) == 1
+    ctx.close()                                                         # a browser with no storage of this work: the file brings it back
+    ctx, pg, errs = _open(webkit, text_file)
+    pg.evaluate("window._altoExam.open()")
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").count() == 0
+    assert pg.is_visible("#alto-exam .ex-hint") and "Load from file" in pg.inner_text("#alto-exam .ex-hint")    # a file:// copy with nothing in it
+    pg.set_input_files("#alto-exam input[type=file]", str(f))
+    pg.wait_for_selector("#alto-exam .ex-stage .ex-tx")
+    assert pg.evaluate(FIRST) == "Alpha is plainly shown."
+    _reopen(pg)
+    assert pg.evaluate(FIRST) == "Alpha is plainly shown."              # and it was saved again
+    # loading over existing work asks first; Cancel keeps it, Replace takes the file's
+    pg.locator("#alto-exam .ex-stage .ex-tx").first.fill("Current work.")
+    pg.set_input_files("#alto-exam input[type=file]", str(f))
+    pg.wait_for_selector("#alto-exam .ex-ask:not([hidden])")
+    pg.locator("#alto-exam .ex-ask .ex-wb", has_text="Cancel").click()
+    assert pg.evaluate(FIRST) == "Current work."
+    pg.set_input_files("#alto-exam input[type=file]", str(f))
+    pg.locator("#alto-exam .ex-ask .ex-wb", has_text="Replace").click()
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(FIRST) == "Alpha is plainly shown."
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"nope":1}')
+    pg.set_input_files("#alto-exam input[type=file]", str(bad))
+    pg.wait_for_timeout(300)
+    assert "not an Exam work file" in pg.inner_text("#alto-exam .ex-toast") and pg.evaluate(FIRST) == "Alpha is plainly shown."
+    assert not errs, errs
+    ctx.close()
+
+
+def open_text_page():
+    global INPUT
+    old, INPUT = INPUT, "text"
+    try:
+        return built()[2]
+    finally:
+        INPUT = old
+
+
+def test_the_offline_copy_keeps_and_restores_work(webkit, tmp_path):
+    """The downloaded file, from disk with no network: work survives a reload in its srcdoc frame, and Save/Load work there."""
+    from alto.build.single_file import bundle
+    b, _, _h = built()
+    html = open_text_page()
+    f = tmp_path / "Torts-offline.html"
+    f.write_text(bundle(b, html), encoding="utf-8")
+    ctx = webkit.new_context(viewport={"width": 1400, "height": 900}, accept_downloads=True)
+    ctx.set_offline(True)
+    pg = ctx.new_page()
+    pg.goto(f.as_uri())
+    pg.wait_for_timeout(900)
+    pg.evaluate("window.__altoSwap('t_0.html')")
+    pg.wait_for_timeout(1500)
+    fr = pg.query_selector("#stage").content_frame()
+    fr.evaluate("localStorage.clear(); window._altoExam.open()")
+    fr.wait_for_selector("#alto-exam .ex-search")
+    fr.locator("#alto-exam .ex-search").first.focus()
+    pg.keyboard.type("poke")
+    pg.keyboard.press("Enter")
+    fr.locator("#alto-exam .ex-stage .ex-tx").first.fill("Offline words.")
+    fr.wait_for_timeout(300)
+    with pg.expect_download() as dl:
+        fr.click("#alto-exam .ex-sv")
+    assert json.loads(Path(dl.value.path()).read_text())["state"]["claims"]
+    fr.evaluate("localStorage.removeItem('alto-exam:wrongs')")
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.evaluate("window.__altoSwap('t_0.html')")
+    pg.wait_for_timeout(1500)
+    fr = pg.query_selector("#stage").content_frame()
+    fr.evaluate("window._altoExam.open()")
+    fr.wait_for_selector("#alto-exam .ex-stage .ex-tx")
+    assert fr.evaluate(FIRST) == "Offline words."                          # from the IndexedDB copy
     ctx.close()
