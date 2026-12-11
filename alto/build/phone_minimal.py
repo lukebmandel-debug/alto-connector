@@ -135,6 +135,12 @@ P #nav-drawer-body .drawer-btn .drawer-label X{font-size:11.5px !important;line-
 /* the System at rest is the chart */
 html.pmin.alto-solar #world .node:is([data-solar=moon],[data-solar=sat]):not(.focused):not(.ph-hover)>.sol-lbl{opacity:0 !important;}
 html.pmin.alto-solar #canvas:not(.focus-mode) :is(#solar-svg,#river-svg){opacity:.22 !important;}
+/* nothing position:fixed on the screen's edges (B-1211-SAFARIBAR, Luke: "the bottom Safari bar", "the page cuts off early"): Safari (iOS 26 on) paints a flat strip over
+   its toolbar, with the page cut off at its top edge, whenever a fixed or sticky piece sits at that edge, and shows the page's own pixels under it otherwise (the
+   runway's recipe, engine_patches.py mobile-runway-behind-bars: every piece of fixed chrome is absolute in the body, same place on screen as the runway pins the page 80 px down).
+   This layer put its edge tabs and the names pill back to fixed with higher specificity than the runway's absolute; on the runway they are absolute again, last word */
+P.rw :is(#pmin-find,#hamburger-tab,#search-toggle,#notes-toggle,#hl-mode-btn,#minimap-toggle,#node-nav-bar,#timeline-label-bar,#detail-back-fixed,#lanes-nav,#m-search)X{position:absolute !important;}
+html.pmin.rw:is(.mobile,.phone-whole) :is(#timeline-label-bar,#node-nav-bar):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_):not(#_){position:absolute !important;}   /* (the names row: its own rules carry five ids) */
 """
 
 

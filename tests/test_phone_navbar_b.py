@@ -114,7 +114,7 @@ def test_the_card_views_pill_sits_between_find_and_menu(site, style, theme, w, h
     assert abs(b["h"] - 52) < 0.05, f"exactly 52 pt in a timeline with a name that wraps (Carlill v. Carbolic Smoke Ball), in every style: {b['h']}"
     for k in ("prev", "next"):
         assert g[k]["h"] >= 43.5 and g[k]["w"] >= 44, f"touch target {k}: {g[k]}"
-    assert b["w"] > 150 and g["pos"] == "fixed"
+    assert b["w"] > 150 and g["pos"] in ("fixed", "absolute")   # (B-1211-SAFARIBAR: absolute on the runway, so Safari sees nothing fixed at the foot)
     if style == "classic":
         assert g["navBg"] in ("rgba(0, 0, 0, 0)", "transparent") and g["navBg2"] in ("rgba(0, 0, 0, 0)", "transparent"), f"the header carries no unit colour: {g['navBg']} {g['navBg2']}"
 
