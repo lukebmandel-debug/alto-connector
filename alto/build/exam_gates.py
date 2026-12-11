@@ -276,7 +276,9 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
         var on = (x.on || []).indexOf(it.t) >= 0, li = el('li', on ? 'on' : ''), lb = el('label'), ck = el('input'); ck.type = 'checkbox'; ck.checked = on; ck.setAttribute('data-fk', 'i' + j);
         ck.onchange = function(){ var s = fsPut(c, f.i), a = (s.on || []).filter(function(t){ return t !== it.t; }); if(ck.checked) a.push(it.t); if(a.length) s.on = a; else delete s.on; fsRedraw(f.i, 'i' + j); };
         lb.appendChild(ck); lb.appendChild(el('span', '', it.t)); li.appendChild(lb);
-        var r = chipsEl(gQ(it.ch)); if(r) li.appendChild(r); ul.appendChild(li); });
+        var r = chipsEl(gQ(it.ch)); if(r){ [].forEach.call(r.children, function(chip){ var k = chip.getAttribute('data-k'); if(!k || k.indexOf('char:') === 0) return;   // the counter follows the case onto checklist lines
+          var u = reuseOf(c, k); if(!u.first) return; var w = 'Used above in ' + label(u.first), bb = el('i', 'ex-ck ' + (on ? 'ru' : 'ruf'), on ? String(u.n) : '');
+          bb.title = chip.title = w; chip.insertBefore(bb, chip.firstChild); }); li.appendChild(r); } ul.appendChild(li); });
       sec.appendChild(ul);
     } else sec.appendChild(txBox('ex-tx', f.g ? 'Your analysis of ' + f.t + '…' : 'Your notes…', x.t, f.t, function(v){ var s = fsPut(c, f.i); if(v) s.t = v; else delete s.t; }));
     if(f.ch){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch); sec.appendChild(txChipBlock(fsPut(c, f.i), key, c)); }
@@ -334,7 +336,7 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
   function gBalLines(c, cv){ gBS(c).forEach(function(B){ var v = bview(c, B), x = balRes(v); cv.appendChild(el('div', 'ex-balv', B.t + ': ' + (x.no ? '' : (x.win ? balName(B, x.win) : 'open') + '. ') + balLine(v))); }); }
   // Copy outline / Print: what stands before stage i (i < 0: what follows the last stage), in the page's order
   function gOut(c, i, L, H, esc){
-    if(!gCL(c).or) return; var run = [], want = null;
+    if(!gCL(c).or) return; var run = [], want = null, sx = {};
     gOrd(c).forEach(function(o){ if(want) return; if(o[0] === 's'){ if(o[1] === i) want = run; run = []; } else run.push(o); });
     (i < 0 ? run : want || []).forEach(function(o){
       if(o[0] === 'b'){ var B = bsDef(c, o[1]); if(B){ balOut(bview(c, B), L, H, esc); var g = B.set && gGates(c).filter(function(g){ return g.id === B.set.s; })[0]; if(g) L.push('      Decides: ' + g.t); } return; }
@@ -345,12 +347,14 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
       ck.forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) cites.push(nm + (sa ? ' \u2014 ' + sa : '')); });
       L.push('   ' + f.t + (f.g ? ' — ' + concl : ''));
       if(tx) L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      '));
-      if(f.it){ on.forEach(function(t){ L.push('      [x] ' + t); }); if(!on.length) L.push('      None ticked'); }
+      if(f.it){ on.forEach(function(t){ var it = f.it.filter(function(y){ return y.t === t; })[0], sa = [];
+        if(it) gQ(it.ch).forEach(function(q){ var k = q[0] + ':' + q[1], s2 = q[0] !== 'char' && seeAbove(c, k); if(s2) sa.push(chipName(q) + ': ' + s2); });
+        sx[t] = sa.length ? ' (' + sa.join('; ') + ')' : ''; L.push('      [x] ' + t + sx[t]); }); if(!on.length) L.push('      None ticked'); }
       if(cites.length) L.push('      Authorities: ' + cites.join('; '));
       if(note) L.push('      Note: ' + note.replace(/\s*\n\s*/g, '\n            '));
       H.push('<section class="xel xfs' + (oc && oc.k === 'l' ? ' xl' : oc && oc.k === 'n' ? ' xn' : '') + '"><h3>' + esc(f.t) + (concl ? '<span class="xres">' + esc(concl) + '</span>' : '') + '</h3>'
         + (tx ? '<div class="xx">' + esc(tx).replace(/\n/g, '<br>') + '</div>' : '')
-        + (f.it ? '<ul class="xbl">' + (on.length ? on.map(function(t){ return '<li>☑ ' + esc(t) + '</li>'; }).join('') : '<li>None ticked</li>') + '</ul>' : '')
+        + (f.it ? '<ul class="xbl">' + (on.length ? on.map(function(t){ return '<li>☑ ' + esc(t) + (sx[t] ? ' <i>' + esc(sx[t]) + '</i>' : '') + '</li>'; }).join('') : '<li>None ticked</li>') + '</ul>' : '')
         + (cites.length ? '<div class="xnote">Authorities: ' + esc(cites.join('; ')) + '</div>' : '')
         + (note ? '<div class="xnote">' + esc(note).replace(/\n/g, '<br>') + '</div>' : '') + '</section>');
     });
@@ -396,6 +400,7 @@ CSS = """
 .ex-hint{margin:2px 0 7px;font-size:12.5px;line-height:1.4;color:var(--muted);white-space:pre-line;}
 #alto-exam .ex-stage.ex-notes>.ex-dot{background:transparent;border-style:dashed;}
 html.ex-full:not(.mobile) #alto-exam .ex-cols>.ex-stage.ex-notes{border-style:dashed;background:transparent;}
+.ex-checks .ex-ck{cursor:default;} .ex-checks .ex-ck.ru{background:currentColor;-webkit-text-fill-color:#fff;}
 .ex-checks{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-direction:column;gap:6px;}
 .ex-checks li{border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
 .ex-checks li.on{border-color:var(--exc,var(--text));background:color-mix(in srgb,var(--exc,var(--text)) 10%,transparent);}
