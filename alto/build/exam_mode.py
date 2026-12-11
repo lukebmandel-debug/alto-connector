@@ -1779,6 +1779,8 @@ JS = r"""<script id="alto-exam-js">
   function tickSet(c){ var o = {}; function add(a){ (a || []).forEach(function(k){ o[k] = 1; }); }
     Object.keys(c.ck || {}).forEach(function(i){ add(c.ck[i]); });
     Object.keys(c.fs || {}).forEach(function(id){ var m = (c.fs[id] || {}).ck || {}; Object.keys(m).forEach(function(i){ add(m[i]); }); });   // steps and checklist items (exam_gates.py)
+    if(typeof gFS === 'function') gFS(c).forEach(function(f){ if(!f.it) return; var on = ((c.fs || {})[f.i] || {}).on || [];   // a ticked checklist item: every chip on it is used
+      f.it.forEach(function(it){ if(on.indexOf(it.t) >= 0) gQ(it.ch).forEach(function(q){ if(q[0] !== 'char') o[q[0] + ':' + q[1]] = 1; }); }); });
     Object.keys(c.sb || {}).forEach(function(e){ var r = (c.sb[e] || {}).r || {}; Object.keys(r).forEach(function(id){ add(r[id].ck); }); }); return o; }
   function reuseOf(c, k){ var n = 0, first = null, mine = false;
     for(var i = 0; i < S.claims.length; i++){ var x = S.claims[i]; if(!CL[x.c]) continue; var has = !!tickSet(x)[k];

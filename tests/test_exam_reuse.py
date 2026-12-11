@@ -145,3 +145,38 @@ def test_step_chips_from_gates_count_too(webkit, tmp_path):
     assert "see above (Ann v. Bo: Risky activity)" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
+
+
+def test_checklist_item_chips_follow_the_case(webkit, tmp_path):
+    import test_exam_gates as G
+    f = tmp_path / "g2.html"
+    f.write_text(G._html(G._payload((G.BOSS, G.BOSS))), encoding="utf-8")
+    ctx, pg, errs = T._open(webkit, f)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    for p, d in (("Ann", "Bo"), ("Cy", "Di")):
+        pg.click("#alto-exam .ex-new")
+        pg.fill("#alto-exam .ex-claim input >> nth=0", p)
+        pg.fill("#alto-exam .ex-claim input >> nth=1", d)
+        pg.click("#alto-exam .ex-search")
+        pg.keyboard.type("boss")
+        pg.keyboard.press("Enter")
+        pg.wait_for_selector('#alto-exam [data-fs="exc"] .ex-checks')
+    item = '#alto-exam [data-fs="exc"] .ex-checks li:first-child'
+    chip = item + " .ex-chip .ex-ck"
+    pg.click("#alto-exam .ex-tab >> nth=0"); pg.wait_for_selector(item)
+    assert pg.locator(chip).count() == 0                                     # first use: nothing to show
+    pg.locator(item + " input").click(); pg.wait_for_timeout(200)
+    pg.click("#alto-exam .ex-tab >> nth=1"); pg.wait_for_selector(item)
+    assert "ruf" in pg.locator(chip).first.get_attribute("class")           # unticked item: faint marker
+    assert "Used above in Ann v. Bo" in pg.locator(chip).first.get_attribute("title")
+    pg.locator(item + " input").click(); pg.wait_for_timeout(200)
+    assert pg.locator(chip).first.text_content() == "2"                      # ticked item: the number on the chip
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "[x] Duty that cannot be handed off (Cole v. Dunn: see above (Ann v. Bo: Boss pays))" in out
+    D = "/Users/lukemandel/Library/Application Support/Claude/side-session-notes/local_f1b6f1ba-ada8-40cb-8505-dff8da2f19b1/exam-reuse-1211"
+    import os
+    if os.path.isdir(D):
+        pg.locator('#alto-exam [data-fs="exc"]').screenshot(path=D + "/6-checklist-numbered-chip.png")
+    assert not errs, errs
+    ctx.close()
