@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance, exam_gates, exam_subs
+from . import exam_balance, exam_gates, exam_subs, exam_under
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -60,6 +60,8 @@ def check(exam) -> None:
         exam_balance.check(c)
         exam_gates.check(c)
         exam_subs.check(c)
+        exam_under.check(c)
+    exam_under.check_exam(exam)
 
 
 def table(brief, nodes) -> dict | None:
@@ -221,6 +223,10 @@ def table(brief, nodes) -> dict | None:
             extra["bl"] = exam_balance.data(spec["balance"], by)
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
+    for cl in claims:
+        spec = next(x for x in wanted if x["card"] == cl["id"])
+        if exam_under.has(spec):
+            cl["un"] = exam_under.data(spec, claims)
     if not claims:
         return None
     names = [_g(v, "name") for v in (_g(flt, "values") or [])] if flt else []
@@ -253,6 +259,8 @@ def block(brief, nodes) -> str:
     if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
         js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
                                       not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))
+    if any(c.get("un") for c in t["claims"]):       # an underlying tort picked inside a claim (exam_under.py)
+        js, css = exam_under.apply(js, css)
     if any(f.get("in") for c in t["claims"] for f in c.get("fs") or []):       # a check inside an element's box (exam_inel.py)
         from . import exam_inel
         js, css = exam_inel.apply(js, css)
