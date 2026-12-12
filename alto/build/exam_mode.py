@@ -249,8 +249,9 @@ def block(brief, nodes) -> str:
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
                                      guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]))
-    if any(s.get("sub") for c in t["claims"] for s in c["st"]):
-        js, css = exam_subs.apply(js, css, not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))
+    if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
+        js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
+                                      not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
