@@ -165,8 +165,8 @@ def test_gate_only_page(webkit, tmp_path):
     assert "Duty — Met" in pg.evaluate("window._altoExam.outline()")
     sb = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
     assert sb.locator(".ex-cc .ex-chip").count() == 1
-    sb.locator(".ex-cc .ex-ck").first.click()
+    sb.locator(".ex-cc .ex-pm").first.click()
     pg.wait_for_timeout(300)
-    assert pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-cc .ex-ck.on").count() == 1
+    assert pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-cc .ex-pm.on").count() == 1
     _shot(pg, "4-gateonly")
     assert not errs

@@ -41,7 +41,7 @@ def test_ticking_opens_both_sides_and_unticking_closes(webkit, page):
     li.locator(".ex-pcol .ex-tx").fill("P: D was careless too.")
     li.locator(".ex-dx").fill("D: P ignored the sign.")
     li.locator(".ex-in").fill("Check the sign facts.")
-    li.locator(".ex-sp .ex-ck").first.click()
+    li.locator(".ex-sp .ex-pm").first.click()
     li.locator(".ex-dm").nth(1).click()
     out = pg.evaluate("window._altoExam.outline()")
     for want in ("[x] " + FIRST, "P will argue: P: D was careless too.", "D will respond: D: P ignored the sign.", "Notes: Check the sign facts."):
@@ -91,7 +91,7 @@ def test_screenshots(webkit, page):
     _li(pg).locator(".ex-pcol .ex-tx").fill("P argues D's own carelessness contributed.")
     _li(pg).locator(".ex-dx").fill("D argues P ignored the posted sign.")
     _li(pg).locator(".ex-in").fill("Sign photo is in the hypo.")
-    _li(pg).locator(".ex-sp .ex-ck").first.click()
+    _li(pg).locator(".ex-sp .ex-pm").first.click()
     pg.wait_for_timeout(300)
     pg.locator("#alto-exam [data-fs=defs]").screenshot(path=SHOTS + "1-checklist-defense.png")
     ctx, pg, errs = T._open(webkit, page, **IPHONE)

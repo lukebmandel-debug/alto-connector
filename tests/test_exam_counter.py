@@ -109,7 +109,7 @@ def test_split_chips_tick_per_side(webkit, page):
     _analyze(pg)
     chip = f"{HAND} .ex-sp .ex-chip"
     assert pg.locator(chip).count() == 1 and pg.locator(f"{HAND} .ex-sp .ex-dm").count() == 1
-    pg.locator(f"{chip} .ex-ck").click()                                          # the left half: P
+    pg.locator(f"{HAND} .ex-pm").click()                                          # the left half: P
     assert pg.locator(f"{chip}.pon").count() == 1 and pg.locator(f"{HAND} .ex-dm.on").count() == 0
     bg = pg.locator(chip).evaluate("c => getComputedStyle(c).backgroundColor")
     assert bg == "rgb(184, 74, 51)"
@@ -119,7 +119,7 @@ def test_split_chips_tick_per_side(webkit, page):
     row = _state(pg)["claims"][0]["sb"]["breach"]["r"]["hand"]
     assert row["ck"] == ["k:k2"] or len(row["ck"]) == 1
     assert row["dk"] == row["ck"]
-    pg.locator(f"{chip} .ex-ck").click()                                          # P off, D stays on
+    pg.locator(f"{HAND} .ex-pm").click()                                          # P off, D stays on
     assert pg.locator(f"{chip}.pon").count() == 0 and pg.locator(f"{HAND} .ex-dm.on").count() == 1
     row = _state(pg)["claims"][0]["sb"]["breach"]["r"]["hand"]
     assert "ck" not in row and len(row["dk"]) == 1
@@ -156,7 +156,7 @@ def test_copy_outline_has_both_sides(webkit, page):
     _analyze(pg)
     pg.locator(f"{HAND} .ex-pcol .ex-tx").fill("B is less than PL.")
     pg.locator(f"{HAND} .ex-dx").fill("The burden was heavy.")
-    pg.locator(f"{HAND} .ex-sp .ex-ck").click()
+    pg.locator(f"{HAND} .ex-sp .ex-pm").click()
     pg.locator(f"{HAND} .ex-dm").click()
     stage = pg.locator("#alto-exam .ex-stage").first
     stage.locator(".ex-pcol .ex-tx").fill("Duty is plain.")
@@ -203,7 +203,7 @@ def _fill_parts(pg, ph):
         part(i).locator("button", has_text="Analyze").click()
     part("acts").locator(".ex-pcol .ex-tx").fill("Came for the purpose the store is open to the public: an invitee, owed reasonable care including inspection.")
     part("acts").locator(".ex-dx").fill("Came to meet a friend: a social guest, a licensee, owed only a warning of known dangers.")
-    part("acts").locator(".ex-sp .ex-ck").first.click()
+    part("acts").locator(".ex-sp .ex-pm").first.click()
     part("acts").locator(".ex-dm").first.click()
     for i in (0, 1):
         part("acts").locator(".ex-fac").nth(i).locator(".ex-segb.s-l").click()
@@ -246,3 +246,60 @@ def test_screenshots_phone(webkit, bpage):
     part("acts").evaluate("e => e.scrollIntoView({block: 'start'})")
     pg.wait_for_timeout(200)
     pg.screenshot(path=os.path.join(SHOTS, "4-phone.png"))
+
+
+def test_p_tab_mirrors_d_tab(webkit, page):
+    """Luke 2026-12-12: the left half is a tab like the right one (not a circle): same size and shape mirrored, "·" when off, coral when P is ticked."""
+    ctx, pg, errs = _start(webkit, page)
+    _analyze(pg)
+    sp = f"{HAND} .ex-sp"
+    assert pg.locator(f"{sp} > :first-child").evaluate("e => e.classList.contains('ex-pm')")      # the P tab is left of the label
+    assert pg.locator(f"{sp} .ex-chip .ex-ck").count() == 0
+    p, d = pg.locator(f"{HAND} .ex-pm"), pg.locator(f"{HAND} .ex-dm")
+    assert p.text_content() == "·" and p.get_attribute("aria-pressed") == "false" and "P uses" in p.get_attribute("aria-label")
+    bp, bd = p.bounding_box(), d.bounding_box()
+    assert abs(bp["width"] - bd["width"]) < 0.5 and abs(bp["height"] - bd["height"]) < 0.5
+    p.click()
+    assert p.text_content() == "✓" and p.get_attribute("aria-pressed") == "true"
+    assert p.evaluate("b => getComputedStyle(b).backgroundColor") == "rgb(184, 74, 51)"
+    assert d.text_content() == "·" and not pg.locator(f"{HAND} .ex-dm.on").count()
+    pg.locator(f"{sp} .ex-chip").click()                                          # the label still opens the case page, no tick change
+    assert pg.locator(f"{HAND} .ex-pm.on").count() <= 1
+    assert not errs, errs
+
+
+_FOUR = """() => { var sp = (document.querySelector('#alto-exam .ex-sb[data-sub="hand"] .ex-ccr .ex-sp') || document.querySelector('#alto-exam .ex-ccr .ex-sp')), row = sp.parentNode, st = [[1,0],[0,1],[1,1],[0,0]];
+  st.forEach(function(s, i){ var c = i ? sp.cloneNode(true) : sp; if(i) row.appendChild(c);
+    var p = c.querySelector('.ex-pm'), d = c.querySelector('.ex-dm'), ch = c.querySelector('.ex-chip');
+    p.classList.toggle('on', !!s[0]); p.textContent = s[0] ? '\\u2713' : '\\u00b7'; d.classList.toggle('on', !!s[1]); d.textContent = s[1] ? '\\u2713' : '\\u00b7';
+    ch.classList.toggle('pon', !!s[0]); ch.classList.toggle('ex-off', !s[0] && !s[1]); }); row.style.flexWrap = 'wrap'; row.style.gap = '8px'; }"""
+
+
+@pytest.mark.skipif(not SHOTS, reason="screenshots only on request")
+def test_chip_tab_shots_desktop(webkit, page):
+    ctx, pg, errs = _start(webkit, page, device_scale_factor=2)
+    _analyze(pg)
+    pg.evaluate(_FOUR)
+    pg.locator(f"{HAND} .ex-cc").screenshot(path=os.path.join(SHOTS, "chip-tabs-desktop.png"))
+    ctx.close()
+
+
+@pytest.mark.skipif(not SHOTS, reason="screenshots only on request")
+def test_chip_tab_shots_phone(webkit, bpage):
+    ctx, pg, errs = T._open(webkit, bpage, **IPHONE)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); document.getElementById('notes-toggle').click()")
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('#fw-seg [data-m=ex]').click()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.locator("#alto-exam .ex-search").first.focus()
+    pg.keyboard.type("negligence")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#alto-exam .ex-sbs")
+    part = _fill_parts(pg, "")
+    pg.wait_for_timeout(400)
+    pg.evaluate(_FOUR)
+    r = pg.locator("#alto-exam .ex-ccr").first
+    r.evaluate("e => e.scrollIntoView({block: 'center'})")
+    pg.wait_for_timeout(200)
+    pg.screenshot(path=os.path.join(SHOTS, "chip-tabs-phone.png"))
+    ctx.close()

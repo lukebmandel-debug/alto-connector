@@ -53,7 +53,7 @@ def _tab(pg, i):
 
 
 def _ck(pg, key):
-    return pg.locator(f'{CK}[data-k="{key}"] .ex-ck').first
+    return pg.locator(f'#alto-exam .ex-ccr .ex-sp:has(> .ex-chip[data-k="{key}"]) .ex-pm').first
 
 
 def _tick(pg, key):
@@ -104,11 +104,11 @@ def test_subsections_count_and_phone_has_move_controls(webkit, page):
     def hand(i):
         _tab_any(pg, i)
         pg.locator("#alto-exam .ex-sbs[data-sb='breach'] .ex-sb[data-sub='hand'] button", has_text="Analyze").click()
-        return pg.locator(sub + " .ex-ccr .ex-chip .ex-ck").first
+        return pg.locator(sub + " .ex-ccr .ex-sp .ex-pm").first
     k = hand(0); k.click(); pg.wait_for_timeout(150)
     k = hand(1)
     assert "ruf" in k.get_attribute("class"); k.click(); pg.wait_for_timeout(150)
-    assert pg.locator(sub + " .ex-ccr .ex-chip .ex-ck").first.text_content() == "2"
+    assert pg.locator(sub + " .ex-ccr .ex-sp .ex-pm").first.text_content() == "2"
     assert "see above (Ann v. Bo: Negligence)" in pg.evaluate("window._altoExam.outline()")
     assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
@@ -134,7 +134,7 @@ def test_step_chips_from_gates_count_too(webkit, tmp_path):
         pg.keyboard.type("risky")
         pg.keyboard.press("Enter")
         pg.wait_for_selector(f'#alto-exam [data-fs="define"] {CK.split(" ", 1)[1]}')
-    ck = '#alto-exam [data-fs="define"] .ex-ccr .ex-chip .ex-ck'
+    ck = '#alto-exam [data-fs="define"] .ex-ccr .ex-sp .ex-pm'
     pg.click("#alto-exam .ex-tab >> nth=0"); pg.wait_for_selector(ck)
     pg.locator(ck).first.click(); pg.wait_for_timeout(150)
     assert pg.locator(ck).first.text_content() == "✓"
