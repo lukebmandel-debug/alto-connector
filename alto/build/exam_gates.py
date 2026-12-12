@@ -2,8 +2,11 @@
 as a chain of tests, not only a list of element chips.
 
 A claim may carry:
-    steps:    [{id, title, hint?, chips?: [ids], at?, kind?: "text"|"checklist", items?: [{label, chips?}], gate?: bool}]
+    steps:    [{id, title, hint?, chips?: [ids], at?, kind?: "text"|"checklist", items?: [{label, chips?, when?}], gate?: bool}]
     balances: [{id?, at?, sets?: {step, met: "left"|"right", unless?}, + a balance as exam_balance.py takes it}]
+A checklist item may carry `when: {element: <element chip id>, option: <gate option id> | [ids]}`: it stays hidden (and out of the
+outline and print, its saved tick kept) until the reader answers that element's subsection gate (exam_subs.py) with one of those options;
+then it shows lit. The page patch for it is applied only on a page where some item has one.
 `balance` (one) still works, as one more item. A STEP is not tied to an element chip: a text box, or items to tick. It is a GATE
 (Open / Met / Not met, part of the claim's conclusion) unless gate: false; a step used only as an `unless` is not one by default.
 `at` places a step or a balance: "start" (before the elements), "end" (after them, before the defenses; the default) or
@@ -34,6 +37,23 @@ def balances(claim: dict) -> list:
     out = [{**claim["balance"], "id": "bal"}] if isinstance(claim.get("balance"), dict) else []
     out += [{**b, "id": b.get("id") or f"b{n}"} for n, b in enumerate(claim.get("balances") or [], 1)]
     return out
+
+
+def _when(claim, w, bad):
+    """An item's `when`: {element, option: id | [ids]} naming a subsection gate of this claim and its option ids."""
+    shape = "an item's when is {element: <element chip id>, option: <gate option id> | [gate option ids]}"
+    if not isinstance(w, dict) or set(w) != {"element", "option"} or not isinstance(w["element"], str) or not w["element"]:
+        bad(shape)
+    opts = w["option"] if isinstance(w["option"], list) else [w["option"]]
+    if not opts or len(opts) > 6 or not all(isinstance(o, str) and o for o in opts):
+        bad(shape)
+    sub = next((x for x in claim.get("subsections") or [] if isinstance(x, dict) and x.get("element") == w["element"]), None)
+    gate = sub.get("gate") if sub else None
+    if not isinstance(gate, dict):
+        bad(f"an item's when names {w['element']!r}, which has no subsections gate in this claim (add subsections: [{{element, gate}}])")
+    have = {o.get("id") for o in gate.get("options") or [] if isinstance(o, dict)}
+    if set(opts) - have:
+        bad(f"an item's when names gate option(s) {sorted(set(opts) - have)} that {w['element']!r}'s gate does not have ({sorted(x for x in have if x)})")
 
 
 def check(claim: dict) -> None:
@@ -78,8 +98,10 @@ def check(claim: dict) -> None:
             if not (isinstance(items, list) and 1 <= len(items) <= MAX_ITEMS):
                 bad(f"a checklist step has 1-{MAX_ITEMS} items [{{label, chips?}}]")
             for it in items:
-                if not isinstance(it, dict) or set(it) - {"label", "chips"}:
-                    bad("a checklist item is {label, chips?}")
+                if not isinstance(it, dict) or set(it) - {"label", "chips", "when"}:
+                    bad("a checklist item is {label, chips?, when?}")
+                if "when" in it:
+                    _when(claim, it["when"], bad)
                 text(it.get("label"), "an item's label", 400)
                 chips(it.get("chips"), "an item's chips")
             if len({it["label"].strip() for it in items}) != len(items):
@@ -196,7 +218,9 @@ def data(claim: dict, by: dict, screens: list, elements: list, ndefs: int) -> di
         if s.get("chips"):
             d["ch"] = list(s["chips"])
         if s.get("kind") == "checklist":
-            d["it"] = [{"t": it["label"].strip(), **({"ch": list(it["chips"])} if it.get("chips") else {})} for it in s["items"]]
+            d["it"] = [{"t": it["label"].strip(), **({"ch": list(it["chips"])} if it.get("chips") else {}),
+                        **({"w": {"e": it["when"]["element"], "o": it["when"]["option"] if isinstance(it["when"]["option"], list) else [it["when"]["option"]]}} if it.get("when") else {})}
+                       for it in s["items"]]
         fs.append(d)
     bs = []
     for b in sorted(balances(claim), key=lambda b: pos[("b", b["id"])]):
@@ -421,11 +445,26 @@ html.alto-retro :is(.ex-checks li,.ex-sets b){border-radius:0 !important;}
 #alto-exam-print .xel.xfs .xx{margin:2px 0;}
 """
 
+# Items that wait on a subsection gate answer (exam_subs.py): applied only on a page where some item has a `when`.
+WHEN_JS = r"""function wOk(c, it){ return !it.w || it.w.o.indexOf(((c.sb || {})[it.w.e] || {}).g) >= 0; }
+  function wOkT(c, f, t){ var it = (f.it || []).filter(function(y){ return y.t === t; })[0]; return !it || wOk(c, it); }
+  function gMode(c, f){ return f.it && f.it.some(function(y){ return y.w; }); }
+  """
+WHEN_PATCHES = [
+    ("function fsEl(c, f){", WHEN_JS + "function fsEl(c, f){"),
+    ("f.it.forEach(function(it, j){\n        var on = (x.on || []).indexOf(it.t) >= 0, li = el('li', on ? 'on' : '')",
+     "f.it.forEach(function(it, j){ if(!wOk(c, it)) return;\n        var on = (x.on || []).indexOf(it.t) >= 0, li = el('li', (on ? 'on' : '') + (it.w ? ' ex-when' : ''))"),
+    ("var tx = (x.t || '').trim(), on = x.on || [], note", "var tx = (x.t || '').trim(), on = (x.on || []).filter(function(t){ return wOkT(c, f, t); }), note"),
+]
+WHEN_CSS = """
+.ex-checks li.ex-when{border-color:var(--exc,var(--text));background:color-mix(in srgb,var(--exc,var(--text)) 14%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--exc,var(--text)) 28%,transparent);font-weight:600;}
+"""
+
 # exam_balance's patch that gives a claim's other cards their cases (its balance-placing ones are replaced by the ones above)
 _CARDS_FROM = "})(st.k === 'd' ? s.g : c.c, 0);\n    return q;"
 
 
-def apply(js: str, css: str, labels: bool = False, guide: bool = False) -> tuple[str, str]:
+def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bool = False) -> tuple[str, str]:
     def patch(src, pairs):
         for old, new in pairs:
             if src.count(old) != 1:
@@ -442,4 +481,6 @@ def apply(js: str, css: str, labels: bool = False, guide: bool = False) -> tuple
     first = next(n for n, (old, _) in enumerate(exam_balance.PATCHES) if old == _CARDS_FROM)
     js = patch(js, PATCHES)
     js = patch(js, [("function bubble(c){", bal + _JS + "function bubble(c){")] + exam_balance.PATCHES[first:])
-    return js, css + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS
+    if when:
+        js = patch(js, WHEN_PATCHES)
+    return js, css + (WHEN_CSS if when else "") + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS
