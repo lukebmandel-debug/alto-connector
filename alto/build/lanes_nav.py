@@ -2057,9 +2057,31 @@ window.addEventListener('resize', function(){ invalidate(); if(R) ui(current(),0
     w.addEventListener('scroll', more, {passive:true}); more();
     return r;
   }
+  /* DESKTOP (Luke 2026-12-11: "i'd like if enlarged node weren't making unit labels on the line disappear, but i also want the enlarged node
+     centered and not overlapping"): the enlarged card stays centred sideways, and where it would cover the line's unit labels it is slid
+     clear of them, up into the room above the line or down into the room below (whichever has more), the line running just beside it; short of
+     room it is scaled down a little rather than cover the line. The labels stay shown (lanes.py underFocus no longer hides them). */
+  function clearLine(c, n){
+    var vw=window.innerWidth, B=band(), r=c.getBoundingClientRect(), GAP=16, chips=[].filter.call(document.querySelectorAll('#lanes-ulabels .lu-chip'), function(e){ var q=e.getBoundingClientRect(); return q.width && q.height && q.right>0 && q.left<vw; });
+    if(!chips.length || !r.height) return;
+    var ov=chips.filter(function(e){ var q=e.getBoundingClientRect(); return q.right>r.left-24 && q.left<r.right+24; }), use=ov.length ? ov : null;
+    if(!use) return;                                                      /* (no label near it: the card is not over the line's labels) */
+    var lt=Infinity, lb=-Infinity; use.forEach(function(e){ var q=e.getBoundingClientRect(); lt=Math.min(lt, q.top); lb=Math.max(lb, q.bottom); });
+    if(!(r.top<lb+GAP && r.bottom>lt-GAP)) return;                         /* (already clear of them) */
+    var up=lt-GAP-B.t, down=B.b-(lb+GAP), above=up>=down, room=Math.max(up, down);
+    if(room<120) return;
+    fit=c; c.classList.add('ln-fit');
+    if(r.height>room){ var s=Math.max(0.55, room/r.height); c.style.setProperty('scale', s.toFixed(4)); r=c.getBoundingClientRect(); }
+    var dy=above ? (lt-GAP)-r.bottom : (lb+GAP)-r.top;
+    c.style.setProperty('translate', '0 100px'); var k=(c.getBoundingClientRect().top-r.top)/100 || 1;
+    c.style.setProperty('translate', '0 '+(dy/k).toFixed(1)+'px');
+    if(n._fsh){ n._fsh.style.setProperty('visibility','hidden'); c._lnSh=n._fsh; }
+    if(window._altoLanesUnderFocus) window._altoLanesUnderFocus();
+  }
   function place(){
     var id=window._focusedNodeId, n=id && document.getElementById('node-'+id), c=n && n.querySelector('.node-card');
     if(fit && fit!==c) undo();
+    if(c && !de.classList.contains('phone-whole') && de.classList.contains('alto-lanes') && !de.classList.contains('mobile')){ if(fit===c) undo(); clearLine(c, n); return; }
     if(!c || !de.classList.contains('phone-whole')) return;
     if(fit===c) undo();
     var B=band(), room=B.b-B.t; if(room<80) return;
