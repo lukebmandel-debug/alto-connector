@@ -1022,7 +1022,7 @@ LANES_CSS = KEY_CSS + """
   html.alto-lanes:not(.mobile) #canvas.focus-mode #lanes-svg .ln-kids{opacity:.12;transition:opacity .3s;}
   html.alto-lanes:not(.mobile) #canvas.focus-mode #world .node:not(.focused):not(.ln-going) .node-card :is(.ln-chip,.ln-otag){visibility:hidden;}
   /* and no line label under the enlarged card's glass (no text under text): lanes.py underFocus() */
-  html.alto-lanes:not(.mobile) #canvas.focus-mode #world :is(.lu-chip,.lanes-tag,.lanes-box).ln-ufoc{visibility:hidden;}
+  html.alto-lanes:not(.mobile) #canvas.focus-mode #world :is(.lanes-tag,.lanes-box).ln-ufoc{visibility:hidden;}
   .node-card.ln-kid-dim{background:var(--surface) !important;border-top-color:var(--border) !important;}
   .node-card.ln-kid-dim > *{opacity:0.15;}
   html.alto-lanes:not(.mobile) #world .node.ln-kc:not(.focused) .node-card{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 70%,transparent), 0 10px 26px var(--node-rest-shadow) !important;}
@@ -2665,7 +2665,7 @@ document.addEventListener('keydown', function(e){
   var t=0;
   function under(){
     var c=document.getElementById('canvas'), f=c && c.classList.contains('focus-mode') && document.querySelector('#world .node.focused .node-card'), r=f && f.getBoundingClientRect();
-    document.querySelectorAll('#world :is(.lu-chip,.lanes-tag,.lanes-box)').forEach(function(e){
+    document.querySelectorAll('#world :is(.lanes-tag,.lanes-box)').forEach(function(e){
       var q=r && e.getBoundingClientRect(), hit=!!(q && q.width && q.left<r.right+4 && r.left<q.right+4 && q.top<r.bottom+4 && r.top<q.bottom+4);
       if(e.classList.contains('ln-ufoc')!==hit) e.classList.toggle('ln-ufoc', hit); });
   }
