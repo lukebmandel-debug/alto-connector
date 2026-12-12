@@ -280,8 +280,10 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
           var u = reuseOf(c, k); if(!u.first) return; var w = 'Used above in ' + label(u.first), bb = el('i', 'ex-ck ' + (on ? 'ru' : 'ruf'), on ? String(u.n) : '');
           bb.title = chip.title = w; chip.insertBefore(bb, chip.firstChild); }); li.appendChild(r); } ul.appendChild(li); });
       sec.appendChild(ul);
-    } else sec.appendChild(txBox('ex-tx', f.g ? 'Your analysis of ' + f.t + '…' : 'Your notes…', x.t, f.t, function(v){ var s = fsPut(c, f.i); if(v) s.t = v; else delete s.t; }));
-    if(f.ch){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch); sec.appendChild(txChipBlock(fsPut(c, f.i), key, c)); }
+    } else if(f.g){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch);   // an analysis box: P's and D's columns, one case list
+      sec.appendChild(argBox({F: argFlds(function(){ return fsGet(c, f.i); }, function(){ return fsPut(c, f.i); }, {t:['t'], d:['dt'], f:['df'], p:[null, 'ck', key], q:[null, 'dk', key]}), ph: 'Your analysis of ' + f.t + '…', lab: f.t, t: f.t, all: gQ(f.ch), own: c, hdr: sh})); }
+    else { sec.appendChild(txBox('ex-tx', 'Your notes…', x.t, f.t, function(v){ var s = fsPut(c, f.i); if(v) s.t = v; else delete s.t; }));
+      if(f.ch){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch); sec.appendChild(ccBlock(argFlds(function(){ return fsGet(c, f.i); }, function(){ return fsPut(c, f.i); }, {t:['t'], d:['dt'], f:['df'], p:[null, 'ck', key], q:[null, 'dk', key]}), gQ(f.ch), c)); } }
     if(f.g){
       var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
       var cw = el('span', 'ex-cw'); cw.setAttribute('role', 'group'); cw.setAttribute('aria-label', 'Conclusion on ' + f.t);
@@ -345,17 +347,18 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
       var tx = (x.t || '').trim(), on = x.on || [], note = (x.note || '').trim(), cites = [];
       var ck = (x.ck || {})['f:' + c.c + '/' + f.i] || [];
       ck.forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) cites.push(nm + (sa ? ' \u2014 ' + sa : '')); });
+      var fk = 'f:' + c.c + '/' + f.i, ap = f.g && !f.it ? argPlan(c, tx, ck, x.dt, x.df, (x.dk || {})[fk], '      ', esc) : null;
       L.push('   ' + f.t + (f.g ? ' — ' + concl : ''));
-      if(tx) L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      '));
+      if(ap) ap.L.forEach(function(l){ L.push(l); }); else if(tx) L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      '));
       if(f.it){ on.forEach(function(t){ var it = f.it.filter(function(y){ return y.t === t; })[0], sa = [];
         if(it) gQ(it.ch).forEach(function(q){ var k = q[0] + ':' + q[1], s2 = q[0] !== 'char' && seeAbove(c, k); if(s2) sa.push(chipName(q) + ': ' + s2); });
         sx[t] = sa.length ? ' (' + sa.join('; ') + ')' : ''; L.push('      [x] ' + t + sx[t]); }); if(!on.length) L.push('      None ticked'); }
-      if(cites.length) L.push('      Authorities: ' + cites.join('; '));
+      if(cites.length && !ap) L.push('      Authorities: ' + cites.join('; '));
       if(note) L.push('      Note: ' + note.replace(/\s*\n\s*/g, '\n            '));
       H.push('<section class="xel xfs' + (oc && oc.k === 'l' ? ' xl' : oc && oc.k === 'n' ? ' xn' : '') + '"><h3>' + esc(f.t) + (concl ? '<span class="xres">' + esc(concl) + '</span>' : '') + '</h3>'
-        + (tx ? '<div class="xx">' + esc(tx).replace(/\n/g, '<br>') + '</div>' : '')
+        + (ap ? ap.H : tx ? '<div class="xx">' + esc(tx).replace(/\n/g, '<br>') + '</div>' : '')
         + (f.it ? '<ul class="xbl">' + (on.length ? on.map(function(t){ return '<li>☑ ' + esc(t) + (sx[t] ? ' <i>' + esc(sx[t]) + '</i>' : '') + '</li>'; }).join('') : '<li>None ticked</li>') + '</ul>' : '')
-        + (cites.length ? '<div class="xnote">Authorities: ' + esc(cites.join('; ')) + '</div>' : '')
+        + (cites.length && !ap ? '<div class="xnote">Authorities: ' + esc(cites.join('; ')) + '</div>' : '')
         + (note ? '<div class="xnote">' + esc(note).replace(/\n/g, '<br>') + '</div>' : '') + '</section>');
     });
   }

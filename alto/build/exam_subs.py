@@ -207,26 +207,8 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
   function sbChips(id){ var T = brTree(), q = [], seen = {};
     (function dn(j, g){ cardChips(card(j)).forEach(function(x){ var k = x[0] + ':' + x[1]; if(x[0] !== 'char' && !seen[k] && reg(x[0])[x[1]]){ seen[k] = 1; q.push(x); } }); if(g < 40) (T.k[j] || []).forEach(function(m){ dn(m, g + 1); }); })(id, 0);
     return q; }
-  function sbChipBlock(c, e, id){
-    var all = sbChips(id), wrap = el('div', 'ex-cc'), have = {}, ck = (sbRow(c, e, id).ck || []).slice(), list = [];
-    all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
-    ck.forEach(function(k){ var j = k.indexOf(':'), q = have[k] || [k.slice(0, j), k.slice(j + 1)]; if(reg(q[0])[q[1]]) list.push(q); });
-    all.forEach(function(q){ if(ck.indexOf(q[0] + ':' + q[1]) < 0) list.push(q); });
-    if(!list.length){ wrap.style.display = 'none'; return wrap; }
-    wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
-    var row = el('div', 'ex-chips ex-ccr');
-    list.forEach(function(q){
-      var k = q[0] + ':' + q[1], on = ck.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild;
-      var bb = el('i', 'ex-ck' + (on ? ' on' : ''), on ? '✓' : ''); bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
-      bb.title = on ? 'Using it: click to leave it out' : 'Click to use it (it moves to the top)';
-      function tog(){ var r = sbRow(c, e, id), a = (r.ck || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k);
-        if(a.length) r.ck = a; else delete r.ck; save(); var nb = sbChipBlock(c, e, id); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
-        var f = nb.querySelector('[data-k="' + k + '"]'); if(f) try{ f.focus({preventScroll:true}); }catch(x2){} }
-      bb.onclick = function(ev){ ev.stopPropagation(); ev.preventDefault(); tog(); };
-      chip.insertBefore(bb, chip.firstChild); if(!on) chip.classList.add('ex-off'); reuseMark(c, k, bb, chip, on);
-      chip.addEventListener('keydown', function(ev){ if(ev.key === ' '){ ev.preventDefault(); ev.stopPropagation(); tog(); } });
-      row.appendChild(chip); });
-    wrap.appendChild(row); return wrap; }
+  function sbFlds(c, e, id){ var rd = function(){ return sbGet(c, e).r && sbGet(c, e).r[id] || {}; }, wr = function(){ return sbRow(c, e, id); };
+    return argFlds(rd, wr, {t:['t'], d:['dt'], f:['df'], p:['ck'], q:['dk']}); }
   // the gate's answer: a `met` answer marks the element Met until the reader answers it themself; leaving it takes that back
   function sbGate(c, i, s, o){ var x = sbPut(c, s.e); c.mo = c.mo || {};
     if(x.g === o.i){ delete x.g; o = {}; } else x.g = o.i;
@@ -259,8 +241,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
       hd.appendChild(sbBtns(sb.t + ': relevance', [['n', 'Not relevant'], ['a', 'Analyze']], v, function(k){ var rr = sbRow(c, e, sb.i); if(rr.v === k) delete rr.v; else rr.v = k; save(); keepDraw(); }));
       row.appendChild(hd);
       if(v === 'a'){
-        row.appendChild(txBox('ex-tx', 'Your analysis of ' + sb.t + '…', r.t, 'Your analysis of ' + sb.t, function(t){ var rr = sbRow(c, e, sb.i); if(t) rr.t = t; else delete rr.t; }));
-        row.appendChild(sbChipBlock(c, e, sb.i));
+        row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd}));
         if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
         var au = sbAuto(c, e, sb, r), cur = r.mo || au, ec = el('div', 'ex-ec slim k-' + (cur || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
         ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], cur, function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
@@ -274,15 +255,17 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
       var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
       (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' \u2014 ' + sa : '')); });
-      L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
-      if(v === 'a'){ if(tx) L.push('          ' + tx.replace(/\s*\n\s*/g, '\n          ')); if(qs.length) L.push('          Cases and Restatements: ' + qs.join('; '));
+      var ap = v === 'a' ? argPlan(c, tx, r.ck, r.dt, r.df, r.dk, '          ', esc) : null;
+      L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (!ap && tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (!ap && qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
+      if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }
+      if(v === 'a'){ if(tx && !ap) L.push('          ' + tx.replace(/\s*\n\s*/g, '\n          ')); if(qs.length && !ap) L.push('          Cases and Restatements: ' + qs.join('; '));
         if(sb.bl){ var n0 = L.length; balOut(sbView(c, d.e, sb), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '        ' + L[j]; } } });
   }
   function txStages(c, cols){"""
 
 PATCHES = [
     ("function txStages(c, cols){", _JS),
-    ("sec.appendChild(txChipBlock(c, i)); }", "sec.appendChild(txChipBlock(c, i)); if(s.s.sub) sbEl(c, i, s.s, sec); }"),
+    ("all: txChips(c, i), own: c, hdr: sh})); }", "all: txChips(c, i), own: c, hdr: sh})); if(s.s.sub) sbEl(c, i, s.s, sec); }"),
     ("      H.push('</section>');\n    }\n    S.claims.forEach(function(c){",
      "      sbOut(c, s, L, H, esc, noteH);\n      H.push('</section>');\n    }\n    S.claims.forEach(function(c){"),
 ]
