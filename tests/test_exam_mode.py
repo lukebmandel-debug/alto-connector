@@ -1878,13 +1878,13 @@ def test_text_boxes_and_check_chips(webkit, text_file):
     names = lambda: pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-stage')[0].querySelectorAll('.ex-ccr .ex-chip')].map(c => c.textContent.replace(/\\u2713/g, '').trim())")
     assert names() == ["Able v. Baker", "Cole v. Dunn"]
     st.locator(".ex-tx").fill("Alpha is plainly shown.")
-    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()                    # tick the second: it rises
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()                    # tick the second: it rises
     assert names() == ["Cole v. Dunn", "Able v. Baker"]
-    st.locator(".ex-chip[data-k='env:c1'] .ex-ck").click()
-    assert names() == ["Cole v. Dunn", "Able v. Baker"] and pg.locator("#alto-exam .ex-ck.on").count() == 2
-    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()                    # untick: back to its place, the other stays on top
-    assert names() == ["Able v. Baker", "Cole v. Dunn"] and pg.locator("#alto-exam .ex-ck.on").count() == 1
-    st.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c1']) .ex-pm").click()
+    assert names() == ["Cole v. Dunn", "Able v. Baker"] and pg.locator("#alto-exam .ex-pm.on").count() == 2
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()                    # untick: back to its place, the other stays on top
+    assert names() == ["Able v. Baker", "Cole v. Dunn"] and pg.locator("#alto-exam .ex-pm.on").count() == 1
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()
     st.locator(".ex-ec .ex-cw").get_by_role("button", name="Met", exact=True).click()
     out = pg.evaluate("window._altoExam.outline()")
     assert "Alpha is plainly shown." in out and "Cases and Restatements: Able v. Baker; Cole v. Dunn" in out and "A. Alpha — Met" in out
@@ -1898,7 +1898,7 @@ def test_text_boxes_and_check_chips(webkit, text_file):
     pg.wait_for_timeout(900)
     if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
         pg.evaluate("window._altoExam.open()")
-    assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "Alpha is plainly shown." and pg.locator("#alto-exam .ex-ck.on").count() == 2
+    assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "Alpha is plainly shown." and pg.locator("#alto-exam .ex-pm.on").count() == 2
     assert "Gamma" not in pg.evaluate("window._altoExam.outline()").split("Alpha")[1].split("B.")[0]
     assert not errs, errs
     ctx.close()
@@ -1914,7 +1914,7 @@ def test_old_search_work_loads_into_text_mode(webkit, text_file):
     pg.evaluate("window._altoExam.open()")
     pg.wait_for_selector("#alto-exam .ex-stage")
     assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "my old note"
-    assert pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-ck.on").count() == 1
+    assert pg.locator("#alto-exam .ex-stage >> nth=0 >> .ex-pm.on").count() == 1
     assert "Met" in pg.evaluate("window._altoExam.outline()")
     assert not errs, errs
     ctx.close()
@@ -1944,7 +1944,7 @@ def test_text_boxes_hold_their_text_evenly(webkit, page_file):
 def _type_work(pg, text="Alpha is plainly shown."):
     _text_claim(pg)
     pg.locator("#alto-exam .ex-stage .ex-tx").first.fill(text)
-    pg.locator("#alto-exam .ex-stage .ex-chip[data-k='env:c2'] .ex-ck").click()
+    pg.locator("#alto-exam .ex-stage .ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()
     pg.wait_for_timeout(300)
 
 

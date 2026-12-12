@@ -98,7 +98,7 @@ def test_checks_live_in_the_box_and_roll_up(webkit, page):
     first = duty.locator(".ex-in").first
     first.locator(".ex-pcol textarea").first.fill("P says common knowledge fails")
     first.locator(".ex-dx").first.fill("D says it is obvious")
-    first.locator(".ex-cc .ex-ck").first.click()
+    first.locator(".ex-cc .ex-pm").first.click()
     pg.wait_for_timeout(300)
     # a Not met sub-check turns the element Not met (over the gate's Met), until the reader answers
     _duty(pg).locator(".ex-in").first.get_by_role("button", name="Not met", exact=True).click()
@@ -125,7 +125,7 @@ def test_gate_and_checks_in_one_box_shot_and_saved(webkit, page):
     duty.locator(".ex-sbs .ex-sbg button", has_text="Other seller").click()
     duty = _duty(pg)
     duty.locator(".ex-in").first.locator(".ex-pcol textarea").first.fill("P argues it")
-    duty.locator(".ex-in").first.locator(".ex-cc .ex-ck").first.click()
+    duty.locator(".ex-in").first.locator(".ex-cc .ex-pm").first.click()
     duty.locator(".ex-in").first.get_by_role("button", name="Met", exact=True).click()
     pg.wait_for_timeout(500)
     assert "Duty — Open" in pg.evaluate("window._altoExam.outline()")      # Met inside is not all-clear for the element
@@ -138,7 +138,7 @@ def test_gate_and_checks_in_one_box_shot_and_saved(webkit, page):
     pg.wait_for_selector("#alto-exam .ex-ins", state="attached")
     first = _duty(pg).locator(".ex-in").first
     assert first.locator(".ex-pcol textarea").first.input_value() == "P argues it"
-    assert first.locator(".ex-ln.on", has_text="Met").count() == 1 and first.locator(".ex-ck.on").count() == 1
+    assert first.locator(".ex-ln.on", has_text="Met").count() == 1 and first.locator(".ex-pm.on").count() == 1
     assert not errs
 
 
