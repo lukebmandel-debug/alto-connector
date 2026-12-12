@@ -14,6 +14,11 @@ then it shows lit. The page patch for it is applied only on a page where some it
 A balance's `sets` marks a gate (a step, or an element chip) Met when the `met` side wins and Not met when the other does, unless
 the reader answers it themself; with `unless`, any item ticked in that checklist keeps it Met.
 
+A step or balance may carry `with: "<element chip id | step id>"` (Luke 2026-12-12: "draw a box around it so that we know they're part of the same
+elemental analysis"): nothing moves, but the page draws ONE shared outlined frame, labelled with that anchor's title, around the anchor and every
+item that is `with` it; those items must stand directly before and/or after the anchor in the page's order (BriefError otherwise). Purely visual:
+the chips, tally and conclusion are unchanged; Copy outline / PDF print the framed items indented under the anchor's heading.
+
 The page changes are patches on exam_mode's script, applied ONLY when some claim has steps or balances, so any other page builds
 byte-identical. Nothing here is legal content: every word comes from the caller."""
 import re
@@ -25,7 +30,7 @@ MAX_BALANCES = 6
 MAX_ITEMS = 20
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
 _SHAPE_STEP = "{id, title, hint?, chips?, at?, kind?: 'text'|'checklist', items?: [{label, chips?}], gate?: true|false, results?: {met, not, split?}}"
-_EXTRA = ("id", "at", "sets")
+_EXTRA = ("id", "at", "sets", "with")
 
 
 def used(claim: dict) -> bool:
@@ -82,7 +87,7 @@ def check(claim: dict) -> None:
         bad(f"balances is a list of at most {MAX_BALANCES} balances")
     steps = steps or []
     for s in steps:
-        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in", "results"}:
+        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in", "results", "with"}:
             bad(f"a step is {_SHAPE_STEP}")
         if not isinstance(s.get("id"), str) or not _ID.match(s["id"]):
             bad("a step's id is 1-60 letters, digits, . _ or -")
@@ -96,6 +101,8 @@ def check(claim: dict) -> None:
                 bad("a step's in is an element chip id")
             if claim.get("elements") is not None and s["in"] not in claim["elements"]:
                 bad(f"a step's in names {s['in']!r}, which is not one of the claim's elements")
+        if "with" in s and "in" in s:
+            bad("a step has `with` or `in`, not both")
         if s.get("kind", "text") not in ("text", "checklist"):
             bad("a step's kind is 'text' or 'checklist'")
         if "results" in s:      # a mark on each ticked item that rolls up into its element (exam_split.py)
@@ -125,7 +132,7 @@ def check(claim: dict) -> None:
             bad("items belong to a step of kind 'checklist'")
     for b in bals or []:
         if not isinstance(b, dict):
-            bad("a balance is {id?, at?, sets?, left, right, factors, title?, override?}")
+            bad("a balance is {id?, at?, sets?, with?, left, right, factors, title?, override?}")
         if "id" in b and (not isinstance(b["id"], str) or not _ID.match(b["id"])):
             bad("a balance's id is 1-60 letters, digits, . _ or -")
         exam_balance.check({"card": claim.get("card"), "balance": {k: v for k, v in b.items() if k not in _EXTRA}})
@@ -179,6 +186,48 @@ def check(claim: dict) -> None:
         u = st.get("unless")
         if u is not None and (u == t or u not in by_step or by_step[u].get("kind") != "checklist"):
             bad("sets.unless names another step of kind 'checklist'")
+    if given is not None and any("with" in x for x in steps + all_b):
+        frames(claim, claim.get("screens") or [], given)
+
+
+def frames(claim: dict, screens: list, elements: list) -> list:
+    """[[first, last, anchor]] order positions of each frame (`with`), after checking that every framed item stands right next to its anchor."""
+    from .brief import BriefError
+    all_b = balances(claim)
+    mem = [(("f", x["id"]), x["with"]) for x in claim.get("steps") or [] if "with" in x] + [(("b", x["id"]), x["with"]) for x in all_b if "with" in x]
+    if not mem:
+        return []
+    where = f"exam.claims {claim.get('card')}"
+    steps = {x["id"]: x for x in claim.get("steps") or []}
+    chips = list(screens) + list(elements)
+    order = _order(claim, screens, elements, 0)
+    pos = {(k, i): n for n, (k, i) in enumerate(order)}
+    by_anchor: dict = {}
+    for key, ref in mem:
+        if not isinstance(ref, str) or not ref:
+            raise BriefError(f"{where}: with is an element chip id or a step id")
+        if ref in chips:
+            a = ("s", chips.index(ref))
+        elif ref in steps and not steps[ref].get("in"):
+            a = ("f", ref)
+        elif ref in {b["id"] for b in all_b}:
+            a = ("b", ref)
+        else:
+            raise BriefError(f"{where}: with names {ref!r}, which is no element, step or balance of this claim")
+        if a == key:
+            raise BriefError(f"{where}: {key[1]!r} is placed with itself")
+        by_anchor.setdefault(a, []).append(key)
+    framed = {k for ks in by_anchor.values() for k in ks}
+    out = []
+    for a, ks in by_anchor.items():
+        if a in framed:
+            raise BriefError(f"{where}: {a[1]!r} is framed with another item and cannot also hold a frame")
+        ps = sorted(pos[k] for k in ks + [a])
+        if ps[-1] - ps[0] + 1 != len(ps):
+            raise BriefError(f"{where}: items with {a[1]!r} must stand directly before or after it in the page order (use `at` to place them next to it); "
+                             f"they are at positions {ps}")
+        out.append([ps[0], ps[-1], pos[a]])
+    return sorted(out)
 
 
 def _order(claim: dict, screens: list, elements: list, ndefs: int) -> list:
@@ -256,7 +305,8 @@ def data(claim: dict, by: dict, screens: list, elements: list, ndefs: int) -> di
             st = b["sets"]
             d["set"] = {"s": st["step"], "m": st["met"][0], **({"u": st["unless"]} if st.get("unless") else {})}
         bs.append(d)
-    return {"or": order, **({"fs": fs} if fs else {}), **({"bs": bs} if bs else {})}
+    fr = frames(claim, screens, elements)
+    return {"or": order, **({"fs": fs} if fs else {}), **({"bs": bs} if bs else {}), **({"fr": fr} if fr else {})}
 
 
 # Saved with the claim: fs {step id: {t: text, mo: 'l'|'n', note, on: [ticked items], ck}}, bx {balance id: {bf, bn, bo, bc}}.
@@ -504,11 +554,58 @@ WHEN_CSS = """
 .ex-checks li.ex-when{border-color:var(--exc,var(--text));background:color-mix(in srgb,var(--exc,var(--text)) 14%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--exc,var(--text)) 28%,transparent);font-weight:600;}
 """
 
+# Frames (`with`): applied only on a page where some claim has one.
+FRAME_JS = r"""var GF = null;
+  function gFt(c, p){ var o = gOrd(c)[p]; if(!o) return ''; if(o[0] === 's'){ var s = stages(c)[o[1]]; return s ? s.s.t : ''; }
+    if(o[0] === 'f'){ var f = fsDef(c, o[1]); return f ? f.t : ''; } var B = bsDef(c, o[1]); return B ? B.t : ''; }
+  // one outlined frame round the anchor and the items placed with it; nothing moves (they are already side by side)
+  function gFrames(c, cols){ var fr = gCL(c).fr; if(!fr) return; var kids = [].slice.call(cols.children); if(kids.length !== gOrd(c).length) return;
+    fr.forEach(function(r){ var inner = kids.slice(r[0], r[1] + 1), t = gFt(c, r[2]), w = el('div', 'ex-frame'), l = el('div', 'ex-frame-l', t), wd = 0;
+      w.setAttribute('role', 'group'); w.setAttribute('aria-label', t); w.setAttribute('data-frame', t);
+      var col = kids[r[2]] && kids[r[2]].style && kids[r[2]].style.getPropertyValue('--ecol'); if(col) w.style.setProperty('--fcol', col);
+      l.style.gridColumn = '1 / span ' + inner.length; cols.insertBefore(w, inner[0]); w.appendChild(l);
+      inner.forEach(function(k){ wd += k.classList.contains('ex-bal') ? 480 : 340; w.appendChild(k); });
+      w.style.setProperty('--fb', (wd + 14 * (inner.length - 1) + 22) + 'px'); w.style.setProperty('--fw', String(inner.length)); }); }
+  // Copy outline / Print: the framed items sit indented under the anchor's heading
+  function gFpos(c, o){ var r = -1; gOrd(c).forEach(function(q, n){ if(q[0] === o[0] && q[1] === o[1]) r = n; }); return r; }
+  function gFopen(c, r, L, H, esc){ var t = gFt(c, r[2]); L.push('   ▸ ' + t); H.push('<div class="xframe"><div class="xfl">' + esc(t) + '</div>'); GF = L.length; }
+  function gFclose(L, H){ if(GF === null) return; for(var k = GF; k < L.length; k++) L[k] = '   ' + String(L[k]).replace(/\n/g, '\n   '); GF = null; H.push('</div>'); }
+  function gFo(c, o, after, L, H, esc){ var fr = gCL(c).fr; if(!fr) return; var p = gFpos(c, o);
+    fr.forEach(function(r){ if(!after && r[0] === p) gFopen(c, r, L, H, esc); if(after && r[1] === p) gFclose(L, H); }); }
+  function gFs(c, i, rn, L, H){ var fr = gCL(c).fr; if(!fr || GF === null) return; var prev = (i < 0 ? gOrd(c).length : gFpos(c, ['s', i])) - 1 - rn.length;
+    fr.forEach(function(r){ if(r[1] === prev) gFclose(L, H); }); }
+  function gFe(c, i, L, H, esc){ var fr = gCL(c).fr; if(!fr || i < 0) return; var P = gFpos(c, ['s', i]); fr.forEach(function(r){ if(r[0] === P) gFopen(c, r, L, H, esc); }); }
+  """
+FRAME_PATCHES = [
+    ("function gOrder(c, cols){\n", "function gOrder(c, cols){ gOrder0(c, cols); gFrames(c, cols); }\n  function gOrder0(c, cols){\n"),
+    ("function gShow(sel){", FRAME_JS + "function gShow(sel){"),
+    ("var cs = s.parentNode; if(cs && cs.classList.contains('ex-cols') && cs.scrollWidth", "var cs = s.closest('.ex-cols'); if(cs && cs.scrollWidth"),
+    ("    (i < 0 ? run : want || []).forEach(function(o){\n      if(o[0] === 'b'){",
+     "    var rn = i < 0 ? run : want || []; gFs(c, i, rn, L, H);\n    rn.forEach(function(o){ gFo(c, o, 0, L, H, esc); gOne(o); gFo(c, o, 1, L, H, esc); });\n    gFe(c, i, L, H, esc);\n    function gOne(o){\n      if(o[0] === 'b'){"),
+    ("+ (note ? '<div class=\"xnote\">' + esc(note).replace(/\\n/g, '<br>') + '</div>' : '') + '</section>');\n    });\n  }",
+     "+ (note ? '<div class=\"xnote\">' + esc(note).replace(/\\n/g, '<br>') + '</div>' : '') + '</section>');\n    }\n  }"),
+]
+FRAME_CSS = """
+.ex-frame{margin:0 0 10px;padding:8px 10px 10px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--fcol,var(--muted)) 45%,var(--border));border-radius:16px;background:color-mix(in srgb,var(--fcol,var(--muted)) 6%,transparent);}
+.ex-frame-l{margin:0 0 6px 2px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--fcol,var(--muted));}
+.ex-frame>.ex-stage:last-child::before{display:block;}
+html.ex-full:not(.mobile) .ex-cols>.ex-frame{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);grid-template-rows:auto 1fr;gap:6px 14px;flex:var(--fw,2) 0 var(--fb,700px);min-width:0;margin:0;scroll-snap-align:start;}
+html.ex-full:not(.mobile) .ex-frame>.ex-frame-l{grid-row:1;margin-bottom:0;}
+html.ex-full:not(.mobile) .ex-frame>:not(.ex-frame-l){grid-row:2;min-width:0;margin:0;box-sizing:border-box;}
+html.ex-full:not(.mobile) .ex-cols>.ex-frame>.ex-stage{padding:12px 12px 14px 30px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);}
+html.ex-full:not(.mobile) .ex-cols>.ex-frame>.ex-stage.now{border-color:var(--ecol,var(--muted));box-shadow:0 0 0 1px var(--ecol,var(--muted));}
+html.ex-full:not(.mobile) .ex-cols>.ex-frame>.ex-stage::before{display:none;}
+html.ex-full:not(.mobile) .ex-cols>.ex-frame>.ex-stage.ex-notes,html.ex-full:not(.mobile) .ex-cols>.ex-frame>.ex-stage.ex-scr{border-style:dashed;background:transparent;}
+html.alto-retro .ex-frame{border-radius:0 !important;}
+#alto-exam-print .xframe{margin:0 0 9pt;padding:3pt 0 0 9pt;border-left:1pt solid #9aa3b2;}
+#alto-exam-print .xfl{break-after:avoid;margin:0 0 3pt;font-size:9.5pt;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#5a6478;}
+"""
+
 # exam_balance's patch that gives a claim's other cards their cases (its balance-placing ones are replaced by the ones above)
 _CARDS_FROM = "})(st.k === 'd' ? s.g : c.c, 0);\n    return q;"
 
 
-def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bool = False) -> tuple[str, str]:
+def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bool = False, frame: bool = False) -> tuple[str, str]:
     def patch(src, pairs):
         for old, new in pairs:
             if src.count(old) != 1:
@@ -527,4 +624,6 @@ def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bo
     js = patch(js, [("function bubble(c){", bal + _JS + "function bubble(c){")] + exam_balance.PATCHES[first:])
     if when:
         js = patch(js, WHEN_PATCHES)
-    return js, css + (WHEN_CSS if when else "") + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS
+    if frame:
+        js = patch(js, FRAME_PATCHES)
+    return js, css + (WHEN_CSS if when else "") + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS + (FRAME_CSS if frame else "")
