@@ -82,13 +82,20 @@ def check(claim: dict) -> None:
         bad(f"balances is a list of at most {MAX_BALANCES} balances")
     steps = steps or []
     for s in steps:
-        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate"}:
+        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in"}:
             bad(f"a step is {_SHAPE_STEP}")
         if not isinstance(s.get("id"), str) or not _ID.match(s["id"]):
             bad("a step's id is 1-60 letters, digits, . _ or -")
         text(s.get("title"), "a step's title", 160)
         text(s.get("hint"), "a step's hint", 600, False)
         chips(s.get("chips"), "a step's chips")
+        if "in" in s:       # a check inside an element's box (exam_inel.py)
+            if "at" in s:
+                bad("a step has `in` or `at`, not both")
+            if not isinstance(s["in"], str) or not s["in"]:
+                bad("a step's in is an element chip id")
+            if claim.get("elements") is not None and s["in"] not in claim["elements"]:
+                bad(f"a step's in names {s['in']!r}, which is not one of the claim's elements")
         if s.get("kind", "text") not in ("text", "checklist"):
             bad("a step's kind is 'text' or 'checklist'")
         if "gate" in s and not isinstance(s["gate"], bool):
@@ -123,6 +130,7 @@ def check(claim: dict) -> None:
     chip_ids = set(given or []) | set(claim.get("screens") or [])
     if set(own) & chip_ids:
         bad(f"a step or balance id repeats an element id: {sorted(set(own) & chip_ids)}")
+    inside = {x["id"] for x in steps if x.get("in")}
     after = {}
     for x in steps + all_b:
         at = x.get("at", "end")
@@ -131,6 +139,8 @@ def check(claim: dict) -> None:
         if not isinstance(at, str) or not at.startswith("after:") or not at[6:]:
             bad("at is 'start', 'end' or 'after:<id>'")
         ref = at[6:]
+        if ref in inside:
+            bad(f"at: {at!r} names a step placed inside an element")
         if given is not None and ref not in own and ref not in chip_ids:
             bad(f"at: {at!r} names no step, balance or element of this claim")
         after[x["id"]] = ref
@@ -167,7 +177,7 @@ def _order(claim: dict, screens: list, elements: list, ndefs: int) -> list:
     """[["s", stage index] | ["f", step id] | ["b", balance id]] in the order the page shows them."""
     steps, bals = claim.get("steps") or [], balances(claim)
     tail = not used(claim)
-    items = [("f", s) for s in steps] + [("b", b) for b in bals]
+    items = [("f", s) for s in steps if not s.get("in")] + [("b", b) for b in bals]
     known = {x["id"] for _, x in items} | set(screens) | set(elements)
     at: dict = {}
     for kind, x in items:
@@ -217,6 +227,8 @@ def data(claim: dict, by: dict, screens: list, elements: list, ndefs: int) -> di
             d["h"] = s["hint"].strip()
         if s.get("chips"):
             d["ch"] = list(s["chips"])
+        if s.get("in"):
+            d["in"] = s["in"]
         if s.get("kind") == "checklist":
             d["it"] = [{"t": it["label"].strip(), **({"ch": list(it["chips"])} if it.get("chips") else {}),
                         **({"w": {"e": it["when"]["element"], "o": it["when"]["option"] if isinstance(it["when"]["option"], list) else [it["when"]["option"]]}} if it.get("when") else {})}

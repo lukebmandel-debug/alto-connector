@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.573"
+__version__ = "1.9.574"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1576,6 +1576,10 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
       at: "start" (before the elements), "end" (after them, before the
       defenses; the default) or "after:<element, step or balance id>"; at
       the same place steps come before balances, each in list order.
+      in: "<element chip id>" (instead of at) puts a text step INSIDE that
+      element's analysis box as a sub-check (its chips split P / D, its own
+      P / D boxes, Open / Met / Not met); Not met there makes the element
+      read Not met until the user answers it; it is not a separate gate.
       elements: [] on such a claim means it has no element chips.
     The claim reads Liable only when every gate and element is Met, Not
     liable when any is Not met.
