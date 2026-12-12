@@ -252,6 +252,9 @@ def block(brief, nodes) -> str:
     if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
         js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
                                       not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))
+    if any(f.get("in") for c in t["claims"] for f in c.get("fs") or []):       # a check inside an element's box (exam_inel.py)
+        from . import exam_inel
+        js, css = exam_inel.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
