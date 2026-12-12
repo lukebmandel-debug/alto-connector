@@ -246,10 +246,11 @@ def block(brief, nodes) -> str:
         allb = pb + [b for c in t["claims"] for b in c.get("bs") or []]
         js, css = exam_gates.apply(js, css, labels=any(b.get("a") for b in allb), guide=any(b.get("gu") for b in allb),
                                   when=any(it.get("w") for c in t["claims"] for f in c.get("fs") or [] for it in f.get("it") or []),
-                                  frame=any(c.get("fr") for c in t["claims"]))
+                                  frame=any(c.get("fr") for c in t["claims"]), chips=any(b.get("q") for b in allb))
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
-                                     guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]))
+                                     guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]),
+                                     chips=any((c.get("bl") or {}).get("q") for c in t["claims"]))
     if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
         js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
                                       not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))

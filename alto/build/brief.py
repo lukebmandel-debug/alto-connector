@@ -1035,6 +1035,10 @@ def validate_brief(b: Brief) -> list[str]:
     _check_ck(b.ink_checklists)
     from .exam_mode import check as _check_exam
     _check_exam(b.exam)
+    if b.exam:
+        from .exam_balance import check_factor_chips
+        check_factor_chips(b.exam, {getattr(e, "id", None) or (e.get("id") if isinstance(e, dict) else None) for e in b.entities or []}
+                           | {(v.get("id") if isinstance(v, dict) else getattr(v, "id", None)) for a in b.axes or [] for v in (a.get("values") if isinstance(a, dict) else getattr(a, "values", None)) or []})
     if not isinstance(b.extend, bool):
         raise BriefError(f"extend {b.extend!r}: must be true or false")
     if b.outcomes not in OUTCOME_LAYOUTS:
