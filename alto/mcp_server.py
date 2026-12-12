@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.578"
+__version__ = "1.9.579"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1632,6 +1632,8 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
                 steps, bals = dicts(c.get("steps")), dicts(c.get("balances"))
                 own = {x.get("id") or f"b{n}" for n, x in enumerate(bals, 1)} | {x.get("id") for x in steps}
                 own |= {"bal"} if c.get("balance") else set()
+                from .build.exam_balance import factor_chip_ids as _fchips
+                bad += [x for x in _fchips(c) if x not in chips and x not in values]
                 for s in steps:
                     for holder in [s] + dicts(s.get("items")):
                         bad += [x for x in (holder.get("chips") or []) if x not in chips and x not in values]
