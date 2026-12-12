@@ -44,6 +44,11 @@ def balances(claim: dict) -> list:
     return out
 
 
+def _unlesses(claim: dict) -> set:
+    """The checklist step ids some balance names in sets.unless (safe on a brief not yet validated)."""
+    return {b["sets"].get("unless") for b in [claim.get("balance")] + list(claim.get("balances") or []) if isinstance(b, dict) and isinstance(b.get("sets"), dict)}
+
+
 def _when(claim, w, bad):
     """An item's `when`: {element, option: id | [ids]} naming a subsection gate of this claim and its option ids."""
     shape = "an item's when is {element: <element chip id>, option: <gate option id> | [gate option ids]}"
@@ -87,7 +92,7 @@ def check(claim: dict) -> None:
         bad(f"balances is a list of at most {MAX_BALANCES} balances")
     steps = steps or []
     for s in steps:
-        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in", "results", "with"}:
+        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in", "results", "with", "undoes", "alt"}:
             bad(f"a step is {_SHAPE_STEP}")
         if not isinstance(s.get("id"), str) or not _ID.match(s["id"]):
             bad("a step's id is 1-60 letters, digits, . _ or -")
@@ -107,12 +112,21 @@ def check(claim: dict) -> None:
             bad("a step's kind is 'text' or 'checklist'")
         if "results" in s:      # a mark on each ticked item that rolls up into its element (exam_split.py)
             r = s["results"]
-            if s.get("kind") != "checklist" or not s.get("in"):
-                bad("results belong to a checklist step that has `in`")
+            if s.get("kind") != "checklist" or not (s.get("in") or s["id"] in _unlesses(claim) or "undoes" in s):
+                bad("results belong to a checklist step that has `in`, or one that is a balance's `unless` or `undoes` another")
             if not isinstance(r, dict) or set(r) - {"met", "not", "split"} or not {"met", "not"} <= set(r):
                 bad("a step's results is {met: <label>, not: <label>, split?: <label>}")
             for k in r:
                 text(r[k], f"results.{k}", 60)
+        if "undoes" in s:       # a checklist that cancels the exceptions of an `unless` list (exam_chain.py)
+            u = next((x for x in steps if isinstance(x, dict) and x.get("id") == s["undoes"]), None)
+            if s.get("kind") != "checklist" or u is None or u is s or not s["undoes"] in _unlesses(claim):
+                bad("a step's undoes names a checklist step that is some balance's sets.unless (and the step is a checklist itself)")
+        if "alt" in s:          # a third conclusion that counts as Met, e.g. "Contractor, but still liable" (exam_chain.py)
+            a = s["alt"]
+            if not isinstance(a, dict) or set(a) - {"label", "met"} or a.get("met") is not True or s.get("kind", "text") != "text" or s.get("gate") is False:
+                bad("a step's alt is {label: <text>, met: true} on a step that has a Met / Not met")
+            text(a.get("label"), "alt.label", 60)
         if "gate" in s and not isinstance(s["gate"], bool):
             bad("a step's gate is true or false")
         items = s.get("items")
@@ -176,7 +190,7 @@ def check(claim: dict) -> None:
             bad("sets is {step: <step or element id>, met: 'left'|'right', unless?: <checklist step id>}")
         t = st["step"]
         if t in by_step:
-            if not by_step[t].get("gate", t not in unless):
+            if not by_step[t].get("gate", t not in unless and "undoes" not in by_step[t]):
                 bad(f"sets: step {t!r} has no Met / Not met (gate: false)")
         elif t in own or (given is not None and t not in given):
             bad(f"sets: {t!r} is no gate step or element of this claim")
@@ -279,16 +293,20 @@ def data(claim: dict, by: dict, screens: list, elements: list, ndefs: int) -> di
     unless = {b["sets"].get("unless") for b in balances(claim) if b.get("sets")}
     fs = []
     for s in claim.get("steps") or []:
-        d = {"i": s["id"], "t": s["title"].strip(), "g": 1 if s.get("gate", s["id"] not in unless) else 0}
+        d = {"i": s["id"], "t": s["title"].strip(), "g": 1 if s.get("gate", s["id"] not in unless and "undoes" not in s) else 0}
         if (s.get("hint") or "").strip():
             d["h"] = s["hint"].strip()
         if s.get("chips"):
             d["ch"] = list(s["chips"])
         if s.get("in"):
             d["in"] = s["in"]
+        if s.get("alt"):
+            d["alt"] = s["alt"]["label"].strip()
+        if s.get("undoes"):
+            d["un"] = s["undoes"]
         if s.get("results"):
             r = s["results"]
-            d["rs"] = {"l": r["met"].strip(), "n": r["not"].strip(), "x": (r.get("split") or "Depends").strip() or "Depends"}
+            d["cr" if not s.get("in") else "rs"] = {"l": r["met"].strip(), "n": r["not"].strip(), "x": (r.get("split") or "Depends").strip() or "Depends"}
         if s.get("kind") == "checklist":
             d["it"] = [{"t": it["label"].strip(), **({"ch": list(it["chips"])} if it.get("chips") else {}),
                         **({"w": {"e": it["when"]["element"], "o": it["when"]["option"] if isinstance(it["when"]["option"], list) else [it["when"]["option"]]}} if it.get("when") else {})}
