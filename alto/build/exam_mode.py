@@ -388,11 +388,15 @@ html.mobile .ex-dfold{font-size:14px !important;min-height:44px;}
 .ex-ccg{font-size:11.5px;color:var(--muted);margin:-2px 0 6px;} .ex-ccg b.p{color:#B84A33;} .ex-ccg b.d{color:#2F5A8C;}
 html.dark .ex-ccg b.p{color:#e58a74;} html.dark .ex-ccg b.d{color:#8fb3de;}
 .ex-sp{display:inline-flex;align-items:stretch;max-width:100%;}
-.ex-sp>.ex-chip{border-top-right-radius:0;border-bottom-right-radius:0;border-right-width:0;min-width:0;}
+.ex-sp>.ex-chip{border-radius:0;border-left-width:0;border-right-width:0;min-width:0;}
 .ex-sp>.ex-chip.pon{background:#B84A33 !important;color:#fff !important;border-color:#B84A33 !important;}
-.ex-sp>.ex-chip.pon .ex-ck.on{background:#fff;-webkit-text-fill-color:#B84A33;color:#B84A33;}
 .ex-dm{flex:none;min-width:28px;border:1px solid #D9D3C7;border-radius:0 999px 999px 0;background:#F2F5F9;color:#6F86A3;font:inherit;font-size:12px !important;line-height:1.25;padding:0 8px;cursor:pointer;}
 html.dark .ex-dm{background:color-mix(in srgb,#2F5A8C 14%,transparent);border-color:color-mix(in srgb,#2F5A8C 55%,transparent);color:#8fb3de;}
+.ex-pm{flex:none;min-width:28px;border:1px solid #D9D3C7;border-radius:999px 0 0 999px;background:#FAF2EF;color:#B58176;font:inherit;font-size:12px !important;line-height:1.25;padding:0 8px;cursor:pointer;}
+html.dark .ex-pm{background:color-mix(in srgb,#B84A33 14%,transparent);border-color:color-mix(in srgb,#B84A33 55%,transparent);color:#e0a193;}
+.ex-pm.on{background:#B84A33 !important;border-color:#B84A33 !important;color:#fff !important;font-weight:700;}
+.ex-pm.ruf:not(.on){border-style:dotted;} .ex-pm.ru{font-size:11px !important;}
+html.mobile .ex-pm{min-width:40px;font-size:14px !important;}
 .ex-dm.on{background:#2F5A8C !important;border-color:#2F5A8C !important;color:#fff !important;font-weight:700;}
 .ex-dm.ruf:not(.on){border-style:dotted;} .ex-dm.ru{font-size:11px !important;}
 html.mobile .ex-dm{min-width:40px;font-size:14px !important;}
@@ -1854,19 +1858,19 @@ JS = r"""<script id="alto-exam-js">
     var row = el('div', 'ex-chips ex-ccr');
     list.forEach(function(q){
       var k = q[0] + ':' + q[1], on = pk.indexOf(k) >= 0, don = dk.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild, sp = el('span', 'ex-sp');
-      var bb = el('i', 'ex-ck' + (on ? ' on' : ''), on ? '✓' : ''); bb.setAttribute('role', 'checkbox'); bb.setAttribute('aria-checked', on ? 'true' : 'false');
-      bb.title = on ? 'P is using it: click to leave it out' : 'Click to use it for P (it moves to the top)';
+      var bb = el('button', 'ex-pm' + (on ? ' on' : ''), on ? '✓' : '·'); bb.type = 'button'; bb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      bb.setAttribute('aria-label', 'P uses ' + chipName(q)); bb.title = on ? 'P is using it: click to leave it out' : 'Click to use it for P (it moves to the top)';
       var dm = el('button', 'ex-dm' + (don ? ' on' : ''), don ? '✓' : '·'); dm.type = 'button'; dm.setAttribute('aria-pressed', don ? 'true' : 'false');
       dm.setAttribute('aria-label', 'D uses ' + chipName(q)); dm.title = don ? 'D is using it: click to leave it out' : 'Click to use it for D';
       function tog(F2, sd){ var a = (F2.get() || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k); F2.set(a); save();
         var nb = ccBlock(F, all, own); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
-        var f = nb.querySelector('[data-k="' + k + '"]'); if(f && sd === 'd') f = f.parentNode.querySelector('.ex-dm'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
+        var f = nb.querySelector('[data-k="' + k + '"]'); if(f && sd) f = f.parentNode.querySelector(sd === 'd' ? '.ex-dm' : '.ex-pm'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
       bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(F.p, 'p'); };
       dm.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(F.q, 'd'); };
-      chip.insertBefore(bb, chip.firstChild); if(on) chip.classList.add('pon'); if(!on && !don) chip.classList.add('ex-off'); reuseMark(own, k, bb, chip, on, 'p');
+      if(on) chip.classList.add('pon'); if(!on && !don) chip.classList.add('ex-off'); reuseMark(own, k, bb, chip, on, 'p');
       if(own && S.claims.indexOf(own) >= 0){ var u = reuseOf(own, k, 'd'); if(u.first){ var w = 'D used it above in ' + label(u.first); dm.classList.add(don ? 'ru' : 'ruf'); if(don) dm.textContent = String(u.n); dm.title = w + (don ? ' (use ' + u.n + '): click to leave it out' : ': click to use it here too'); } }
-      chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(F.p, 'p'); } });
-      sp.appendChild(chip); sp.appendChild(dm); row.appendChild(sp); });
+      chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(F.p, ''); } });
+      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm); row.appendChild(sp); });
     wrap.appendChild(row); return wrap;
   }
   // one analysis box: P's and D's columns, the fold line, the tag in the part's header (cfg.hdr), and the shared chip list

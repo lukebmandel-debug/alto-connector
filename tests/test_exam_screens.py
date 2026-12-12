@@ -85,7 +85,7 @@ def test_screen_first_in_text_mode(webkit, tmp_path):
     assert "ex-scr" in scr.get_attribute("class") and scr.locator(".ex-ec").count() == 0 and scr.locator(".ex-tx").count() == 1
     assert pg.locator("#alto-exam .ex-tally button").first.inner_text().startswith("Screen: Alpha")
     scr.locator(".ex-tx").fill("This is the right claim.")
-    scr.locator(".ex-chip[data-k='env:c2'] .ex-ck").click()
+    scr.locator(".ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()
     assert scr.locator(".ex-ccr .ex-chip").first.get_attribute("data-k") == "env:c2"
     out = pg.evaluate("window._altoExam.outline()")
     assert "Screen (before the elements): Alpha\n      This is the right claim.\n      Cases and Restatements: Cole v. Dunn" in out
