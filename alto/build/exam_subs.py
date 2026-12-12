@@ -8,7 +8,8 @@ A claim may carry
 and has concept children); `cards` orders / limits them (default: every child that is not an outcome card, i.e. carries no Liable / Not Liable
 value). One level deep. A GATE asks a question first: options: [{id, label, met?: true, cards?: [node id | {card, group}]}]; the answer shows
 that option's cards (under the optional `group` heading) and `met: true` marks the element Met until the reader answers it themself;
-`met: false` marks it Not met the same way. An option may have no cards. The claim's checklist items can wait on an option (exam_gates.py `when`).
+`met: false` marks it Not met the same way. An option may have no cards, and a gate may have no cards on any option (a GATE-ONLY element: the question and its answers, then the element's
+own analysis box; no "Parts of" heading). An option's `chips` [chip ids] show as tickable case / Restatement chips once that option is picked. The claim's checklist items can wait on an option (exam_gates.py `when`).
 
 A part may carry its own BALANCING TEST (Luke 2026-12-11: keep balancing tests within the element): a card item (in `cards` or a gate option's
 `cards`) may be {card, group?, balance: {title?, left, right, factors, override?, guide?, sets?: "part"}}. It renders inside that part's Analyze
@@ -121,8 +122,10 @@ def check(claim: dict) -> None:
             bad(f"a gate has 2-{MAX_OPTS} options")
         ids = []
         for o in opts:
-            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards"}:
-                bad("a gate option is {id, label, met?, cards?}")
+            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards", "chips"}:
+                bad("a gate option is {id, label, met?, cards?, chips?}")
+            if "chips" in o and not (isinstance(o["chips"], list) and len(o["chips"]) <= 30 and all(isinstance(x, str) and x for x in o["chips"])):
+                bad("a gate option's chips is a list of at most 30 chip ids")
             if not isinstance(o.get("id"), str) or not _ID.match(o["id"]):
                 bad("a gate option's id is 1-60 letters, digits, . _ or -")
             if not (isinstance(o.get("label"), str) and 0 < len(o["label"]) <= 120):
@@ -134,8 +137,6 @@ def check(claim: dict) -> None:
             ids.append(o["id"])
         if len(set(ids)) != len(ids):
             bad("a gate's options repeat an id")
-        if not s.get("cards") and not any(o.get("cards") for o in opts) and not s.get("card"):
-            bad("a gate needs cards on its options (or the entry's own cards)")
 
 
 def card_ids(claim: dict) -> list:
@@ -182,7 +183,10 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         ids = [k.id for k in kids.get(parent.id, []) if concept(k)]
     else:
         ids = []
-    if not ids:
+    only = bool(gate) and not given and not title and not spec_sub.get("card")       # a gate with no cards at all asks its question only
+    if only:
+        ids = []
+    if not ids and not only:
         return {}
     from . import exam_balance
     sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}),
@@ -192,6 +196,7 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
+                            **({"ch": list(o["chips"])} if o.get("chips") else {}),
                             "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
@@ -295,8 +300,16 @@ NOT_MET_PATCHES = [(
     "function sbGate(c, i, s, o){ var x = sbPut(c, s.e); c.mo = c.mo || {}; var was = x.au === 1 ? 'l' : x.au || '';\n    if(x.g === o.i){ delete x.g; o = {}; } else x.g = o.i;\n    var want = o.m ? 'l' : o.n ? 'n' : '';\n    if(was && was !== want){ if(c.mo[i] === was) delete c.mo[i]; delete x.au; }\n    if(want && !c.mo[i]){ c.mo[i] = want; x.au = want === 'l' ? 1 : 'n'; }")]
 
 
-def apply(js: str, css: str, not_met: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []):
+# Gate-only elements and option chips (applied only on a page that has one).
+GATE_PATCHES = [
+    ("wrap.appendChild(el('div', 'ex-lead', 'Parts of ' + s.t));", "if(s.sub.length) wrap.appendChild(el('div', 'ex-lead', 'Parts of ' + s.t));"),
+    ("wrap.appendChild(el('div', 'ex-x2', go.l + ': ' + s.t + ' is met, so there is nothing more to work through here.')); }",
+     "wrap.appendChild(el('div', 'ex-x2', go.l + ': ' + s.t + ' is met, so there is nothing more to work through here.'));\n      if(go && go.ch){ var gq = []; go.ch.forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t) gq.push([t, id]); });\n        wrap.appendChild(ccBlock(sbFlds(c, e, '~' + go.i), gq, c)); } }"),
+]
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)

@@ -129,3 +129,44 @@ def test_phone_width(webkit, page, tmp_path):
     pg.wait_for_timeout(300)
     _shot(pg, "3-phone")
     assert not errs
+
+
+# --- a gate with no cards on any option (a gate-only element), and an option's chips ---
+ONLY = _claim()
+ONLY["subsections"] = [{"element": "duty", "gate": {"title": "What kind of seller is D?", "options": [
+    {"id": "mfr", "label": "Manufacturer", "met": True},
+    {"id": "nonmfr", "label": "Nonmanufacturing seller", "met": True, "chips": ["k1"]},
+    {"id": "casual", "label": "Not in the business", "met": False}]}}]
+ONLY["steps"][0]["items"][1]["chips"] = []
+
+
+def test_a_gate_with_no_cards_is_allowed_and_carries_its_chips():
+    b, nodes = load_brief(S.payload(ONLY))[:2]
+    validate_brief(b)
+    st = exam_mode.table(b, nodes)["claims"][0]["st"][0]
+    assert st["sub"] == [] and [o["i"] for o in st["sg"]["o"]] == ["mfr", "nonmfr", "casual"] and st["sg"]["o"][1]["ch"] == ["k1"]
+    d = copy.deepcopy(ONLY)
+    d["subsections"][0]["gate"]["options"][1]["chips"] = "k1"
+    with pytest.raises(BriefError):
+        exam_mode.check({"claims": [d]})
+    b, nodes, conns = load_brief(S.payload(CLAIM))
+    assert "if(s.sub.length)" not in build_timeline(b, nodes, conns)[0]
+
+
+def test_gate_only_page(webkit, tmp_path):
+    f = tmp_path / "only.html"
+    b, nodes, conns = load_brief(S.payload(ONLY))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = S._start(webkit, f)
+    sb = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
+    assert sb.locator(".ex-lead").count() == 0 and sb.locator(".ex-sb").count() == 0
+    sb.locator(".ex-sbg button", has_text="Nonmanufacturing").click()
+    assert _items(pg) == ["Contributory fault", DEFENSE]
+    assert "Duty — Met" in pg.evaluate("window._altoExam.outline()")
+    sb = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
+    assert sb.locator(".ex-cc .ex-chip").count() == 1
+    sb.locator(".ex-cc .ex-ck").first.click()
+    pg.wait_for_timeout(300)
+    assert pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-cc .ex-ck.on").count() == 1
+    _shot(pg, "4-gateonly")
+    assert not errs
