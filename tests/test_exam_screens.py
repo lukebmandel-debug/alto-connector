@@ -72,7 +72,7 @@ def test_set_exam_mode_takes_screens():
     assert M.get_timeline(tid)["brief"]["exam"]["claims"] == [{"card": "poke", "screens": ["alpha"]}]
 
 
-HEADS = "() => [...document.querySelectorAll('#alto-exam .ex-stage .ex-sh')].map(h => h.textContent.replace(/Open \\u203a|\\u25c6/g, ''))"
+HEADS = "() => [...document.querySelectorAll('#alto-exam .ex-stage .ex-sh')].map(h => h.textContent.replace(/Open \\u203a|\\u25c6|D\\u2019s side open/g, ''))"
 
 
 def test_screen_first_in_text_mode(webkit, tmp_path):
