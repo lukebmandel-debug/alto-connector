@@ -289,6 +289,25 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
     var s = balBy(c, id) && setOc(c, id);
     return s && oc && s.k !== oc.k ? 'Your answer · the balancing test says ' + (s.k === 'l' ? 'Met' : 'Not met') + ' (tap Open to follow it)' : ''; }
   function fsRedraw(id, key){ save(); keepDraw(); var t = body.querySelector('[data-fs="' + id + '"] [data-fk="' + key + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(e){} }
+  // a ticked checklist item opens into P will argue | D will argue, its own cases and one notes box (saved in the step: it / id / if / in by item text, ck / dk by 'f:claim/step/item')
+  function fsKey(c, f, it){ return 'f:' + c.c + '/' + f.i + '/' + it.t; }
+  function fsSides(c, f, it){
+    var key = fsKey(c, f, it), rd = function(){ return fsGet(c, f.i); }, wr = function(){ return fsPut(c, f.i); }, w = el('div', 'ex-ia');
+    FSQ[key] = gQ(it.ch);
+    w.appendChild(argBox({F: argFlds(rd, wr, {t:[null, 'it', it.t], d:[null, 'id', it.t], f:[null, 'if', it.t], p:[null, 'ck', key], q:[null, 'dk', key]}), ph: 'Your argument on ' + it.t + '…', lab: 'Your argument on ' + it.t, t: it.t, all: gQ(it.ch), own: c}));
+    var nl = el('div', 'ex-who n', 'Notes');
+    w.appendChild(nl);
+    w.appendChild(txBox('ex-tx ex-in', '✎ notes…', (fsGet(c, f.i)['in'] || {})[it.t], 'Notes on ' + it.t, function(v){ var o = fsPut(c, f.i); o['in'] = o['in'] || {}; if(v) o['in'][it.t] = v; else delete o['in'][it.t]; }));
+    return w; }
+  // Copy outline / Print: under a ticked item, what each side argues, each side's cases, the notes
+  function fsPlan(c, f, t, esc){
+    var x = fsGet(c, f.i), key = 'f:' + c.c + '/' + f.i + '/' + t, g = function(k){ return (x[k] || {})[t]; }, pt = (g('it') || '').trim(), nt = (g('in') || '').trim();
+    var ck = (x.ck || {})[key] || [], L = [], H = '', ap = argPlan(c, pt, ck, g('id'), g('if'), (x.dk || {})[key], '         ', esc);
+    if(ap){ L = ap.L; H = ap.H; }
+    else { if(pt){ L.push('         ' + pt.replace(/\s*\n\s*/g, '\n         ')); H += '<div class="xnote">' + esc(pt).replace(/\n/g, '<br>') + '</div>'; }
+      var cs = argNames(c, ck, 'p'); if(cs.length){ L.push('         Cases and Restatements: ' + cs.join('; ')); H += '<div class="xnote"><i>Cases and Restatements: ' + esc(cs.join('; ')) + '</i></div>'; } }
+    if(nt){ L.push('         Notes: ' + nt.replace(/\s*\n\s*/g, '\n               ')); H += '<div class="xnote"><b>Notes:</b> ' + esc(nt).replace(/\n/g, '<br>') + '</div>'; }
+    return L.length ? {L:L, H:H} : null; }
   function fsEl(c, f){
     var x = fsGet(c, f.i), oc = f.g ? fsOc(c, f.i) : null;
     var sec = el('div', 'ex-stage ex-free ' + (!f.g ? 'ex-notes' : decided(oc) ? 'done' : 'todo')); sec.setAttribute('data-fs', f.i); sec.appendChild(el('span', 'ex-dot'));
@@ -300,9 +319,9 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
         var on = (x.on || []).indexOf(it.t) >= 0, li = el('li', on ? 'on' : ''), lb = el('label'), ck = el('input'); ck.type = 'checkbox'; ck.checked = on; ck.setAttribute('data-fk', 'i' + j);
         ck.onchange = function(){ var s = fsPut(c, f.i), a = (s.on || []).filter(function(t){ return t !== it.t; }); if(ck.checked) a.push(it.t); if(a.length) s.on = a; else delete s.on; fsRedraw(f.i, 'i' + j); };
         lb.appendChild(ck); lb.appendChild(el('span', '', it.t)); li.appendChild(lb);
-        var r = chipsEl(gQ(it.ch)); if(r){ [].forEach.call(r.children, function(chip){ var k = chip.getAttribute('data-k'); if(!k || k.indexOf('char:') === 0) return;   // the counter follows the case onto checklist lines
+        var r = on ? null : chipsEl(gQ(it.ch)); if(r){ [].forEach.call(r.children, function(chip){ var k = chip.getAttribute('data-k'); if(!k || k.indexOf('char:') === 0) return;   // the counter follows the case onto checklist lines
           var u = reuseOf(c, k); if(!u.first) return; var w = 'Used above in ' + label(u.first), bb = el('i', 'ex-ck ' + (on ? 'ru' : 'ruf'), on ? String(u.n) : '');
-          bb.title = chip.title = w; chip.insertBefore(bb, chip.firstChild); }); li.appendChild(r); } ul.appendChild(li); });
+          bb.title = chip.title = w; chip.insertBefore(bb, chip.firstChild); }); li.appendChild(r); } if(on) li.appendChild(fsSides(c, f, it)); ul.appendChild(li); });
       sec.appendChild(ul);
     } else if(f.g){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch);   // an analysis box: P's and D's columns, one case list
       sec.appendChild(argBox({F: argFlds(function(){ return fsGet(c, f.i); }, function(){ return fsPut(c, f.i); }, {t:['t'], d:['dt'], f:['df'], p:[null, 'ck', key], q:[null, 'dk', key]}), ph: 'Your analysis of ' + f.t + '…', lab: f.t, t: f.t, all: gQ(f.ch), own: c, hdr: sh})); }
@@ -362,7 +381,7 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
   function gBalLines(c, cv){ gBS(c).forEach(function(B){ var v = bview(c, B), x = balRes(v); cv.appendChild(el('div', 'ex-balv', B.t + ': ' + (x.no ? '' : (x.win ? balName(B, x.win) : 'open') + '. ') + balLine(v))); }); }
   // Copy outline / Print: what stands before stage i (i < 0: what follows the last stage), in the page's order
   function gOut(c, i, L, H, esc){
-    if(!gCL(c).or) return; var run = [], want = null, sx = {};
+    if(!gCL(c).or) return; var run = [], want = null, sx = {}, sh2 = {};
     gOrd(c).forEach(function(o){ if(want) return; if(o[0] === 's'){ if(o[1] === i) want = run; run = []; } else run.push(o); });
     (i < 0 ? run : want || []).forEach(function(o){
       if(o[0] === 'b'){ var B = bsDef(c, o[1]); if(B){ balOut(bview(c, B), L, H, esc); var g = B.set && gGates(c).filter(function(g){ return g.id === B.set.s; })[0]; if(g) L.push('      Decides: ' + g.t); } return; }
@@ -376,12 +395,12 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
       if(ap) ap.L.forEach(function(l){ L.push(l); }); else if(tx) L.push('      ' + tx.replace(/\s*\n\s*/g, '\n      '));
       if(f.it){ on.forEach(function(t){ var it = f.it.filter(function(y){ return y.t === t; })[0], sa = [];
         if(it) gQ(it.ch).forEach(function(q){ var k = q[0] + ':' + q[1], s2 = q[0] !== 'char' && seeAbove(c, k); if(s2) sa.push(chipName(q) + ': ' + s2); });
-        sx[t] = sa.length ? ' (' + sa.join('; ') + ')' : ''; L.push('      [x] ' + t + sx[t]); }); if(!on.length) L.push('      None ticked'); }
+        sx[t] = sa.length ? ' (' + sa.join('; ') + ')' : ''; L.push('      [x] ' + t + sx[t]); var p2 = fsPlan(c, f, t, esc); sh2[t] = p2 ? p2.H : ''; if(p2) p2.L.forEach(function(l){ L.push(l); }); }); if(!on.length) L.push('      None ticked'); }
       if(cites.length && !ap) L.push('      Authorities: ' + cites.join('; '));
       if(note) L.push('      Note: ' + note.replace(/\s*\n\s*/g, '\n            '));
       H.push('<section class="xel xfs' + (oc && oc.k === 'l' ? ' xl' : oc && oc.k === 'n' ? ' xn' : '') + '"><h3>' + esc(f.t) + (concl ? '<span class="xres">' + esc(concl) + '</span>' : '') + '</h3>'
         + (ap ? ap.H : tx ? '<div class="xx">' + esc(tx).replace(/\n/g, '<br>') + '</div>' : '')
-        + (f.it ? '<ul class="xbl">' + (on.length ? on.map(function(t){ return '<li>☑ ' + esc(t) + (sx[t] ? ' <i>' + esc(sx[t]) + '</i>' : '') + '</li>'; }).join('') : '<li>None ticked</li>') + '</ul>' : '')
+        + (f.it ? '<ul class="xbl">' + (on.length ? on.map(function(t){ return '<li>☑ ' + esc(t) + (sx[t] ? ' <i>' + esc(sx[t]) + '</i>' : '') + (sh2[t] || '') + '</li>'; }).join('') : '<li>None ticked</li>') + '</ul>' : '')
         + (cites.length && !ap ? '<div class="xnote">Authorities: ' + esc(cites.join('; ')) + '</div>' : '')
         + (note ? '<div class="xnote">' + esc(note).replace(/\n/g, '<br>') + '</div>' : '') + '</section>');
     });
@@ -434,6 +453,8 @@ html.ex-full:not(.mobile) #alto-exam .ex-cols>.ex-stage.ex-notes{border-style:da
 .ex-checks label{display:flex;gap:9px;align-items:flex-start;font-size:13.5px;line-height:1.35;cursor:pointer;}
 .ex-checks input{margin:2px 0 0;width:15px;height:15px;flex:none;accent-color:var(--exc,var(--text));}
 .ex-checks .ex-chips{margin:6px 0 0 24px;}
+.ex-checks .ex-ia{margin:8px 0 2px 24px;} .ex-checks .ex-ia .ex-who.n{margin:10px 0 3px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+html.mobile .ex-checks .ex-ia{margin-left:0;}
 .ex-setby{flex:1 0 100%;font-size:12px;line-height:1.35;color:var(--muted);}
 .ex-sets{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;font-size:12px;line-height:1.35;color:var(--muted);}
 .ex-sets b{flex:none;padding:2px 9px;border:1px solid var(--border);border-radius:999px;color:var(--text);}
