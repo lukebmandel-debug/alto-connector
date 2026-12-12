@@ -253,6 +253,9 @@ def block(brief, nodes) -> str:
         js, css = exam_gates.apply(js, css, labels=any(b.get("a") for b in allb), guide=any(b.get("gu") for b in allb),
                                   when=any(it.get("w") for c in t["claims"] for f in c.get("fs") or [] for it in f.get("it") or []),
                                   frame=any(c.get("fr") for c in t["claims"]), chips=any(b.get("q") for b in allb))
+        if any(f.get("un") or f.get("cr") or f.get("alt") for c in t["claims"] for f in c.get("fs") or []):   # the exception chain (exam_chain.py)
+            from . import exam_chain
+            js, css = exam_chain.apply(js, css)
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
                                      guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]),
