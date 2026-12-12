@@ -244,12 +244,13 @@ def block(brief, nodes) -> str:
     pb = exam_subs.table_balances(t)     # a part's own balance (exam_subs.py) runs on the gates' balance code
     if any(c.get("or") for c in t["claims"]) or pb:
         allb = pb + [b for c in t["claims"] for b in c.get("bs") or []]
-        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for b in allb), guide=any(b.get("gu") for b in allb))
+        js, css = exam_gates.apply(js, css, labels=any(b.get("a") for b in allb), guide=any(b.get("gu") for b in allb),
+                                  when=any(it.get("w") for c in t["claims"] for f in c.get("fs") or [] for it in f.get("it") or []))
     elif any(c.get("bl") or c.get("al") for c in t["claims"]):
         js, css = exam_balance.apply(js, css, labels=any((c.get("bl") or {}).get("a") for c in t["claims"]),
                                      guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]))
     if any(s.get("sub") for c in t["claims"] for s in c["st"]):
-        js, css = exam_subs.apply(js, css)
+        js, css = exam_subs.apply(js, css, not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])))
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"

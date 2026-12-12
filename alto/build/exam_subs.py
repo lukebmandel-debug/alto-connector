@@ -7,7 +7,8 @@ A claim may carry
 `card` is the outline card whose children are the subsections (default: the shallowest card under the claim that carries the element chip
 and has concept children); `cards` orders / limits them (default: every child that is not an outcome card, i.e. carries no Liable / Not Liable
 value). One level deep. A GATE asks a question first: options: [{id, label, met?: true, cards?: [node id | {card, group}]}]; the answer shows
-that option's cards (under the optional `group` heading) and `met: true` marks the element Met until the reader answers it themself.
+that option's cards (under the optional `group` heading) and `met: true` marks the element Met until the reader answers it themself;
+`met: false` marks it Not met the same way. An option may have no cards. The claim's checklist items can wait on an option (exam_gates.py `when`).
 
 A part may carry its own BALANCING TEST (Luke 2026-12-11: keep balancing tests within the element): a card item (in `cards` or a gate option's
 `cards`) may be {card, group?, balance: {title?, left, right, factors, override?, guide?, sets?: "part"}}. It renders inside that part's Analyze
@@ -190,7 +191,7 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     out = {"sub": sub}
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
-                     "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}),
+                     "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
                             "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
@@ -288,8 +289,14 @@ html.alto-retro .ex-sb{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str) -> tuple[str, str]:
-    for old, new in PATCHES:
+# A gate option with `met: false` marks the element Not met until answered (applied only on a page that has one).
+NOT_MET_PATCHES = [(
+    "function sbGate(c, i, s, o){ var x = sbPut(c, s.e); c.mo = c.mo || {};\n    if(x.g === o.i){ delete x.g; o = {}; } else x.g = o.i;\n    if(x.au && !o.m){ if(c.mo[i] === 'l') delete c.mo[i]; delete x.au; }\n    if(o.m && !c.mo[i]){ c.mo[i] = 'l'; x.au = 1; }",
+    "function sbGate(c, i, s, o){ var x = sbPut(c, s.e); c.mo = c.mo || {}; var was = x.au === 1 ? 'l' : x.au || '';\n    if(x.g === o.i){ delete x.g; o = {}; } else x.g = o.i;\n    var want = o.m ? 'l' : o.n ? 'n' : '';\n    if(was && was !== want){ if(c.mo[i] === was) delete c.mo[i]; delete x.au; }\n    if(want && !c.mo[i]){ c.mo[i] = want; x.au = want === 'l' ? 1 : 'n'; }")]
+
+
+def apply(js: str, css: str, not_met: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
