@@ -111,7 +111,8 @@ def data(b: dict, by: dict) -> dict:
 
 # Saved with the claim: bf {factor text: 'l'|'m'|'r'}, bn {factor text: note}, bo (override ticked), bc ('l'|'r', the reader's own call).
 # Kept by the factor's text, so reordering or adding factors keeps the work.
-_JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
+_JS = r"""var balOpen = {};
+  function bal(c){ return (CL[c.c] || {}).bl || null; }
   function balRes(c){
     var B = bal(c), l = 0, r = 0, m = 0; if(!B) return {};
     B.f.forEach(function(f){ var v = (c.bf || {})[f]; if(v === 'l') l++; else if(v === 'r') r++; else if(v === 'm') m++; });
@@ -173,6 +174,22 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
       li.appendChild(name); li.appendChild(seg);
       li.appendChild(txBox('ex-facx', '✎ why', (c.bn || {})[f], 'Note on ' + f, function(t){ c.bn = c.bn || {}; if(t) c.bn[f] = t; else delete c.bn[f]; }));
       list.appendChild(li);
+      // each side's own argument on the factor (P argues / D argues); the lean above stays the reader's objective call
+      var sk = (c.c || '') + '|' + B.t + '|' + f, hp = ((c.bp || {})[f] || '').trim(), hdd = ((c.bd || {})[f] || '').trim();
+      var tg = el('button', 'ex-fst' + (hp || hdd ? ' has' : '') + (balOpen[sk] ? ' open' : '')), mp = el('b', 'ex-fsm p' + (hp ? ' on' : ''), 'P'), md = el('b', 'ex-fsm d' + (hdd ? ' on' : ''), 'D');
+      tg.type = 'button'; tg.setAttribute('data-bk', i + '-s'); tg.setAttribute('aria-expanded', balOpen[sk] ? 'true' : 'false');
+      tg.setAttribute('aria-label', 'What each side argues on ' + f + (hp || hdd ? ' (' + (hp ? 'P argues' : '') + (hp && hdd ? ', ' : '') + (hdd ? 'D argues' : '') + ')' : ''));
+      tg.appendChild(el('span', 'ex-fsl', 'Sides')); tg.appendChild(mp); tg.appendChild(md);
+      tg.onclick = function(){ if(balOpen[sk]) delete balOpen[sk]; else balOpen[sk] = 1; balSet(i + '-s'); };
+      li.appendChild(tg);
+      if(balOpen[sk]){
+        var pn = el('div', 'ex-fsp');
+        [['p', 'bp', 'P argues', mp], ['d', 'bd', 'D argues', md]].forEach(function(q){
+          var col = el('div', 'ex-fsc ' + q[0]); col.appendChild(el('div', 'ex-fsw ' + q[0], q[2]));
+          col.appendChild(txBox('ex-fsx', q[2] + '\u2026', (c[q[1]] || {})[f], q[2] + ' on ' + f, function(t){ c[q[1]] = c[q[1]] || {}; if(t.trim()) c[q[1]][f] = t; else delete c[q[1]][f];
+            q[3].classList.toggle('on', !!t.trim()); tg.classList.toggle('has', !!((c.bp || {})[f] || '').trim() || !!((c.bd || {})[f] || '').trim()); }));
+          pn.appendChild(col); });
+        li.appendChild(pn); }
     });
     sec.appendChild(list);
     return sec;
@@ -182,9 +199,13 @@ _JS = r"""function bal(c){ return (CL[c.c] || {}).bl || null; }
     var B = bal(c); if(!B) return; var x = balRes(c), rows = '';
     L.push('   ' + B.t + ': ' + B.l.n + ' vs. ' + B.r.n);
     if(x.over) L.push('      Override: ' + B.o.t);
-    B.f.forEach(function(f){ var v = (c.bf || {})[f], n = ((c.bn || {})[f] || '').trim(); if(!v && !n) return;
-      var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';
-      L.push('      - ' + f + ': ' + side + (n ? ' — ' + n.replace(/\s*\n\s*/g, ' ') : ''));
+    B.f.forEach(function(f){ var v = (c.bf || {})[f], n = ((c.bn || {})[f] || '').trim(), pa = ((c.bp || {})[f] || '').trim(), da = ((c.bd || {})[f] || '').trim(); if(!v && !n && !pa && !da) return;
+      var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl = function(t){ return t.replace(/\s*\n\s*/g, ' '); };
+      if(pa || da){
+        L.push('      - ' + f); if(pa) L.push('        P argues: ' + fl(pa)); if(da) L.push('        D argues: ' + fl(da)); L.push('        ' + side + (n ? ' — ' + fl(n) : ''));
+        rows += '<li><span class="xbf">' + esc(f) + '</span>' + (pa ? '<div class="xnote xsd"><b>P argues:</b> ' + esc(pa).replace(/\n/g, '<br>') + '</div>' : '') + (da ? '<div class="xnote xsd"><b>D argues:</b> ' + esc(da).replace(/\n/g, '<br>') + '</div>' : '')
+          + '<div><span class="xbv">' + esc(side) + '</span></div>' + (n ? '<div class="xnote">' + esc(n).replace(/\n/g, '<br>') + '</div>' : '') + '</li>'; return; }
+      L.push('      - ' + f + ': ' + side + (n ? ' — ' + fl(n) : ''));
       rows += '<li><span class="xbf">' + esc(f) + '</span><span class="xbv">' + esc(side) + '</span>' + (n ? '<div class="xnote">' + esc(n).replace(/\n/g, '<br>') + '</div>' : '') + '</li>'; });
     L.push('      ' + balLine(c));
     L.push('      Result: ' + (x.no ? 'No liability' : x.win ? balName(B, x.win) + (B[x.win].s ? ' — ' + B[x.win].s : '') : 'open'));
@@ -255,6 +276,19 @@ html.ex-full:not(.mobile) .ex-bal{margin-left:0;padding:16px 18px 18px;}
 #alto-exam .ex-segb.s-m.on{background:color-mix(in srgb,var(--text) 12%,transparent);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--text) 45%,transparent);}
 #alto-exam .ex-segb:disabled{cursor:default;}
 #alto-exam .ex-facx{width:100%;min-height:34px;box-sizing:border-box;}
+#alto-exam .ex-fst{justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;}
+#alto-exam .ex-fst:hover,#alto-exam .ex-fst.open{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent);}
+.ex-fsm{font-size:10.5px;line-height:1;padding:2px 4px;border-radius:5px;border:1px solid currentColor;opacity:.45;}
+.ex-fsm.p.on{background:#B84A33;border-color:#B84A33;color:#fff;opacity:1;} .ex-fsm.d.on{background:#2F5A8C;border-color:#2F5A8C;color:#fff;opacity:1;}
+#alto-exam .ex-fst.has{color:var(--text);}
+.ex-fsp{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.ex-fsc{min-width:0;display:flex;flex-direction:column;gap:3px;} .ex-fsc.p{border-top:3px solid #B84A33;padding-top:5px;} .ex-fsc.d{border-top:3px solid #2F5A8C;padding-top:5px;}
+.ex-fsw{font-size:12px;font-weight:600;} .ex-fsw.p{color:#B84A33;} .ex-fsw.d{color:#2F5A8C;}
+html.dark .ex-fsw.d{color:#8fb3de;}
+#alto-exam .ex-fsx{width:100%;flex:none;min-height:34px;box-sizing:border-box;}
+.ex-fst,.ex-fsp{grid-column:1/-1;}
+html.mobile .ex-fsp{grid-template-columns:1fr;}
+@container (max-width:520px){ .ex-fsp{grid-template-columns:1fr;} }
 @container (min-width:760px){ .ex-fac{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;} .ex-facn{padding-top:6px;} }
 html.mobile #alto-exam .ex-segb{min-height:42px;font-size:13px;}
 html.mobile .ex-bal{margin-left:0;}
@@ -268,7 +302,7 @@ html.alto-retro :is(.ex-bal,.ex-side,.ex-sideb,.ex-balo,.ex-seg,.ex-beam i,.ex-s
 #alto-exam-print .xbs{display:flex;gap:8px;margin:4px 0;}
 #alto-exam-print .xbsd{flex:1;border:1px solid #bbb;border-radius:6px;padding:4px 8px;} #alto-exam-print .xbsd span{display:block;font-size:.88em;}
 #alto-exam-print .xbsd.win{border:2px solid #000;} #alto-exam-print .xbsd.lose{color:#777;}
-#alto-exam-print .xbl{margin:4px 0;padding-left:16px;} #alto-exam-print .xbv{font-weight:700;margin-left:6px;}
+#alto-exam-print .xsd b{font-weight:700;} #alto-exam-print .xbl{margin:4px 0;padding-left:16px;} #alto-exam-print .xbv{font-weight:700;margin-left:6px;}
 """
 
 
@@ -279,8 +313,8 @@ LABEL_PATCHES = [
      "var an = balAns(B, f, q[0]), b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), an || q[1]); b.type = 'button'; if(an && q[0] !== 'm') b.appendChild(el('small', '', q[1]));"),
     ("li.appendChild(name); li.appendChild(seg);", "if((B.a || {})[f]) li.classList.add('ans'); li.appendChild(name); li.appendChild(seg);"),
     # Copy outline / Print: the answer he chose, and the claim it leans to
-    ("var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';",
-     "var an = v ? balAns(B, f, v) : '', side = an ? an + (v === 'm' ? '' : ' (leans ' + balName(B, v) + ')') : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed';"),
+    ("var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl =",
+     "var an = v ? balAns(B, f, v) : '', side = an ? an + (v === 'm' ? '' : ' (leans ' + balName(B, v) + ')') : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl ="),
 ]
 
 LABEL_CSS = """
