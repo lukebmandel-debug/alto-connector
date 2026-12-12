@@ -24,7 +24,7 @@ MAX_STEPS = 20
 MAX_BALANCES = 6
 MAX_ITEMS = 20
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
-_SHAPE_STEP = "{id, title, hint?, chips?, at?, kind?: 'text'|'checklist', items?: [{label, chips?}], gate?: true|false}"
+_SHAPE_STEP = "{id, title, hint?, chips?, at?, kind?: 'text'|'checklist', items?: [{label, chips?}], gate?: true|false, results?: {met, not, split?}}"
 _EXTRA = ("id", "at", "sets")
 
 
@@ -82,7 +82,7 @@ def check(claim: dict) -> None:
         bad(f"balances is a list of at most {MAX_BALANCES} balances")
     steps = steps or []
     for s in steps:
-        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in"}:
+        if not isinstance(s, dict) or set(s) - {"id", "title", "hint", "chips", "at", "kind", "items", "gate", "in", "results"}:
             bad(f"a step is {_SHAPE_STEP}")
         if not isinstance(s.get("id"), str) or not _ID.match(s["id"]):
             bad("a step's id is 1-60 letters, digits, . _ or -")
@@ -98,6 +98,14 @@ def check(claim: dict) -> None:
                 bad(f"a step's in names {s['in']!r}, which is not one of the claim's elements")
         if s.get("kind", "text") not in ("text", "checklist"):
             bad("a step's kind is 'text' or 'checklist'")
+        if "results" in s:      # a mark on each ticked item that rolls up into its element (exam_split.py)
+            r = s["results"]
+            if s.get("kind") != "checklist" or not s.get("in"):
+                bad("results belong to a checklist step that has `in`")
+            if not isinstance(r, dict) or set(r) - {"met", "not", "split"} or not {"met", "not"} <= set(r):
+                bad("a step's results is {met: <label>, not: <label>, split?: <label>}")
+            for k in r:
+                text(r[k], f"results.{k}", 60)
         if "gate" in s and not isinstance(s["gate"], bool):
             bad("a step's gate is true or false")
         items = s.get("items")
@@ -229,6 +237,9 @@ def data(claim: dict, by: dict, screens: list, elements: list, ndefs: int) -> di
             d["ch"] = list(s["chips"])
         if s.get("in"):
             d["in"] = s["in"]
+        if s.get("results"):
+            r = s["results"]
+            d["rs"] = {"l": r["met"].strip(), "n": r["not"].strip(), "x": (r.get("split") or "Depends").strip() or "Depends"}
         if s.get("kind") == "checklist":
             d["it"] = [{"t": it["label"].strip(), **({"ch": list(it["chips"])} if it.get("chips") else {}),
                         **({"w": {"e": it["when"]["element"], "o": it["when"]["option"] if isinstance(it["when"]["option"], list) else [it["when"]["option"]]}} if it.get("when") else {})}

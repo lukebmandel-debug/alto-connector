@@ -255,6 +255,9 @@ def block(brief, nodes) -> str:
     if any(f.get("in") for c in t["claims"] for f in c.get("fs") or []):       # a check inside an element's box (exam_inel.py)
         from . import exam_inel
         js, css = exam_inel.apply(js, css)
+        if any(f.get("rs") for c in t["claims"] for f in c.get("fs") or []):   # marks that roll up into the element (exam_split.py)
+            from . import exam_split
+            js, css = exam_split.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
