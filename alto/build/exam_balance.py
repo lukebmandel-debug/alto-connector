@@ -3,7 +3,7 @@ go through each factor, clicking which side it leans, with each claim being dimm
 the winner").
 
 A claim's `balance` is a stage for any spectrum between two outcomes, worked BELOW its elements:
-    {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}],
+    {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?: [chip ids]}],
      override?: {label, side: "left"|"right"}, guide?: {side: "left"|"right", min, below?, decide?}}
 Each factor leans left, neutral or right and takes a note. A factor given as an object has its own short answers on its buttons (Luke
 2026-12-10: the two claims' names as every factor's answers "don't make sense"), each leaning side's claim named small under it; its
@@ -43,7 +43,7 @@ def check(claim: dict) -> None:
     b = claim.get("balance")
     if b is None:
         return
-    shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left, right, mid?}], override?: {label, side: 'left'|'right'}}"
+    shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?}], override?: {label, side: 'left'|'right'}}"
     if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
@@ -59,12 +59,15 @@ def check(claim: dict) -> None:
         raise BriefError(f"{where}: balance.factors is a list of 1-{MAX_FACTORS} texts")
     for x in f:
         if isinstance(x, dict):
-            if set(x) - {"text", "left", "right", "mid"}:
-                raise BriefError(f"{where}: a balance factor is text or {{text, left, right, mid?}}")
+            if set(x) - {"text", "left", "right", "mid", "chips"} or (("left" in x) != ("right" in x)) or ("mid" in x and "left" not in x):
+                raise BriefError(f"{where}: a balance factor is text or {{text, left?, right?, mid?, chips?}} (left and right come together)")
             text(x.get("text"), "each balance factor", 400)
             for k in SIDES:
-                text(x.get(k), f"a factor's {k} answer", 80)
+                text(x.get(k), f"a factor's {k} answer", 80, "left" in x)
             text(x.get("mid"), "a factor's mid answer", 80, False)
+            ch = x.get("chips")
+            if ch is not None and not (isinstance(ch, list) and ch and len(ch) <= 30 and all(isinstance(i, str) and i for i in ch) and len(set(ch)) == len(ch)):
+                raise BriefError(f"{where}: a factor's chips is a list of 1-30 different chip ids")
         else:
             text(x, "each balance factor", 400)
     if len({_factor(x) for x in f}) != len(f):
@@ -89,6 +92,23 @@ def _factor(x) -> str:
     return (x["text"] if isinstance(x, dict) else x).strip()
 
 
+def factor_chip_ids(claim: dict) -> list:
+    """Every chip id a claim's balancing tests name under their factors (a claim's balance, balances, and a part's balance)."""
+    from .exam_subs import balances as part_balances
+    bs = [claim.get("balance")] + list(claim.get("balances") or []) + [b for _e, _c, b in part_balances(claim)]
+    out = [i for b in bs if isinstance(b, dict) for x in b.get("factors") or [] if isinstance(x, dict) for i in x.get("chips") or []]
+    return list(dict.fromkeys(i for i in out if isinstance(i, str)))
+
+
+def check_factor_chips(exam, known) -> None:
+    """Brief time: every factor chip is a chip of the page (an entity or a theme value), like a step's chips."""
+    from .brief import BriefError
+    for c in (exam or {}).get("claims") or []:
+        bad = [i for i in factor_chip_ids(c) if i not in known]
+        if bad:
+            raise BriefError(f"exam.claims {c.get('card')}: unknown chip ids {bad[:10]} on balance factors")
+
+
 def card_ids(claim: dict) -> list:
     """Every card a claim names besides its own: `also`, then each balance's two sides'."""
     from .exam_subs import balances as part_balances
@@ -103,9 +123,10 @@ def data(b: dict, by: dict) -> dict:
         return {"n": s["label"].strip(), **({"c": s["card"]} if s.get("card") in by else {}), **({"s": s["says"].strip()} if (s.get("says") or "").strip() else {})}
     o, g = b.get("override"), b.get("guide")
     # "a": the factors with their own answers, {factor: [left, right, middle]}; absent when every factor is plain text
-    own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict)}
+    own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict) and x.get("left")}
+    chips = {_factor(x): list(x["chips"]) for x in b["factors"] if isinstance(x, dict) and x.get("chips")}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
             **({"gu": {"s": g["side"][0], "m": g["min"], **{k[0]: g[k].strip() for k in ("below", "decide") if (g.get(k) or "").strip()}}} if g else {})}
 
 
@@ -326,6 +347,37 @@ LABEL_CSS = """
 """
 
 
+# chips under a factor (Luke 2026-12-12): each factor may name cases / Restatements, shown under its row as the same split P / D chips
+# a step has. Saved in the balance's own state: bk {factor: [P's chip keys]}, bq {factor: [D's]}. Applied ONLY when some factor has chips.
+CHIP_PATCHES = [
+    ("function balGo(){", "function balQ(ids){ var q = []; (ids || []).forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t && t !== 'char') q.push([t, id]); }); return q; }\n"
+     "  function balChips(c, f){ var B = bal(c), all = balQ((B.q || {})[f]); if(!all.length) return null;\n"
+     "    var w = ccBlock({p: fld(function(){ return c; }, function(){ return c; }, null, 'bk', f), q: fld(function(){ return c; }, function(){ return c; }, null, 'bq', f)}, all, c.claim || c);\n"
+     "    w.classList.add('ex-fcc'); return w; }\n"
+     "  function balTicks(c, K, add){ function sv(s){ var m = (s || {})[K] || {}; Object.keys(m).forEach(function(f){ add(m[f]); }); }\n"
+     "    sv(c); Object.keys(c.bx || {}).forEach(function(i){ sv(c.bx[i]); });\n"
+     "    Object.keys(c.sb || {}).forEach(function(e){ var r = (c.sb[e] || {}).r || {}; Object.keys(r).forEach(function(id){ sv(r[id].bl); }); }); }\n"
+     "  function balCases(c, K, f, sd){ var oc = c.claim || c; return argNames(oc, (c[K] || {})[f], sd); }\n  function balGo(){"),
+    ("      list.appendChild(li);\n", "      list.appendChild(li); var fq = balChips(c, f); if(fq) li.appendChild(fq);\n"),
+    # Copy outline / Print
+    ("if(!v && !n && !pa && !da) return;", "var pq = balCases(c, 'bk', f, 'p'), dq = balCases(c, 'bq', f, 'd'); if(!v && !n && !pa && !da && !pq.length && !dq.length) return;"),
+    ("if(pa || da){", "if(pa || da || pq.length || dq.length){"),
+    ("if(da) L.push('        D argues: ' + fl(da));",
+     "if(da) L.push('        D argues: ' + fl(da)); if(pq.length) L.push('        P\\u2019s cases and Restatements: ' + pq.join('; ')); if(dq.length) L.push('        D\\u2019s cases and Restatements: ' + dq.join('; '));"),
+    ("+ (da ? '<div class=\"xnote xsd\"><b>D argues:</b> ' + esc(da).replace(/\\n/g, '<br>') + '</div>' : '')",
+     "+ (da ? '<div class=\"xnote xsd\"><b>D argues:</b> ' + esc(da).replace(/\\n/g, '<br>') + '</div>' : '') + (pq.length ? '<div class=\"xnote\"><i>P\\u2019s cases and Restatements: ' + esc(pq.join('; ')) + '</i></div>' : '') + (dq.length ? '<div class=\"xnote\"><i>D\\u2019s cases and Restatements: ' + esc(dq.join('; ')) + '</i></div>' : '')"),
+]
+# the reuse counter: a case ticked here counts like one ticked on a step (the page's own tickSet, not the balance code)
+CHIP_TICK = [
+    ("Object.keys(r).forEach(function(id){ add(r[id][K]); }); }); return o; }",
+     "Object.keys(r).forEach(function(id){ add(r[id][K]); }); }); balTicks(c, K === 'dk' ? 'bq' : 'bk', add); return o; }"),
+]
+CHIP_CSS = """
+.ex-fac>.ex-fcc{grid-column:1/-1;min-width:0;margin:0;} .ex-fcc .ex-ccl{display:none;} .ex-fcc .ex-ccg{margin:0 0 5px;}
+.ex-fcc .ex-ccr{min-width:0;} .ex-fcc .ex-sp{max-width:100%;min-width:0;}
+"""
+
+
 # a balance with a `guide` (the head count is replaced by "min factors on one side"): applied ONLY when some balance has one
 GUIDE_PATCHES = [
     ("lead = l > r ? 'l' : r > l ? 'r' : '', over",
@@ -345,9 +397,9 @@ html.alto-retro .ex-balg{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str, labels: bool = False, guide: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (LABEL_PATCHES if labels else []) + (GUIDE_PATCHES if guide else []):
+def apply(js: str, css: str, labels: bool = False, guide: bool = False, chips: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (LABEL_PATCHES if labels else []) + (GUIDE_PATCHES if guide else []) + (CHIP_PATCHES + CHIP_TICK if chips else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam balance: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (LABEL_CSS if labels else "") + (GUIDE_CSS if guide else "")
+    return js, css + CSS + (LABEL_CSS if labels else "") + (GUIDE_CSS if guide else "") + (CHIP_CSS if chips else "")

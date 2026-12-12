@@ -605,7 +605,7 @@ html.alto-retro .ex-frame{border-radius:0 !important;}
 _CARDS_FROM = "})(st.k === 'd' ? s.g : c.c, 0);\n    return q;"
 
 
-def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bool = False, frame: bool = False) -> tuple[str, str]:
+def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bool = False, frame: bool = False, chips: bool = False) -> tuple[str, str]:
     def patch(src, pairs):
         for old, new in pairs:
             if src.count(old) != 1:
@@ -618,12 +618,14 @@ def apply(js: str, css: str, labels: bool = False, guide: bool = False, when: bo
         bal = patch(bal, exam_balance.LABEL_PATCHES)
     if guide:
         bal = patch(bal, exam_balance.GUIDE_PATCHES)
+    if chips:
+        bal = patch(bal, exam_balance.CHIP_PATCHES)
     bal = patch(bal, BAL_PATCHES)
     first = next(n for n, (old, _) in enumerate(exam_balance.PATCHES) if old == _CARDS_FROM)
-    js = patch(js, PATCHES)
+    js = patch(js, PATCHES + (exam_balance.CHIP_TICK if chips else []))
     js = patch(js, [("function bubble(c){", bal + _JS + "function bubble(c){")] + exam_balance.PATCHES[first:])
     if when:
         js = patch(js, WHEN_PATCHES)
     if frame:
         js = patch(js, FRAME_PATCHES)
-    return js, css + (WHEN_CSS if when else "") + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + CSS + (FRAME_CSS if frame else "")
+    return js, css + (WHEN_CSS if when else "") + exam_balance.CSS + (exam_balance.LABEL_CSS if labels else "") + (exam_balance.GUIDE_CSS if guide else "") + (exam_balance.CHIP_CSS if chips else "") + CSS + (FRAME_CSS if frame else "")
