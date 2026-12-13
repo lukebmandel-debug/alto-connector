@@ -955,9 +955,9 @@ def test_full_screen_columns(webkit, page_file):
     side = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-stage')].map(e => Math.round(e.getBoundingClientRect().top))")
     assert len(set(side)) == 3                                          # the side panel: one under another, as before
     pg.click("#alto-exam .ex-fs")
-    g = "[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), e.offsetWidth]; })"
+    g = "[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage, #alto-exam .ex-cols > .ex-defbox > .ex-dbi > .ex-stage')].map(e => { const r = e.getBoundingClientRect(); return [Math.round(r.top), e.offsetWidth]; })"
     cols = pg.evaluate(g)
-    assert len(cols) == 3 and len({c[0] for c in cols}) == 1 and min(c[1] for c in cols) >= 340   # side by side, defense too
+    assert len(cols) == 3 and max(c[0] for c in cols) - min(c[0] for c in cols) < 40 and min(c[1] for c in cols) >= 340   # side by side, defense too (inside its "Defenses" box, a header lower)
     now = pg.evaluate("document.querySelector('#alto-exam .ex-stage.now').offsetWidth")       # (CSS px: the page may be zoomed)
     assert now > min(c[1] for c in cols)                               # the open one a little wider
     n = pg.evaluate("(() => { const s = document.querySelector('#alto-exam .ex-cols .ex-step'); const a = s.querySelector('.ex-a'), f = s.querySelector('.ex-note'); return f.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1; })()")
