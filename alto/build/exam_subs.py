@@ -545,7 +545,7 @@ HAND_CSS = """
 .ex-hff{display:flex;flex-direction:column;gap:1px;min-width:0;cursor:text;}
 .ex-hft1{display:flex;align-items:center;gap:4px;}
 .ex-hfl{font-size:12px;font-weight:700;}
-.ex-hff input{width:4.6em;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;}
+.ex-hff input{width:5.8em;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;}
 .ex-hff input:focus{outline:2px solid var(--text);outline-offset:1px;}
 .ex-hfc{font-size:10px;color:var(--muted);line-height:1.2;max-width:9em;}
 .ex-hfo{font-size:14px;font-weight:700;padding-top:3px;}
