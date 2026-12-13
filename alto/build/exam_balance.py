@@ -310,6 +310,8 @@ html.dark .ex-fsw.d{color:#8fb3de;}
 .ex-fst,.ex-fsp{grid-column:1/-1;}
 html.mobile .ex-fsp{grid-template-columns:1fr;}
 @container (max-width:520px){ .ex-fsp{grid-template-columns:1fr;} }
+.ex-sides{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} .ex-sideb,.ex-siden,.ex-sides-x{min-width:0;overflow-wrap:anywhere;}
+@container (max-width:300px){ .ex-sides{grid-template-columns:minmax(0,1fr);} }
 @container (min-width:760px){ .ex-fac{grid-template-columns:minmax(0,1.15fr) minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start;} .ex-facn{padding-top:6px;} }
 html.mobile #alto-exam .ex-segb{min-height:42px;font-size:13px;}
 html.mobile .ex-bal{margin-left:0;}
