@@ -263,7 +263,7 @@ def block(brief, nodes) -> str:
     if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
         js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])) or any(not s.get("sub") and s.get("lb") for c in t["claims"] for s in c["st"]),
                                       not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
-                                      checks=exam_subs.table_checks(t), multi=exam_subs.table_multi(t), hand=exam_subs.table_hand(t), lead=exam_subs.table_lead(t), routes=exam_subs.table_routes(t),
+                                      checks=exam_subs.table_checks(t), multi=exam_subs.table_multi(t), hand=exam_subs.table_hand(t), lead=exam_subs.table_lead(t), routes=exam_subs.table_routes(t), side=exam_subs.table_side(t),
                                       decl=any(s.get("sub") is not None and s.get("sg") for c in t["claims"] for s in c["st"]))
     if any(c.get("un") for c in t["claims"]):       # an underlying tort picked inside a claim (exam_under.py)
         js, css = exam_under.apply(js, css)
