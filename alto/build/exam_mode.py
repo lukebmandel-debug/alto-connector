@@ -428,7 +428,9 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-brh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 8px;font-size:13px;color:var(--muted);} .ex-brh b{font-size:14px;color:var(--text);}
 .ex-brv{position:relative;overflow:auto;max-height:min(86vh,1100px);border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface) 55%,transparent);cursor:grab;overscroll-behavior-x:contain;}
 .ex-brv.drag{cursor:grabbing;user-select:none;}
-.ex-brw{position:relative;margin:0 auto;}
+.ex-brw{position:relative;margin:0;transform-origin:0 0;}
+.ex-brz{position:relative;margin:0 auto;}
+.ex-brc{margin-left:auto;display:inline-flex;align-items:center;gap:4px;} .ex-brc .ex-btn{min-width:30px;padding:2px 8px;} .ex-brc .ex-brp{min-width:42px;text-align:center;font-variant-numeric:tabular-nums;}
 .ex-br{position:relative;}
 .ex-br.ex-brin .ex-brv{visibility:hidden;}
 .ex-brd{position:absolute;left:0;right:0;z-index:20;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--bg,var(--surface,#fff));}
@@ -2080,7 +2082,39 @@ JS = r"""<script id="alto-exam-js">
     var sec = el('section', 'ex-br'), hd = el('div', 'ex-brh'), vp = el('div', 'ex-brv'), wd = el('div', 'ex-brw'), NS = 'http:' + '//www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     hd.appendChild(el('b', '', 'In your outline')); var nm = B.named.map(function(id){ var k = card(id); return k ? k.title : ''; }).filter(Boolean);
     hd.appendChild(el('span', '', nm.join(' \u00b7 '))); sec.appendChild(hd);
-    svg.setAttribute('class', 'ex-brs'); wd.appendChild(svg); vp.appendChild(wd); sec.appendChild(vp);
+    svg.setAttribute('class', 'ex-brs'); wd.appendChild(svg); var zs = el('div', 'ex-brz'); zs.appendChild(wd); vp.appendChild(zs); sec.appendChild(vp);
+    // zoom: the whole map scales as one picture (cards, text and lines together); the sizer keeps the scrollbars true to the scaled size
+    var Z = 1, ZA = 0, ZW = 0, ZH = 0, ZK = 'alto-exam-brz';
+    try{ var zv = parseFloat(localStorage.getItem(ZK)); if(zv >= .2 && zv <= 2) Z = zv; }catch(x){}
+    var zc = el('span', 'ex-brc'), zb = function(t, ti, f){ var b = el('button', 'ex-btn', t); b.type = 'button'; b.title = ti; b.addEventListener('click', f); zc.appendChild(b); return b; },
+        zo = zb('\u2212', 'Zoom out', function(){ zoom(Z / 1.25); }), zf = zb('Fit', 'Fit the whole map in the box', function(){ zoom(fit()); }), zi = zb('+', 'Zoom in', function(){ zoom(Z * 1.25); }), zp = el('span', 'ex-brp', '100%');
+    zc.insertBefore(zp, zf); hd.appendChild(zc);
+    function zapply(){
+      var w = wd.offsetWidth || ZW, h = wd.offsetHeight || ZH;
+      if(Z !== ZA){ ZA = Z; wd.style.transform = Z === 1 ? '' : 'scale(' + Z + ')'; zp.textContent = Math.round(Z * 100) + '%'; }
+      var sw = Math.round(w * Z) + 'px', sh = Math.round(h * Z) + 'px';
+      if(zs.style.width !== sw) zs.style.width = sw; if(zs.style.height !== sh) zs.style.height = sh; }
+    function fit(){ var w = wd.offsetWidth, h = wd.offsetHeight; if(!w || !h) return 1; return Math.min(1, (vp.clientWidth - 2) / w, (vp.clientHeight - 2) / h); }
+    // zoom to nz keeping the screen point (ax, ay) over the same spot of the picture (default: the middle of the box)
+    function zoom(nz, ax, ay){
+      nz = Math.max(.2, Math.min(2, Math.round(nz * 1000) / 1000)); if(nz === Z) return;
+      var vr = vp.getBoundingClientRect(); if(ax == null){ ax = vr.left + vp.clientWidth / 2; ay = vr.top + vp.clientHeight / 2; }
+      var sr = zs.getBoundingClientRect(), wx = (ax - sr.left) / Z, wy = (ay - sr.top) / Z;
+      Z = nz; zapply(); try{ localStorage.setItem(ZK, String(Z)); }catch(x){}
+      var nr = zs.getBoundingClientRect(); vp.scrollLeft += nr.left + wx * Z - ax; vp.scrollTop += nr.top + wy * Z - ay; }
+    sec._zoom = zoom; sec._z = function(){ return Z; };
+    // ctrl/cmd + wheel and a trackpad pinch (which the browser reports as ctrl + wheel); Safari's own pinch is a gesture event
+    vp.addEventListener('wheel', function(e){ if(!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); zoom(Z * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * (e.deltaMode ? .05 : .01)), e.clientX, e.clientY); }, {passive:false});
+    var g0 = 1;
+    vp.addEventListener('gesturestart', function(e){ e.preventDefault(); g0 = Z; });
+    vp.addEventListener('gesturechange', function(e){ e.preventDefault(); zoom(g0 * e.scale, e.clientX, e.clientY); });
+    vp.addEventListener('gestureend', function(e){ e.preventDefault(); });
+    // two fingers on a touch screen
+    var t0 = null;
+    function td(t){ return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    vp.addEventListener('touchstart', function(e){ if(e.touches.length === 2) t0 = {d:td(e.touches) || 1, z:Z}; else t0 = null; }, {passive:true});
+    vp.addEventListener('touchmove', function(e){ if(!t0 || e.touches.length !== 2) return; e.preventDefault(); var t = e.touches; zoom(t0.z * td(t) / t0.d, (t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2); }, {passive:false});
+    ['touchend', 'touchcancel'].forEach(function(n){ vp.addEventListener(n, function(e){ if(e.touches.length < 2) t0 = null; }, {passive:true}); });
     var els = {}, kids = {};
     Object.keys(live).forEach(function(id){
       var src = document.getElementById('node-' + id), k = src.cloneNode(true); k.removeAttribute('id'); k.removeAttribute('style');
@@ -2112,7 +2146,7 @@ JS = r"""<script id="alto-exam-js">
       pos[id] = {x:d, top:Math.round(y)}; }
     var at0 = PAD; roots.forEach(function(r){ put(r, 0, at0); at0 += tall(r) + 2 * GY; });
     var w = PAD * 2 + cols * W + (cols - 1) * GX, h = at0 - 2 * GY + PAD;
-    wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h);
+    wd.style.width = w + 'px'; wd.style.height = h + 'px'; svg.setAttribute('width', w); svg.setAttribute('height', h); ZW = w; ZH = h; zapply();
     var d = '';
     ids.forEach(function(id){ var q = pos[id], left = PAD + q.x * (W + GX), e = els[id];
       e.style.left = left + 'px'; e.style.top = q.top + 'px';
@@ -2125,8 +2159,8 @@ JS = r"""<script id="alto-exam-js">
     var mr = els[c.c].getBoundingClientRect(), vr = vp.getBoundingClientRect();
     vp.scrollLeft += (mr.left + mr.width / 2) - (vr.left + vr.width / 2); vp.scrollTop += (mr.top + mr.height / 2) - (vr.top + vr.height / 2);
     BR.sx = vp.scrollLeft; BR.sy = vp.scrollTop; }
-    if(window.ResizeObserver){ var due = 0, ro = new ResizeObserver(function(){ if(!due) due = requestAnimationFrame(function(){ due = 0; lay(); }); });
-      ro.observe(vp); ids.forEach(function(id){ ro.observe(els[id]); }); }
+    if(window.ResizeObserver){ var due = 0, ro = new ResizeObserver(function(){ if(!due) due = requestAnimationFrame(function(){ due = 0; zapply(); lay(); }); });
+      ro.observe(vp); ro.observe(wd); ids.forEach(function(id){ ro.observe(els[id]); }); }
     sec._lay = lay;
     // interactive: a click on a card opens its page (as on the outline); a chip is handed to the real chip on the page
     sec.addEventListener('click', function(e){
