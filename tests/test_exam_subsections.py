@@ -117,14 +117,14 @@ def test_subsections_work_and_persist(webkit, page):
     # the gate: nothing until answered; nonfeasance shows the exceptions and the land track; misfeasance marks duty Met
     du = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
     assert du.locator(".ex-sb").count() == 0
-    du.locator(".ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     du = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
     assert du.locator(".ex-sb").count() == 4 and du.locator(".ex-sbgrp").text_content() == "Land track"
     assert pg.evaluate("window._altoExam.outline()").count("Duty — Open") == 1
-    du.locator(".ex-sbg button", has_text="Misfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Misfeasance").click()
     du = pg.locator("#alto-exam .ex-sbs[data-sb='duty']")
     assert du.locator(".ex-sb").count() == 0 and "Duty — Met" in pg.evaluate("window._altoExam.outline()")
-    du.locator(".ex-sbg button", has_text="Nonfeasance").click()            # back: the automatic Met goes with it
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()            # back: the automatic Met goes with it
     assert "Duty — Open" in pg.evaluate("window._altoExam.outline()")
     pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='acts'] button", has_text="Analyze").click()
     pg.wait_for_timeout(300)
@@ -186,7 +186,7 @@ def bpage(tmp_path_factory):
 
 def test_part_balance_in_the_page(webkit, bpage):
     ctx, pg, errs = _start(webkit, bpage)
-    pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     part = lambda: pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='acts']")
     assert part().locator(".ex-bal").count() == 0                       # not until Analyze
     part().locator("button", has_text="Analyze").click()
@@ -238,7 +238,7 @@ def test_part_balance_phone(webkit, bpage):
     pg.keyboard.type("negligence")
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#alto-exam .ex-sbs")
-    pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='acts'] button", has_text="Analyze").click()
     pg.locator("#alto-exam .ex-sb[data-sub='acts'] .ex-fac").nth(0).locator(".ex-segb.s-r").click()
     pg.locator("#alto-exam .ex-sb[data-sub='acts'] .ex-bal").scroll_into_view_if_needed()
