@@ -56,7 +56,7 @@ def page(tmp_path_factory):
 
 def test_in_the_page(webkit, page):
     ctx, pg, errs = _start(webkit, page)
-    pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     part = lambda: pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='special']")
     assert part().locator(".ex-pck").count() == 0                     # nothing until Analyze
     part().locator("button", has_text="Analyze").click()
@@ -122,10 +122,10 @@ def test_list_and_two_options_in_the_page(webkit, mpage):
     ctx, pg, errs = _start(webkit, mpage)
     sbs = "#alto-exam .ex-sbs[data-sb='duty']"
     part = lambda: pg.locator(sbs + " .ex-sb[data-sub='acts']")
-    pg.locator(sbs + " .ex-sbg button", has_text="Misfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Misfeasance").click()
     part().locator("button", has_text="Analyze").click()                # misfeasance lists the plain part: no checks, no balances
     assert part().locator(".ex-pck").count() == 0 and part().locator(".ex-bal").count() == 0
-    pg.locator(sbs + " .ex-sbg button", has_text="Nonfeasance").click()           # the part is already on Analyze: its row is shared
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Nonfeasance").click()           # the part is already on Analyze: its row is shared
     assert part().locator(".ex-pck").count() == 1 and part().locator(".ex-bal").count() == 2
     order = part().evaluate("e => [...e.children].map(c => c.className.split(' ')[0])")
     assert order.index("ex-pck") < order.index("ex-bal") < order.index("ex-ec")
@@ -137,7 +137,7 @@ def test_list_and_two_options_in_the_page(webkit, mpage):
     assert "Soldano or Stangle" in out and "Second test" in out
     pg.wait_for_timeout(300)
     _reopen(pg)
-    pg.locator(sbs + " .ex-sbg button", has_text="Nonfeasance").click() if part().count() == 0 else None
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Nonfeasance").click() if part().count() == 0 else None
     assert pg.evaluate("window._altoExam.outline()") == out
     assert not errs, errs
     ctx.close()
@@ -151,14 +151,14 @@ def test_two_options_each_its_own(webkit, tmp_path):
     ctx, pg, errs = _start(webkit, f)
     sbs = "#alto-exam .ex-sbs[data-sb='duty']"
     part = lambda: pg.locator(sbs + " .ex-sb[data-sub='acts']")
-    pg.locator(sbs + " .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Nonfeasance").click()
     part().locator("button", has_text="Analyze").click()
     assert part().locator(".ex-bal").count() == 2 and part().locator(".ex-pck").count() == 1
     assert part().locator(".ex-bal").evaluate_all("e => e.map(x => x.getAttribute('data-bal'))") == ["duty/acts~non", "duty/acts~non#1"]
     part().locator(".ex-bal").nth(0).locator(".ex-fac").nth(0).locator(".ex-segb.s-l").click()
-    pg.locator(sbs + " .ex-sbg button", has_text="Misfeasance").click()           # met: no parts; reopen non
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Misfeasance").click()           # met: no parts; reopen non
     assert part().locator(".ex-bal").count() == 1 and part().locator(".ex-bal").get_attribute("data-bal") == "duty/acts" and part().locator(".ex-pck").count() == 0
-    pg.locator(sbs + " .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']" + " .ex-sbg button", has_text="Nonfeasance").click()
     assert part().locator(".ex-bal").count() == 2
     assert not errs, errs
     ctx.close()
@@ -194,7 +194,7 @@ def test_part_title_in_the_page(webkit, tmp_path):
     b, nodes, conns = load_brief(payload(titled()))
     f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
     ctx, pg, errs = _start(webkit, f)
-    pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     part = pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='special']")
     assert "Narrow duty (renamed)" in part.locator(".ex-sbt").text_content()
     part.locator("button", has_text="Analyze").click()
