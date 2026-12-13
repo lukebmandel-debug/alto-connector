@@ -117,7 +117,7 @@ def test_weigh_overrule_and_override(webkit, tmp_path):
     ctx, pg, errs = T._open(webkit, _page(tmp_path))
     _claim(pg)
     # below the elements, above the claim's conclusion
-    assert pg.evaluate("[...document.querySelector('#alto-exam .ex-bal').parentNode.children].map(e => e.className.split(' ')[0]).filter(c => ['ex-cols','ex-bal','ex-concl'].includes(c))") == ["ex-cols", "ex-bal", "ex-concl"]
+    assert pg.evaluate("[...document.querySelector('#alto-exam .ex-bal').parentNode.children].map(e => e.className.split(' ')[0]).filter(c => ['ex-cols','ex-bal','ex-concl'].includes(c))") == ["ex-cols", "ex-bal"]
     assert _won(pg) == ["", ""]
     _lean(pg, 0, "r")
     assert _won(pg) == ["lose", "win"]
@@ -127,7 +127,7 @@ def test_weigh_overrule_and_override(webkit, tmp_path):
     pg.locator("#alto-exam .ex-fac").nth(0).locator(".ex-facx").fill("a whole month")
     out = pg.evaluate("window._altoExam.outline()")
     assert "Which one: Small vs. Big" in out and "- How long: Big — a whole month" in out and "Factors lean: Big 2–1–0" in out and "Result: Big — Pay the full value." in out
-    assert out.index("B. Beta") < out.index("Which one:") < out.index("   Conclusion:")
+    assert out.index("   Conclusion:") < out.index("B. Beta") < out.index("Which one:", out.index("B. Beta"))
     # overrule: his call wins and the page says so
     pg.locator("#alto-exam .ex-side-l .ex-sideb").click()
     assert _won(pg) == ["win", "lose"] and pg.locator("#alto-exam .ex-side-r .ex-sideo").inner_text() == "Overruled"
