@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance, exam_gates, exam_subs, exam_under
+from . import exam_balance, exam_defbox, exam_gates, exam_subs, exam_under
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -61,6 +61,7 @@ def check(exam) -> None:
         exam_gates.check(c)
         exam_subs.check(c)
         exam_under.check(c)
+        exam_defbox.check(c)
     exam_under.check_exam(exam)
 
 
@@ -221,6 +222,8 @@ def table(brief, nodes) -> dict | None:
             extra.update(exam_gates.data(spec, by, scr, els, len(dfs)))
         elif spec.get("balance"):
             extra["bl"] = exam_balance.data(spec["balance"], by)
+        if spec.get("negates"):       # a defense that negates elements / limits recovery (exam_defbox.py)
+            extra.update(exam_defbox.data(spec, dfs, stages[len(scr):]))
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
     for cl in claims:
@@ -276,6 +279,8 @@ def block(brief, nodes) -> str:
     from . import exam_mirror      # a chip ticked inside an element's box shows in its own list (exam_mirror.py)
     if exam_mirror.used(t):
         js, css = exam_mirror.apply(js, css, lead=exam_subs.table_lead(t), routes=exam_subs.table_routes(t), note=exam_subs.table_note(t))
+    if exam_defbox.used(t):       # a defense that negates elements or limits recovery (exam_defbox.py)
+        js, css = exam_defbox.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
@@ -549,6 +554,14 @@ html.mobile .ex-head{flex-wrap:wrap;row-gap:8px;} html.mobile .ex-head .ex-x{ord
 #alto-exam .ex-cr.k-l .ex-crs{color:#1e8e4e;} #alto-exam .ex-cr.k-n .ex-crs{color:#c0392b;} #alto-exam .ex-cr.k-j .ex-crs{color:#b7791f;}
 #alto-exam .ex-cr.k-open .ex-crs,#alto-exam .ex-cr.k-gap .ex-crs{font-style:italic;font-weight:500;}
 html.dark #alto-exam .ex-cr.k-l .ex-crs{color:#5fd391;} html.dark #alto-exam .ex-cr.k-n .ex-crs{color:#ff8a7a;} html.dark #alto-exam .ex-cr.k-j .ex-crs{color:#f0b95a;}
+.ex-defbox{border:1.5px solid color-mix(in srgb,var(--text) 28%,transparent);border-radius:16px;padding:8px 10px 2px;margin:2px 0 10px;min-width:0;}
+.ex-dbh{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px 2px;}
+.ex-dbi{min-width:0;}
+html.ex-full:not(.mobile) .ex-cols>.ex-defbox{flex:var(--dn,1) 0 calc(var(--dn,1) * 354px + 12px);min-width:0;box-sizing:border-box;margin:0;scroll-snap-align:start;display:flex;flex-direction:column;}
+html.ex-full:not(.mobile) .ex-dbi{display:flex;gap:14px;flex:1;padding-bottom:10px;}
+html.ex-full:not(.mobile) .ex-dbi>.ex-stage{flex:1 0 340px;min-width:0;box-sizing:border-box;padding:12px 12px 14px 30px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--surface,#fff) 85%,transparent);}
+html.ex-full:not(.mobile) .ex-dbi>.ex-stage.now{border-color:var(--ecol,var(--muted));box-shadow:0 0 0 1px var(--ecol,var(--muted));}
+html.ex-full:not(.mobile) .ex-dbi>.ex-stage::before{display:none;}
 .ex-concl{margin:6px 0 10px 22px;padding:9px 11px;border:1px solid var(--border);border-radius:12px;font-size:13px;}
 .ex-cv{margin-bottom:6px;} .ex-cn{width:100%;}
 /* answer boxes (Luke 2026-12-03): a question's answers as tick boxes; Jury question opens a lean picker */
@@ -722,6 +735,7 @@ html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
   #alto-exam-print .xec{break-inside:avoid;margin:4pt 0 2pt 12pt;font-size:9.5pt;} #alto-exam-print .xec small{color:#5a6478;margin-left:4pt;}
   #alto-exam-print .xec.k-l b{color:#145c32;} #alto-exam-print .xec.k-n b{color:#8e2318;} #alto-exam-print .xec.k-j b{color:#8a5a00;}
   #alto-exam-print .xvl{list-style:none;margin:4pt 0 0;padding:0;font-size:9.5pt;} #alto-exam-print .xvl li{display:flex;justify-content:space-between;gap:8pt;} #alto-exam-print .xvl b{font-weight:600;}
+  #alto-exam-print .xdefh{font-size:8.5pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#5a6478;margin:6pt 0 2pt;border-bottom:.75pt solid #aab;}
   #alto-exam-print .xverd{break-inside:avoid;margin:6pt 0 8pt;padding:6pt 10pt;border:1.5pt solid #1d2230;border-radius:6pt;font-size:10.5pt;}
   #alto-exam-print .xverd>b{text-transform:uppercase;font-size:8.5pt;letter-spacing:.06em;color:#5a6478;margin-right:4pt;}
 }
@@ -954,7 +968,14 @@ JS = r"""<script id="alto-exam-js">
     return oc.set ? ocTxt(s, oc) : oc.k === 'nd' ? 'Not in dispute' : oc.k === 'l' ? (d ? 'Does not bar' : 'Met') : oc.k === 'n' ? (d ? 'Bars the claim' : 'Not met') : oc.k === 's' ? (d ? 'Not raised' : 'Not at issue')
       : oc.k === 'j' ? 'Jury question' + (oc.ln ? ' · ' + leanTxt(oc.ln) : '') : oc.k === 'gap' ? 'No outcome' : 'Open'; }
   function topRows(c){ return stages(c).map(function(s, i){ var oc = outcome(c, i);
-    return {t:(s.k === 'd' ? 'Defense: ' : '') + s.s.t, k:oc.k, x:rowTxt(s, oc), go:function(){ goStage(c, i); }}; }); }
+    return {t:(s.k === 'd' ? 'Defense: ' : '') + s.s.t, k:oc.k, x:rowTxt(s, oc), si:i, go:function(){ goStage(c, i); }}; }); }
+  // the claim's defense stages in ONE outer box, "Defenses", wrapping them where they stand (Luke 2026-12-13)
+  function defBox(cols){
+    var ds = [].filter.call(cols.children, function(e){ return e.classList.contains('ex-dstg'); }); if(!ds.length) return;
+    var bx = el('div', 'ex-defbox'), hd = el('div', 'ex-dbh', 'Defenses'), inn = el('div', 'ex-dbi');
+    bx.setAttribute('role', 'group'); bx.setAttribute('aria-label', 'Defenses'); bx.style.setProperty('--dn', ds.length);
+    cols.insertBefore(bx, ds[0]); bx.appendChild(hd); bx.appendChild(inn); ds.forEach(function(e){ inn.appendChild(e); });
+  }
   function topEl(c){
     var rows = topRows(c); if(!rows.length) return null;
     var w = el('div', 'ex-cel'); w.setAttribute('role', 'group'); w.setAttribute('aria-label', 'Elements'); w.appendChild(el('div', 'ex-cell', 'Elements'));
@@ -1760,7 +1781,7 @@ JS = r"""<script id="alto-exam-js">
       if(TXT) txStages(c, cols);
       (TXT ? [] : st).forEach(function(s, i){
         var done = stageDone(c, i), now = a && a.s === i;
-        var sec = el('div', 'ex-stage' + (now ? ' now' : done ? ' done' : ' todo')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
+        var sec = el('div', 'ex-stage' + (now ? ' now' : done ? ' done' : ' todo') + (s.k === 'd' ? ' ex-dstg' : '')), ch = s.k === 'e' ? reg('char')[s.s.e] : null;
         if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
         sec.appendChild(el('span', 'ex-dot'));
         var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.onclick = function(e){ if(!(e.target.closest && e.target.closest('button'))) goStage(c, i); }; sh.title = 'Work on this one (\u2325' + (i + 1) + ')'; sh.appendChild(el('span', '', s.k === 'e' ? s.s.t : 'Defense: ' + s.s.t));
@@ -1821,7 +1842,7 @@ JS = r"""<script id="alto-exam-js">
           add.onclick = function(){ addCons(c, i); }; sec.appendChild(add); }
         cols.appendChild(sec);
       });
-      body.appendChild(cols);
+      body.appendChild(cols); defBox(cols);
       // the row snaps only while he scrolls it himself (WebKit re-snaps a programmatic place back to the first column otherwise)
       ['wheel', 'touchstart', 'pointerdown'].forEach(function(t){ cols.addEventListener(t, function(){ if(!cols.classList.contains('snap')) cols.classList.add('snap'); }, {passive:true}); });
       var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv'); cv.appendChild(el('b', '', 'Conclusion ')); cv.appendChild(document.createTextNode(verdict(c)));
@@ -2036,7 +2057,7 @@ JS = r"""<script id="alto-exam-js">
     var st = stages(c), d = CL[c.c];
     st.forEach(function(s, i){
       var ndi = ndOf(c, i), oc = outcome(c, i), isD = s.k === 'd', ch = !isD ? reg('char')[s.s.e] : null;
-      var sec = el('div', 'ex-stage ' + (decided(oc) ? 'done' : 'todo') + (ndi ? ' nd' : '')); if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
+      var sec = el('div', 'ex-stage ' + (decided(oc) ? 'done' : 'todo') + (ndi ? ' nd' : '') + (isD ? ' ex-dstg' : '')); if(ch && ch.color) sec.style.setProperty('--ecol', ch.color);
       sec.setAttribute('data-pk', 's|' + c.u + '|' + i); sec.appendChild(el('span', 'ex-dot'));
       var sh = el('div', 'ex-sh'); if(ch && ch.symbol) sh.innerHTML = ch.symbol; sh.appendChild(el('span', '', isD ? 'Defense: ' + s.s.t : s.s.t));
       if(!isD) sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length)); sec.appendChild(sh);
@@ -2250,6 +2271,7 @@ JS = r"""<script id="alto-exam-js">
       if(TXT && (c.tt || '').trim()){ L.push('   Theory: ' + c.tt.trim().replace(/\s*\n\s*/g, '\n           ')); H.push('<div class="xth"><b>Theory</b> ' + esc(c.tt.trim()).replace(/\n/g, '<br>') + '</div>'); }
       H.push('</header>'); topOut(c, L, H, esc, noteH);   // the conclusion and its element list print right after the theory
       stages(c).forEach(function(s, i){
+        if(s.k === 'd' && i === d.st.length){ L.push('   Defenses:'); H.push('<div class="xdefh">Defenses</div>'); }
         if(TXT){ txOut(c, s, i); return; }
         var list = inStage(c, i).filter(function(b){ return b.picks.length; }), md = mainsDone(c, i), L0 = String.fromCharCode(65 + i);
         if(ndOf(c, i)) list = [];

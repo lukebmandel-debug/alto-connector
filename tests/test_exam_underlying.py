@@ -171,12 +171,12 @@ def test_columns_run_left_to_right_in_full_screen(webkit, tmp_path):
     ctx, pg, errs = _open(webkit, tmp_path)
     _full(pg, True)
     _pick(pg, "poke")
-    xs = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage')].map(e => Math.round(e.getBoundingClientRect().left))")
+    xs = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage, #alto-exam .ex-cols > .ex-defbox > .ex-dbi > .ex-stage')].map(e => Math.round(e.getBoundingClientRect().left))")
     assert xs == sorted(xs) and len(set(xs)) == len(xs) == 6
     # docked: the same stages, one under the other, in the same order
     _full(pg, False)
     assert not pg.evaluate("document.documentElement.classList.contains('ex-full')")
-    ys = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage')].map(e => Math.round(e.getBoundingClientRect().top))")
+    ys = pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-cols > .ex-stage, #alto-exam .ex-cols > .ex-defbox > .ex-dbi > .ex-stage')].map(e => Math.round(e.getBoundingClientRect().top))")
     assert ys == sorted(ys) and len(set(ys)) == 6 and _order(pg) == ["tort", "Alpha", "Beta", "servant", "scope", "Defense: Dodge"]
     _shot(pg, "3-docked-after-pick")
     assert errs == []
