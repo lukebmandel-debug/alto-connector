@@ -134,7 +134,7 @@ def test_weigh_overrule_and_override(webkit, tmp_path):
     assert "your call: Small (overrules the factors)" in pg.evaluate("window._altoExam.outline()")
     # the override beats both, and the factors grey out
     pg.locator("#alto-exam .ex-balo input").click()
-    assert _won(pg) == ["lose", "win"] and pg.locator("#alto-exam .ex-segb:disabled").count() == 9
+    assert _won(pg) == ["lose", "win"] and pg.locator("#alto-exam .ex-seg .ex-segb:disabled").count() == 9
     assert "Override applies: Big (It was destroyed)" in pg.evaluate("window._altoExam.outline()")
     pg.locator("#alto-exam .ex-balo input").click()
     assert _won(pg) == ["win", "lose"]
@@ -198,7 +198,7 @@ def test_factor_answers_on_the_buttons_and_in_the_outline(webkit, tmp_path):
     claim["balance"]["factors"].append("Plain one")
     ctx, pg, errs = T._open(webkit, _page(tmp_path, claim=claim))
     _claim(pg)
-    texts = lambda i: pg.locator("#alto-exam .ex-fac").nth(i).locator(".ex-segb").evaluate_all("b => b.map(x => [...x.childNodes].map(n => n.textContent))")
+    texts = lambda i: pg.locator("#alto-exam .ex-fac").nth(i).locator(".ex-seg .ex-segb").evaluate_all("b => b.map(x => [...x.childNodes].map(n => n.textContent))")
     assert texts(4) == [["Damaged, repairable", "Small"], ["Mixed"], ["Destroyed or as good as taken", "Big"]]
     assert texts(6) == [["Small"], ["Neutral"], ["Big"]]
     _lean(pg, 4, "r")
