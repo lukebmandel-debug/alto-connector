@@ -350,7 +350,11 @@ _JS = r"""function gCL(c){ return CL[c.c] || {}; }
   function gMine(c, g){ return g.f ? !!fsGet(c, g.id).mo : ndOf(c, g.i) || !!(c.mo || {})[g.i]; }
   function gOc(c, g){ return g.f ? fsOc(c, g.id) : outcome(c, g.i); }
   // what the balancing test makes of the gate it sets (null while it has no winner)
-  function setOc(c, id){ var B = balBy(c, id); if(!B) return null; var x = balRes(bview(c, B)); if(!x.win) return null;
+  // a test is never asked about while it is being worked out (Luke 2026-12-13: Respondeat Superior's two tests waited on each other
+  // through a check inside an element and Exam went blank): a test reached again from inside itself counts as no winner yet
+  var setBusy = [];
+  function setOc(c, id){ var B = balBy(c, id); if(!B || setBusy.indexOf(B) >= 0) return null; setBusy.push(B);
+    var x; try{ x = balRes(bview(c, B)); } finally { setBusy.pop(); } if(!x.win) return null;
     if(x.win === B.set.m) return {k:'l', set:'set by the balancing test'};
     var on = B.set.u ? fsGet(c, B.set.u).on || [] : [];
     if(on.length) return {k:'l', set:'an exception applies: ' + on.join('; ')};
