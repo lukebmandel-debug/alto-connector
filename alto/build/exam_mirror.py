@@ -85,7 +85,7 @@ def used(t: dict) -> bool:
     return False
 
 
-def apply(js: str, css: str, lead: bool = False) -> tuple[str, str]:
+def apply(js: str, css: str, lead: bool = False, routes: bool = False) -> tuple[str, str]:
     mine = PATCHES[0][1]      # a source (checks inside, frames, parts) is read only on a page that has its code
     for tag, have in (("IN", "function inDefs("), ("FR", "function gFrames("), ("SB", "function sbGet(")):
         a, b = mine.index(f"/*{tag}*/"), mine.rindex(f"/*{tag}*/") + len(tag) + 4
@@ -94,6 +94,10 @@ def apply(js: str, css: str, lead: bool = False) -> tuple[str, str]:
         a = "      sbShown(st.s, sbGet(c, e).g).forEach(function(sb){ var r = rows[sb.i];"
         assert mine.count(a) == 1
         mine = mine.replace(a, "      (st.s.lb || []).forEach(function(B, k){ var rr = rows['#lead' + (k ? '#' + k : '')]; if(rr) facs(rr.bl); });\n" + a)
+    if routes and "function sbGet(" in js:      # a part's picked route step (exam_subs.py `routes`) is a source too
+        a = "add('p', r.ck, sb.t); add('d', r.dk, sb.t);"
+        assert mine.count(a) == 1
+        mine = mine.replace(a, a + " if(sb.rt && r.rt){ var ro = sb.rt.o.filter(function(x){ return x.i === r.rt; })[0], rx = ro && rows[sb.i + '@' + r.rt]; if(rx){ add('p', rx.ck, ro.l.split(':')[0]); add('d', rx.dk, ro.l.split(':')[0]); } }")
     patches = [(PATCHES[0][0], mine)] + PATCHES[1:]
     for old, new in patches:
         if js.count(old) != 1:
