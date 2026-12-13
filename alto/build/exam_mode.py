@@ -419,6 +419,8 @@ html.mobile .ex-dm{min-width:40px;font-size:14px !important;}
 .ex-ccl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 6px;}
 .ex-ccr{display:flex;flex-wrap:wrap;gap:6px;}
 .ex-cch{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.ex-sel{margin:4px 0 2px;padding:2px 0 8px;} .ex-selt{font-size:11px;font-weight:700;color:var(--text);margin:6px 0 0;} .ex-sel .ex-cch{margin:8px 0 4px;}
+.ex-seld{display:flex;align-items:center;gap:8px;margin:8px 0 0;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap;} .ex-seld::after{content:'';flex:1;border-top:1px solid var(--muted);opacity:.5;}
 .ex-cct{margin-bottom:2px;} .ex-spw{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0;}
 .ex-sg{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 2px 4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ex-txt .ex-ur{display:none;}
@@ -1943,8 +1945,8 @@ JS = r"""<script id="alto-exam-js">
     var cg = chipGroups(anchor, list, own);   // subtopic headers (Luke 2026-12-13): null unless there are 6+ chips in 2+ groups
     wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
     var leg = el('div', 'ex-ccg'); leg.innerHTML = '<b class="p">P</b> left · <b class="d">D</b> right'; wrap.appendChild(leg);
-    var row = el('div', 'ex-chips ex-ccr'), top = el('div', 'ex-chips ex-ccr ex-cct'), rows = {};
-    list.forEach(function(q){
+    var row = el('div', 'ex-chips ex-ccr'), tops = {}, nsel = 0, rows = {};
+    function addOne(q, cp){   // cp: the second pass, which builds the ticked chips again for the Selected block
       var k = q[0] + ':' + q[1], on = pk.indexOf(k) >= 0, don = dk.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild, sp = el('span', 'ex-sp');
       var bb = el('button', 'ex-pm' + (on ? ' on' : ''), on ? '✓' : '·'); bb.type = 'button'; bb.setAttribute('aria-pressed', on ? 'true' : 'false');
       bb.setAttribute('aria-label', 'P uses ' + chipName(q)); bb.title = on ? 'P is using it: click to leave it out' : 'Click to use it for P (it moves to the top)';
@@ -1961,11 +1963,26 @@ JS = r"""<script id="alto-exam-js">
       sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm);
       if(!cg){ row.appendChild(sp); return; }
       var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;
-      if(on || don){   // ticked chips stay on top, each naming its subtopic so it is never lost
-        if(g){ var sw = el('span', 'ex-spw'); sw.appendChild(el('span', 'ex-sg', g.t)); sw.title = g.t; sw.appendChild(sp); top.appendChild(sw); } else top.appendChild(sp);
-      } else (rows[gi == null ? -1 : gi] = rows[gi == null ? -1 : gi] || el('div', 'ex-chips ex-ccr')).appendChild(sp); });
+      var gk = gi == null ? -1 : gi;
+      if(cp){   // Selected block (Luke 2026-12-13): the ticked chips under ONE copy of each category heading; the full list below keeps every chip in place
+        if(on || don){ (tops[gk] = tops[gk] || el('div', 'ex-chips ex-ccr')).appendChild(sp); nsel++; }
+        return; }
+      (rows[gk] = rows[gk] || el('div', 'ex-chips ex-ccr')).appendChild(sp); }
+    var base = list;
+    if(cg){   // the full list keeps the order it always had (ticked chips only lead the Selected block)
+      var rk = {}; all.forEach(function(q, i){ rk[q[0] + ':' + q[1]] = i; });
+      base = list.map(function(q, i){ return {q: q, r: rk[q[0] + ':' + q[1]] == null ? 1e6 + i : rk[q[0] + ':' + q[1]]}; }).sort(function(x, y){ return x.r - y.r; }).map(function(x){ return x.q; });
+    }
+    base.forEach(function(q){ addOne(q, false); });
     if(cg){
-      if(top.firstChild) wrap.appendChild(top);
+      list.forEach(function(q){ addOne(q, true); });
+      if(nsel){
+        var sel = el('div', 'ex-sel'); sel.setAttribute('role', 'group'); sel.setAttribute('aria-label', 'Selected');
+        sel.appendChild(el('div', 'ex-selt', 'Selected (' + nsel + ')'));
+        if(tops[-1]) sel.appendChild(tops[-1]);
+        cg.g.forEach(function(g, i){ if(!tops[i]) return; var h = el('div', 'ex-cch', g.t); h.title = g.t; sel.appendChild(h); sel.appendChild(tops[i]); });
+        wrap.appendChild(sel); wrap.appendChild(el('div', 'ex-seld', 'All cases and Restatements'));
+      }
       if(rows[-1]) wrap.appendChild(rows[-1]);
       cg.g.forEach(function(g, i){ if(!rows[i]) return; var h = el('div', 'ex-cch', g.t); h.title = g.t; wrap.appendChild(h); wrap.appendChild(rows[i]); });
       return wrap;
