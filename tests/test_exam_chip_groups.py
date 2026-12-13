@@ -14,7 +14,7 @@ from test_exam_mode import _open, _text_claim, webkit  # noqa: E402,F401
 from alto.build.builder import build_timeline, load_brief  # noqa: E402
 
 
-def _page(tmp, many=True):
+def _page(tmp, many=True, extra=False):
     d = tm.payload()
     d["brief"]["exam"]["input"] = "text"
     vals = d["brief"]["axes"][0]["values"]
@@ -25,6 +25,17 @@ def _page(tmp, many=True):
     if many:
         d["nodes"] += [N("sub1", "poke-alpha", "Affirmative Acts", 1, ["c3", "c4"]), N("sub1-y", "sub1", "Liable: Acts", 1, ["c5"], "yes"),
                        N("sub2", "poke-alpha", "Undertakings", 1, ["c6", "c7", "c3"]), N("sub3", "poke-alpha", "Special Relationships", 1, ["c8"])]
+    if extra:   # c1: on the element's own outcome card AND a child card; c9: only on a card outside the subtree; c10: only on the element's own card
+        d["brief"]["axes"][0]["values"] += [{"id": "c9", "name": "Far v. Away"}, {"id": "c10", "name": "Own v. Only"}]
+        for n in d["brief"]["entities"][0]["sections"][0]["tree"]["nodes"]:
+            if n["id"] == "m":
+                n["chips"] = ["c9", "c10"]
+        for n in d["nodes"]:
+            if n["id"] == "sub1":
+                n["axis1_values"] = ["c3", "c4", "c1"]
+            if n["id"] == "poke-alpha":
+                n["axis1_values"] = ["c10"]
+        d["nodes"].append(N("far", "harms", "Far Card", 1, ["c9"]))
     b, nodes, conns = load_brief(copy.deepcopy(d))
     f = tmp / "wrongs.html"
     f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
@@ -76,4 +87,16 @@ def test_below_threshold_is_flat(webkit, tmp_path):
     assert pg.locator("#alto-exam .ex-cch, #alto-exam .ex-spw").count() == 0
     assert pg.evaluate(GROUPS) == ["R:Able v. Baker|Cole v. Dunn"]
     assert not errs, errs
+    ctx.close()
+
+
+def test_chip_on_own_and_child_and_outside_card(webkit, tmp_path):
+    f = _page(tmp_path, extra=True)
+    ctx, pg, errs = _open(webkit, f, viewport={"width": 1400, "height": 900})
+    _text_claim(pg)
+    g = pg.evaluate(GROUPS)
+    assert g[0] == "R:Cole v. Dunn|Own v. Only", g                       # only on the element's own card / its outcome cards: unheaded
+    assert g[1] == "H:Affirmative Acts" and "Able v. Baker" in g[2], g   # on the own card's outcome and a child card: the child's header wins
+    assert g[-2:] == ["H:Far Card", "R:Far v. Away"], g                  # only on a card outside the subtree: that card's header, after the in-subtree groups
+    assert "Able v. Baker" not in g[0] and not errs, (g, errs)
     ctx.close()
