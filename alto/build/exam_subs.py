@@ -16,12 +16,19 @@ A part may carry its own BALANCING TEST (Luke 2026-12-11: keep balancing tests w
 panel (below its cases, above its Met / Not met), hidden while the part is Not relevant, with every balance feature. `sets: "part"` lets the
 winner mark the part Met (left wins) or Not met (right wins) until the reader sets it themself. Its state is saved under the part.
 
+A part may carry a CHECKLIST (Luke 2026-12-13: the Soldano narrow-duty test applies only inside "Duties Arising from Special Relationships"):
+{card, group?, balance?, checks: {title, hint?, chips?: [chip ids], items: [{label, chips?: [chip ids]}]}}. It renders in that part's Analyze
+panel (below its cases, above the part balance and its Met / Not met), hidden while the part is Not relevant. Items are tickable, saved on the
+part's row, and print under the part in Copy outline / PDF. It decides nothing. Pages without `checks` build byte-identical.
+
 The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
 Nothing here is legal content: every word comes from the caller's outline."""
+import json
 import re
 
 MAX_SUBS = 12
 MAX_OPTS = 6
+MAX_BALS = 3
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
 _SHAPE = "{element, card?, cards?: [node id | {card, group?, balance?}], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group?, balance?}]}]}}"
 
@@ -34,22 +41,61 @@ def _cid(x):
     return x.get("card") if isinstance(x, dict) else x
 
 
+def _chips(v, what, bad):
+    if not (isinstance(v, list) and len(v) <= 30 and all(isinstance(c, str) and c for c in v)):
+        bad(f"{what} chips is a list of at most 30 chip ids")
+
+
+def _text(v, n, what, bad):
+    if not (isinstance(v, str) and v.strip() and len(v) <= n):
+        bad(f"{what} is text of at most {n} characters")
+
+
+def _checks(k, bad):
+    """A part's checklist: {title, hint?, chips?, items: [{label, chips?}]}."""
+    if not isinstance(k, dict) or set(k) - {"title", "hint", "chips", "items"}:
+        bad("a part's checks is {title, hint?, chips?, items: [{label, chips?}]}")
+    _text(k.get("title"), 160, "a part's checks title", bad)
+    if "hint" in k:
+        _text(k["hint"], 600, "a part's checks hint", bad)
+    if "chips" in k:
+        _chips(k["chips"], "a part's checks", bad)
+    it = k.get("items")
+    if not (isinstance(it, list) and 1 <= len(it) <= 12):
+        bad("a part's checks items is a list of 1-12 items {label, chips?}")
+    labels = []
+    for x in it:
+        if not isinstance(x, dict) or set(x) - {"label", "chips"}:
+            bad("a part's checks item is {label, chips?}")
+        _text(x.get("label"), 400, "a part's checks item label", bad)
+        if "chips" in x:
+            _chips(x["chips"], "a part's checks item", bad)
+        labels.append(x["label"].strip())
+    if len(set(labels)) != len(labels):
+        bad("a part's checks repeat an item")
+
+
 def _item(x, bad):
     """A card item: a node id, or {card, group?, balance?} (the balance is a part's own balancing test)."""
     if isinstance(x, str) and x:
         return
-    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance"}
+    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance", "checks"}
             and isinstance(x.get("group", ""), str)):
-        bad("a card item is a node id or {card, group?, balance?}")
+        bad("a card item is a node id or {card, group?, balance?, checks?}")
+    if "checks" in x:
+        _checks(x["checks"], bad)
     b = x.get("balance")
     if b is None:
         return
     from . import exam_balance
-    if not isinstance(b, dict):
-        bad("a part's balance is a balance object")
-    if b.get("sets") not in (None, "part"):
-        bad("a part balance's sets is 'part'")
-    exam_balance.check({"card": x["card"], "balance": {k: v for k, v in b.items() if k != "sets"}})
+    if isinstance(b, list) and not 1 <= len(b) <= MAX_BALS:
+        bad(f"a part's balance list has 1-{MAX_BALS} balances")
+    for one in b if isinstance(b, list) else [b]:
+        if not isinstance(one, dict):
+            bad("a part's balance is a balance object (or a list of them)")
+        if one.get("sets") not in (None, "part"):
+            bad("a part balance's sets is 'part'")
+        exam_balance.check({"card": x["card"], "balance": {k: v for k, v in one.items() if k != "sets"}})
 
 
 def _cards(v, where, bad):
@@ -57,6 +103,12 @@ def _cards(v, where, bad):
         bad(f"{where} is a list of at most 30 node ids")
     for x in v:
         _item(x, bad)
+
+
+def _bl(x) -> list:
+    """The balances a card item carries: one object, or a list of up to 3."""
+    b = x.get("balance") if isinstance(x, dict) else None
+    return [b] if isinstance(b, dict) else [y for y in b if isinstance(y, dict)] if isinstance(b, list) else []
 
 
 def balances(claim: dict) -> list:
@@ -69,9 +121,11 @@ def balances(claim: dict) -> list:
         for o in (s.get("gate") or {}).get("options") or []:
             items += (o.get("cards") or []) if isinstance(o, dict) else []
         for x in items:
-            if isinstance(x, dict) and isinstance(x.get("balance"), dict) and (s.get("element"), x.get("card")) not in seen:
-                seen.add((s.get("element"), x.get("card")))
-                out.append((s.get("element"), x["card"], x["balance"]))
+            for b in _bl(x):
+                k = (s.get("element"), x.get("card"), json.dumps(b, sort_keys=True, default=str))
+                if k not in seen:
+                    seen.add(k)
+                    out.append((s.get("element"), x["card"], b))
     return out
 
 
@@ -79,9 +133,24 @@ def has_balance(claim: dict) -> bool:
     return bool(balances(claim))
 
 
+def _variants(t: dict) -> list:
+    """Every part content in a built table: the parts themselves, and a gate option's own version of a part."""
+    return [v for c in t["claims"] for s in c["st"] for x in (s.get("sub") or []) + [v for o in (s.get("sg") or {}).get("o", []) for v in (o.get("v") or {}).values()] for v in [x]]
+
+
+def table_checks(t: dict) -> bool:
+    """True when any part in a built table carries a checklist."""
+    return any(x.get("ks") for x in _variants(t))
+
+
+def table_multi(t: dict) -> bool:
+    """True when a part carries a list of balances, or a gate option gives a part its own balances / checklist."""
+    return any(x.get("bm") for x in _variants(t)) or any(o.get("v") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", []))
+
+
 def table_balances(t: dict) -> list:
     """Every part balance in a built table (for the page's label / guide switches)."""
-    return [x["bl"] for c in t["claims"] for s in c["st"] for x in s.get("sub") or [] if x.get("bl")]
+    return [b for x in _variants(t) for b in ([x["bl"]] if x.get("bl") else []) + (x.get("bm") or [])]
 
 
 def check(claim: dict) -> None:
@@ -165,10 +234,15 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         parent = min(cand, key=chain_len) if cand else None   # min keeps the first of equal depth: the outline's own order
     given = [_cid(x) for x in spec_sub.get("cards") or [] if _cid(x) in by]
     gate = spec_sub.get("gate")
-    title, bals = {}, {}
-    for x in list(spec_sub.get("cards") or []) + [y for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
-        if isinstance(x, dict) and isinstance(x.get("balance"), dict):
-            bals.setdefault(x["card"], x["balance"])
+    title, base, occ, top = {}, {}, {}, set()
+    for oid, x in [(None, y) for y in spec_sub.get("cards") or []] + [(o["id"], y) for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
+        if isinstance(x, dict) and (_bl(x) or isinstance(x.get("checks"), dict)):
+            if x["card"] not in base and oid is None:
+                top.add(x["card"])
+            base.setdefault(x["card"], x)
+        if oid is not None:
+            occ.setdefault(_cid(x), []).append((oid, x))
+    sig = lambda x: json.dumps([_bl(x), x.get("checks")] if isinstance(x, dict) else [[], None], sort_keys=True, default=str)
     if gate:
         for o in gate["options"]:
             for x in o.get("cards") or []:
@@ -189,14 +263,32 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     if not ids and not only:
         return {}
     from . import exam_balance
-    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}),
-            **({"bl": {**exam_balance.data(bals[i], by), "i": f"{element}/{i}", "sb": 1, **({"ps": 1} if bals[i].get("sets") == "part" else {})}} if i in bals else {})}
-           for i in ids]
+    def content(x, i, suf):       # a part's balances (the first as `bl`, any more as `bm`) and checklist; saved work is keyed by the row `rw`
+        out, ds = {}, []
+        for k, b in enumerate(_bl(x)):
+            rw = i + suf + (f"#{k}" if k else "")
+            ds.append({**exam_balance.data(b, by), "i": f"{element}/{rw}", "sb": 1, **({"ps": 1} if b.get("sets") == "part" else {}), **({"rw": rw} if rw != i else {})})
+        if ds:
+            out["bl"] = ds[0]
+        if len(ds) > 1:
+            out["bm"] = ds[1:]
+        k = x.get("checks")
+        if isinstance(k, dict):
+            out["ks"] = {"t": k["title"].strip(), **({"h": k["hint"].strip()} if k.get("hint") else {}), **({"c": list(k["chips"])} if k.get("chips") else {}),
+                         "i": [{"l": y["label"].strip(), **({"c": list(y["chips"])} if y.get("chips") else {})} for y in k["items"]]}
+        return out
+    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}), **(content(base[i], i, "") if i in base else {})} for i in ids]
+    ov = {}       # a card in two gate options with different balances / checklists: each option shows its own (the first dict item with content is the part's)
+    for i in ids:
+        if i in base:
+            for oid, x in occ.get(i, []):
+                if (isinstance(x, dict) or i not in top) and sig(x) != sig(base[i]) and i not in ov.setdefault(oid, {}):
+                    ov[oid][i] = content(x, i, "~" + oid) if isinstance(x, dict) else {}
     out = {"sub": sub}
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
-                            **({"ch": list(o["chips"])} if o.get("chips") else {}),
+                            **({"ch": list(o["chips"])} if o.get("chips") else {}), **({"v": ov[o["id"]]} if ov.get(o["id"]) else {}),
                             "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
@@ -308,9 +400,58 @@ GATE_PATCHES = [
 ]
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []):
+# A part's checklist (applied only on a page where some part carries `checks`). Saved on the part's row: kt [ticked item labels].
+CHECKS_PATCHES = [
+    ("  function sbEl(c, i, s, sec){", r"""  function sbCk(c, e, sb){
+    var k = sb.ks, r = sbRow(c, e, sb.i), w = el('div', 'ex-pck'), sh = el('div', 'ex-sh'), q = function(ids){ var o = [];
+      (ids || []).forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t) o.push([t, id]); }); return o; };
+    w.setAttribute('data-pck', sb.i); sh.appendChild(el('span', '', k.t)); sh.appendChild(el('span', 'ex-k', '· tick any that apply')); w.appendChild(sh);
+    if(k.h) w.appendChild(el('div', 'ex-hint', k.h));
+    var kc = q(k.c), kr = kc.length ? chipsEl(kc) : null; if(kr) w.appendChild(kr);
+    var ul = el('ul', 'ex-pcl');
+    k.i.forEach(function(it, j){ var on = (r.kt || []).indexOf(it.l) >= 0, li = el('li', on ? 'on' : ''), lb = el('label'), ck = el('input'); ck.type = 'checkbox'; ck.checked = on; ck.setAttribute('data-pk', 'i' + j);
+      ck.onchange = function(){ var rr = sbRow(c, e, sb.i), a = (rr.kt || []).filter(function(t){ return t !== it.l; }); if(ck.checked) a.push(it.l); if(a.length) rr.kt = a; else delete rr.kt; save(); keepDraw();
+        var t = body.querySelector('[data-sub="' + sb.i + '"] [data-pk="i' + j + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
+      lb.appendChild(ck); lb.appendChild(el('span', '', it.l)); li.appendChild(lb);
+      var ir = it.c ? chipsEl(q(it.c)) : null; if(ir) li.appendChild(ir); ul.appendChild(li); });
+    w.appendChild(ul); return w; }
+  function sbCkOut(c, e, sb, L, H, esc){ var on = (sbRow(c, e, sb.i).kt || []).filter(function(t){ return sb.ks.i.some(function(it){ return it.l === t; }); });
+    if(!on.length) return; L.push('          ' + sb.ks.t + ':'); H.push('<div class="xnote"><b>' + esc(sb.ks.t) + '</b></div>');
+    sb.ks.i.forEach(function(it){ if(on.indexOf(it.l) < 0) return; L.push('          [x] ' + it.l); H.push('<div class="xnote">☑ ' + esc(it.l) + '</div>'); }); }
+  function sbEl(c, i, s, sec){"""),
+    ("        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));", "        if(sb.ks) row.appendChild(sbCk(c, e, sb));\n        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));"),
+    ("        if(sb.bl){ var n0 = L.length; balOut(", "        if(sb.ks) sbCkOut(c, d.e, sb, L, H, esc);\n        if(sb.bl){ var n0 = L.length; balOut("),
+]
+
+# A part with a LIST of balances, or a card whose gate options each carry their own balances / checklist (applied only on such a page).
+# Saved work stays on the part's row: the first balance in `bl`, more in rows "<card>#k", an option's own in rows "<card>~<option>[#k]" (each row's `bl`).
+MULTI_PATCHES = [
+    ("return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }); }",
+     "return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }).map(function(x){ var v = (o.v || {})[x.i]; if(!v) return x; var y = {}; Object.keys(x).forEach(function(k){ if(k !== 'bl' && k !== 'bm' && k !== 'ks') y[k] = x[k]; }); Object.keys(v).forEach(function(k){ y[k] = v[k]; }); return y; }); }"),
+    ("function sbView(c, e, sb){ var r = sbRow(c, e, sb.i), B = sb.bl; r.bl = r.bl || {};",
+     "function sbView(c, e, sb, B2){ var B = B2 || sb.bl, r = sbRow(c, e, B.rw || sb.i); r.bl = r.bl || {};"),
+    ("function sbAuto(c, e, sb, r){ if(!sb.bl || !sb.bl.ps || r.v !== 'a') return ''; var w = balRes(sbView(c, e, sb)).win; return w === 'l' ? 'l' : w === 'r' ? 'n' : ''; }",
+     "function sbAuto(c, e, sb, r){ if(r.v !== 'a') return ''; var bs = [sb.bl].concat(sb.bm || []);\n    for(var k = 0; k < bs.length; k++){ if(!bs[k] || !bs[k].ps) continue; var w = balRes(sbView(c, e, sb, bs[k])).win; if(w) return w === 'l' ? 'l' : 'n'; } return ''; }"),
+    ("        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));",
+     "        [sb.bl].concat(sb.bm || []).forEach(function(B){ if(B) row.appendChild(balEl(sbView(c, e, sb, B))); });"),
+    ("if(sb.bl){ var n0 = L.length; balOut(sbView(c, d.e, sb), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '        ' + L[j]; }",
+     "[sb.bl].concat(sb.bm || []).forEach(function(B){ if(!B) return; var n0 = L.length; balOut(sbView(c, d.e, sb, B), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '        ' + L[j]; });"),
+]
+
+CHECKS_CSS = """
+.ex-pck{margin:10px 0 0;}
+.ex-pck .ex-sh{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font-size:13px;font-weight:600;}
+.ex-pcl{list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-direction:column;gap:6px;}
+.ex-pcl li{border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
+.ex-pcl li.on{border-color:var(--exc,var(--text));background:color-mix(in srgb,var(--exc,var(--text)) 10%,transparent);}
+.ex-pcl label{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer;} .ex-pcl input{margin-top:3px;flex:none;}
+html.alto-retro .ex-pcl li{border-radius:0 !important;}
+"""
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS
+    return js, css + CSS + (CHECKS_CSS if checks else "")
