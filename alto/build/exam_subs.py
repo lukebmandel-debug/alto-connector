@@ -106,9 +106,11 @@ def _item(x, bad):
     """A card item: a node id, or {card, group?, balance?} (the balance is a part's own balancing test)."""
     if isinstance(x, str) and x:
         return
-    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance", "checks", "hand"}
+    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "title", "balance", "checks", "hand"}
             and isinstance(x.get("group", ""), str)):
-        bad("a card item is a node id or {card, group?, balance?, checks?, hand?}")
+        bad("a card item is a node id or {card, group?, title?, balance?, checks?, hand?}")
+    if "title" in x:
+        _text(x["title"], 160, "a part's title", bad)
     if "checks" in x:
         _checks(x["checks"], bad)
     if "hand" in x:
@@ -336,7 +338,11 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
             out["hd"] = {**({"t": h["title"].strip()} if h.get("title") else {}), **({"h": h["hint"].strip()} if h.get("hint") else {}),
                          **({"m": {"t": m["title"].strip(), **({"h": m["hint"].strip()} if m.get("hint") else {})}} if m else {})}
         return out
-    sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}), **(content(base[i], i, "") if i in base else {})} for i in ids]
+    ptl = {}      # a part's own heading (item `title`), first one given wins; the card's title otherwise
+    for x in [y for y in spec_sub.get("cards") or []] + [y for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
+        if isinstance(x, dict) and x.get("title"):
+            ptl.setdefault(x["card"], x["title"].strip())
+    sub = [{"i": i, "t": ptl.get(i) or by[i].title, **({"g": title[i]} if title.get(i) else {}), **(content(base[i], i, "") if i in base else {})} for i in ids]
     ov = {}       # a card in two gate options with different balances / checklists: each option shows its own (the first dict item with content is the part's)
     for i in ids:
         if i in base:

@@ -1604,6 +1604,8 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     argument columns of that part a row B [ ] < P [ ] x L [ ] (free text; numbers give PL and a B < PL read-out), and with marginal a
     block below the checklist: per side the marginal cost of the precaution, the marginal reduction in expected loss and a Yes / No /
     Open "cost-justified at the margin". Saved per side, printed when filled; it decides nothing (never sets Met).
+    A card item may also carry title (1-160 chars): the part's heading in the Analyze row, Copy outline and PDF instead of the card's own
+    title (e.g. a card used only to hold one checklist and balance); saved work stays keyed by the card, so renaming loses nothing.
     A card item's balance may be a LIST of 1-3 balances (each shown in order, each with its own saved work). The same card may be a part
     in several gate options with different checks / balances: each option shows its own.
     A subsection (the element itself) may carry balance: a balance object or a LIST of 1-3 (same shape as above, factor chips included, no
