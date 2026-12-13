@@ -1660,7 +1660,7 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
                         bad.append(sets["step"])
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections", "underlying", "undisputed", "negates", "defense_checks") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections", "underlying", "undisputed", "negates", "defense_checks", "defense_scales") if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}

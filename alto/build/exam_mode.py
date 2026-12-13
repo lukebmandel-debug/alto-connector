@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance, exam_defbox, exam_defchecks, exam_gates, exam_subs, exam_under
+from . import exam_balance, exam_defbox, exam_defchecks, exam_defscale, exam_gates, exam_subs, exam_under
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -63,6 +63,7 @@ def check(exam) -> None:
         exam_under.check(c)
         exam_defbox.check(c)
         exam_defchecks.check(c)
+        exam_defscale.check(c)
     exam_under.check_exam(exam)
 
 
@@ -227,6 +228,8 @@ def table(brief, nodes) -> dict | None:
             extra.update(exam_defbox.data(spec, dfs, stages[len(scr):]))
         if spec.get("defense_checks"):    # a checklist inside a defense's box (exam_defchecks.py)
             extra.update(exam_defchecks.data(spec, dfs))
+        if spec.get("defense_scales"):    # a rule scale inside a defense's box (exam_defscale.py)
+            extra.update(exam_defscale.data(spec, dfs))
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
     for cl in claims:
@@ -286,6 +289,8 @@ def block(brief, nodes) -> str:
         js, css = exam_defbox.apply(js, css)
     if exam_defchecks.used(t):    # a checklist inside a defense's box (exam_defchecks.py)
         js, css = exam_defchecks.apply(js, css)
+    if exam_defscale.used(t):     # a rule scale inside a defense's box (exam_defscale.py)
+        js, css = exam_defscale.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"
