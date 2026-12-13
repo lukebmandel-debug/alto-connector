@@ -51,16 +51,18 @@ PATCHES = [
      "dm.onclick = function(e){ e.stopPropagation(); e.preventDefault(); if(md && !oD) return; tog(F.q, 'd'); };"),
     ("if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(F.p, ''); } });",
      "if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); if(!(mp && !oP)) tog(F.p, ''); } });"),
-    ("      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm);\n      if(!cg){ row.appendChild(sp); return; }\n      var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;\n"
-     "      if(on || don){   // ticked chips stay on top, each naming its subtopic so it is never lost\n"
-     "        if(g){ var sw = el('span', 'ex-spw'); sw.appendChild(el('span', 'ex-sg', g.t)); sw.title = g.t; sw.appendChild(sp); top.appendChild(sw); } else top.appendChild(sp);",
+    ("      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm);\n      if(!cg){ row.appendChild(sp); return; }\n"
+     "      var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;\n      var gk = gi == null ? -1 : gi;\n"
+     "      if(cp){   // Selected block (Luke 2026-12-13): the ticked chips under ONE copy of each category heading; the full list below keeps every chip in place\n"
+     "        if(on || don){ (tops[gk] = tops[gk] || el('div', 'ex-chips ex-ccr')).appendChild(sp); nsel++; }\n",
      "      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm);\n"
      "      var og = []; if(mp && !oP) og = og.concat(mp); if(md && !oD) md.forEach(function(n){ if(og.indexOf(n) < 0) og.push(n); }); og = og.join('; ');\n"
      "      if(mp && !oP){ bb.classList.add('mir'); bb.title = 'Ticked in ' + mp.join('; ') + ': untick it there'; } if(md && !oD){ dm.classList.add('mir'); dm.title = 'Ticked in ' + md.join('; ') + ': untick it there'; }\n"
-     "      function tagged(g){ var sw = el('span', 'ex-spw'); if(g) sw.appendChild(el('span', 'ex-sg', g.t)); if(og) sw.appendChild(el('span', 'ex-sg ex-mo', 'from ' + og)); sw.title = (g ? g.t : '') + (g && og ? ' \\u00b7 ' : '') + (og ? 'ticked in ' + og : ''); sw.appendChild(sp); return sw; }\n"
-     "      if(!cg){ row.appendChild(og ? tagged(null) : sp); return; }\n      var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;\n"
-     "      if(on || don){   // ticked chips stay on top, each naming its subtopic (and, mirrored, where it was ticked) so it is never lost\n"
-     "        if(g || og) top.appendChild(tagged(g)); else top.appendChild(sp);"),
+     "      function tagged(){ var sw = el('span', 'ex-spw'); sw.appendChild(el('span', 'ex-sg ex-mo', 'from ' + og)); sw.title = 'ticked in ' + og; sw.appendChild(sp); return sw; }\n"
+     "      if(!cg){ row.appendChild(og ? tagged() : sp); return; }\n"
+     "      var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;\n      var gk = gi == null ? -1 : gi;\n"
+     "      if(cp){   // Selected block (Luke 2026-12-13): the ticked chips under ONE copy of each category heading; the full list below keeps every chip in place (mirrored ones say where they were ticked)\n"
+     "        if(on || don){ (tops[gk] = tops[gk] || el('div', 'ex-chips ex-ccr')).appendChild(og ? tagged() : sp); nsel++; }\n"),
     ("w.appendChild(ccBlock(F, cfg.all, cfg.own, cfg.anchor));", "w.appendChild(ccBlock(F, cfg.all, cfg.own, cfg.anchor, cfg.mir));"),
     ("anchor: stageAnchor(c, s.s)}))", "anchor: stageAnchor(c, s.s), mir: isD ? null : function(){ return mirOf(c, i); }}))"),
 ]
