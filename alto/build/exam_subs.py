@@ -339,7 +339,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
       hd.appendChild(sbBtns(sb.t + ': relevance', [['n', 'Not relevant'], ['a', 'Analyze']], v, function(k){ var rr = sbRow(c, e, sb.i); if(rr.v === k) delete rr.v; else rr.v = k; save(); keepDraw(); }));
       row.appendChild(hd);
       if(v === 'a'){
-        row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd}));
+        row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));
         if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
         var au = sbAuto(c, e, sb, r), cur = r.mo || au, ec = el('div', 'ex-ec slim k-' + (cur || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
         ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], cur, function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
@@ -363,7 +363,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
 
 PATCHES = [
     ("function txStages(c, cols){", _JS),
-    ("all: txChips(c, i), own: c, hdr: sh})); }", "all: txChips(c, i), own: c, hdr: sh})); if(s.s.sub) sbEl(c, i, s.s, sec); }"),
+    ("all: txChips(c, i), own: c, hdr: sh, anchor: stageAnchor(c, s.s)})); }", "all: txChips(c, i), own: c, hdr: sh, anchor: stageAnchor(c, s.s)})); if(s.s.sub) sbEl(c, i, s.s, sec); }"),
     ("      H.push('</section>');\n    }\n    S.claims.forEach(function(c){",
      "      sbOut(c, s, L, H, esc, noteH);\n      H.push('</section>');\n    }\n    S.claims.forEach(function(c){"),
 ]

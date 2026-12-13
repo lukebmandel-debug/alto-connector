@@ -415,6 +415,9 @@ html.mobile .ex-pm{min-width:40px;font-size:14px !important;}
 html.mobile .ex-dm{min-width:40px;font-size:14px !important;}
 .ex-ccl{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:10px 0 6px;}
 .ex-ccr{display:flex;flex-wrap:wrap;gap:6px;}
+.ex-cch{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:12px 0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+.ex-cct{margin-bottom:2px;} .ex-spw{display:inline-flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0;}
+.ex-sg{font-size:9.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 2px 4px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ex-txt .ex-ur{display:none;}
 .ex-cw{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:6px;}
 .ex-br{display:none;}
@@ -1860,15 +1863,43 @@ JS = r"""<script id="alto-exam-js">
     return {get: R, set: function(v){ var o = wr(), z = !v || (Array.isArray(v) && !v.length);
       if(m){ if(z){ if(o[m]) delete o[m][i]; } else { o[m] = o[m] || {}; o[m][i] = v; } } else if(z) delete o[k]; else o[k] = v; }}; }
   function argFlds(rd, wr, X){ var o = {}; ['t', 'd', 'f', 'p', 'q'].forEach(function(n){ o[n] = fld(rd, wr, X[n][0], X[n][1], X[n][2]); }); return o; }
-  function ccBlock(F, all, own){
+  // ── subtopic headers over the chip list (Luke 2026-12-13) ──
+  // a chip's subtopic is the shallowest outline card below the box's own card that carries it (an outcome card counts as its parent concept card);
+  // chips only on the box's own card, or on no card, stay in the first, unheaded group. Several subtopics: the first in outline order. Group order = outline order.
+  var CGC = {};
+  function chipGroups(aid, list){
+    if(!aid || list.length < 6) return null;
+    var m = CGC[aid]; if(!m){ m = CGC[aid] = {of:{}, g:[]}; var T = brTree(), seen = {}, best = {}, ix = {}, n = 0;
+      function take(owner, d, k){ cardChips(card(k)).forEach(function(q){ if(q[0] === 'char') return; var key = q[0] + ':' + q[1]; if(!best[key] || d < best[key].d) best[key] = {d:d, o:owner}; }); }
+      take(aid, 0, aid);
+      (function dn(id, d){ (T.k[id] || []).forEach(function(j){ if(seen[j]) return; seen[j] = 1; var c = card(j); if(!c) return; ix[j] = n++;
+        var roll = cardSide(c) && T.p[j], up = roll ? T.p[j] : j, ud = roll ? d - 1 : d;
+        take(up === aid ? aid : up, up === aid ? 0 : ud, j); if(d < 40) dn(j, d + 1); }); })(aid, 1);
+      var ids = {}; Object.keys(best).forEach(function(key){ var o = best[key].o; if(o !== aid && card(o)) ids[o] = 1; });
+      var order = Object.keys(ids).sort(function(a, b){ return (ix[a] == null ? 1e9 : ix[a]) - (ix[b] == null ? 1e9 : ix[b]); });
+      order.forEach(function(o, i){ m.g.push({id:o, t:card(o).title}); ids[o] = i; });
+      Object.keys(best).forEach(function(key){ var o = best[key].o; if(o !== aid && card(o)) m.of[key] = ids[o]; });
+    }
+    var used = {}; list.forEach(function(q){ var gi = m.of[q[0] + ':' + q[1]]; used[gi == null ? -1 : gi] = 1; });
+    return Object.keys(used).length < 2 ? null : m;
+  }
+  // the element's own card: the shallowest concept card under the claim's card that carries the element (never an outcome card)
+  function stageAnchor(c, s){
+    if(s.g) return s.g; if(!s.e) return null; var T = brTree(), hit = null, seen = {};
+    (function dn(id, d){ (T.k[id] || []).forEach(function(j){ if(seen[j]) return; seen[j] = 1; var k = card(j); if(!k) return;
+      if(!cardSide(k) && (k.chars || []).indexOf(s.e) >= 0 && (!hit || d < hit.d)) hit = {id:j, d:d}; if(d < 40) dn(j, d + 1); }); })(c.c, 1);
+    return hit ? hit.id : null;
+  }
+  function ccBlock(F, all, own, anchor){
     var wrap = el('div', 'ex-cc'), have = {}, pk = (F.p.get() || []).slice(), dk = (F.q.get() || []).slice(), list = [], seen = {};
     all.forEach(function(q){ have[q[0] + ':' + q[1]] = q; });
     function put(k){ if(seen[k]) return; var j = k.indexOf(':'), q = have[k] || [k.slice(0, j), k.slice(j + 1)]; if(reg(q[0])[q[1]]){ seen[k] = 1; list.push(q); } }
     pk.forEach(put); dk.forEach(put); all.forEach(function(q){ put(q[0] + ':' + q[1]); });
     if(!list.length){ wrap.style.display = 'none'; return wrap; }
+    var cg = chipGroups(anchor, list);   // subtopic headers (Luke 2026-12-13): null unless there are 6+ chips in 2+ groups
     wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
     var leg = el('div', 'ex-ccg'); leg.innerHTML = '<b class="p">P</b> left · <b class="d">D</b> right'; wrap.appendChild(leg);
-    var row = el('div', 'ex-chips ex-ccr');
+    var row = el('div', 'ex-chips ex-ccr'), top = el('div', 'ex-chips ex-ccr ex-cct'), rows = {};
     list.forEach(function(q){
       var k = q[0] + ':' + q[1], on = pk.indexOf(k) >= 0, don = dk.indexOf(k) >= 0, one = chipsEl([q]); if(!one) return; var chip = one.firstChild, sp = el('span', 'ex-sp');
       var bb = el('button', 'ex-pm' + (on ? ' on' : ''), on ? '✓' : '·'); bb.type = 'button'; bb.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -1876,14 +1907,25 @@ JS = r"""<script id="alto-exam-js">
       var dm = el('button', 'ex-dm' + (don ? ' on' : ''), don ? '✓' : '·'); dm.type = 'button'; dm.setAttribute('aria-pressed', don ? 'true' : 'false');
       dm.setAttribute('aria-label', 'D uses ' + chipName(q)); dm.title = don ? 'D is using it: click to leave it out' : 'Click to use it for D';
       function tog(F2, sd){ var a = (F2.get() || []).slice(), x = a.indexOf(k); if(x >= 0) a.splice(x, 1); else a.push(k); F2.set(a); save();
-        var nb = ccBlock(F, all, own); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
+        var nb = ccBlock(F, all, own, anchor); if(wrap.parentNode) wrap.parentNode.replaceChild(nb, wrap);
         var f = nb.querySelector('[data-k="' + k + '"]'); if(f && sd) f = f.parentNode.querySelector(sd === 'd' ? '.ex-dm' : '.ex-pm'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} }
       bb.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(F.p, 'p'); };
       dm.onclick = function(e){ e.stopPropagation(); e.preventDefault(); tog(F.q, 'd'); };
       if(on) chip.classList.add('pon'); if(!on && !don) chip.classList.add('ex-off'); reuseMark(own, k, bb, chip, on, 'p');
       if(own && S.claims.indexOf(own) >= 0){ var u = reuseOf(own, k, 'd'); if(u.first){ var w = 'D used it above in ' + label(u.first); dm.classList.add(don ? 'ru' : 'ruf'); if(don) dm.textContent = String(u.n); dm.title = w + (don ? ' (use ' + u.n + '): click to leave it out' : ': click to use it here too'); } }
       chip.addEventListener('keydown', function(e){ if(e.key === ' '){ e.preventDefault(); e.stopPropagation(); tog(F.p, ''); } });
-      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm); row.appendChild(sp); });
+      sp.appendChild(bb); sp.appendChild(chip); sp.appendChild(dm);
+      if(!cg){ row.appendChild(sp); return; }
+      var gi = cg.of[k], g = gi != null ? cg.g[gi] : null;
+      if(on || don){   // ticked chips stay on top, each naming its subtopic so it is never lost
+        if(g){ var sw = el('span', 'ex-spw'); sw.appendChild(el('span', 'ex-sg', g.t)); sw.title = g.t; sw.appendChild(sp); top.appendChild(sw); } else top.appendChild(sp);
+      } else (rows[gi == null ? -1 : gi] = rows[gi == null ? -1 : gi] || el('div', 'ex-chips ex-ccr')).appendChild(sp); });
+    if(cg){
+      if(top.firstChild) wrap.appendChild(top);
+      if(rows[-1]) wrap.appendChild(rows[-1]);
+      cg.g.forEach(function(g, i){ if(!rows[i]) return; var h = el('div', 'ex-cch', g.t); h.title = g.t; wrap.appendChild(h); wrap.appendChild(rows[i]); });
+      return wrap;
+    }
     wrap.appendChild(row); return wrap;
   }
   // one analysis box: P's and D's columns, the fold line, the tag in the part's header (cfg.hdr), and the shared chip list
@@ -1909,7 +1951,7 @@ JS = r"""<script id="alto-exam-js">
       w.appendChild(cols);
       if(folded()){ var fl = el('button', 'ex-dfold'); fl.type = 'button'; fl.innerHTML = '<span><b>D:</b> no counter</span><span>Undo</span>'; fl.setAttribute('aria-label', 'D: no counter. Undo');
         fl.onclick = function(){ F.f.set(0); save(); paint(); tagSync(); var t = w.querySelector('.ex-dx'); if(t) try{ t.focus({preventScroll:true}); }catch(e){} }; w.appendChild(fl); }
-      w.appendChild(ccBlock(F, cfg.all, cfg.own));
+      w.appendChild(ccBlock(F, cfg.all, cfg.own, cfg.anchor));
     }
     paint(); tagSync(); return w;
   }
@@ -1939,7 +1981,7 @@ JS = r"""<script id="alto-exam-js">
       if(!isD) sh.appendChild(el('span', 'ex-k', '· ' + (i === 0 ? 'element ' : '') + (i + 1) + ' of ' + d.st.length)); sec.appendChild(sh);
       if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));
       else { var cf = function(){ return c; };
-        sec.appendChild(argBox({F: argFlds(cf, cf, {t:[null, 'et', i], d:[null, 'ed', i], f:[null, 'ef', i], p:[null, 'ck', i], q:[null, 'dk', i]}), ph: 'Your analysis of ' + s.s.t + '…', lab: 'Your analysis of ' + s.s.t, t: s.s.t, all: txChips(c, i), own: c, hdr: sh})); }
+        sec.appendChild(argBox({F: argFlds(cf, cf, {t:[null, 'et', i], d:[null, 'ed', i], f:[null, 'ef', i], p:[null, 'ck', i], q:[null, 'dk', i]}), ph: 'Your analysis of ' + s.s.t + '…', lab: 'Your analysis of ' + s.s.t, t: s.s.t, all: txChips(c, i), own: c, hdr: sh, anchor: stageAnchor(c, s.s)})); }
       var ec = el('div', 'ex-ec k-' + oc.k), ecv = el('div', 'ex-ecv'); ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));
       if(!isD){ var ndl = el('label', 'ex-nd'), ndc = el('input'); ndc.type = 'checkbox'; ndc.checked = ndi; ndc.setAttribute('aria-label', s.s.t + ' not in dispute');
         ndc.onchange = function(){ setNd(c, i, ndc.checked); }; ndl.appendChild(ndc); ndl.appendChild(el('span', '', 'Not in dispute')); ecv.appendChild(ndl); }
