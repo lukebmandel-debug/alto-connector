@@ -92,3 +92,51 @@ def test_factor_chip_mirrors_into_the_element_list(webkit, page):
     assert main.locator(".ex-pm.on").count() == 0
     assert not errs, errs
     ctx.close()
+
+
+LONG = {"title": "Not a land case? Yania or Globe: was there an act? (misfeasance or nonfeasance)",
+        "left": {"label": "Like Globe: an act (misfeasance)", "says": "D's act obstructed rescue and increased the public hazard: misfeasance, a duty of reasonable care."},
+        "right": {"label": "Like Yania: no act (nonfeasance)", "says": "No act of D's created the risk; P put himself in harm's way: nonfeasance, no duty unless an exception applies."},
+        "factors": [{"text": "Took a step", "chips": ["k1"]}, "Only watched"]}
+_FIT = "e => { const R = e.getBoundingClientRect(), k = R.width / e.offsetWidth, c = getComputedStyle(e), edge = R.right - (parseFloat(c.paddingRight) + parseFloat(c.borderRightWidth)) * k; return [...e.querySelectorAll('.ex-side')].map(s => s.getBoundingClientRect().right - edge); }"
+
+
+def _fits(pg):
+    pg.wait_for_timeout(1200)
+    bal = pg.locator("#alto-exam .ex-sbs[data-sb='duty'] > .ex-bal")
+    assert bal.count() == 1
+    over = bal.evaluate(_FIT)
+    assert len(over) == 2 and all(o <= 0.5 for o in over), over     # both panels end inside the box's padding edge
+    assert bal.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+
+
+@pytest.mark.parametrize("w", [1400, 1000])
+def test_both_panels_fit_docked_and_full_screen(webkit, tmp_path, w):
+    f = tmp_path / "long.html"
+    b, nodes, conns = load_brief(payload(claim(LONG)))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _start(webkit, f, viewport={"width": w, "height": 900})
+    _fits(pg)
+    pg.evaluate("document.documentElement.classList.add('ex-full')")     # the full-screen column is narrower still
+    pg.wait_for_timeout(300)
+    _fits(pg)
+    assert not errs, errs
+    ctx.close()
+
+
+def test_both_panels_fit_on_a_phone(webkit, tmp_path):
+    f = tmp_path / "long.html"
+    b, nodes, conns = load_brief(payload(claim(LONG)))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = S.T._open(webkit, f, viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); document.getElementById('notes-toggle').click()")
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('#fw-seg [data-m=ex]').click()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.locator("#alto-exam .ex-search").first.focus()
+    pg.keyboard.type("negligence")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#alto-exam .ex-sbs")
+    _fits(pg)
+    assert not errs, errs
+    ctx.close()
