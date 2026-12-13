@@ -129,8 +129,9 @@ PATCHES = [
     ("function links(c){\n    var want = {}", "function links(c){ var eq = emOf(c); if(eq) links(eq);\n    var want = {}"),
     ("function reuseOf(c, k, sd){ var n = 0, first = null, mine = false;", "function reuseOf(c, k, sd){ var n = 0, first = null, mine = false; if(S.claims.indexOf(c) < 0) return {n:0, first:null, mine:false};"),
     # the step is a picker, and the picked claim's conclusion decides it until the reader does
-    ("function fsOc(c, id){ var m = fsGet(c, id).mo; return m ? {k:m} : setOc(c, id) || {k:'open'}; }",
-     "function fsOc(c, id){ var m = fsGet(c, id).mo; return m ? {k:m} : setOc(c, id) || unOc(c, id) || {k:'open'}; }"),
+    # tail only: exam_chain.py (a step's "alt" answer) rewrites the head of this line first
+    ("return m ? {k:m} : setOc(c, id) || {k:'open'}; }",
+     "return m ? {k:m} : setOc(c, id) || unOc(c, id) || {k:'open'}; }"),
     ("} else if(f.g){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch);", "} else if(f.g && unStep(c) === f.i){ sec.appendChild(unPick(c, f));\n    } else if(f.g){ var key = 'f:' + c.c + '/' + f.i; FSQ[key] = gQ(f.ch);"),
     ("function setNote(c, id, oc){", "function setNote(c, id, oc){ if(id === unStep(c) && oc && oc.set && !fsGet(c, id).mo) return oc.set.charAt(0).toUpperCase() + oc.set.slice(1) + ' · tap an answer to overrule it';"),
     # the columns, the bubble

@@ -227,3 +227,11 @@ def test_phone_has_no_overflow(webkit, tmp_path):
     _shot(pg, "4-phone-after-pick")
     assert errs == []
     ctx.close()
+
+
+def test_builds_with_a_step_alt_answer():
+    """Torts' Respondeat Superior: the underlying tort plus a step with its own third answer ("alt", exam_chain.py) on one page."""
+    rs = copy.deepcopy(RS)
+    rs["steps"][1]["alt"] = {"label": "Contractor, but still liable", "met": True}
+    html = _html(_payload((BATTERY, rs)))
+    assert "unOc(c, id) || {k:'open'}" in html and "fd.alt" in html
