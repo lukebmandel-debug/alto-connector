@@ -553,13 +553,18 @@ SIDE_PATCHES = [
     ("  function sbCk(c, e, sb){", r"""  // the side the part's (first) balance leans to: 'l', 'r' or '' (undecided / even); an item with a side shows only on that lean, or while it is ''
   function ckLean(c, e, sb){ return sb.bl ? balRes(sbView(c, e, sb)).win || '' : ''; }
   function ckSee(it, lean){ return !it.s || !lean || it.s === lean; }
+  function ckSide(sb){ return !!sb.ks && sb.ks.i.some(function(it){ return it.s; }); }
   function sbCk(c, e, sb){"""),
     ("    k.i.forEach(function(it, j){ var on = (r.kt || []).indexOf(it.l) >= 0,", "    var lean = ckLean(c, e, sb);\n    k.i.forEach(function(it, j){ if(!ckSee(it, lean)) return; var on = (r.kt || []).indexOf(it.l) >= 0,"),
     ("lb.appendChild(ck); lb.appendChild(el('span', '', it.l)); li.appendChild(lb);",
      "lb.appendChild(ck); if(it.s && !lean){ var tg = el('b', 'ex-pcs ' + it.s, sb.bl[it.s].n); tg.setAttribute('data-side', it.s); lb.appendChild(tg); } lb.appendChild(el('span', '', it.l)); li.appendChild(lb);"),
+    ("        if(sb.ks) row.appendChild(sbCk(c, e, sb));", "        if(sb.ks && !ckSide(sb)) row.appendChild(sbCk(c, e, sb));"),
     ("function sbCkOut(c, e, sb, L, H, esc){ var on = (sbRow(c, e, sb.i).kt || []).filter(function(t){ return sb.ks.i.some(function(it){ return it.l === t; }); });",
      "function sbCkOut(c, e, sb, L, H, esc){ var lean = ckLean(c, e, sb), on = (sbRow(c, e, sb.i).kt || []).filter(function(t){ return sb.ks.i.some(function(it){ return it.l === t && ckSee(it, lean); }); });"),
 ]
+
+# a checklist with sided items follows the balance's answer, so it sits after the balance and the routes (applied after ROUTES_PATCHES)
+SIDE_LATE = [("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(ckSide(sb)) row.appendChild(sbCk(c, e, sb));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,")]
 
 SIDE_CSS = """
 .ex-pcs{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 7px;margin-top:2px;color:var(--muted);}
@@ -781,7 +786,7 @@ html.alto-retro .ex-rts{border-radius:0 !important;}
 
 
 def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False, side: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (SIDE_PATCHES if side else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []):
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (SIDE_PATCHES if side else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []) + (SIDE_LATE if side else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)

@@ -4,6 +4,7 @@ import copy
 import pytest
 
 from test_exam_part_checks import claim
+from test_exam_part_routes import ROUTES
 from test_exam_subsections import _reopen, _start, payload, table, webkit  # noqa: F401  (fixture)
 from alto.build import exam_mode
 from alto.build.brief import BriefError
@@ -37,7 +38,9 @@ def test_byte_identical_without_side():
 @pytest.fixture(scope="module")
 def page(tmp_path_factory):
     f = tmp_path_factory.mktemp("psc") / "w.html"
-    b, nodes, conns = load_brief(payload(claim(SIDED, bal=True)))
+    d = claim(SIDED, bal=True)
+    d["subsections"][1]["gate"]["options"][1]["cards"][2]["routes"] = ROUTES
+    b, nodes, conns = load_brief(payload(d))
     f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
     return f
 
@@ -47,6 +50,8 @@ def test_in_the_page(webkit, page):
     pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
     part = lambda: pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='special']")
     part().locator("button", has_text="Analyze").click()
+    order = part().evaluate("e => [...e.children].map(c => c.className.split(' ')[0])")
+    assert order.index("ex-bal") < order.index("ex-rt") < order.index("ex-pck") < order.index("ex-ec")       # the balance first, then the checks that follow it
     texts = lambda: part().locator(".ex-pck li").evaluate_all("e => e.map(x => x.textContent.trim())")
     # undecided: all five, each sided item tagged with its side's label
     t = texts()
