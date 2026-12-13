@@ -27,6 +27,11 @@ B < PL / B >= PL read-out). `marginal` adds a block under the checklist: per sid
 in expected accident loss (d(PL)) and a Yes / No / Open "cost-justified at the margin" answer. It decides nothing (never sets Met). Saved on the
 part's row (hf, hm); printed in Copy outline / PDF only when filled. Pages without `hand` build byte-identical.
 
+A subsection may carry a LEAD balance (Luke 2026-12-13: the Yania / Globe "was there an act?" test, right above the Duty gate): `balance`, one balance object
+or a list of 1-3 (the same shape as any balance, factor chips included; no `sets`: it is advisory and decides nothing). It renders inside the element's
+box, just above the gate question (or above the parts when there is no gate), is saved under the element (rows "#lead", "#lead#1" ...), prints in Copy
+outline / PDF under the element before the gate's parts, and its factor chips are mirrored into the element's cases list. Pages without it build byte-identical.
+
 The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
 Nothing here is legal content: every word comes from the caller's outline."""
 import json
@@ -36,7 +41,7 @@ MAX_SUBS = 12
 MAX_OPTS = 6
 MAX_BALS = 3
 _ID = re.compile(r"^[A-Za-z0-9_.-]{1,60}$")
-_SHAPE = "{element, card?, cards?: [node id | {card, group?, balance?}], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group?, balance?}]}]}}"
+_SHAPE = "{element, card?, balance?: balance | [balance], cards?: [node id | {card, group?, balance?}], gate?: {title?, options: [{id, label, met?, cards?: [node id | {card, group?, balance?}]}]}}"
 
 
 def used(claim: dict) -> bool:
@@ -141,6 +146,11 @@ def balances(claim: dict) -> list:
     for s in claim.get("subsections") or []:
         if not isinstance(s, dict):
             continue
+        for b in _bl(s):
+            k = (s.get("element"), "#lead", json.dumps(b, sort_keys=True, default=str))
+            if k not in seen:
+                seen.add(k)
+                out.append((s.get("element"), "#lead", b))
         items = list(s.get("cards") or [])
         for o in (s.get("gate") or {}).get("options") or []:
             items += (o.get("cards") or []) if isinstance(o, dict) else []
@@ -179,7 +189,12 @@ def table_multi(t: dict) -> bool:
 
 def table_balances(t: dict) -> list:
     """Every part balance in a built table (for the page's label / guide switches)."""
-    return [b for x in _variants(t) for b in ([x["bl"]] if x.get("bl") else []) + (x.get("bm") or [])]
+    return [b for x in _variants(t) for b in ([x["bl"]] if x.get("bl") else []) + (x.get("bm") or [])] + [b for c in t["claims"] for s in c["st"] for b in s.get("lb") or []]
+
+
+def table_lead(t: dict) -> bool:
+    """True when any element in a built table carries a lead balance."""
+    return any(s.get("lb") for c in t["claims"] for s in c["st"])
 
 
 def check(claim: dict) -> None:
@@ -196,7 +211,7 @@ def check(claim: dict) -> None:
         bad(f"subsections is a list of 1-{MAX_SUBS} entries {_SHAPE}")
     seen = set()
     for s in subs:
-        if not isinstance(s, dict) or set(s) - {"element", "card", "cards", "gate"} or not isinstance(s.get("element"), str) or not s["element"]:
+        if not isinstance(s, dict) or set(s) - {"element", "card", "cards", "gate", "balance"} or not isinstance(s.get("element"), str) or not s["element"]:
             bad(f"a subsections entry is {_SHAPE}")
         if s["element"] in seen:
             bad(f"subsections names {s['element']!r} twice")
@@ -208,6 +223,15 @@ def check(claim: dict) -> None:
             bad("a subsections card is a node id")
         if "cards" in s:
             _cards(s["cards"], "a subsections cards", bad)
+        if "balance" in s:
+            b = s["balance"]
+            if isinstance(b, list) and not 1 <= len(b) <= MAX_BALS:
+                bad(f"a subsection's balance list has 1-{MAX_BALS} balances")
+            from . import exam_balance
+            for one in b if isinstance(b, list) else [b]:
+                if not isinstance(one, dict):
+                    bad("a subsection's balance is a balance object (or a list of them)")
+                exam_balance.check({"card": claim.get("card"), "balance": one})
         g = s.get("gate")
         if g is None:
             continue
@@ -286,7 +310,8 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         ids = [k.id for k in kids.get(parent.id, []) if concept(k)]
     else:
         ids = []
-    only = bool(gate) and not given and not title and not spec_sub.get("card")       # a gate with no cards at all asks its question only
+    lead = _bl(spec_sub)
+    only = (bool(gate) or bool(lead)) and not given and not title and not spec_sub.get("card")       # a gate with no cards at all asks its question only
     if only:
         ids = []
     if not ids and not only:
@@ -319,6 +344,8 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
                 if (isinstance(x, dict) or i not in top) and sig(x) != sig(base[i]) and i not in ov.setdefault(oid, {}):
                     ov[oid][i] = content(x, i, "~" + oid) if isinstance(x, dict) else {}
     out = {"sub": sub}
+    if lead:      # the lead balances above the gate; saved in the element's rows "#lead", "#lead#1" ... (each row's `bl`)
+        out["lb"] = [{**exam_balance.data(b, by), "i": f"{element}/#lead" + (f"#{k}" if k else ""), "sb": 1} for k, b in enumerate(lead)]
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
@@ -570,8 +597,18 @@ html.alto-retro .ex-pcl li{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []):
+# A lead balance above the gate (applied only on a page where some element carries `balance`).
+LEAD_PATCHES = [
+    ("wrap.setAttribute('data-sb', e);\n",
+     "wrap.setAttribute('data-sb', e);\n    (s.lb || []).forEach(function(B, k){ wrap.appendChild(balEl(sbView(c, e, {i: '#lead' + (k ? '#' + k : ''), bl: B}))); });\n"),
+    ("var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;",
+     "var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;\n"
+     "    (d.lb || []).forEach(function(B, k){ var n0 = L.length; balOut(sbView(c, d.e, {i: '#lead' + (k ? '#' + k : ''), bl: B}), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '      ' + L[j]; });"),
+]
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)

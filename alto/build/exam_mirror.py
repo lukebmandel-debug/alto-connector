@@ -85,11 +85,15 @@ def used(t: dict) -> bool:
     return False
 
 
-def apply(js: str, css: str) -> tuple[str, str]:
+def apply(js: str, css: str, lead: bool = False) -> tuple[str, str]:
     mine = PATCHES[0][1]      # a source (checks inside, frames, parts) is read only on a page that has its code
     for tag, have in (("IN", "function inDefs("), ("FR", "function gFrames("), ("SB", "function sbGet(")):
         a, b = mine.index(f"/*{tag}*/"), mine.rindex(f"/*{tag}*/") + len(tag) + 4
         mine = mine[:a] + (mine[a:b].replace(f"/*{tag}*/", "") if have in js else "") + mine[b:]
+    if lead and "function sbGet(" in js:      # a subsection's lead balance (exam_subs.py) is a source too
+        a = "      sbShown(st.s, sbGet(c, e).g).forEach(function(sb){ var r = rows[sb.i];"
+        assert mine.count(a) == 1
+        mine = mine.replace(a, "      (st.s.lb || []).forEach(function(B, k){ var rr = rows['#lead' + (k ? '#' + k : '')]; if(rr) facs(rr.bl); });\n" + a)
     patches = [(PATCHES[0][0], mine)] + PATCHES[1:]
     for old, new in patches:
         if js.count(old) != 1:
