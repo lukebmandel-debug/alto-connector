@@ -51,12 +51,12 @@ def page(tmp_path_factory):
 
 def test_in_the_page(webkit, page):
     ctx, pg, errs = _start(webkit, page)
-    sbs = "#alto-exam .ex-sbs[data-sb='duty']"
+    sbs = "#alto-exam .ex-stage:has(.ex-sbtop)"
     bal = pg.locator(sbs + " .ex-bal")
     assert bal.count() == 1 and "Was there an act?" in bal.text_content()
-    kids = pg.locator(sbs).evaluate("e => [...e.children].map(c => c.className.split(' ')[0])")   # directly above the gate question
-    assert kids.index("ex-bal") < kids.index("ex-sbg")
-    assert pg.locator(sbs).evaluate("e => e.previousElementSibling && e.parentElement.contains(e)")
+    kids = pg.locator(sbs).evaluate("e => [...e.children].map(c => c.className.split(' ')[0])")   # under the gate question, folded in an opener (test_exam_sub_order.py)
+    assert kids.index("ex-sbtop") < kids.index("ex-sbo")
+    pg.locator(sbs + " .ex-sbob").first.click()
     bal.locator(".ex-fac").nth(0).locator(".ex-segb.s-l").click()
     bal.locator(".ex-fac").nth(1).locator(".ex-segb.s-r").click()
     pg.wait_for_timeout(300)
@@ -77,11 +77,12 @@ def test_in_the_page(webkit, page):
 
 def test_factor_chip_mirrors_into_the_element_list(webkit, page):
     ctx, pg, errs = _start(webkit, page)
-    sbs = "#alto-exam .ex-sbs[data-sb='duty']"
+    sbs = "#alto-exam .ex-stage:has(.ex-sbtop)"
+    pg.locator(sbs + " .ex-sbob").first.click()
     fac = pg.locator(sbs + " .ex-bal .ex-fac").nth(0)
     fac.locator(".ex-pm").first.click()
     pg.wait_for_timeout(300)
-    main = pg.locator("#alto-exam .ex-stage", has=pg.locator(".ex-sh", has_text="Duty")).first.locator(".ex-arg").first.locator(":scope > .ex-cc")
+    main = pg.locator("#alto-exam .ex-stage", has=pg.locator(".ex-sh", has_text="Duty")).first.locator(".ex-sbo").nth(1).locator(".ex-cc")
     assert main.locator(".ex-pm.on").count() == 1 and "Took a step" in main.locator(".ex-mo").first.inner_text()
     pg.locator(sbs).scroll_into_view_if_needed()
     pg.locator(sbs + " .ex-sbg button", has_text="Nonfeasance").click()
@@ -103,7 +104,10 @@ _FIT = "e => { const R = e.getBoundingClientRect(), k = R.width / e.offsetWidth,
 
 def _fits(pg):
     pg.wait_for_timeout(1200)
-    bal = pg.locator("#alto-exam .ex-sbs[data-sb='duty'] > .ex-bal")
+    op = pg.locator("#alto-exam .ex-stage:has(.ex-sbtop) .ex-sbob").first
+    if op.get_attribute("aria-expanded") != "true":
+        op.click()
+    bal = pg.locator("#alto-exam .ex-stage:has(.ex-sbtop) .ex-sbo .ex-bal")
     assert bal.count() == 1
     over = bal.evaluate(_FIT)
     assert len(over) == 2 and all(o <= 0.5 for o in over), over     # both panels end inside the box's padding edge
@@ -136,7 +140,7 @@ def test_both_panels_fit_on_a_phone(webkit, tmp_path):
     pg.locator("#alto-exam .ex-search").first.focus()
     pg.keyboard.type("negligence")
     pg.keyboard.press("Enter")
-    pg.wait_for_selector("#alto-exam .ex-sbs")
+    pg.wait_for_selector("#alto-exam .ex-sbtop")
     _fits(pg)
     assert not errs, errs
     ctx.close()

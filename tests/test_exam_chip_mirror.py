@@ -127,10 +127,10 @@ def test_check_inside_a_subsection_element_and_its_parts_mirror(webkit, tmp_path
     pg.keyboard.press("Enter")
     pg.wait_for_selector("#alto-exam .ex-ins", state="attached")
     duty = lambda: _box(pg, "Duty")
-    duty().locator(".ex-sbs .ex-sbg button", has_text="Nonfeasance").click()
+    duty().locator(".ex-sbg button", has_text="Nonfeasance").click()
     duty().locator(".ex-in").first.locator(".ex-cc .ex-dm").first.click()              # D ticks a chip in the check
     pg.wait_for_timeout(300)
-    main = lambda: duty().locator(".ex-arg").first.locator(":scope > .ex-cc")
+    main = lambda: duty().locator(".ex-sbo .ex-cc")      # the element's list sits in its opener since the gate moved up
     assert main().locator(".ex-dm.on").count() == 1 and "Danger check" in main().locator(".ex-mo").first.inner_text()
     duty().locator(".ex-sb .ex-sbh button", has_text="Analyze").first.click()           # a part's own box
     pg.wait_for_timeout(300)

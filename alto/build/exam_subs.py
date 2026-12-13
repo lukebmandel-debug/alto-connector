@@ -613,9 +613,58 @@ LEAD_PATCHES = [
 ]
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []):
+# A GATED element (Luke 2026-12-13, "Duty ... is too confusing now"): the gate question is the first thing in the element's box, the lead balance and the
+# element's cases list fold into one-line openers under it, then the P / D boxes, then the chosen option's parts. Applied only on a page that has one.
+# Opener state is saved with the claim, under the element: o {l0, l1, c: 1 open | 0 closed}; absent = closed (a lead balance with a factor answered opens itself).
+DECL_PATCHES = [
+    ("sec.appendChild(argBox({F: argFlds(cf, cf, {t:[null, 'et', i]", "var gab = sec.appendChild(argBox({F: argFlds(cf, cf, {t:[null, 'et', i]"),
+    ("if(s.s.sub) sbEl(c, i, s.s, sec); }", "if(s.s.sub) sbEl(c, i, s.s, sec, gab); }"),
+    ("  function sbEl(c, i, s, sec){", r"""  function sbOpen(c, e, k, auto){ var o = sbGet(c, e).o || {}; return o[k] === undefined ? !!auto : !!o[k]; }
+  function sbOpSet(c, e, k, v){ var x = sbPut(c, e); x.o = x.o || {}; x.o[k] = v ? 1 : 0; save(); }
+  // a one-line opener over a folded block (a button with aria-expanded); `tk` is an optional span of small chips on the same line
+  function sbOp(c, e, k, auto, body, sync){
+    var w = el('div', 'ex-sbo'), row = el('div', 'ex-sbor'), b = el('button', 'ex-sbob'), tx = el('span', 'ex-sbot'), tk = el('span', 'ex-sbtk'), on = sbOpen(c, e, k, auto);
+    b.type = 'button'; b.appendChild(el('span', 'ex-sbc', '▸')); b.appendChild(tx); b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.setAttribute('data-sbo', k);
+    body.classList.add('ex-sbox'); body.hidden = !on;
+    b.onclick = function(){ var v = body.hidden; body.hidden = !v; b.setAttribute('aria-expanded', v ? 'true' : 'false'); sbOpSet(c, e, k, v); };
+    row.appendChild(b); row.appendChild(tk); w.appendChild(row); w.appendChild(body); sync(tx, tk); w._sync = function(){ sync(tx, tk); }; return w; }
+  function sbPlace(c, e, s, sec, wrap, ab){
+    var st = sbGet(c, e), kids = [].slice.call(wrap.children), top = el('div', 'ex-sbtop'), ops = []; top.setAttribute('data-sb', e);
+    kids.forEach(function(k){ if(k.classList.contains('ex-sbg') || k.classList.contains('ex-x2') || k.classList.contains('ex-cc')) top.appendChild(k); });
+    (s.lb || []).forEach(function(B, k){ var bl = kids.filter(function(x){ return x.classList.contains('ex-bal'); })[k]; if(!bl) return;
+      var rb = ((st.r || {})[B.i.slice(B.i.indexOf('/') + 1)] || {}).bl || {}, auto = Object.keys(rb.bf || {}).length > 0;
+      ops.push(sbOp(c, e, 'l' + k, auto, el('div'), function(tx){ tx.textContent = 'Unsure? Weigh: ' + B.t; })); ops[ops.length - 1].querySelector('.ex-sbox').appendChild(bl); });
+    var cb = ab && ab.querySelector(':scope > .ex-cc');
+    if(cb && cb.style.display !== 'none'){
+      var bd = el('div'); bd.appendChild(cb); var op = sbOp(c, e, 'c', false, bd, function(tx, tk){
+        var sp = [].slice.call(bd.querySelectorAll('.ex-sp')), tkd = sp.filter(function(x){ return x.querySelector('.ex-pm.on, .ex-dm.on'); });
+        tx.textContent = 'Cases and Restatements (' + sp.length + ')' + (tkd.length ? ' · ' + tkd.length + ' ticked' : '');
+        tk.textContent = ''; tkd.forEach(function(x){ var ch = x.querySelector('.ex-chip'); if(!ch) return; var cl = ch.cloneNode(true); cl.classList.remove('pon', 'ex-off');
+          cl.addEventListener('keydown', function(ev){ if(ev.key === 'Enter'){ ev.preventDefault(); cl.click(); } }); tk.appendChild(cl); }); });
+      try{ new MutationObserver(function(){ op._sync(); }).observe(bd, {childList: true}); }catch(x){}
+      ops.push(op); }
+    var hd = wrap.querySelector(':scope > .ex-lead'); if(hd && !st.g) hd.parentNode.removeChild(hd);
+    var ref = ab || null; sec.insertBefore(top, ref); ops.forEach(function(o){ sec.insertBefore(o, ref); });
+    if(wrap.firstChild) sec.appendChild(wrap); }
+  function sbEl(c, i, s, sec, ab){"""),
+    ("    sec.appendChild(wrap); }\n  function sbOut(", "    if(s.sg) sbPlace(c, e, s, sec, wrap, ab); else sec.appendChild(wrap); }\n  function sbOut("),
+]
+
+DECL_CSS = """
+.ex-sbtop{margin:6px 0 2px;} .ex-sbtop .ex-sbg{margin-top:0;}
+.ex-sbo{margin:4px 0;}
+.ex-sbor{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;}
+.ex-sbob{display:inline-flex;align-items:baseline;gap:6px;background:none;border:0;padding:6px 0;margin:0;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer;text-align:left;max-width:100%;}
+.ex-sbob:hover{color:var(--text);} .ex-sbob:focus-visible{outline:2px solid var(--text);outline-offset:2px;border-radius:4px;}
+.ex-sbc{display:inline-block;font-size:11px;} .ex-sbob[aria-expanded="true"] .ex-sbc{transform:rotate(90deg);}
+.ex-sbtk{display:inline-flex;flex-wrap:wrap;gap:4px;min-width:0;} .ex-sbtk .ex-chip{font-size:10.5px;padding:1px 7px;}
+.ex-sbox[hidden]{display:none;} .ex-sbo > .ex-sbox{padding-left:2px;}
+"""
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "")
+    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "")
