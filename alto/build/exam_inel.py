@@ -88,8 +88,14 @@ def used(claim: dict) -> bool:
     return any(isinstance(s, dict) and s.get("in") for s in claim.get("steps") or [])
 
 
+# exam_under.py (an underlying tort, applied first) turns the report's claim loop into unFlat()
+_UNDER = ("S.claims.forEach(function(c){", "unFlat().forEach(function(c){")
+
+
 def apply(js: str, css: str) -> tuple[str, str]:
     for old, new in PATCHES:
+        if js.count(old) == 0 and old.endswith(_UNDER[0]) and js.count(old.replace(*_UNDER)) == 1:
+            old, new = old.replace(*_UNDER), new.replace(*_UNDER)
         if js.count(old) != 1:
             raise RuntimeError(f"exam in-element: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)

@@ -235,3 +235,12 @@ def test_builds_with_a_step_alt_answer():
     rs["steps"][1]["alt"] = {"label": "Contractor, but still liable", "met": True}
     html = _html(_payload((BATTERY, rs)))
     assert "unOc(c, id) || {k:'open'}" in html and "fd.alt" in html
+
+
+def test_builds_with_a_check_inside_an_element():
+    """Torts' Respondeat Superior: the underlying tort plus §228 checks inside an element (exam_inel.py) on one page."""
+    rs = copy.deepcopy(RS)
+    rs["elements"] = ["alpha"]
+    rs["steps"].append({"id": "inside", "in": "alpha", "title": "A check inside alpha"})
+    html = _html(_payload((BATTERY, rs)))
+    assert "inOut(c, s, L, H, esc);" in html and "unFlat().forEach" in html
