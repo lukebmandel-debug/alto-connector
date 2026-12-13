@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.586"
+__version__ = "1.9.587"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1600,6 +1600,10 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     A card item may also carry checks: {title, hint?, chips?: [chip ids], items: [{label, chips?}]} (1-12 items): a tickable checklist
     inside that part's Analyze panel only (e.g. a narrow-duty test that applies just under one special-relationship part), above the
     balance; ticks are saved and print under the part; it decides nothing.
+    A card item may also carry hand: {title?, hint?, marginal?: {title, hint?}} (a hand-formula / B < PL test): inside BOTH the P and D
+    argument columns of that part a row B [ ] < P [ ] x L [ ] (free text; numbers give PL and a B < PL read-out), and with marginal a
+    block below the checklist: per side the marginal cost of the precaution, the marginal reduction in expected loss and a Yes / No /
+    Open "cost-justified at the margin". Saved per side, printed when filled; it decides nothing (never sets Met).
     A card item's balance may be a LIST of 1-3 balances (each shown in order, each with its own saved work). The same card may be a part
     in several gate options with different checks / balances: each option shows its own.
     Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
