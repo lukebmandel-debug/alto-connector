@@ -261,9 +261,9 @@ def block(brief, nodes) -> str:
                                      guide=any((c.get("bl") or {}).get("gu") for c in t["claims"]),
                                      chips=any((c.get("bl") or {}).get("q") for c in t["claims"]))
     if any(s.get("sub") is not None for c in t["claims"] for s in c["st"]):
-        js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
+        js, css = exam_subs.apply(js, css, gate=any(not s.get("sub") and s.get("sg") or o.get("ch") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])) or any(not s.get("sub") and s.get("lb") for c in t["claims"] for s in c["st"]),
                                       not_met=any(o.get("n") for c in t["claims"] for s in c["st"] for o in (s.get("sg") or {}).get("o", [])),
-                                      checks=exam_subs.table_checks(t), multi=exam_subs.table_multi(t), hand=exam_subs.table_hand(t))
+                                      checks=exam_subs.table_checks(t), multi=exam_subs.table_multi(t), hand=exam_subs.table_hand(t), lead=exam_subs.table_lead(t))
     if any(c.get("un") for c in t["claims"]):       # an underlying tort picked inside a claim (exam_under.py)
         js, css = exam_under.apply(js, css)
     if any(f.get("in") for c in t["claims"] for f in c.get("fs") or []):       # a check inside an element's box (exam_inel.py)
@@ -274,7 +274,7 @@ def block(brief, nodes) -> str:
             js, css = exam_split.apply(js, css)
     from . import exam_mirror      # a chip ticked inside an element's box shows in its own list (exam_mirror.py)
     if exam_mirror.used(t):
-        js, css = exam_mirror.apply(js, css)
+        js, css = exam_mirror.apply(js, css, lead=exam_subs.table_lead(t))
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"

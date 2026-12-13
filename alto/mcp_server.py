@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.587"
+__version__ = "1.9.588"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1606,6 +1606,10 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     Open "cost-justified at the margin". Saved per side, printed when filled; it decides nothing (never sets Met).
     A card item's balance may be a LIST of 1-3 balances (each shown in order, each with its own saved work). The same card may be a part
     in several gate options with different checks / balances: each option shows its own.
+    A subsection (the element itself) may carry balance: a balance object or a LIST of 1-3 (same shape as above, factor chips included, no
+    sets): a LEAD balance shown inside the element's box just above the gate question (e.g. "was there an act?" before misfeasance /
+    nonfeasance). Advisory, it decides nothing; saved under the element, printed under it before the parts, and its factor chips are mirrored
+    into the element's cases list.
     Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
 
     off=true removes Exam Mode. Rebuild and publish afterwards."""
