@@ -823,8 +823,9 @@ NOTE_PATCHES = [
   function sbBtns(label, opts, cur, pick){"""),
     ("      if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));\n      else { var cf = function(){ return c; };",
      "      if(s.s.nt && !isD && !ndi) sec.appendChild(sbNoteEl(c, s.s, 't'));\n      if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));\n      else { var cf = function(){ return c; };"),
-    ("ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));\n      if(!isD){ var ndl",
-     "ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));\n      if(s.s.nt && !isD && !ndi) ecv.appendChild(sbNoteEl(c, s.s, 'c'));\n      if(!isD){ var ndl"),
+    # inserted after the Not-in-dispute box (then moved up under the label) so exam_inel's anchor on "'Conclusion'));\n      if(!isD){" stays intact
+    ("ndl.appendChild(el('span', '', 'Not in dispute')); ecv.appendChild(ndl); }",
+     "ndl.appendChild(el('span', '', 'Not in dispute')); ecv.appendChild(ndl); }\n      if(s.s.nt && !isD && !ndi) ecv.insertBefore(sbNoteEl(c, s.s, 'c'), ecv.children[1] || null);"),
     ("    var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs');", "    if(!(s.sub || []).length && !s.sg && !(s.lb || []).length) return;      // a note alone has no parts to list\n    var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs');"),
     ("      if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }\n      else if(tx && !ndi){",
      "      if(s.k === 'e' && s.s.nt) sbNoteOut(c, s.s, L, H, esc);\n      if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }\n      else if(tx && !ndi){"),
