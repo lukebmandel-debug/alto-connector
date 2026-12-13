@@ -20,6 +20,10 @@ A part may carry a CHECKLIST (Luke 2026-12-13: the Soldano narrow-duty test appl
 {card, group?, balance?, checks: {title, hint?, chips?: [chip ids], items: [{label, chips?: [chip ids]}]}}. It renders in that part's Analyze
 panel (below its cases, above the part balance and its Met / Not met), hidden while the part is Not relevant. Items are tickable, saved on the
 part's row, and print under the part in Copy outline / PDF. It decides nothing. Pages without `checks` build byte-identical.
+An item may carry `side: "left"|"right"` (Luke 2026-12-13, the duty owed to an invitee vs a licensee): it shows only while the part's balance leans that side
+(left = the balance's left label); while the balance is undecided or even every item shows, each side's item tagged with its label. Items without `side`
+always show. Hidden items keep their ticks (back when the lean flips) and are not printed. `side` needs the part to carry a balance. Pages with no `side`
+build byte-identical.
 
 A part may carry a HAND FORMULA (Luke 2026-12-13, Breach / Hand formula): {card, hand: {title?, hint?, marginal?: {title, hint?}}}. Inside BOTH the
 "P will argue" and the "D's side" columns of that part's analysis box sits a row B [ ] < P [ ] x L [ ] (free text; numbers give a computed PL and a
@@ -70,8 +74,8 @@ def _text(v, n, what, bad):
         bad(f"{what} is text of at most {n} characters")
 
 
-def _checks(k, bad):
-    """A part's checklist: {title, hint?, chips?, items: [{label, chips?}]}."""
+def _checks(k, bad, has_bal=False):
+    """A part's checklist: {title, hint?, chips?, items: [{label, chips?, side?}]}. `side` (left|right) needs the part's balance (has_bal)."""
     if not isinstance(k, dict) or set(k) - {"title", "hint", "chips", "items"}:
         bad("a part's checks is {title, hint?, chips?, items: [{label, chips?}]}")
     _text(k.get("title"), 160, "a part's checks title", bad)
@@ -84,8 +88,13 @@ def _checks(k, bad):
         bad("a part's checks items is a list of 1-12 items {label, chips?}")
     labels = []
     for x in it:
-        if not isinstance(x, dict) or set(x) - {"label", "chips"}:
-            bad("a part's checks item is {label, chips?}")
+        if not isinstance(x, dict) or set(x) - {"label", "chips", "side"}:
+            bad("a part's checks item is {label, chips?, side?}")
+        if "side" in x:
+            if x["side"] not in ("left", "right"):
+                bad("a part's checks item side is left or right")
+            if not has_bal:
+                bad("a part's checks item side needs the part to carry a balance")
         _text(x.get("label"), 400, "a part's checks item label", bad)
         if "chips" in x:
             _chips(x["chips"], "a part's checks item", bad)
@@ -145,7 +154,7 @@ def _item(x, bad):
     if "title" in x:
         _text(x["title"], 160, "a part's title", bad)
     if "checks" in x:
-        _checks(x["checks"], bad)
+        _checks(x["checks"], bad, bool(x.get("balance")))
     if "hand" in x:
         _hand(x["hand"], bad)
     if "routes" in x:
@@ -212,6 +221,11 @@ def _variants(t: dict) -> list:
 def table_checks(t: dict) -> bool:
     """True when any part in a built table carries a checklist."""
     return any(x.get("ks") for x in _variants(t))
+
+
+def table_side(t: dict) -> bool:
+    """True when any checklist item in a built table follows its part's balance (`side`)."""
+    return any(i.get("s") for x in _variants(t) for i in (x.get("ks") or {}).get("i", []))
 
 
 def table_hand(t: dict) -> bool:
@@ -371,7 +385,7 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         k = x.get("checks")
         if isinstance(k, dict):
             out["ks"] = {"t": k["title"].strip(), **({"h": k["hint"].strip()} if k.get("hint") else {}), **({"c": list(k["chips"])} if k.get("chips") else {}),
-                         "i": [{"l": y["label"].strip(), **({"c": list(y["chips"])} if y.get("chips") else {})} for y in k["items"]]}
+                         "i": [{"l": y["label"].strip(), **({"c": list(y["chips"])} if y.get("chips") else {}), **({"s": y["side"][0]} if y.get("side") else {})} for y in k["items"]]}
         h = x.get("hand")
         if isinstance(h, dict):
             m = h.get("marginal")
@@ -533,6 +547,30 @@ CHECKS_PATCHES = [
     ("        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));", "        if(sb.ks) row.appendChild(sbCk(c, e, sb));\n        if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));"),
     ("        if(sb.bl){ var n0 = L.length; balOut(", "        if(sb.ks) sbCkOut(c, d.e, sb, L, H, esc);\n        if(sb.bl){ var n0 = L.length; balOut("),
 ]
+
+# A checklist item that follows its part's balance (applied only on a page where some item has `side`). Runs after CHECKS_PATCHES.
+SIDE_PATCHES = [
+    ("  function sbCk(c, e, sb){", r"""  // the side the part's (first) balance leans to: 'l', 'r' or '' (undecided / even); an item with a side shows only on that lean, or while it is ''
+  function ckLean(c, e, sb){ return sb.bl ? balRes(sbView(c, e, sb)).win || '' : ''; }
+  function ckSee(it, lean){ return !it.s || !lean || it.s === lean; }
+  function ckSide(sb){ return !!sb.ks && sb.ks.i.some(function(it){ return it.s; }); }
+  function sbCk(c, e, sb){"""),
+    ("    k.i.forEach(function(it, j){ var on = (r.kt || []).indexOf(it.l) >= 0,", "    var lean = ckLean(c, e, sb);\n    k.i.forEach(function(it, j){ if(!ckSee(it, lean)) return; var on = (r.kt || []).indexOf(it.l) >= 0,"),
+    ("lb.appendChild(ck); lb.appendChild(el('span', '', it.l)); li.appendChild(lb);",
+     "lb.appendChild(ck); if(it.s && !lean){ var tg = el('b', 'ex-pcs ' + it.s, sb.bl[it.s].n); tg.setAttribute('data-side', it.s); lb.appendChild(tg); } lb.appendChild(el('span', '', it.l)); li.appendChild(lb);"),
+    ("        if(sb.ks) row.appendChild(sbCk(c, e, sb));", "        if(sb.ks && !ckSide(sb)) row.appendChild(sbCk(c, e, sb));"),
+    ("function sbCkOut(c, e, sb, L, H, esc){ var on = (sbRow(c, e, sb.i).kt || []).filter(function(t){ return sb.ks.i.some(function(it){ return it.l === t; }); });",
+     "function sbCkOut(c, e, sb, L, H, esc){ var lean = ckLean(c, e, sb), on = (sbRow(c, e, sb.i).kt || []).filter(function(t){ return sb.ks.i.some(function(it){ return it.l === t && ckSee(it, lean); }); });"),
+]
+
+# a checklist with sided items follows the balance's answer, so it sits after the balance and the routes (applied after ROUTES_PATCHES)
+SIDE_LATE = [("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(ckSide(sb)) row.appendChild(sbCk(c, e, sb));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,")]
+
+SIDE_CSS = """
+.ex-pcs{flex:none;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 7px;margin-top:2px;color:var(--muted);}
+html.alto-retro .ex-pcs{border-radius:0 !important;}
+"""
+
 
 # A part with a LIST of balances, or a card whose gate options each carry their own balances / checklist (applied only on such a page).
 # Saved work stays on the part's row: the first balance in `bl`, more in rows "<card>#k", an option's own in rows "<card>~<option>[#k]" (each row's `bl`).
@@ -747,9 +785,9 @@ html.alto-retro .ex-rts{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []):
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False, side: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (SIDE_PATCHES if side else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []) + (SIDE_LATE if side else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "") + (ROUTES_CSS if routes else "")
+    return js, css + CSS + (CHECKS_CSS if checks else "") + (SIDE_CSS if side else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "") + (ROUTES_CSS if routes else "")
