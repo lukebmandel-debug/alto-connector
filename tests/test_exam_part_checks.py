@@ -169,3 +169,40 @@ def test_claim_balance_with_part_balances_builds():
     d["balances"] = [{"id": "claim-level", "at": "start", **_b("Claim level")}]
     b, nodes, conns = load_brief(payload(d))
     assert "sbCk" in build_timeline(b, nodes, conns)[0]
+
+
+# ---- a part's own heading (item `title`, 2026-12-13) ----
+def titled(title="Narrow duty (renamed)"):
+    d = claim()
+    d["subsections"][1]["gate"]["options"][1]["cards"][2]["title"] = title
+    return d
+
+
+def test_part_title_shapes_and_identity():
+    for bad_t in ("", "  ", 5, "x" * 161):
+        with pytest.raises(BriefError):
+            exam_mode.check({"claims": [titled(bad_t)]})
+    b, nodes, conns = load_brief(payload(titled()))
+    html = build_timeline(b, nodes, conns)[0]
+    assert "Narrow duty (renamed)" in html
+    b, nodes, conns = load_brief(payload(claim()))
+    assert "Narrow duty (renamed)" not in build_timeline(b, nodes, conns)[0]
+
+
+def test_part_title_in_the_page(webkit, tmp_path):
+    f = tmp_path / "w.html"
+    b, nodes, conns = load_brief(payload(titled()))
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _start(webkit, f)
+    pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    part = pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='special']")
+    assert "Narrow duty (renamed)" in part.locator(".ex-sbt").text_content()
+    part.locator("button", has_text="Analyze").click()
+    part.locator(".ex-pck input").nth(1).check()                     # saved work is keyed by the card, not the heading
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Narrow duty (renamed)" in out and "[x] Asked only to permit a phone" in out
+    pg.wait_for_timeout(300)
+    _reopen(pg)
+    assert part.locator(".ex-pck input").nth(1).is_checked()
+    assert not errs, errs
+    ctx.close()
