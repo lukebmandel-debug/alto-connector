@@ -1597,6 +1597,11 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     shows that option's cards (group = a heading), met: true marks the element Met. A card item may be {card, group?, balance: {a
     balance as above, + sets?: "part"}}: that part's Analyze panel then carries the balancing test (below its cases, above its Met /
     Not met), hidden while the part is Not relevant; sets: "part" lets the winner mark the part Met (left) / Not met (right) until set.
+    A card item may also carry checks: {title, hint?, chips?: [chip ids], items: [{label, chips?}]} (1-12 items): a tickable checklist
+    inside that part's Analyze panel only (e.g. a narrow-duty test that applies just under one special-relationship part), above the
+    balance; ticks are saved and print under the part; it decides nothing.
+    A card item's balance may be a LIST of 1-3 balances (each shown in order, each with its own saved work). The same card may be a part
+    in several gate options with different checks / balances: each option shows its own.
     Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
 
     off=true removes Exam Mode. Rebuild and publish afterwards."""
