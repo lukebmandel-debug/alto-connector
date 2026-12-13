@@ -1,0 +1,125 @@
+"""A checklist inside a defense's box (exam_defchecks.py `defense_checks`): tickable above the defense's conclusion, saved with the claim,
+printed under the defense. Built on a page that also has an `in:` element step and a subsection note. Sample text only."""
+import copy
+
+import pytest
+
+import test_exam_def_box as DB
+import test_exam_subsections as S
+from test_exam_subsections import _start, webkit  # noqa: F401  (fixture)
+from alto.build import exam_mode
+from alto.build.brief import BriefError
+from alto.build.builder import build_timeline, load_brief
+
+SHOTS = "/Users/lukemandel/.alto-work/relkit/shots/def-checks-"
+PRIM = DB.PRIM
+HINT2 = ("Comment c: In order for an express agreement assuming the risk to be effective, it must appear that the plaintiff has given his assent to the terms of the agreement. "
+         "Particularly where the agreement is drawn by the defendant, and the plaintiff's conduct with respect to it is merely that of a recipient, it must appear that the terms were "
+         "in fact brought home to him and understood by him. Illustration 1: A checks his hat; the ticket's fine print says B won't be liable. Reasonably believing it a mere receipt, "
+         "A doesn't read it. B negligently loses the hat. A is not bound.")
+HINT3 = ("\u00a7496B: a P who expressly agrees to accept a risk of harm from D's negligent or reckless conduct cannot recover for such harm, unless the agreement is invalid as contrary to public policy. "
+         "Comment j (bargaining power): not enforced where no free choice, monopoly, industry-wide clauses, exigent need; a waiver is unenforceable if there is a significant disparity of bargaining power. "
+         "Illustration 5: after half an hour finding no parking, A, with important business, leaves his car in B's garage. The ticket (a type in general use in the city) says B won't be liable even for negligence. "
+         "A reads and accepts it. B's negligence lets the car be stolen. The ticket does not bar A's recovery. "
+         "Hospital patient release: P has no bargaining power, so the release is unenforceable (Tunkl). Many jurisdictions adopted the Tunkl test: applies to public utilities, common carriers (compare with Anderson), "
+         "employer-employee, hospitals, and agreements that attempt to avoid liability for violations of law and regulations designed to protect human life.")
+DC = [{"defense": "prim", "title": "Express assumption of risk: is the release valid?",
+       "hint": "\u00a7496B: a P who expressly agrees to accept a risk of harm from D's negligent or reckless conduct cannot recover for it, unless the agreement is invalid as contrary to public policy.", "chips": ["k1"],
+       "items": [{"label": "The release clearly states that D is released from negligence liability"},
+                 {"label": "The terms were brought home to P and understood (\u00a7496B cmt. c: hat check ticket)", "hint": HINT2, "chips": ["k1"]},
+                 {"label": "Not invalid as against public policy (Tunkl factors; cmt. j: significant disparity of bargaining power)", "hint": HINT3, "chips": ["k2", "k3"]},
+                 {"label": "Not gross negligence: excusing it (forgetting to pack a parachute) would be against public policy (Manning)", "chips": ["k4"]},
+                 {"label": "D is not a common carrier: most states refuse a carrier's waiver, even at a reduced fare (Anderson)", "chips": ["k6"]}]}]
+
+
+def claim(dc=DC):
+    c = DB.claim()
+    c["steps"] = [{"id": "inner", "in": "duty", "title": "A check inside duty", "chips": ["k5"]}]
+    c["subsections"][1]["note"] = {"text": "Duty is a question of law for the judge"}
+    if dc is not None:
+        c["defense_checks"] = copy.deepcopy(dc)
+    return c
+
+
+def build(dc=DC):
+    d = DB.payload(claim(dc))
+    return build_timeline(*load_brief(d)[:3])[0]
+
+
+@pytest.fixture(scope="module")
+def page(tmp_path_factory):
+    f = tmp_path_factory.mktemp("dck") / "w.html"
+    f.write_text(build(), encoding="utf-8")
+    return f
+
+
+def test_check_shapes():
+    one = lambda **kw: [{**DC[0], **kw}]
+    bads = [[], "x", [{"defense": "prim"}], one(title=""), one(items=[]), one(items=[{"label": "x"}] * 13), one(items=[{"label": "x" * 401}]),
+            one(items=[{"label": "a"}, {"label": "a"}]), one(items=[{"label": "a", "foo": 1}]), one(items=[{"label": "a", "hint": ""}]), one(items=[{"label": "a", "hint": "x" * 1501}]),
+            one(hint="x" * 601), one(chips="k1"), one(option=""), one(foo=1), [{**DC[0], "defense": ""}]]
+    for b in bads:
+        with pytest.raises(BriefError):
+            exam_mode.check({"claims": [claim(b)]})
+    exam_mode.check({"claims": [claim()]})
+    exam_mode.check({"claims": [claim(one(option="prim-y"))]})
+
+
+def test_table_and_byte_identical():
+    b, nodes, _ = load_brief(DB.payload(claim()))[:3]
+    c = exam_mode.table(b, nodes)["claims"][0]
+    assert len(c["dc"]) == 1 and c["dc"][0]["j"] == 1 and [i["l"] for i in c["dc"][0]["i"]][0].startswith("The release clearly")
+    assert c["dc"][0]["i"][2]["h"] == HINT3 and c["dc"][0]["i"][2]["c"] == ["k2", "k3"] and "dc" not in c["df"][1]
+    plain = build(None)
+    assert "dcEl" not in plain and "ex-dck" not in plain and "sbNoteEl" in plain and "inEl(" in plain
+    assert "dcEl" in build()
+
+
+def tick(pg, text):
+    pg.locator("#alto-exam .ex-defbox .ex-dck li", has_text=text).locator("input").click()
+    pg.wait_for_timeout(250)
+
+
+def test_in_the_page(webkit, page):
+    ctx, pg, errs = _start(webkit, page, viewport={"width": 1300, "height": 900})
+    stg = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    assert pg.locator("#alto-exam .ex-defbox .ex-dck").count() == 1 and stg.locator(".ex-dck").count() == 1
+    assert pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=DB.CW).locator(".ex-dck").count() == 0
+    # above the stage's conclusion
+    assert pg.evaluate("(()=>{const s=[...document.querySelectorAll('#alto-exam .ex-defbox .ex-stage')].find(x=>x.textContent.includes('Primary'));"
+                       "return !!(s.querySelector('.ex-dck').compareDocumentPosition(s.querySelector('.ex-ec')) & 4)})()")
+    assert stg.locator(".ex-dci").nth(1).inner_text().startswith("\u00a7496B") and stg.locator(".ex-dci").count() == 2 and stg.locator(".ex-dck li").count() == 5
+    assert "express assumption of risk" in stg.locator(".ex-dck .ex-sh").inner_text().lower()
+    tick(pg, "clearly states")
+    tick(pg, "Not invalid")
+    assert stg.locator(".ex-dck li.on").count() == 2
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Express assumption of risk: is the release valid?:" in out and "[x] The release clearly states" in out and "[x] Not invalid as against" in out and "Not gross" not in out, out
+    assert out.index("[x] The release") > out.index("Defense: " + PRIM)
+    pg.reload()                                            # saved with the claim
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-dck")
+    assert pg.locator("#alto-exam .ex-dck li.on").count() == 2
+    tick(pg, "clearly states")
+    tick(pg, "Not invalid")
+    assert pg.locator("#alto-exam .ex-dck li.on").count() == 0 and "[x]" not in pg.evaluate("window._altoExam.outline()")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_screenshots_desktop_and_phone(webkit, page):
+    ctx, pg, errs = _start(webkit, page, viewport={"width": 1300, "height": 900})
+    tick(pg, "clearly states")
+    pg.evaluate("document.documentElement.classList.add('ex-full')")
+    pg.wait_for_timeout(400)
+    pg.evaluate("document.querySelector('#alto-exam .ex-defbox').scrollIntoView({block: 'start'})")
+    pg.screenshot(path=SHOTS + "desktop.png")
+    ctx.close()
+    ctx, pg, errs = _start(webkit, page, viewport={"width": 375, "height": 800})
+    pg.evaluate("document.querySelector('#alto-exam .ex-dck').scrollIntoView({block: 'start'})")
+    pg.wait_for_timeout(300)
+    pg.screenshot(path=SHOTS + "phone-375.png")
+    assert pg.evaluate("document.documentElement.scrollWidth <= 376")
+    assert not errs, errs
+    ctx.close()

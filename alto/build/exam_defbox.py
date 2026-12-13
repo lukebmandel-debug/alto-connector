@@ -120,8 +120,15 @@ CSS = """
 """
 
 
+# the same anchor once exam_gates.py (a step anywhere on the page) has appended its set-by note to the line
+ALT = {"        ecv.appendChild(cw); }": ("ecv.appendChild(cw); var sn = isD ? '' : setNote(c, s.s.e, oc);",
+                                         "if(isD && s.s.lm) cw.appendChild(limBtn(c, i, s)); ecv.appendChild(cw); var sn = isD ? '' : setNote(c, s.s.e, oc);")}
+
+
 def apply(js: str, css: str) -> tuple[str, str]:
     for old, new in PATCHES:
+        if js.count(old) == 0 and old in ALT:
+            old, new = ALT[old]
         if js.count(old) != 1:
             raise RuntimeError(f"exam defbox: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
