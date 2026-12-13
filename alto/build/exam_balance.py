@@ -4,7 +4,7 @@ the winner").
 
 A claim's `balance` is a stage for any spectrum between two outcomes, worked BELOW its elements:
     {title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?: [chip ids]}],
-     override?: {label, side: "left"|"right"}, guide?: {side: "left"|"right", min, below?, decide?}}
+     override?: {label, side: "left"|"right"}, skip?: false (no "Not at issue": every factor must be weighed), guide?: {side: "left"|"right", min, below?, decide?}}
 Each factor leans left, neutral or right and takes a note. A factor given as an object has its own short answers on its buttons (Luke
 2026-12-10: the two claims' names as every factor's answers "don't make sense"), each leaning side's claim named small under it; its
 middle answer is `mid`, "Mixed" if not given. The side more factors lean to is lit, as a guide; the reader can tap a side to
@@ -44,7 +44,7 @@ def check(claim: dict) -> None:
     if b is None:
         return
     shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?}], override?: {label, side: 'left'|'right'}}"
-    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide"}:
+    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide", "skip"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
     for k in SIDES:
@@ -72,6 +72,8 @@ def check(claim: dict) -> None:
             text(x, "each balance factor", 400)
     if len({_factor(x) for x in f}) != len(f):
         raise BriefError(f"{where}: balance.factors repeats a factor")
+    if "skip" in b and not isinstance(b["skip"], bool):
+        raise BriefError(f"{where}: balance.skip is true or false (false: every factor must be weighed, no 'Not at issue')")
     g = b.get("guide")
     if g is not None:
         gs = "balance.guide is {side: 'left'|'right', min: 1-number of factors, below?: text, decide?: text}"
@@ -126,7 +128,7 @@ def data(b: dict, by: dict) -> dict:
     own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict) and x.get("left")}
     chips = {_factor(x): list(x["chips"]) for x in b["factors"] if isinstance(x, dict) and x.get("chips")}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"ns": 1} if b.get("skip") is False else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
             **({"gu": {"s": g["side"][0], "m": g["min"], **{k[0]: g[k].strip() for k in ("below", "decide") if (g.get(k) or "").strip()}}} if g else {})}
 
 
@@ -135,19 +137,19 @@ def data(b: dict, by: dict) -> dict:
 _JS = r"""var balOpen = {};
   function bal(c){ return (CL[c.c] || {}).bl || null; }
   function balRes(c){
-    var B = bal(c), l = 0, r = 0, m = 0; if(!B) return {};
-    B.f.forEach(function(f){ var v = (c.bf || {})[f]; if(v === 'l') l++; else if(v === 'r') r++; else if(v === 'm') m++; });
+    var B = bal(c), l = 0, r = 0, m = 0, na = 0; if(!B) return {};
+    B.f.forEach(function(f){ var v = (c.bf || {})[f]; if(v === 'l') l++; else if(v === 'r') r++; else if(v === 'm') m++; else if(v === 'x' && !B.ns) na++; });
     var lead = l > r ? 'l' : r > l ? 'r' : '', over = B.o && c.bo ? B.o.s : '', call = c.bc || '';
     var no = stages(c).filter(function(s, i){ return s.k === 'e' && outcome(c, i).k === 'n'; }).map(function(s){ return s.s.t; });
-    if(no.length) return {l:l, r:r, m:m, left:B.f.length - l - r - m, lead:lead, over:'', call:'', win:'', overruled:false, no:'No liability: ' + no.join(', ') + ' not met \u2014 the balance only sorts a claim whose elements are met'};
-    return {l:l, r:r, m:m, left:B.f.length - l - r - m, lead:lead, over:over, call:call, win:over || call || lead, overruled:!over && !!call && !!lead && call !== lead};
+    if(no.length) return {l:l, r:r, m:m, na:na, left:B.f.length - l - r - m - na, lead:lead, over:'', call:'', win:'', overruled:false, no:'No liability: ' + no.join(', ') + ' not met \u2014 the balance only sorts a claim whose elements are met'};
+    return {l:l, r:r, m:m, na:na, left:B.f.length - l - r - m - na, lead:lead, over:over, call:call, win:over || call || lead, overruled:!over && !!call && !!lead && call !== lead};
   }
   function balName(B, k){ return k === 'l' ? B.l.n : B.r.n; }
   // "Factors lean: Conversion 4–1–1": the leader's count, the other side's, then neutral
   function balLean(c){ var B = bal(c), x = balRes(c);
-    if(!x.l && !x.r && !x.m) return 'Factors lean: none weighed yet';
+    if(!x.l && !x.r && !x.m) return 'Factors lean: none weighed yet' + (x.na ? ' (' + x.na + ' not at issue)' : '');
     var t = x.lead ? balName(B, x.lead) + ' ' + Math.max(x.l, x.r) + '–' + Math.min(x.l, x.r) + '–' + x.m : 'neither side (' + x.l + '–' + x.r + '–' + x.m + ')';
-    return 'Factors lean: ' + t + (x.left ? ' (' + x.left + ' not weighed)' : ''); }
+    return 'Factors lean: ' + t + (x.left ? ' (' + x.left + ' not weighed' + (x.na ? ', ' + x.na + ' not at issue' : '') + ')' : x.na ? ' (' + x.na + ' not at issue)' : ''); }
   function balLine(c){ var B = bal(c), x = balRes(c);
     if(x.no) return x.no;
     if(x.over) return 'Override applies: ' + balName(B, x.over) + ' (' + B.o.t + ')';
@@ -187,14 +189,19 @@ _JS = r"""var balOpen = {};
       ov.appendChild(ck); var ot = el('span', '', B.o.t); ot.appendChild(el('small', '', balName(B, B.o.s) + ', whatever the factors say')); ov.appendChild(ot); sec.appendChild(ov); }
     var list = el('ol', 'ex-facs');
     B.f.forEach(function(f, i){
-      var v = (c.bf || {})[f] || '', li = el('li', 'ex-fac' + (v ? ' v-' + v : '')), name = el('div', 'ex-facn', f), seg = el('div', 'ex-seg');
+      var v = (c.bf || {})[f] || ''; if(v === 'x' && B.ns) v = ''; var li = el('li', 'ex-fac' + (v ? ' v-' + v : '') + (v === 'x' ? ' na' : '')), name = el('div', 'ex-facn', f), seg = el('div', 'ex-seg');
       seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Which way it leans: ' + f);
       [['l', B.l.n], ['m', 'Neutral'], ['r', B.r.n]].forEach(function(q){
         var b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), q[1]); b.type = 'button'; b.disabled = !!x.over; b.setAttribute('data-bk', i + '-' + q[0]); b.setAttribute('aria-pressed', v === q[0] ? 'true' : 'false');
         b.onclick = function(){ c.bf = c.bf || {}; if(c.bf[f] === q[0]) delete c.bf[f]; else c.bf[f] = q[0]; balSet(i + '-' + q[0]); }; seg.appendChild(b); });
-      li.appendChild(name); li.appendChild(seg);
-      li.appendChild(txBox('ex-facx', '✎ why', (c.bn || {})[f], 'Note on ' + f, function(t){ c.bn = c.bn || {}; if(t) c.bn[f] = t; else delete c.bn[f]; }));
+      // a quieter fourth choice: the factor is not in play (an intervening act cuts it off), so it counts for neither side and is never "not weighed"
+      var nb = el('button', 'ex-segb ex-na' + (v === 'x' ? ' on' : ''), 'Not at issue'); nb.type = 'button'; nb.disabled = !!x.over; nb.setAttribute('data-bk', i + '-x'); nb.setAttribute('aria-pressed', v === 'x' ? 'true' : 'false');
+      nb.onclick = function(){ c.bf = c.bf || {}; if(c.bf[f] === 'x') delete c.bf[f]; else c.bf[f] = 'x'; balSet(i + '-x'); };
+      var sw = el('div', 'ex-segw'); if(v !== 'x') sw.appendChild(seg); if(!B.ns) sw.appendChild(nb);
+      li.appendChild(name); li.appendChild(sw);
+      if(v !== 'x') li.appendChild(txBox('ex-facx', '✎ why', (c.bn || {})[f], 'Note on ' + f, function(t){ c.bn = c.bn || {}; if(t) c.bn[f] = t; else delete c.bn[f]; }));
       list.appendChild(li);
+      if(v === 'x') return;
       // each side's own argument on the factor (P argues / D argues); the lean above stays the reader's objective call
       var sk = (c.c || '') + '|' + B.t + '|' + f, hp = ((c.bp || {})[f] || '').trim(), hdd = ((c.bd || {})[f] || '').trim();
       var tg = el('button', 'ex-fst' + (hp || hdd ? ' has' : '') + (balOpen[sk] ? ' open' : '')), mp = el('b', 'ex-fsm p' + (hp ? ' on' : ''), 'P'), md = el('b', 'ex-fsm d' + (hdd ? ' on' : ''), 'D');
@@ -220,8 +227,8 @@ _JS = r"""var balOpen = {};
     var B = bal(c); if(!B) return; var x = balRes(c), rows = '';
     L.push('   ' + B.t + ': ' + B.l.n + ' vs. ' + B.r.n);
     if(x.over) L.push('      Override: ' + B.o.t);
-    B.f.forEach(function(f){ var v = (c.bf || {})[f], n = ((c.bn || {})[f] || '').trim(), pa = ((c.bp || {})[f] || '').trim(), da = ((c.bd || {})[f] || '').trim(); if(!v && !n && !pa && !da) return;
-      var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl = function(t){ return t.replace(/\s*\n\s*/g, ' '); };
+    B.f.forEach(function(f){ var v = (c.bf || {})[f], n = ((c.bn || {})[f] || '').trim(), pa = ((c.bp || {})[f] || '').trim(), da = ((c.bd || {})[f] || '').trim(); if(v === 'x' && B.ns) v = ''; if(v === 'x') n = pa = da = ''; if(!v && !n && !pa && !da) return;
+      var side = v === 'x' ? 'not at issue' : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl = function(t){ return t.replace(/\s*\n\s*/g, ' '); };
       if(pa || da){
         L.push('      - ' + f); if(pa) L.push('        P argues: ' + fl(pa)); if(da) L.push('        D argues: ' + fl(da)); L.push('        ' + side + (n ? ' — ' + fl(n) : ''));
         rows += '<li><span class="xbf">' + esc(f) + '</span>' + (pa ? '<div class="xnote xsd"><b>P argues:</b> ' + esc(pa).replace(/\n/g, '<br>') + '</div>' : '') + (da ? '<div class="xnote xsd"><b>D argues:</b> ' + esc(da).replace(/\n/g, '<br>') + '</div>' : '')
@@ -296,6 +303,11 @@ html.ex-full:not(.mobile) .ex-bal{margin-left:0;padding:16px 18px 18px;}
 #alto-exam .ex-segb.on{color:var(--text);font-weight:700;background:color-mix(in srgb,var(--bc) 24%,transparent);box-shadow:inset 0 -3px 0 var(--bc);}
 #alto-exam .ex-segb.s-m.on{background:color-mix(in srgb,var(--text) 12%,transparent);box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--text) 45%,transparent);}
 #alto-exam .ex-segb:disabled{cursor:default;}
+.ex-segw{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;align-self:start;} .ex-segw .ex-seg{align-self:stretch;width:100%;}
+#alto-exam .ex-segb.ex-na{min-height:24px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;font-size:11.5px;opacity:.8;overflow-wrap:normal;}
+#alto-exam .ex-segb.ex-na.on{opacity:1;color:var(--text);font-weight:600;box-shadow:none;background:color-mix(in srgb,var(--text) 10%,transparent);}
+.ex-fac.na .ex-facn{opacity:.5;} .ex-fac.na{padding-top:6px;padding-bottom:6px;}
+html.mobile #alto-exam .ex-segb.ex-na{min-height:34px;}
 #alto-exam .ex-facx{width:100%;min-height:34px;box-sizing:border-box;}
 #alto-exam .ex-fst{justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;}
 #alto-exam .ex-fst:hover,#alto-exam .ex-fst.open{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent);}
@@ -331,19 +343,19 @@ html.alto-retro :is(.ex-bal,.ex-side,.ex-sideb,.ex-balo,.ex-seg,.ex-beam i,.ex-s
 
 # factors with their own answers: applied on top, ONLY when some factor has them, so a page of plain-text factors builds as before
 LABEL_PATCHES = [
-    ("function balGo(){", "function balAns(B, f, v){ var a = (B.a || {})[f]; return a ? a[v === 'l' ? 0 : v === 'r' ? 1 : 2] : ''; }\n  function balGo(){"),
+    ("function balGo(){", "function balAns(B, f, v){ if(v === 'x') return ''; var a = (B.a || {})[f]; return a ? a[v === 'l' ? 0 : v === 'r' ? 1 : 2] : ''; }\n  function balGo(){"),
     ("var b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), q[1]); b.type = 'button';",
      "var an = balAns(B, f, q[0]), b = el('button', 'ex-segb s-' + q[0] + (v === q[0] ? ' on' : ''), an || q[1]); b.type = 'button'; if(an && q[0] !== 'm') b.appendChild(el('small', '', q[1]));"),
-    ("li.appendChild(name); li.appendChild(seg);", "if((B.a || {})[f]) li.classList.add('ans'); li.appendChild(name); li.appendChild(seg);"),
+    ("li.appendChild(name); li.appendChild(sw);", "if((B.a || {})[f]) li.classList.add('ans'); li.appendChild(name); li.appendChild(sw);"),
     # Copy outline / Print: the answer he chose, and the claim it leans to
-    ("var side = v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl =",
-     "var an = v ? balAns(B, f, v) : '', side = an ? an + (v === 'm' ? '' : ' (leans ' + balName(B, v) + ')') : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl ="),
+    ("var side = v === 'x' ? 'not at issue' : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl =",
+     "var an = v ? balAns(B, f, v) : '', side = an ? an + (v === 'm' ? '' : ' (leans ' + balName(B, v) + ')') : v === 'x' ? 'not at issue' : v === 'm' ? 'neutral' : v ? balName(B, v) : 'not weighed', fl ="),
 ]
 
 LABEL_CSS = """
 .ex-fac.ans .ex-seg{grid-template-columns:1fr .6fr 1fr;align-self:stretch;}
-#alto-exam .ex-fac.ans .ex-segb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 8px;color:var(--text);line-height:1.25;overflow-wrap:break-word;}
-#alto-exam .ex-fac.ans .ex-segb.s-m{color:var(--muted);} #alto-exam .ex-fac.ans .ex-segb.s-m.on{color:var(--text);}
+#alto-exam .ex-fac.ans .ex-seg .ex-segb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:6px 8px;color:var(--text);line-height:1.25;overflow-wrap:break-word;}
+#alto-exam .ex-fac.ans .ex-seg .ex-segb.s-m{color:var(--muted);} #alto-exam .ex-fac.ans .ex-seg .ex-segb.s-m.on{color:var(--text);}
 .ex-segb small{font-size:10.5px;font-weight:500;color:var(--muted);}
 @container (min-width:760px){ .ex-fac.ans{grid-template-columns:minmax(0,.85fr) minmax(0,1.75fr) minmax(0,.9fr);} }
 """
@@ -362,7 +374,7 @@ CHIP_PATCHES = [
      "  function balCases(c, K, f, sd){ var oc = c.claim || c; return argNames(oc, (c[K] || {})[f], sd); }\n  function balGo(){"),
     ("      list.appendChild(li);\n", "      list.appendChild(li); var fq = balChips(c, f); if(fq) li.appendChild(fq);\n"),
     # Copy outline / Print
-    ("if(!v && !n && !pa && !da) return;", "var pq = balCases(c, 'bk', f, 'p'), dq = balCases(c, 'bq', f, 'd'); if(!v && !n && !pa && !da && !pq.length && !dq.length) return;"),
+    ("if(!v && !n && !pa && !da) return;", "var pq = v === 'x' ? [] : balCases(c, 'bk', f, 'p'), dq = v === 'x' ? [] : balCases(c, 'bq', f, 'd'); if(!v && !n && !pa && !da && !pq.length && !dq.length) return;"),
     ("if(pa || da){", "if(pa || da || pq.length || dq.length){"),
     ("if(da) L.push('        D argues: ' + fl(da));",
      "if(da) L.push('        D argues: ' + fl(da)); if(pq.length) L.push('        P\\u2019s cases and Restatements: ' + pq.join('; ')); if(dq.length) L.push('        D\\u2019s cases and Restatements: ' + dq.join('; '));"),
@@ -386,10 +398,10 @@ GUIDE_PATCHES = [
      "gd = B.gu ? {n:B.gu.s === 'l' ? l : r, m:B.gu.m, z:!(l + r + m)} : null, lead = gd ? (!gd.z && gd.n < gd.m ? (B.gu.s === 'l' ? 'r' : 'l') : '') : l > r ? 'l' : r > l ? 'r' : '', over"),
     ("win:over || call || lead, overruled", "win:over || call || lead, gd:gd, overruled"),
     ("function balGo(){", "function balGuide(B, x){ if(!x.gd || x.no || x.over) return null; var d = el('div', 'ex-balg ' + (x.lead ? 'below' : x.gd.z ? 'idle' : 'decide')), t = x.lead ? B.gu.b : x.gd.z ? '' : B.gu.d;\n"
-     "    d.setAttribute('role', 'status'); d.appendChild(el('b', '', x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s))); if(t) d.appendChild(el('span', '', t)); return d; }\n  function balGo(){"),
+     "    d.setAttribute('role', 'status'); d.appendChild(el('b', '', x.gd.n + ' of ' + (B.f.length - x.na) + ' factors lean ' + balName(B, B.gu.s))); if(t) d.appendChild(el('span', '', t)); return d; }\n  function balGo(){"),
     ("x.call ? 'Your call' : x.lead ?", "x.call ? 'Your call' : x.gd && !x.lead && !x.gd.z ? 'Tap a side to call it' : x.lead ?"),
     ("sec.appendChild(beam);", "sec.appendChild(beam); var gl = balGuide(B, x); if(gl) sec.appendChild(gl);"),
-    ("L.push('      ' + balLine(c));", "L.push('      ' + balLine(c)); if(x.gd){ var gt = x.lead ? B.gu.b : x.gd.z ? '' : B.gu.d; L.push('      Guide: ' + x.gd.n + ' of ' + B.f.length + ' factors lean ' + balName(B, B.gu.s) + (gt ? ' \\u2014 ' + gt : '')); }"),
+    ("L.push('      ' + balLine(c));", "L.push('      ' + balLine(c)); if(x.gd){ var gt = x.lead ? B.gu.b : x.gd.z ? '' : B.gu.d; L.push('      Guide: ' + x.gd.n + ' of ' + (B.f.length - x.na) + ' factors lean ' + balName(B, B.gu.s) + (gt ? ' \\u2014 ' + gt : '')); }"),
 ]
 GUIDE_CSS = """
 .ex-balg{display:flex;flex-direction:column;gap:2px;margin:8px 0 0;padding:7px 10px;border-left:3px solid color-mix(in srgb,var(--text) 30%,transparent);background:color-mix(in srgb,var(--text) 4%,transparent);font-size:12.5px;line-height:1.4;}
