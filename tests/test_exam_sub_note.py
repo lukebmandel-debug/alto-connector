@@ -100,3 +100,13 @@ def test_dark_and_a_phone(webkit, tmp_path):
     pg.screenshot(path=SHOTS + "phone-375-dark.png")
     assert not errs, errs
     ctx.close()
+
+
+def test_builds_with_an_in_element_step():
+    """Torts 2026-12-13: the note's conclusion patch must leave exam_inel's anchor intact (a claim with an `in:` step on the same page)."""
+    d = claim()
+    el = d["subsections"][1]["element"]
+    d["steps"] = [{"id": "inner", "in": el, "title": "A check inside the element"}]
+    b, nodes, conns = load_brief(payload(d))
+    html = build_timeline(b, nodes, conns)[0]
+    assert "sbNoteEl" in html and "inEl(" in html
