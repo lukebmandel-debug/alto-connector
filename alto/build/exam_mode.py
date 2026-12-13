@@ -1867,21 +1867,29 @@ JS = r"""<script id="alto-exam-js">
       if(m){ if(z){ if(o[m]) delete o[m][i]; } else { o[m] = o[m] || {}; o[m][i] = v; } } else if(z) delete o[k]; else o[k] = v; }}; }
   function argFlds(rd, wr, X){ var o = {}; ['t', 'd', 'f', 'p', 'q'].forEach(function(n){ o[n] = fld(rd, wr, X[n][0], X[n][1], X[n][2]); }); return o; }
   // ── subtopic headers over the chip list (Luke 2026-12-13) ──
-  // a chip's subtopic is the shallowest outline card below the box's own card that carries it (an outcome card counts as its parent concept card);
-  // chips only on the box's own card, or on no card, stay in the first, unheaded group. Several subtopics: the first in outline order. Group order = outline order.
+  // a chip's subtopic is (1) the shallowest outline card below the box's own card that carries it (an outcome card counts as its parent concept card), even if the box's own card carries it too;
+  // else (2) the shallowest card elsewhere in the outline that carries it (never the box's own card, its ancestors or the claim's top card), in outline order;
+  // chips carried only by the box's own card / its ancestors, or by no card, stay in the first, unheaded group. Group order: step-1 groups in outline order, then step-2 groups in outline order.
   var CGC = {};
-  function chipGroups(aid, list){
+  function chipGroups(aid, list, own){
     if(!aid || list.length < 6) return null;
-    var m = CGC[aid]; if(!m){ m = CGC[aid] = {of:{}, g:[]}; var T = brTree(), seen = {}, best = {}, ix = {}, n = 0;
-      function take(owner, d, k){ cardChips(card(k)).forEach(function(q){ if(q[0] === 'char') return; var key = q[0] + ':' + q[1]; if(!best[key] || d < best[key].d) best[key] = {d:d, o:owner}; }); }
-      take(aid, 0, aid);
+    var ck = aid + '|' + (own && own.c || ''), m = CGC[ck]; if(!m){ m = CGC[ck] = {of:{}, g:[]}; var T = brTree(), seen = {}, best = {}, b2 = {}, ix = {}, n = 0, ex = {}, ids = {}, ids2 = {};
+      function keys(k, f){ cardChips(card(k)).forEach(function(q){ if(q[0] !== 'char') f(q[0] + ':' + q[1]); }); }
       (function dn(id, d){ (T.k[id] || []).forEach(function(j){ if(seen[j]) return; seen[j] = 1; var c = card(j); if(!c) return; ix[j] = n++;
         var roll = cardSide(c) && T.p[j], up = roll ? T.p[j] : j, ud = roll ? d - 1 : d;
-        take(up === aid ? aid : up, up === aid ? 0 : ud, j); if(d < 40) dn(j, d + 1); }); })(aid, 1);
-      var ids = {}; Object.keys(best).forEach(function(key){ var o = best[key].o; if(o !== aid && card(o)) ids[o] = 1; });
-      var order = Object.keys(ids).sort(function(a, b){ return (ix[a] == null ? 1e9 : ix[a]) - (ix[b] == null ? 1e9 : ix[b]); });
-      order.forEach(function(o, i){ m.g.push({id:o, t:card(o).title}); ids[o] = i; });
-      Object.keys(best).forEach(function(key){ var o = best[key].o; if(o !== aid && card(o)) m.of[key] = ids[o]; });
+        if(up !== aid) keys(j, function(key){ if(!best[key] || ud < best[key].d) best[key] = {d:ud, o:up}; }); if(d < 40) dn(j, d + 1); }); })(aid, 1);
+      for(var x = aid, g = 0; x && g < 40; x = T.p[x], g++) ex[x] = 1;
+      if(own && own.c) ex[own.c] = 1;
+      NODES_SRC.forEach(function(nd){ var j = nd.id, c = card(j); if(!c || seen[j] || ex[j]) return;
+        var roll = cardSide(c) && T.p[j], up = roll ? T.p[j] : j; if(seen[up] || ex[up] || !card(up)) return;
+        var d = 0; for(var y = up; T.p[y] && d < 40; y = T.p[y]) d++;
+        keys(j, function(key){ var o = b2[key], u = T.ix[up] || 0; if(!o || d < o.d || (d === o.d && u < o.u)) b2[key] = {d:d, o:up, u:u}; }); });
+      Object.keys(best).forEach(function(key){ ids[best[key].o] = 1; });
+      Object.keys(b2).forEach(function(key){ if(!best[key]) ids2[b2[key].o] = 1; });
+      function add(set, ixf){ Object.keys(set).sort(function(a, b){ return ixf(a) - ixf(b); }).forEach(function(o){ set[o] = m.g.length; m.g.push({id:o, t:card(o).title}); }); }
+      add(ids, function(o){ return ix[o] == null ? 1e9 : ix[o]; }); add(ids2, function(o){ return T.ix[o] || 0; });
+      Object.keys(best).forEach(function(key){ m.of[key] = ids[best[key].o]; });
+      Object.keys(b2).forEach(function(key){ if(!best[key]) m.of[key] = ids2[b2[key].o]; });
     }
     var used = {}; list.forEach(function(q){ var gi = m.of[q[0] + ':' + q[1]]; used[gi == null ? -1 : gi] = 1; });
     return Object.keys(used).length < 2 ? null : m;
@@ -1899,7 +1907,7 @@ JS = r"""<script id="alto-exam-js">
     function put(k){ if(seen[k]) return; var j = k.indexOf(':'), q = have[k] || [k.slice(0, j), k.slice(j + 1)]; if(reg(q[0])[q[1]]){ seen[k] = 1; list.push(q); } }
     pk.forEach(put); dk.forEach(put); all.forEach(function(q){ put(q[0] + ':' + q[1]); });
     if(!list.length){ wrap.style.display = 'none'; return wrap; }
-    var cg = chipGroups(anchor, list);   // subtopic headers (Luke 2026-12-13): null unless there are 6+ chips in 2+ groups
+    var cg = chipGroups(anchor, list, own);   // subtopic headers (Luke 2026-12-13): null unless there are 6+ chips in 2+ groups
     wrap.appendChild(el('div', 'ex-ccl', 'Cases and Restatements · tick the ones you will use'));
     var leg = el('div', 'ex-ccg'); leg.innerHTML = '<b class="p">P</b> left · <b class="d">D</b> right'; wrap.appendChild(leg);
     var row = el('div', 'ex-chips ex-ccr'), top = el('div', 'ex-chips ex-ccr ex-cct'), rows = {};
