@@ -82,7 +82,7 @@ HELPERS = r"""  // a defense's rule scale (exam_defscale.py): saved as c.dsc[sta
   function dsRead(k, st, p){
     if(!st || p == null) return null;
     var bar = st.b === 'any' ? p > 0 : st.b === 'ge50' ? p >= 50 : st.b === 'gt50' ? p > 50 : false;
-    return bar ? {bar: true, t: 'Barred', h: 'Bars the claim'} : {bar: false, t: 'P recovers, reduced by P’s share (' + p + '% of damages)', h: 'Limits recovery'}; }
+    return bar ? {bar: true, t: 'Barred', h: 'Bars the claim'} : {bar: false, t: 'P recovers ' + (100 - p) + '% of damages (reduced by P’s ' + p + '% share)', h: 'Limits recovery'}; }
   function dsPick(c, i, n){ return ((c.dsc || {})[i] || {})[n] || {}; }
   function dsEl(c, i){
     var xs = dsFor(c, i); if(!xs.length) return null;

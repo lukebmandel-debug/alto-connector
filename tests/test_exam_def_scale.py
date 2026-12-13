@@ -102,9 +102,7 @@ def test_in_the_page(webkit, page):
         pick(pg, lab)
         pct(pg, v)
         r = readout(pg)
-        assert r.startswith("Barred" if barred else "P recovers, reduced by P") and ("Bars the claim" if barred else "Limits recovery") in r, (lab, v, r)
-        if not barred:
-            assert f"({v}% of damages)" in r
+        assert r.startswith("Barred" if barred else f"P recovers {100 - v}% of damages (reduced by P\u2019s {v}% share)") and ("Bars the claim" if barred else "Limits recovery") in r, (lab, v, r)
     # advisory: the defense's own answer is untouched
     assert stage(pg).locator(".ex-cw").inner_html() == marks0
     # print
@@ -123,7 +121,7 @@ def test_in_the_page(webkit, page):
     stage(pg).locator(".ex-dst.on").focus()
     pg.keyboard.press("ArrowRight")
     pg.wait_for_timeout(250)
-    assert stage(pg).locator(".ex-dst.on").inner_text().startswith("Pure") and readout(pg).startswith("P recovers")
+    assert stage(pg).locator(".ex-dst.on").inner_text().startswith("Pure") and readout(pg).startswith("P recovers 45% of damages")
     assert pg.evaluate("document.activeElement.classList.contains('ex-dst')")
     pg.keyboard.press("ArrowLeft")
     pg.keyboard.press("ArrowLeft")
