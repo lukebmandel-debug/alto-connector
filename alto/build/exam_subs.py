@@ -443,6 +443,14 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
 # Saved with the claim: sb {element chip id: {g: gate answer id, au: 1 when the answer set Met, r: {card id: {v: 'n'|'a', t: text, ck: [chip keys], mo: 'l'|'n', bl: {bf, bn, bo, bc}}}}}.
 _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
   function sbPut(c, e){ c.sb = c.sb || {}; return c.sb[e] || (c.sb[e] = {}); }
+  // a part Analyzed but closed (display only, kept in memory, never saved): the panel folds to its row, relevance and every answer stay
+  var sbCl = {};
+  function sbShut(c, e, sb, shut, back){ var k = e + '|' + sb.i, b = el('button', 'ex-sbcl' + (shut ? ' op' : ''), shut ? 'Open' : back ? 'Reopen' : '\u25b4 Close'); b.type = 'button';
+    b.setAttribute('data-sbcl', shut ? 'open' : back ? 'reopen' : 'close'); b.setAttribute('aria-label', (shut ? 'Open ' : back ? 'Reopen ' : 'Close ') + sb.t);
+    if(!back) b.setAttribute('aria-expanded', shut ? 'false' : 'true');
+    b.onclick = function(){ if(back){ sbRow(c, e, sb.i).v = 'a'; save(); } if(shut || back) delete sbCl[k]; else sbCl[k] = 1; keepDraw();
+      var t = body.querySelector('[data-sb="' + e + '"] [data-sub="' + sb.i + '"] [data-sbcl]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
+    return b; }
   function sbRow(c, e, id){ var s = sbPut(c, e); s.r = s.r || {}; return s.r[id] || (s.r[id] = {}); }
   function sbShown(s, g){ var subs = s.sub || []; if(!s.sg) return subs;
     var o = s.sg.o.filter(function(x){ return x.i === g; })[0]; if(!o) return [];
@@ -479,19 +487,23 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     var grp = null;
     sbShown(s, st.g).forEach(function(sb){
       if(sb.g && sb.g !== grp){ grp = sb.g; wrap.appendChild(el('div', 'ex-sbgrp', sb.g)); }
-      var r = sbGet(c, e).r && sbGet(c, e).r[sb.i] || {}, v = r.v || '', row = el('div', 'ex-sb' + (v === 'n' ? ' off' : v === 'a' ? ' open' : '')), hd = el('div', 'ex-sbh');
+      var r = sbGet(c, e).r && sbGet(c, e).r[sb.i] || {}, v = r.v || '', shut = v === 'a' && !!sbCl[e + '|' + sb.i], row = el('div', 'ex-sb' + (v === 'n' ? ' off' : v === 'a' ? ' open' : '') + (shut ? ' shut' : '')), hd = el('div', 'ex-sbh');
       row.setAttribute('data-sub', sb.i);
       hd.appendChild(el('span', 'ex-sbt', sb.t));
       hd.appendChild(sbBtns(sb.t + ': relevance', [['n', 'Not relevant'], ['a', 'Analyze']], v, function(k){ var rr = sbRow(c, e, sb.i); if(rr.v === k) delete rr.v; else rr.v = k; save(); keepDraw(); }));
+      if(v === 'n') hd.appendChild(sbShut(c, e, sb, false, true));
+      if(shut){ var q0 = r.mo || sbAuto(c, e, sb, r), tg = el('span', 'ex-sbtg', 'Analyzed \u00b7 ' + (q0 === 'l' ? 'Met' : q0 === 'n' ? 'Not met' : 'Open')); tg.setAttribute('data-sbtag', '1'); hd.appendChild(tg); hd.appendChild(sbShut(c, e, sb, true)); }
+      else if(v === 'a') hd.appendChild(sbShut(c, e, sb, false));
       row.appendChild(hd);
-      if(v === 'a'){
+      if(v === 'a' && !shut){
         row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));
         if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
         var au = sbAuto(c, e, sb, r), cur = r.mo || au, ec = el('div', 'ex-ec slim k-' + (cur || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
         ev.appendChild(sbBtns('Conclusion on ' + sb.t, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], cur, function(k){ var rr = sbRow(c, e, sb.i); if(k) rr.mo = k; else delete rr.mo; save(); keepDraw(); }));
         if(au && !r.mo) ev.appendChild(el('div', 'ex-setby', 'Set by the balancing test \u00b7 tap an answer to overrule it'));
         else if(au && r.mo !== au) ev.appendChild(el('div', 'ex-setby', 'Your answer \u00b7 the balancing test says ' + (au === 'l' ? 'Met' : 'Not met') + ' (tap Open to follow it)'));
-        ec.appendChild(ev); row.appendChild(ec); }
+        ec.appendChild(ev); row.appendChild(ec);
+        var fo = el('div', 'ex-sbfo'); fo.appendChild(sbShut(c, e, sb, false)); row.appendChild(fo); }
       wrap.appendChild(row); });
     sec.appendChild(wrap); }
   function sbOut(c, s, L, H, esc, noteH){
@@ -525,6 +537,12 @@ CSS = """
 .ex-sbt{font-size:13.5px;font-weight:600;min-width:0;}
 .ex-sbh .ex-cw{margin-left:0;}
 .ex-sb.off{opacity:.55;border-style:dashed;padding-top:4px;padding-bottom:4px;} .ex-sb.off .ex-sbt{font-weight:400;text-decoration:line-through;text-decoration-thickness:1px;}
+.ex-sbcl{flex:none;border:1px solid var(--border);background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:600;border-radius:999px;padding:3px 11px;min-height:28px;cursor:pointer;white-space:nowrap;}
+.ex-sbcl:hover{color:var(--text);border-color:var(--text);} .ex-sbcl:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.ex-sbtg{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;} .ex-sbfo{display:flex;justify-content:flex-end;margin:6px 0 0;}
+.ex-sb.shut{padding-top:4px;padding-bottom:4px;}
+html.mobile .ex-sbcl{min-height:40px;font-size:14px;}
+html.alto-retro .ex-sbcl{border-radius:0 !important;}
 .ex-sb .ex-tx{margin-top:7px;}
 .ex-sb .ex-ec{margin:6px 0 0;padding:0;border:0;}
 .ex-sb .ex-bal,html.ex-full:not(.mobile) .ex-sb .ex-bal{margin:10px 0 0;padding:10px;}
