@@ -314,7 +314,7 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     assert pg.evaluate(FN) == ["Liable: Dodge Fails", "Not Liable: Dodged", "Defense not raised"]
     pg.keyboard.press("Enter")
     assert pg.locator("#alto-exam .ex-done").count() == 1
-    note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(1)
+    note = pg.locator("#alto-exam .ex-note:not(.ex-en)").nth(2)      # (the claim's conclusion note now sits at the top)
     h0 = note.bounding_box()["height"]
     note.fill("the hypo's fact\nand a second line\nand a third" + "\nmore" * 8)
     assert note.bounding_box()["height"] > h0 + 40                    # the box grows with the note
@@ -335,9 +335,9 @@ def test_build_a_tree_by_keyboard_and_keep_it(webkit, page_file):
     pg.reload()
     pg.wait_for_timeout(900)
     out = pg.evaluate("window._altoExam.outline()")
-    assert out.startswith("1. P v. D: Slight \u2713\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line.")   # every stage decided: ✓
+    assert out.startswith("1. P v. D: Slight \u2713\n   Conclusion: ") and "\n   A. Delta — Liable: Delta\n      Rule: Delta rule in one line." in out   # every stage decided: ✓
     assert "      Note: the hypo's fact\n            and a second line\n            and a third\n" in out, out and "C. Defense: Dodge — Liable: Dodge Fails" in out
-    assert "2. P v. D: Poke\n   A. Alpha — Not Liable: Excused" in out and "Authorities: Cole v. Dunn" in out
+    assert "2. P v. D: Poke\n   Conclusion: " in out and "\n   A. Alpha — Not Liable: Excused" in out and "Authorities: Cole v. Dunn" in out
     assert not errs, errs
     ctx.close()
 
@@ -701,7 +701,8 @@ def test_mock_exam_fixes(webkit, page_file):
     assert "Rule: Beta rule when poking." not in out           # (Beta not decided yet)
     assert "   Conclusion: Open: Beta still to decide" in out
     pg.fill("#alto-exam .ex-cn", "Probably liable overall.")
-    assert "   Conclusion: Open: Beta still to decide\n   Probably liable overall." in pg.evaluate("window._altoExam.outline()")
+    o704 = pg.evaluate("window._altoExam.outline()")
+    assert "   Conclusion: Open: Beta still to decide\n      Alpha: Met" in o704 and "\n   Probably liable overall.\n" in o704 and o704.index("Probably liable overall.") < o704.index("A. Alpha")
     # ⌥N: a new claim; Enter in a name field goes to the search
     pg.click("#alto-exam .ex-search")
     pg.keyboard.press("Alt+KeyN")
@@ -798,7 +799,7 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     pg.click("#alto-exam .ex-tally button >> nth=0")
     assert "delta" in pg.inner_text("#alto-exam .ex-stage.now .ex-sh").lower()
     out = pg.evaluate("window._altoExam.outline()")
-    assert out.startswith("1. Ann v. Bo: Slight\n   Theory: Liable: Beta Met (2 Slight) — Beta\n   A. Delta — [not analysed]\n   B. Beta — Liable: Beta Met")
+    assert out.startswith("1. Ann v. Bo: Slight\n   Theory: Liable: Beta Met (2 Slight) — Beta\n   Conclusion: ") and "\n   A. Delta — [not analysed]\n   B. Beta — Liable: Beta Met" in out
     # Download PDF: the trees as a colour document, titled "<file> – Exam trees" for Save as PDF, all offline
     t0 = pg.evaluate("document.title")
     pg.evaluate("window.print = function(){ window.__printed = document.title; }")
@@ -962,7 +963,7 @@ def test_full_screen_columns(webkit, page_file):
     n = pg.evaluate("(() => { const s = document.querySelector('#alto-exam .ex-cols .ex-step'); const a = s.querySelector('.ex-a'), f = s.querySelector('.ex-note'); return f.getBoundingClientRect().top >= a.getBoundingClientRect().bottom - 1; })()")
     assert n                                                            # the note sits under its step
     cw = pg.evaluate("[document.querySelector('#alto-exam .ex-concl').getBoundingClientRect().width, document.querySelector('#alto-exam .ex-cols').getBoundingClientRect().width]")
-    assert abs(cw[0] - cw[1]) < 4                                       # the conclusion spans the row
+    assert 0 < cw[0] < cw[1] * 0.6                                      # the conclusion sits beside the theory, in half the row
     assert pg.evaluate("(() => { const c = document.querySelector('#alto-exam .ex-cols'); return c.scrollWidth > c.clientWidth; })()")
     pg.click("#alto-exam .ex-search")
     pg.keyboard.press("Alt+Digit3")                                     # ⌥3: the Dodge column comes into view
@@ -1899,7 +1900,7 @@ def test_text_boxes_and_check_chips(webkit, text_file):
     if not pg.evaluate("document.documentElement.classList.contains('alto-exam-open')"):
         pg.evaluate("window._altoExam.open()")
     assert pg.locator("#alto-exam .ex-stage .ex-tx").first.input_value() == "Alpha is plainly shown." and pg.locator("#alto-exam .ex-pm.on").count() == 2
-    assert "Gamma" not in pg.evaluate("window._altoExam.outline()").split("Alpha")[1].split("B.")[0]
+    assert "Gamma" not in pg.evaluate("window._altoExam.outline()").split("A. Alpha")[1].split("B.")[0]
     assert not errs, errs
     ctx.close()
 

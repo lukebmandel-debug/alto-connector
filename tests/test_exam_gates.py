@@ -1,6 +1,7 @@
 """Exam Mode's gates (exam_gates.py): steps tied to no element chip, several balancing tests placed anywhere in a claim, a test that
 marks a gate Met / Not met, and a conclusion that needs every gate. Sample text only."""
 import copy
+import re
 
 import pytest
 
@@ -218,7 +219,9 @@ def test_a_chain_of_gates(webkit, tmp_path):
     pg.locator('#alto-exam [data-fs="apparent"] textarea').fill("Looked like staff")
     out = pg.evaluate("window._altoExam.outline()")
     marks = ["Worker did a wrong — Met", "Servant — Met (set by the balancing test)", "Servant or contractor: Servant vs. Contractor", "Contractor exceptions",
-             "Within the job — Met (set by the balancing test)", "Frolic or detour: Detour vs. Frolic", "Side route: looked authorised", "Looked like staff", "Defense: Dodge", "   Conclusion: Liable"]
+             "Within the job — Met (set by the balancing test)", "Frolic or detour: Detour vs. Frolic", "Side route: looked authorised", "Looked like staff", "Defense: Dodge"]
+    assert out.index("   Conclusion: Liable") < out.index(marks[0])      # the conclusion now follows the theory
+    out = re.sub(r"   Conclusion:.*\n(      .*\n)*", "", out, count=1)
     at = [out.index(m) for m in marks]
     assert at == sorted(at), out
     # kept
@@ -247,8 +250,8 @@ def test_a_threshold_test_before_the_elements(webkit, tmp_path, input_):
         assert _verdict(pg).startswith("Liable: every step met")
         el(1, "Not met")                                                          # a later element: the threshold test still stands
         assert _is(pg, "risky") == "Met" and _verdict(pg) == "Not Liable: Beta not met"
-    out = pg.evaluate("window._altoExam.outline()")
-    at = [out.index(m) for m in ["Define the activity", "Six-factor test: That kind vs. Not that kind", "Is it that kind of activity — Met", "A. Alpha", "B. Beta", "Defense notes", "   Conclusion:"]]
+    out = re.sub(r"   Conclusion:.*\n(      .*\n)*", "", pg.evaluate("window._altoExam.outline()"), count=1)
+    at = [out.index(m) for m in ["Define the activity", "Six-factor test: That kind vs. Not that kind", "Is it that kind of activity — Met", "A. Alpha", "B. Beta", "Defense notes"]]
     assert at == sorted(at), out
     pg.click("#alto-exam .ex-fs")
     pg.wait_for_selector("#alto-exam .ex-br")
