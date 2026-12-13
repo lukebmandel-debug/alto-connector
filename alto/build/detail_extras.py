@@ -1391,8 +1391,9 @@ def source_section(ids, docs_by_id) -> "Section | None":
 # the page links to it, with sanitize.LOCAL_ICON after the link. Only a page
 # opened from disk — an offline copy — can reach a file:// URL, so on the web
 # nothing changes: the icons stay hidden and links go to the web copy. On disk
-# the icons show, and a link to the web copy opens the local file instead when
-# the browser reports no connection. The paths are in _ALTO_LOCAL alone, in a
+# the icons show, and a link to the web copy opens the local file instead, online
+# or not (Luke 2026-12-13: "just make the default in downloaded version of my
+# outline to be to go to the backup downloaded files"). The paths are in _ALTO_LOCAL alone, in a
 # block of its own that a share snapshot empties (reidentify.strip_local).
 #
 # `root` is the folder the files have in common. An offline copy saved in a
@@ -1445,7 +1446,7 @@ LOCAL_OPEN = r"""<style id="alto-local-css">
     var icon=a.hasAttribute('data-src-local');
     var id=a.getAttribute(icon?'data-src-local':'data-src');
     var web=/^https?:/i.test(a.getAttribute('href')||'');
-    if(disk && F[id] && (icon || !web || navigator.onLine===false)){
+    if(disk && F[id]){
       e.preventDefault(); e.stopPropagation(); window._altoOpenLocal(id); return;
     }
     if(!web) e.preventDefault();
