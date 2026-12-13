@@ -21,6 +21,12 @@ A part may carry a CHECKLIST (Luke 2026-12-13: the Soldano narrow-duty test appl
 panel (below its cases, above the part balance and its Met / Not met), hidden while the part is Not relevant. Items are tickable, saved on the
 part's row, and print under the part in Copy outline / PDF. It decides nothing. Pages without `checks` build byte-identical.
 
+A part may carry a HAND FORMULA (Luke 2026-12-13, Breach / Hand formula): {card, hand: {title?, hint?, marginal?: {title, hint?}}}. Inside BOTH the
+"P will argue" and the "D's side" columns of that part's analysis box sits a row B [ ] < P [ ] x L [ ] (free text; numbers give a computed PL and a
+B < PL / B >= PL read-out). `marginal` adds a block under the checklist: per side the marginal cost of the precaution (dB), the marginal reduction
+in expected accident loss (d(PL)) and a Yes / No / Open "cost-justified at the margin" answer. It decides nothing (never sets Met). Saved on the
+part's row (hf, hm); printed in Copy outline / PDF only when filled. Pages without `hand` build byte-identical.
+
 The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
 Nothing here is legal content: every word comes from the caller's outline."""
 import json
@@ -75,15 +81,33 @@ def _checks(k, bad):
         bad("a part's checks repeat an item")
 
 
+def _hand(k, bad):
+    """A part's hand formula: {title?, hint?, marginal?: {title, hint?}}."""
+    if not isinstance(k, dict) or set(k) - {"title", "hint", "marginal"}:
+        bad("a part's hand is {title?, hint?, marginal?: {title, hint?}}")
+    for n in ("title", "hint"):
+        if n in k:
+            _text(k[n], 160 if n == "title" else 600, f"a part's hand {n}", bad)
+    m = k.get("marginal")
+    if m is not None:
+        if not isinstance(m, dict) or set(m) - {"title", "hint"}:
+            bad("a part's hand marginal is {title, hint?}")
+        _text(m.get("title"), 160, "a part's hand marginal title", bad)
+        if "hint" in m:
+            _text(m["hint"], 600, "a part's hand marginal hint", bad)
+
+
 def _item(x, bad):
     """A card item: a node id, or {card, group?, balance?} (the balance is a part's own balancing test)."""
     if isinstance(x, str) and x:
         return
-    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance", "checks"}
+    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "balance", "checks", "hand"}
             and isinstance(x.get("group", ""), str)):
-        bad("a card item is a node id or {card, group?, balance?, checks?}")
+        bad("a card item is a node id or {card, group?, balance?, checks?, hand?}")
     if "checks" in x:
         _checks(x["checks"], bad)
+    if "hand" in x:
+        _hand(x["hand"], bad)
     b = x.get("balance")
     if b is None:
         return
@@ -141,6 +165,11 @@ def _variants(t: dict) -> list:
 def table_checks(t: dict) -> bool:
     """True when any part in a built table carries a checklist."""
     return any(x.get("ks") for x in _variants(t))
+
+
+def table_hand(t: dict) -> bool:
+    """True when any part in a built table carries a hand formula."""
+    return any(x.get("hd") for x in _variants(t))
 
 
 def table_multi(t: dict) -> bool:
@@ -236,13 +265,13 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     gate = spec_sub.get("gate")
     title, base, occ, top = {}, {}, {}, set()
     for oid, x in [(None, y) for y in spec_sub.get("cards") or []] + [(o["id"], y) for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
-        if isinstance(x, dict) and (_bl(x) or isinstance(x.get("checks"), dict)):
+        if isinstance(x, dict) and (_bl(x) or isinstance(x.get("checks"), dict) or isinstance(x.get("hand"), dict)):
             if x["card"] not in base and oid is None:
                 top.add(x["card"])
             base.setdefault(x["card"], x)
         if oid is not None:
             occ.setdefault(_cid(x), []).append((oid, x))
-    sig = lambda x: json.dumps([_bl(x), x.get("checks")] if isinstance(x, dict) else [[], None], sort_keys=True, default=str)
+    sig = lambda x: json.dumps([_bl(x), x.get("checks"), x.get("hand")] if isinstance(x, dict) else [[], None, None], sort_keys=True, default=str)
     if gate:
         for o in gate["options"]:
             for x in o.get("cards") or []:
@@ -276,6 +305,11 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
         if isinstance(k, dict):
             out["ks"] = {"t": k["title"].strip(), **({"h": k["hint"].strip()} if k.get("hint") else {}), **({"c": list(k["chips"])} if k.get("chips") else {}),
                          "i": [{"l": y["label"].strip(), **({"c": list(y["chips"])} if y.get("chips") else {})} for y in k["items"]]}
+        h = x.get("hand")
+        if isinstance(h, dict):
+            m = h.get("marginal")
+            out["hd"] = {**({"t": h["title"].strip()} if h.get("title") else {}), **({"h": h["hint"].strip()} if h.get("hint") else {}),
+                         **({"m": {"t": m["title"].strip(), **({"h": m["hint"].strip()} if m.get("hint") else {})}} if m else {})}
         return out
     sub = [{"i": i, "t": by[i].title, **({"g": title[i]} if title.get(i) else {}), **(content(base[i], i, "") if i in base else {})} for i in ids]
     ov = {}       # a card in two gate options with different balances / checklists: each option shows its own (the first dict item with content is the part's)
@@ -438,6 +472,93 @@ MULTI_PATCHES = [
      "[sb.bl].concat(sb.bm || []).forEach(function(B){ if(!B) return; var n0 = L.length; balOut(sbView(c, d.e, sb, B), L, H, esc); for(var j = n0; j < L.length; j++) L[j] = '        ' + L[j]; });"),
 ]
 
+# A part's hand formula (applied only on a page where some part carries `hand`). Saved on the part's row: hf {p|d: {b, p, l}}, hm {p|d: {b, l, j}}.
+HAND_PATCHES = [
+    ("  function sbEl(c, i, s, sec){", r"""  function hfNum(s){ var t = String(s == null ? '' : s).replace(/[$,\s]/g, ''), pc = /%$/.test(t); if(pc) t = t.slice(0, -1);
+    if(!/^-?(\d+\.?\d*|\.\d+)$/.test(t)) return null; var n = parseFloat(t); return pc ? n / 100 : n; }
+  function hfFmt(n, d){ var s = Math.abs(n) >= 100 ? Math.round(n).toLocaleString('en-US') : String(parseFloat(n.toPrecision(4))); return (d ? '$' : '') + s; }
+  function hfGet(c, e, id, g, sd){ var r = sbGet(c, e).r && sbGet(c, e).r[id]; return r && r[g] && r[g][sd] || {}; }
+  function hfSet(c, e, id, g, sd, k, v){ var r = sbRow(c, e, id); r[g] = r[g] || {}; var o = r[g][sd] = r[g][sd] || {};
+    if(v) o[k] = v; else delete o[k]; if(!Object.keys(o).length) delete r[g][sd]; if(!Object.keys(r[g]).length) delete r[g]; save(); }
+  // B < PL: the numbers a side typed, or null while any of the three is not a number
+  function hfRes(v){ var B = hfNum(v.b), P = hfNum(v.p), L = hfNum(v.l); if(B == null || P == null || L == null) return null;
+    return {pl: P * L, lt: B < P * L, d: /\$/.test((v.b || '') + (v.l || ''))}; }
+  function hmRes(v){ var B = hfNum(v.b), L = hfNum(v.l); if(B == null || L == null) return null; return {lt: B < L}; }
+  function hfInput(c, e, sb, g, sd, k, lab, sym, after){
+    var w = el('label', 'ex-hff'), inp = el('input'), top = el('span', 'ex-hft1'); inp.type = 'text'; inp.maxLength = 24; inp.autocomplete = 'off'; inp.spellcheck = false;
+    inp.value = hfGet(c, e, sb.i, g, sd)[k] || ''; inp.title = lab; inp.setAttribute('aria-label', sd.toUpperCase() + ' side: ' + lab); inp.setAttribute('data-hf-f', g + sd + k);
+    inp.oninput = function(){ hfSet(c, e, sb.i, g, sd, k, inp.value.trim() ? inp.value : ''); after(); };
+    top.appendChild(el('span', 'ex-hfl', sym)); top.appendChild(inp); w.appendChild(top); w.appendChild(el('span', 'ex-hfc', lab)); w.title = lab; return w; }
+  // the formula row inside one side's argument column (cfg.hf in argBox)
+  function sbHf(c, e, sb, sd){
+    var w = el('div', 'ex-hf ' + sd), row = el('div', 'ex-hfr'), rd = el('div', 'ex-hfx'); w.setAttribute('data-hf', sd); rd.setAttribute('aria-live', 'polite');
+    w.appendChild(el('div', 'ex-hfh', sb.hd.t || 'Hand formula'));
+    function upd(){ var q = hfRes(hfGet(c, e, sb.i, 'hf', sd)); rd.hidden = !q; if(q) rd.textContent = 'PL = ' + hfFmt(q.pl, q.d) + ' · ' + (q.lt ? 'B < PL' : 'B ≥ PL'); }
+    [['b', 'B', 'Burden of precaution'], ['p', 'P', 'Probability of harm'], ['l', 'L', 'Gravity of harm']].forEach(function(f, j){
+      var g = el('span', 'ex-hfg'); if(j) g.appendChild(el('span', 'ex-hfo', j === 1 ? '<' : '×')); g.appendChild(hfInput(c, e, sb, 'hf', sd, f[0], f[2], f[1], upd)); row.appendChild(g); });
+    w.appendChild(row); w.appendChild(rd); upd(); return w; }
+  // the marginal check under the checklist: per side the marginal cost, the marginal reduction in expected loss and a Yes / No / Open answer
+  function sbHm(c, e, sb){
+    var m = sb.hd.m, w = el('div', 'ex-hm'), sh = el('div', 'ex-sh'); w.setAttribute('data-hm', sb.i); sh.appendChild(el('span', '', m.t)); w.appendChild(sh);
+    if(m.h) w.appendChild(el('div', 'ex-hint', m.h));
+    ['p', 'd'].forEach(function(sd){
+      var r = el('div', 'ex-hms ' + sd), rd = el('div', 'ex-hfx'), cur = hfGet(c, e, sb.i, 'hm', sd).j || '', fl = el('div', 'ex-hfr');
+      r.setAttribute('data-hm-side', sd); r.appendChild(el('div', 'ex-who ' + sd, sd === 'p' ? 'P will argue' : 'D will argue'));
+      function upd(){ var q = hmRes(hfGet(c, e, sb.i, 'hm', sd)); rd.hidden = !q; if(q) rd.textContent = q.lt ? 'ΔB < Δ(PL) · leans cost-justified' : 'ΔB ≥ Δ(PL) · leans not cost-justified'; }
+      fl.appendChild(hfInput(c, e, sb, 'hm', sd, 'b', 'Marginal cost of the precaution', 'ΔB', upd));
+      var g2 = el('span', 'ex-hfg'); g2.appendChild(el('span', 'ex-hfo', '<'));
+      g2.appendChild(hfInput(c, e, sb, 'hm', sd, 'l', 'Marginal reduction in expected accident loss', 'Δ(PL)', upd)); fl.appendChild(g2);
+      r.appendChild(fl); r.appendChild(rd);
+      var jw = el('span', 'ex-cw'); jw.setAttribute('role', 'group'); jw.setAttribute('aria-label', sd.toUpperCase() + ' side: cost-justified at the margin?');
+      var bs = [['', 'Open'], ['y', 'Yes'], ['n', 'No']].map(function(q){ var b = el('button', 'ex-ln' + (cur === q[0] ? ' on' : ''), q[1]); b.type = 'button'; b.setAttribute('aria-pressed', cur === q[0] ? 'true' : 'false');
+        b.onclick = function(){ hfSet(c, e, sb.i, 'hm', sd, 'j', q[0]); bs.forEach(function(x){ var on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); };
+        jw.appendChild(b); return b; });
+      var jr = el('div', 'ex-hmj'); jr.appendChild(el('span', 'ex-hfc', 'Cost-justified at the margin?')); jr.appendChild(jw); r.appendChild(jr);
+      upd(); w.appendChild(r); });
+    return w; }
+  function sbHfOut(c, e, sb, L, H, esc){
+    var hd = sb.hd, g = function(k, sd){ return hfGet(c, e, sb.i, k, sd); }, v = function(x){ return (x || '').trim(); }, ind = '          ', one = [], two = [];
+    ['p', 'd'].forEach(function(sd){ var f = g('hf', sd), q = hfRes(f), W = sd.toUpperCase() + ': ';
+      if(!v(f.b) && !v(f.p) && !v(f.l)) return;
+      one.push(W + (q ? 'B ' + v(f.b) + (q.lt ? ' < ' : ' ≥ ') + 'P ' + v(f.p) + ' × L ' + v(f.l) + ' (PL ' + hfFmt(q.pl, q.d) + ')' : 'B ' + (v(f.b) || '?') + ', P ' + (v(f.p) || '?') + ', L ' + (v(f.l) || '?'))); });
+    if(hd.m) ['p', 'd'].forEach(function(sd){ var f = g('hm', sd), q = hmRes(f), W = sd.toUpperCase() + ': ', j = f.j === 'y' ? 'Yes' : f.j === 'n' ? 'No' : '', has = v(f.b) || v(f.l);
+      if(!has && !j) return;
+      two.push(W + (has ? (q ? 'ΔB ' + v(f.b) + (q.lt ? ' < ' : ' ≥ ') + 'Δ(PL) ' + v(f.l) : 'ΔB ' + (v(f.b) || '?') + ', Δ(PL) ' + (v(f.l) || '?')) : '') + (j ? (has ? ' — ' : '') + 'cost-justified at the margin: ' + j : '')); });
+    [[hd.t || 'Hand formula', one], [hd.m && hd.m.t, two]].forEach(function(x){ if(!x[1].length) return; L.push(ind + x[0] + ':'); H.push('<div class="xnote"><b>' + esc(x[0]) + '</b></div>');
+      x[1].forEach(function(t){ L.push(ind + t); H.push('<div class="xnote">' + esc(t) + '</div>'); }); }); }
+  function sbEl(c, i, s, sec){"""),
+    ("all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));", "all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i, hf: sb.hd ? function(sd){ return sbHf(c, e, sb, sd); } : null}));"),
+    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.hd && sb.hd.m) row.insertBefore(sbHm(c, e, sb), row.querySelector(':scope > .ex-bal'));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
+    ("      cols.appendChild(pc);\n      if(!folded()){", "      if(cfg.hf) pc.appendChild(cfg.hf('p'));\n      cols.appendChild(pc);\n      if(!folded()){"),
+    ("dc.appendChild(nc); look(); cols.appendChild(dc);", "if(cfg.hf) dc.appendChild(cfg.hf('d'));\n        dc.appendChild(nc); look(); cols.appendChild(dc);"),
+]
+
+# the printed lines come after the checklist's when there is one, else after the part's cases
+HAND_OUT = ("        if(sb.ks) sbCkOut(c, d.e, sb, L, H, esc);", "        if(sb.ks) sbCkOut(c, d.e, sb, L, H, esc);\n        if(sb.hd) sbHfOut(c, d.e, sb, L, H, esc);")
+HAND_OUT_NOCK = ("if(qs.length && !ap) L.push('          Cases and Restatements: ' + qs.join('; '));", "if(qs.length && !ap) L.push('          Cases and Restatements: ' + qs.join('; '));\n        if(sb.hd) sbHfOut(c, d.e, sb, L, H, esc);")
+
+HAND_CSS = """
+.ex-hf{margin:8px 0 0;min-width:0;}
+.ex-hfh{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:0 0 3px;}
+.ex-hfr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 6px;}
+.ex-hfg{display:inline-flex;align-items:flex-start;gap:5px;}
+.ex-hff{display:flex;flex-direction:column;gap:1px;min-width:0;cursor:text;}
+.ex-hft1{display:flex;align-items:center;gap:4px;}
+.ex-hfl{font-size:12px;font-weight:700;}
+.ex-hff input{width:4.6em;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;}
+.ex-hff input:focus{outline:2px solid var(--text);outline-offset:1px;}
+.ex-hfc{font-size:10px;color:var(--muted);line-height:1.2;max-width:9em;}
+.ex-hfo{font-size:14px;font-weight:700;padding-top:3px;}
+.ex-hfx{font-size:12px;font-weight:600;margin:4px 0 0;} .ex-hfx[hidden]{display:none;}
+.ex-hm{margin:10px 0 0;}
+.ex-hm .ex-sh{font-size:13px;font-weight:600;}
+.ex-hms{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;}
+.ex-hms .ex-who{margin:0 0 4px;}
+.ex-hmj{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;} .ex-hmj .ex-cw{margin-left:0;}
+html.alto-retro .ex-hff input,html.alto-retro .ex-hms{border-radius:0 !important;}
+"""
+
+
 CHECKS_CSS = """
 .ex-pck{margin:10px 0 0;}
 .ex-pck .ex-sh{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font-size:13px;font-weight:600;}
@@ -449,9 +570,9 @@ html.alto-retro .ex-pcl li{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []):
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (CHECKS_CSS if checks else "")
+    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "")
