@@ -510,6 +510,13 @@ PATCHES = [
     ("var on = ((c.mo || {})[i] || '') === x[0] || (!x[0] && !(c.mo || {})[i]);", "var on = (oc.set ? oc.k : (c.mo || {})[i] || '') === x[0];"),
     ("ecv.appendChild(cw); }", "ecv.appendChild(cw); var sn = isD ? '' : setNote(c, s.s.e, oc); if(sn) ecv.appendChild(el('div', 'ex-setby', sn)); }"),
     ("var st = stages(c)[i], q = [], seen = {}; if(!st) return q;", "if(typeof i === 'string') return FSQ[i] || [];\n    var st = stages(c)[i], q = [], seen = {}; if(!st) return q;"),
+    # the conclusion's element list: every gate and balance, in the page's order
+    ("function topRows(c){ return stages(c)", "function topRows(c){ if(!gCL(c).or) return topRows0(c); var base = topRows0(c), out = [];\n"
+     "    gOrd(c).forEach(function(o){\n"
+     "      if(o[0] === 's'){ if(base[o[1]]) out.push(base[o[1]]); }\n"
+     "      else if(o[0] === 'f'){ var f = fsDef(c, o[1]); if(!f || !f.g) return; var oc = fsOc(c, f.i); out.push({t:f.t, k:oc.k, x:oc.k === 'l' ? 'Met' : oc.k === 'n' ? 'Not met' : 'Open', go:function(){ gShow('[data-fs=\"' + f.i + '\"]'); }}); }\n"
+     "      else { var B = bsDef(c, o[1]); if(!B) return; var x = balRes(bview(c, B)); out.push({t:B.t, k:x.win ? 'l' : x.no ? 'n' : 'open', x:x.no ? 'No liability' : x.win ? balName(B, x.win) : 'Open', go:function(){ gShow('.ex-bal[data-bal=\"' + B.i + '\"]'); }}); } });\n"
+     "    return out; }\n  function topRows0(c){ return stages(c)"),
     # the conclusion: every gate, in the page's order
     ("var st = stages(c), fail = [], open = [], gap = [], bars = [], jury = [], keeps = [], skip = [], nd = [];",
      "var st = vstages(c), fail = [], open = [], gap = [], bars = [], jury = [], keeps = [], skip = [], nd = [];"),
@@ -524,7 +531,7 @@ PATCHES = [
     ("if(!a && !TXT){", "if(!a && !TXT && st.length){"),
     # Copy outline / Print
     ("if(TXT){ txOut(c, s, i); return; }", "gOut(c, i, L, H, esc); if(TXT){ txOut(c, s, i); return; }"),
-    ("var v = verdict(c); L.push('   Conclusion: ' + v);", "gOut(c, -1, L, H, esc); var v = verdict(c); L.push('   Conclusion: ' + v);"),
+    ("var v = verdict(c);", "gOut(c, -1, L, H, esc); var v = verdict(c);"),
 ]
 
 # the balancing test's own code, told which of the claim's balances it is working on

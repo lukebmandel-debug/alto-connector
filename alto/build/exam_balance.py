@@ -249,6 +249,8 @@ PATCHES = [
     ("var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');", "var bs = balEl(c); if(bs) body.appendChild(bs);\n      var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv');"),
     ("cv.appendChild(document.createTextNode(verdict(c)));",
      "cv.appendChild(document.createTextNode(verdict(c))); if(bal(c)) cv.appendChild(el('div', 'ex-balv', bal(c).t + ': ' + (balRes(c).no ? '' : (balRes(c).win ? balName(bal(c), balRes(c).win) : 'open') + '. ') + balLine(c)));"),
+    # the conclusion's element list: the balance's result is its last row
+    ("function topRows(c){ return stages(c)", "function topRows(c){ var r = topRows0(c); if(bal(c)){ var x = balRes(c); r.push({t:bal(c).t, k:x.win ? 'l' : x.no ? 'n' : 'open', x:x.no ? 'No liability' : x.win ? balName(bal(c), x.win) : 'Open', go:balGo}); } return r; }\n  function topRows0(c){ return stages(c)"),
     # the tally's last pill, and the claim's progress bubble (the result counts once; the factors never do)
     ("ty.appendChild(t); });\n      body.appendChild(ty);",
      "ty.appendChild(t); });\n      if(bal(c)){ var bx = balRes(c), bw = bx.win, tb = el('button', 'bal ' + (bw || bx.no ? 'dec' : 'todo'), bal(c).t + (bx.no ? ': No liability' : bw ? ': ' + balName(bal(c), bw) : '')); tb.type = 'button'; tb.onclick = balGo; ty.appendChild(tb); }\n      body.appendChild(ty);"),
@@ -256,7 +258,7 @@ PATCHES = [
      "var t = st.length; if(bal(c)){ t++; var bp = balRes(c); if(bp.win || bp.no) n++; } return {n:n, t:t, ok:t > 0 && n === t}; }"),
     ("b.title = t; b.setAttribute('role', 'img')", "if(bal(c) && balRes(c).no) t += '. ' + balRes(c).no;\n    b.title = t; b.setAttribute('role', 'img')"),
     # Copy outline / Print
-    ("var v = verdict(c); L.push('   Conclusion: ' + v);", "balOut(c, L, H, esc); var v = verdict(c); L.push('   Conclusion: ' + v);"),
+    ("var v = verdict(c);", "balOut(c, L, H, esc); var v = verdict(c);"),
     # the claim's other cards: their cases under its elements (the branch outline reads them itself)
     ("})(st.k === 'd' ? s.g : c.c, 0);\n    return q;",
      "})(st.k === 'd' ? s.g : c.c, 0);\n    if(st.k !== 'd') ((CL[c.c] || {}).al || []).forEach(function(a){ (function dn(id, g){ (T.k[id] || []).forEach(function(j){ var k = card(j); if(k && (k.chars || []).indexOf(s.e) >= 0) cardChips(k).forEach(add); if(g < 40) dn(j, g + 1); }); })(a, 0); });\n    return q;"),
