@@ -27,6 +27,14 @@ B < PL / B >= PL read-out). `marginal` adds a block under the checklist: per sid
 in expected accident loss (d(PL)) and a Yes / No / Open "cost-justified at the margin" answer. It decides nothing (never sets Met). Saved on the
 part's row (hf, hm); printed in Copy outline / PDF only when filled. Pages without `hand` build byte-identical.
 
+A part may carry ROUTES (Luke 2026-12-13, §332 Invitee: "a route for public invitee or business visitor with an analysis step on both"):
+{card, routes: {title, hint?, options: [{id, label, hint?, chips?: [chip ids]}]}} (2-4 options). Inside that part's Analyze box, after its balance
+(and checklist / hand formula), the title is a pick-one row of buttons (click the picked one again to clear it). The picked option shows its OWN analysis
+step: its label as title, its hint, its cases and Restatements (split P / D), P will argue / D will respond (No counter) and Open / Met / Not met. Only the
+picked step shows; the other's answers are kept. Saved on the part's row (rt = picked id) and the step's row "<card>@<option id>"; ticked chips mirror into the
+element's list ("from <label before the colon>"); printed in Copy outline / PDF under the part. Advisory: it never changes the part or the element.
+Pages without `routes` build byte-identical.
+
 A subsection may carry a LEAD balance (Luke 2026-12-13: the Yania / Globe "was there an act?" test, right above the Duty gate): `balance`, one balance object
 or a list of 1-3 (the same shape as any balance, factor chips included; no `sets`: it is advisory and decides nothing). It renders inside the element's
 box, just above the gate question (or above the parts when there is no gate), is saved under the element (rows "#lead", "#lead#1" ...), prints in Copy
@@ -102,19 +110,46 @@ def _hand(k, bad):
             _text(m["hint"], 600, "a part's hand marginal hint", bad)
 
 
+def _routes(k, bad):
+    """A part's routes: {title, hint?, options: [{id, label, hint?, chips?}]}, 2-4 options."""
+    if not isinstance(k, dict) or set(k) - {"title", "hint", "options"}:
+        bad("a part's routes is {title, hint?, options: [{id, label, hint?, chips?}]}")
+    _text(k.get("title"), 160, "a part's routes title", bad)
+    if "hint" in k:
+        _text(k["hint"], 600, "a part's routes hint", bad)
+    o = k.get("options")
+    if not (isinstance(o, list) and 2 <= len(o) <= 4):
+        bad("a part's routes options is a list of 2-4 options {id, label, hint?, chips?}")
+    ids = []
+    for x in o:
+        if not isinstance(x, dict) or set(x) - {"id", "label", "hint", "chips"}:
+            bad("a part's routes option is {id, label, hint?, chips?}")
+        _text(x.get("id"), 40, "a part's routes option id", bad)
+        _text(x.get("label"), 160, "a part's routes option label", bad)
+        if "hint" in x:
+            _text(x["hint"], 600, "a part's routes option hint", bad)
+        if "chips" in x:
+            _chips(x["chips"], "a part's routes option", bad)
+        ids.append(x["id"])
+    if len(set(ids)) != len(ids):
+        bad("a part's routes repeat an option id")
+
+
 def _item(x, bad):
     """A card item: a node id, or {card, group?, balance?} (the balance is a part's own balancing test)."""
     if isinstance(x, str) and x:
         return
-    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "title", "balance", "checks", "hand"}
+    if not (isinstance(x, dict) and isinstance(x.get("card"), str) and x["card"] and set(x) <= {"card", "group", "title", "balance", "checks", "hand", "routes"}
             and isinstance(x.get("group", ""), str)):
-        bad("a card item is a node id or {card, group?, title?, balance?, checks?, hand?}")
+        bad("a card item is a node id or {card, group?, title?, balance?, checks?, hand?, routes?}")
     if "title" in x:
         _text(x["title"], 160, "a part's title", bad)
     if "checks" in x:
         _checks(x["checks"], bad)
     if "hand" in x:
         _hand(x["hand"], bad)
+    if "routes" in x:
+        _routes(x["routes"], bad)
     b = x.get("balance")
     if b is None:
         return
@@ -182,6 +217,11 @@ def table_checks(t: dict) -> bool:
 def table_hand(t: dict) -> bool:
     """True when any part in a built table carries a hand formula."""
     return any(x.get("hd") for x in _variants(t))
+
+
+def table_routes(t: dict) -> bool:
+    """True when any part in a built table carries routes."""
+    return any(x.get("rt") for x in _variants(t))
 
 
 def table_multi(t: dict) -> bool:
@@ -291,13 +331,13 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     gate = spec_sub.get("gate")
     title, base, occ, top = {}, {}, {}, set()
     for oid, x in [(None, y) for y in spec_sub.get("cards") or []] + [(o["id"], y) for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
-        if isinstance(x, dict) and (_bl(x) or isinstance(x.get("checks"), dict) or isinstance(x.get("hand"), dict)):
+        if isinstance(x, dict) and (_bl(x) or isinstance(x.get("checks"), dict) or isinstance(x.get("hand"), dict) or isinstance(x.get("routes"), dict)):
             if x["card"] not in base and oid is None:
                 top.add(x["card"])
             base.setdefault(x["card"], x)
         if oid is not None:
             occ.setdefault(_cid(x), []).append((oid, x))
-    sig = lambda x: json.dumps([_bl(x), x.get("checks"), x.get("hand")] if isinstance(x, dict) else [[], None, None], sort_keys=True, default=str)
+    sig = lambda x: json.dumps([_bl(x), x.get("checks"), x.get("hand")] + ([x["routes"]] if x.get("routes") else []) if isinstance(x, dict) else [[], None, None], sort_keys=True, default=str)
     if gate:
         for o in gate["options"]:
             for x in o.get("cards") or []:
@@ -337,6 +377,10 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
             m = h.get("marginal")
             out["hd"] = {**({"t": h["title"].strip()} if h.get("title") else {}), **({"h": h["hint"].strip()} if h.get("hint") else {}),
                          **({"m": {"t": m["title"].strip(), **({"h": m["hint"].strip()} if m.get("hint") else {})}} if m else {})}
+        rt = x.get("routes")
+        if isinstance(rt, dict):
+            out["rt"] = {"t": rt["title"].strip(), **({"h": rt["hint"].strip()} if rt.get("hint") else {}),
+                         "o": [{"i": o["id"], "l": o["label"].strip(), **({"h": o["hint"].strip()} if o.get("hint") else {}), **({"c": list(o["chips"])} if o.get("chips") else {})} for o in rt["options"]]}
         return out
     ptl = {}      # a part's own heading (item `title`), first one given wins; the card's title otherwise
     for x in [y for y in spec_sub.get("cards") or []] + [y for o in (gate or {}).get("options") or [] for y in o.get("cards") or []]:
@@ -494,7 +538,7 @@ CHECKS_PATCHES = [
 # Saved work stays on the part's row: the first balance in `bl`, more in rows "<card>#k", an option's own in rows "<card>~<option>[#k]" (each row's `bl`).
 MULTI_PATCHES = [
     ("return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }); }",
-     "return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }).map(function(x){ var v = (o.v || {})[x.i]; if(!v) return x; var y = {}; Object.keys(x).forEach(function(k){ if(k !== 'bl' && k !== 'bm' && k !== 'ks') y[k] = x[k]; }); Object.keys(v).forEach(function(k){ y[k] = v[k]; }); return y; }); }"),
+     "return subs.filter(function(x){ return o.c.indexOf(x.i) >= 0; }).map(function(x){ var v = (o.v || {})[x.i]; if(!v) return x; var y = {}; Object.keys(x).forEach(function(k){ if(k !== 'bl' && k !== 'bm' && k !== 'ks' && k !== 'rt') y[k] = x[k]; }); Object.keys(v).forEach(function(k){ y[k] = v[k]; }); return y; }); }"),
     ("function sbView(c, e, sb){ var r = sbRow(c, e, sb.i), B = sb.bl; r.bl = r.bl || {};",
      "function sbView(c, e, sb, B2){ var B = B2 || sb.bl, r = sbRow(c, e, B.rw || sb.i); r.bl = r.bl || {};"),
     ("function sbAuto(c, e, sb, r){ if(!sb.bl || !sb.bl.ps || r.v !== 'a') return ''; var w = balRes(sbView(c, e, sb)).win; return w === 'l' ? 'l' : w === 'r' ? 'n' : ''; }",
@@ -661,10 +705,51 @@ DECL_CSS = """
 .ex-sbox[hidden]{display:none;} .ex-sbo > .ex-sbox{padding-left:2px;}
 """
 
+# A part's routes (applied only on a page where some part carries `routes`). Saved on the part's row: rt (picked option id); the picked option's own step is
+# the row "<card>@<option id>" (t, d, df, ck, dk as any box, mo: 'l' | 'n').
+ROUTES_PATCHES = [
+    ("  function sbOut(c, s, L, H, esc, noteH){", r"""  function sbRt(c, e, sb){
+    var R = sb.rt, r = sbRow(c, e, sb.i), cur = r.rt || null, w = el('div', 'ex-rt'), hd = el('div', 'ex-sbg');
+    w.setAttribute('data-rt', sb.i); hd.appendChild(el('span', 'ex-sbq', R.t));
+    hd.appendChild(sbBtns(R.t, R.o.map(function(o){ return [o.i, o.l]; }), cur, function(id){ var rr = sbRow(c, e, sb.i); if(rr.rt === id) delete rr.rt; else rr.rt = id; save(); keepDraw(); }));
+    w.appendChild(hd); if(R.h) w.appendChild(el('div', 'ex-rth', R.h));
+    var o = R.o.filter(function(x){ return x.i === cur; })[0]; if(!o) return w;
+    var key = sb.i + '@' + o.i, rr = sbRow(c, e, key), st = el('div', 'ex-rts'), sh = el('div', 'ex-sh'), q = [];
+    (o.c || []).forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t) q.push([t, id]); });
+    st.setAttribute('data-rts', o.i); sh.appendChild(el('span', '', o.l)); st.appendChild(sh); if(o.h) st.appendChild(el('div', 'ex-rth', o.h));
+    st.appendChild(argBox({F: sbFlds(c, e, key), ph: 'Your analysis: ' + o.l.split(':')[0] + '…', lab: 'Your analysis of ' + o.l, t: o.l, all: q, own: c, anchor: sb.i}));
+    var mo = rr.mo || '', ec = el('div', 'ex-ec slim k-' + (mo || 'open')), ev = el('div', 'ex-ecv'); ev.appendChild(el('span', 'ex-ecl', 'Conclusion'));
+    ev.appendChild(sbBtns('Conclusion on ' + o.l, [['', 'Open'], ['l', 'Met'], ['n', 'Not met']], mo, function(k){ var x = sbRow(c, e, key); if(k) x.mo = k; else delete x.mo; save(); keepDraw(); }));
+    ec.appendChild(ev); st.appendChild(ec); w.appendChild(st); return w; }
+  function sbRtOut(c, e, sb, L, H, esc){
+    var rows = sbGet(c, e).r || {}, r = rows[sb.i] || {}, o = sb.rt.o.filter(function(x){ return x.i === r.rt; })[0]; if(!o) return;
+    var x = rows[sb.i + '@' + o.i] || {}, cl = x.mo === 'l' ? 'Met' : x.mo === 'n' ? 'Not met' : 'Open', tx = (x.t || '').trim(), qs = [];
+    (x.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' — ' + sa : '')); });
+    var ap = argPlan(c, tx, x.ck, x.dt, x.df, x.dk, '            ', esc), hl = sb.rt.t + ': ' + o.l;
+    L.push('          ' + hl + ' — ' + cl);
+    H.push('<div class="xnote"><b>' + esc(hl) + '</b> — ' + esc(cl) + (!ap && tx ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (!ap && qs.length ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
+    if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }
+    else { if(tx) L.push('            ' + tx.replace(/\s*\n\s*/g, '\n            ')); if(qs.length) L.push('            Cases and Restatements: ' + qs.join('; ')); } }
+  function sbOut(c, s, L, H, esc, noteH){"""),
+    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.rt) row.appendChild(sbRt(c, e, sb));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
+    (" } });\n  }\n  function txStages(c, cols){", "\n        if(sb.rt) sbRtOut(c, d.e, sb, L, H, esc); } });\n  }\n  function txStages(c, cols){"),
+]
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []):
+ROUTES_CSS = """
+.ex-rt{margin:12px 0 0;padding-top:8px;border-top:1px dashed var(--border);}
+.ex-rt > .ex-sbg{margin:0 0 6px;} .ex-rt .ex-cw{flex-wrap:wrap;min-width:0;max-width:100%;}
+.ex-rt .ex-ln{text-align:left;max-width:100%;}
+.ex-rts{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;}
+.ex-rts > .ex-sh{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--text);margin:0 0 2px;cursor:default;}
+.ex-rth{margin:2px 0 7px;font-size:12.5px;line-height:1.4;color:var(--muted);white-space:pre-line;border:0;padding:0;}
+.ex-rt > .ex-sbg .ex-ln{white-space:normal;}
+html.alto-retro .ex-rts{border-radius:0 !important;}
+"""
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "")
+    return js, css + CSS + (CHECKS_CSS if checks else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "") + (ROUTES_CSS if routes else "")
