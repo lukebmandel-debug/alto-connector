@@ -242,9 +242,10 @@ def test_web_pages_leave_links_alone():
     assert r == {"disk": False, "opened": [], "prevented": False}
 
 
-def test_on_disk_and_online_the_web_copy_opens():
+def test_on_disk_and_online_the_local_file_still_opens():
     r = _run("file:///Users/me/Law/Torts/outline.html", online=True)
-    assert r == {"disk": True, "opened": [], "prevented": False}
+    assert r["prevented"] and r["opened"] == [
+        "file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
 
 
 def test_on_disk_without_internet_the_local_file_opens():
