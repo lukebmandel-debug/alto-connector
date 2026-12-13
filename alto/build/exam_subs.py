@@ -44,6 +44,12 @@ or a list of 1-3 (the same shape as any balance, factor chips included; no `sets
 box, just above the gate question (or above the parts when there is no gate), is saved under the element (rows "#lead", "#lead#1" ...), prints in Copy
 outline / PDF under the element before the gate's parts, and its factor chips are mirrored into the element's cases list. Pages without it build byte-identical.
 
+A subsection may carry a NOTE (Luke 2026-12-13, "make a big note ... that it's a question of law for the judge"): `note: {text (1-160 chars), chips?: [chip ids]}`.
+It shows twice on the element: a big banner (bold, accent bar, tinted) at the very top of the element's analysis box, above the lead balance and the gate
+question, and the same words, compact and bold, right under the "Conclusion" label above the Met / Not met buttons. It prints once, bold, under the
+element's heading in Copy outline / PDF. Its `chips` are tickable like any case chips (saved on the element's row "#note", mirrored into the element's
+cases list as "from note", printed under the note). Pages without a note build byte-identical.
+
 The page changes are patches on exam_mode's script, applied ONLY when some element has subsections, so any other page builds byte-identical.
 Nothing here is legal content: every word comes from the caller's outline."""
 import json
@@ -248,6 +254,11 @@ def table_balances(t: dict) -> list:
     return [b for x in _variants(t) for b in ([x["bl"]] if x.get("bl") else []) + (x.get("bm") or [])] + [b for c in t["claims"] for s in c["st"] for b in s.get("lb") or []]
 
 
+def table_note(t: dict) -> bool:
+    """True when any element in a built table carries a note."""
+    return any(s.get("nt") for c in t["claims"] for s in c["st"])
+
+
 def table_lead(t: dict) -> bool:
     """True when any element in a built table carries a lead balance."""
     return any(s.get("lb") for c in t["claims"] for s in c["st"])
@@ -267,7 +278,7 @@ def check(claim: dict) -> None:
         bad(f"subsections is a list of 1-{MAX_SUBS} entries {_SHAPE}")
     seen = set()
     for s in subs:
-        if not isinstance(s, dict) or set(s) - {"element", "card", "cards", "gate", "balance"} or not isinstance(s.get("element"), str) or not s["element"]:
+        if not isinstance(s, dict) or set(s) - {"element", "card", "cards", "gate", "balance", "note"} or not isinstance(s.get("element"), str) or not s["element"]:
             bad(f"a subsections entry is {_SHAPE}")
         if s["element"] in seen:
             bad(f"subsections names {s['element']!r} twice")
@@ -279,6 +290,13 @@ def check(claim: dict) -> None:
             bad("a subsections card is a node id")
         if "cards" in s:
             _cards(s["cards"], "a subsections cards", bad)
+        if "note" in s:
+            n = s["note"]
+            if not isinstance(n, dict) or set(n) - {"text", "chips"}:
+                bad("a subsection's note is {text, chips?: [chip ids]}")
+            _text(n.get("text"), 160, "a subsection's note text", bad)
+            if "chips" in n:
+                _chips(n["chips"], "a subsection's note", bad)
         if "balance" in s:
             b = s["balance"]
             if isinstance(b, list) and not 1 <= len(b) <= MAX_BALS:
@@ -367,7 +385,8 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     else:
         ids = []
     lead = _bl(spec_sub)
-    only = (bool(gate) or bool(lead)) and not given and not title and not spec_sub.get("card")       # a gate with no cards at all asks its question only
+    note = spec_sub.get("note")
+    only = (bool(gate) or bool(lead) or bool(note)) and not given and not title and not spec_sub.get("card")       # a gate with no cards at all asks its question only
     if only:
         ids = []
     if not ids and not only:
@@ -408,6 +427,8 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
                 if (isinstance(x, dict) or i not in top) and sig(x) != sig(base[i]) and i not in ov.setdefault(oid, {}):
                     ov[oid][i] = content(x, i, "~" + oid) if isinstance(x, dict) else {}
     out = {"sub": sub}
+    if note:      # the note (banner on top, repeated by the conclusion, printed under the heading); its chips are saved on the element's row "#note"
+        out["nt"] = {"t": note["text"].strip(), **({"c": list(note["chips"])} if note.get("chips") else {})}
     if lead:      # the lead balances above the gate; saved in the element's rows "#lead", "#lead#1" ... (each row's `bl`)
         out["lb"] = [{**exam_balance.data(b, by), "i": f"{element}/#lead" + (f"#{k}" if k else ""), "sb": 1} for k, b in enumerate(lead)]
     if gate:
@@ -785,9 +806,42 @@ html.alto-retro .ex-rts{border-radius:0 !important;}
 """
 
 
-def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False, side: bool = False) -> tuple[str, str]:
-    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (SIDE_PATCHES if side else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []) + (SIDE_LATE if side else []):
+# A note on the element (applied only on a page where some element carries `note`): the banner above the analysis box, the same words beside the conclusion,
+# once under the heading in Copy outline / PDF. Its chips are saved on the element's row "#note" (ck, dk).
+NOTE_PATCHES = [
+    ("  function sbBtns(label, opts, cur, pick){", r"""  function sbNoteEl(c, s, k){
+    var n = s.nt, w = el('div', k === 't' ? 'ex-snt' : 'ex-snc'); w.setAttribute('role', 'note'); w.setAttribute('data-nt', k);
+    w.appendChild(el('span', 'ex-snm', '⚖')); w.appendChild(el('span', 'ex-snx', k === 't' ? n.t : ' ' + n.t));
+    if(k === 't' && n.c){ var q = []; n.c.forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t) q.push([t, id]); });
+      if(q.length) w.appendChild(ccBlock(sbFlds(c, s.e, '#note'), q, c)); }
+    return w; }
+  function sbNoteOut(c, d, L, H, esc){
+    var n = d.nt, x = (sbGet(c, d.e).r || {})['#note'] || {}, qs = [], seen = {};
+    L.push('      ⚖ ' + n.t); H.push('<div class="xnote"><b>⚖ ' + esc(n.t) + '</b></div>');
+    (x.ck || []).concat(x.dk || []).forEach(function(k){ if(seen[k]) return; seen[k] = 1; var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]); if(nm) qs.push(nm); });
+    if(qs.length){ L.push('      Cases and Restatements: ' + qs.join('; ')); H.push('<div class="xnote"><i>' + esc(qs.join('; ')) + '</i></div>'); } }
+  function sbBtns(label, opts, cur, pick){"""),
+    ("      if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));\n      else { var cf = function(){ return c; };",
+     "      if(s.s.nt && !isD && !ndi) sec.appendChild(sbNoteEl(c, s.s, 't'));\n      if(ndi) sec.appendChild(el('div', 'ex-ndh', 'Not in dispute: mention it in a line below.'));\n      else { var cf = function(){ return c; };"),
+    ("ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));\n      if(!isD){ var ndl",
+     "ecv.appendChild(el('span', 'ex-ecl', 'Conclusion'));\n      if(s.s.nt && !isD && !ndi) ecv.appendChild(sbNoteEl(c, s.s, 'c'));\n      if(!isD){ var ndl"),
+    ("    var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs');", "    if(!(s.sub || []).length && !s.sg && !(s.lb || []).length) return;      // a note alone has no parts to list\n    var e = s.e, st = sbGet(c, e), wrap = el('div', 'ex-sbs');"),
+    ("      if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }\n      else if(tx && !ndi){",
+     "      if(s.k === 'e' && s.s.nt) sbNoteOut(c, s.s, L, H, esc);\n      if(ap){ ap.L.forEach(function(l){ L.push(l); }); H.push(ap.H); }\n      else if(tx && !ndi){"),
+]
+
+NOTE_CSS = """
+.ex-snt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:2px 0 10px;padding:9px 12px;border-left:5px solid var(--ecol,var(--text));background:color-mix(in srgb,var(--ecol,var(--text)) 12%,transparent);border-radius:0 8px 8px 0;font-size:16px;font-weight:700;line-height:1.3;min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.ex-snt .ex-snm{font-size:19px;line-height:1;} .ex-snt .ex-snx{min-width:0;flex:1 1 12em;}
+.ex-snt .ex-cc{flex:1 1 100%;font-size:12.5px;font-weight:400;min-width:0;}
+.ex-snc{display:block;margin:3px 0 5px;font-size:13px;font-weight:700;line-height:1.3;color:var(--ecol,var(--text));min-width:0;overflow-wrap:anywhere;}
+html.alto-retro .ex-snt{border-radius:0 !important;}
+"""
+
+
+def apply(js: str, css: str, not_met: bool = False, gate: bool = False, checks: bool = False, multi: bool = False, hand: bool = False, lead: bool = False, decl: bool = False, routes: bool = False, side: bool = False, note: bool = False) -> tuple[str, str]:
+    for old, new in PATCHES + (NOT_MET_PATCHES if not_met else []) + (GATE_PATCHES if gate else []) + (CHECKS_PATCHES if checks else []) + (SIDE_PATCHES if side else []) + (MULTI_PATCHES if multi else []) + (HAND_PATCHES + [HAND_OUT if checks else HAND_OUT_NOCK] if hand else []) + (LEAD_PATCHES if lead else []) + (DECL_PATCHES if decl else []) + (ROUTES_PATCHES if routes else []) + (SIDE_LATE if side else []) + (NOTE_PATCHES if note else []):
         if js.count(old) != 1:
             raise RuntimeError(f"exam subsections: patch anchor found {js.count(old)} times: {old[:70]!r}")
         js = js.replace(old, new)
-    return js, css + CSS + (CHECKS_CSS if checks else "") + (SIDE_CSS if side else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "") + (ROUTES_CSS if routes else "")
+    return js, css + CSS + (CHECKS_CSS if checks else "") + (SIDE_CSS if side else "") + (HAND_CSS if hand else "") + (DECL_CSS if decl else "") + (ROUTES_CSS if routes else "") + (NOTE_CSS if note else "")
