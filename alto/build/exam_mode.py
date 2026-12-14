@@ -57,6 +57,8 @@ def check(exam) -> None:
         for k in ("elements", "screens", "defenses", "undisputed"):
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
+        if "short" in c and not (isinstance(c["short"], str) and c["short"].strip() and len(c["short"]) <= 14):
+            raise BriefError(f"exam.claims {c['card']}: short is the claim type's short name on its tab, 1-14 characters")
         lb = c.get("labels")
         if lb is not None and not (isinstance(lb, dict) and len(lb) <= 30 and all(isinstance(k, str) and isinstance(v, str) and v.strip() and len(v) <= 80 for k, v in lb.items())):
             raise BriefError(f"exam.claims {c['card']}: labels is {{element chip id: label shown for that element in this claim}}")
@@ -238,6 +240,8 @@ def table(brief, nodes) -> dict | None:
             extra["co"] = exam_consider.data(spec)
         if spec.get("defense_scales"):    # a rule scale inside a defense's box (exam_defscale.py)
             extra.update(exam_defscale.data(spec, dfs))
+        if (spec.get("short") or "").strip():
+            extra["sh"] = spec["short"].strip()      # the claim type's short name on its tab
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
                        "st": stages[len(scr):], "df": dfs, **({"sc": stages[:len(scr)]} if scr else {}), **extra})
     for cl in claims:
@@ -386,9 +390,15 @@ html.mobile .ex-btn{padding:9px 13px;font-size:13px !important;}
 html.mobile .ex-x{width:38px;height:38px;}
 .ex-tabs{display:flex;gap:6px;padding:0 12px 10px 16px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--border);flex:none;}
 .ex-tabs::-webkit-scrollbar{display:none;}
-.ex-tab,.ex-gp{flex:none;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px !important;padding:6px 11px;border-radius:10px;
+.ex-tab,.ex-gp{flex:none;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px !important;padding:6px 11px;border-radius:10px;
   border:1px solid var(--border);background:transparent;border-left:3px solid var(--exc,var(--border));}
 .ex-tab[aria-selected=true]{background:var(--surface);font-weight:600;border-color:var(--muted);border-left-color:var(--exc,var(--muted));}
+.ex-tab:not([aria-selected=true]):not(.ex-new){border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;color:var(--muted);}
+.ex-tpin{position:sticky;right:0;flex:none;display:flex;align-items:center;gap:6px;margin-left:auto;padding-left:8px;background:var(--surface,#fff);}
+html.mobile .ex-tpin{position:static;margin-left:0;} /* a phone's strip is too narrow to pin anything: the controls scroll with the row, as before */
+.ex-tgrp{display:inline-flex;align-items:center;gap:2px;font-size:12px;} .ex-grl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
+.ex-tgrp .ex-gp{max-width:none;border:0 !important;background:transparent;padding:4px 6px;border-radius:6px;font-size:12px !important;} .ex-tgrp .ex-gp.on{font-weight:700;color:var(--text);text-decoration:underline;text-underline-offset:3px;}
+.ex-cb.vn{border-color:#c0392b;background:#c0392b;} .ex-cb.vj{border-color:#d97706;background:#d97706;}
 /* the claim's check bubble: a ring, a part-filled ring (n of N decided), a green ✓ when every stage is decided */
 .ex-cb{display:inline-flex;align-items:center;justify-content:center;width:12px;height:12px;margin:0 5px -1px 0;border-radius:50%;box-sizing:border-box;
   border:1.5px solid color-mix(in srgb,var(--text) 40%,transparent);vertical-align:-1px;font:700 8px/1 system-ui,sans-serif;color:#fff;flex:none;}
@@ -1576,13 +1586,17 @@ JS = r"""<script id="alto-exam-js">
   function bubble(c){ var g = prog(c), b = el('span', 'ex-cb' + (g.ok ? ' ok' : g.n ? ' part' : ''), g.ok ? '\u2713' : '');
     var t = g.ok ? 'Complete' : g.n ? g.n + ' of ' + g.t + ' decided' : 'Not started'; b.title = t; b.setAttribute('role', 'img'); b.setAttribute('aria-label', t);
     if(!g.ok && g.n) b.style.setProperty('--p', Math.round(g.n / g.t * 100) + '%'); return b; }
+  // the short tab label (recs 2b step A): what the group label already says is left out; the full label stays in the tooltip and aria-label
+  function shortT(d){ if(!d) return ''; if(d.sh) return d.sh; var t = (d.t || '').trim(); return t.length <= 11 ? t : t.split(/[\s\/]+/)[0]; }
+  function tabLab(c){ var d = CL[c.c], f = (c.fo || '').trim(), dd = (c.d || '').trim() || 'D', p = (c.p || '').trim() || 'P', o = [S.gp ? 'v. ' + dd : p + ' v. ' + dd];
+    if(!S.gt && d) o.push(shortT(d)); if(f) o.push(f); return o.join(' \u00b7 '); }
   function drawTabs(){
     tabsEl.textContent = ''; var dragU = null;
     // group the tabs by plaintiff and/or by type of claim (its unit heading) (Luke 2026-12-13: "all the claims for 1 plaintiff together", "group by type of claim and also by plaintiff",
     // "You should be able to use both at the same time"): a view only; groups in the order they first appear, his own order kept inside each; a claim naming two plaintiffs
     // is its own group; both on = plaintiff, then type inside it; saved as S.gp / S.gt
     var row = S.claims, tg = [];
-    if(S.claims.length > 1) [['ge', 'Event', 'event'], ['gp', 'Plaintiff', 'plaintiff'], ['gt', 'Type', 'type of claim']].forEach(function(q){ var on = !!S[q[0]], b = el('button', 'ex-gp' + (on ? ' on' : ''), (on ? '\u2713 ' : '') + 'By ' + q[1].toLowerCase());
+    if(S.claims.length > 1) [['ge', 'Event', 'event'], ['gp', 'Plaintiff', 'plaintiff'], ['gt', 'Type', 'type of claim']].forEach(function(q){ var on = !!S[q[0]], b = el('button', 'ex-gp' + (on ? ' on' : ''), q[1]);
       b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.setAttribute('data-gp', q[0]); b.title = on ? 'Grouped by ' + q[2] + ' \u00b7 click to stop' : 'Group the claims by ' + q[2];
       b.onclick = function(){ if(S[q[0]]) delete S[q[0]]; else S[q[0]] = 1; save(); draw(false); var t = tabsEl.querySelector('[data-gp="' + q[0] + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} }; tg.push(b); });
     // event outermost, then plaintiff, then type; claims with no event come last, under "No event"
@@ -1591,13 +1605,14 @@ JS = r"""<script id="alto-exam-js">
       var rk = function(c){ return [S.ge ? ei0(c) : 0, S.gp ? ps.indexOf(gpP(c)) : 0, S.gt ? ts.indexOf(gpT(c)) : 0, S.claims.indexOf(c)]; };
       row = S.claims.slice().sort(function(a, b){ var x = rk(a), y = rk(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; }); }
     var lastE = null, lastP = null, lastT = null;
-    row.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', label(c));
+    row.forEach(function(c){ var d = CL[c.c], b = el('button', 'ex-tab', tabLab(c));
       if(S.ge && gpE(c) !== lastE){ lastE = gpE(c); lastP = lastT = null; tabsEl.appendChild(el('span', 'ex-tgp ex-tge', (c.ev || '').trim() || 'No event')); }
       if(S.gp && gpP(c) !== lastP){ lastP = gpP(c); lastT = null; tabsEl.appendChild(el('span', 'ex-tgp', (c.p || '').trim() || 'P')); }
       if(S.gt && gpT(c) !== lastT){ lastT = gpT(c); tabsEl.appendChild(el('span', 'ex-tgp ex-tgt', (d && d.u) || 'Other')); }
-      b.type = 'button'; b.setAttribute('role', 'tab'); migrate(c); b.insertBefore(bubble(c), b.firstChild);
+      b.type = 'button'; b.setAttribute('role', 'tab'); migrate(c); b.insertBefore(bubble(c), b.firstChild); b.setAttribute('aria-label', label(c));
+      if(b.firstChild.classList.contains('ok')){ var vd = verdict(c); b.firstChild.classList.add(vd.indexOf(PRO + ':') === 0 ? 'vl' : vd.indexOf(CON + ':') === 0 ? 'vn' : /^Jury/.test(vd) ? 'vj' : 'vl'); }
       b.setAttribute('aria-selected', c.u === S.cur ? 'true' : 'false'); if(d && d.c) b.style.setProperty('--exc', d.c);
-      b.title = 'Drag, or \u2325\u21e7\u2190 / \u2192, to reorder claims';
+      b.title = label(c) + ' \u2014 drag, or \u2325\u21e7\u2190 / \u2192, to reorder claims';
       b.onclick = function(){ S.cur = c.u; save(); draw(true); };
       b.onkeydown = function(e){ if(e.altKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); e.stopPropagation(); S.cur = c.u; moveClaim(c, e.key === 'ArrowLeft' ? -1 : 1); } };
       b.draggable = true;
@@ -1608,9 +1623,11 @@ JS = r"""<script id="alto-exam-js">
       b.addEventListener('drop', function(e){ e.preventDefault(); b.classList.remove('ex-over'); var from = S.claims.filter(function(x){ return x.u === dragU; })[0];
         if(from && from !== c){ var to = S.claims.indexOf(c); S.claims.splice(S.claims.indexOf(from), 1); S.claims.splice(to, 0, from); save(); draw(false); } dragU = null; });
       tabsEl.appendChild(b); });
-    var n = el('button', 'ex-tab ex-new', '+ New claim'); n.type = 'button'; n.setAttribute('aria-selected', S.cur ? 'false' : 'true');
-    n.onclick = function(){ S.cur = null; save(); draw(true); }; tabsEl.appendChild(n);
-    tg.forEach(function(b){ tabsEl.appendChild(b); });   // last, after + New claim
+    // pinned at the right so they never scroll away (recs 2b step A): + New claim, and one small Group control (Event \u00b7 Plaintiff \u00b7 Type)
+    var pin = el('div', 'ex-tpin'), n = el('button', 'ex-tab ex-new', '+'); n.type = 'button'; n.setAttribute('aria-selected', S.cur ? 'false' : 'true'); n.title = 'New claim'; n.setAttribute('aria-label', 'New claim');
+    n.onclick = function(){ S.cur = null; save(); draw(true); }; pin.appendChild(n);
+    if(tg.length){ var gw = el('span', 'ex-tgrp'); gw.setAttribute('role', 'group'); gw.setAttribute('aria-label', 'Group the claims'); gw.appendChild(el('span', 'ex-grl', 'Group')); tg.forEach(function(b){ gw.appendChild(b); }); pin.appendChild(gw); }
+    tabsEl.appendChild(pin);
     var a = tabsEl.querySelector('[aria-selected=true]'); if(a && a.scrollIntoView) try{ tabsEl.scrollLeft = a.offsetLeft - 16; }catch(e){}
   }
   // considerations within an element: mains move among themselves (each keeps its other side right after it)

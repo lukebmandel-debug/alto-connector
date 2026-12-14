@@ -421,3 +421,55 @@ def test_jury_question_shows_both_sides(webkit, page_jury):
     assert part().locator(".ex-ifh").count() == 0 and part().locator(".ex-jury.on").count() == 0
     assert not errs, errs
     ctx.close()
+
+
+# ── Tabs step A: tighter strip ──────────────────────────────────────────────────────────────────────────────────
+
+def test_short_tab_labels_and_pinned_controls(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    for p, d in (("Lena", "Jax"), ("Dana", "Jax")):
+        new_claim(pg, p, d, fo="the foot")
+    tab = lambda i: pg.locator("#alto-exam .ex-tab:not(.ex-new)").nth(i)
+    assert tab(0).inner_text() == "Lena v. Jax · Poke · the foot"
+    assert "for the foot" in tab(0).get_attribute("title") and tab(0).get_attribute("aria-label") == "Lena v. Jax: Poke — for the foot"
+    assert tab(0).bounding_box()["width"] <= 152
+    pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")
+    assert tab(0).inner_text() == "v. Jax · the foot"                                      # the group labels already say who and what type
+    # the controls are pinned: with many tabs they stay in view at the right edge
+    for i in range(8):
+        new_claim(pg, f"Pl{i}", "Jax", fo="the foot")
+    pg.evaluate("document.querySelector('#alto-exam .ex-tabs').scrollLeft = 0")
+    box = pg.locator("#alto-exam .ex-tpin").bounding_box(); tb = pg.locator("#alto-exam .ex-tabs").bounding_box()
+    assert box["x"] + box["width"] <= tb["x"] + tb["width"] + 1 and box["x"] >= tb["x"]
+    assert pg.locator("#alto-exam .ex-new").is_visible() and pg.locator("#alto-exam .ex-tgrp").is_visible()
+    pg.screenshot(path=str(SHOTS / "recs-tabs.png"), clip={"x": 940, "y": 0, "width": 460, "height": 140})
+    assert not errs, errs
+    ctx.close()
+
+
+def test_tick_takes_the_verdict_colour(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    new_claim(pg)
+    for i in range(3):
+        pg.evaluate("(i) => document.querySelectorAll('#alto-exam .ex-stage')[i].querySelector('.ex-ln:nth-child(2)').click()", i)
+        pg.wait_for_timeout(100)
+    assert pg.locator("#alto-exam .ex-tab .ex-cb.ok.vl").count() == 1                    # every element Met: liable, green
+    pg.evaluate("document.querySelectorAll('#alto-exam .ex-stage')[1].querySelector('.ex-ln:nth-child(3)').click()")
+    pg.wait_for_timeout(100)
+    assert pg.locator("#alto-exam .ex-tab .ex-cb.ok.vn").count() == 1                    # one Not met: red
+    ctx.close()
+
+
+def test_tabs_on_a_phone(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True,
+                           user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1")
+    open_exam(pg)
+    new_claim(pg, "Lena", "Jax"); new_claim(pg, "Dana", "Jax")
+    pg.screenshot(path=str(SHOTS / "recs-tabs-phone.png"), clip={"x": 0, "y": 0, "width": 375, "height": 260})
+    assert pg.evaluate("getComputedStyle(document.querySelector('#alto-exam .ex-tpin')).position") == "static"
+    pg.evaluate("document.querySelector('#alto-exam .ex-tabs').scrollLeft = 9999")
+    assert pg.locator("#alto-exam .ex-new").is_visible()                                 # the sideways row still reaches them
+    assert pg.locator("#alto-exam .ex-new").bounding_box()["height"] >= 24
+    ctx.close()

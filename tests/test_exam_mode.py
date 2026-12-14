@@ -397,7 +397,7 @@ def test_panel_pushes_the_outline_resizes_and_tucks(webkit, page_file):
     pg.wait_for_timeout(300)
     w = pg.evaluate(R, "alto-exam")
     assert abs((w[1] - w[0]) - (px2[1] - px2[0])) <= 1                  # the width came back
-    assert "P v. D: Poke" in pg.inner_text("#alto-exam .ex-tabs")
+    assert "P v. D \u00b7 Poke" in pg.inner_text("#alto-exam .ex-tabs")
     assert not errs, errs
     ctx.close()
 
@@ -480,7 +480,7 @@ def test_element_chips_see_above_and_reorder(webkit, page_file):
     assert pg.locator("#alto-exam .ex-chip.ex-rep[onclick*=\"'char'\"]").count() == 0          # elements are never "see above"
     assert pg.locator("#alto-exam .ex-see-r").count() == 1                                   # the element's rule too
     see.click()                                                 # the jump: to the first claim, where it is explained
-    assert "Ann v. Bo: Poke" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
+    assert "Ann v. Bo \u00b7 Poke" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
     assert "explained here" not in pg.inner_text("#alto-exam .ex-node >> nth=0")   # no badge on the first use: later uses say "explained above" (CHAINREAD)
     out = pg.evaluate("window._altoExam.outline()")
     a, b = out.split("2. ")
@@ -582,9 +582,9 @@ def test_phone_reorder_buttons(webkit, page_file):
         pg.fill("#alto-exam .ex-search", name)
         pg.press("#alto-exam .ex-search", "Enter")
         pg.press("#alto-exam .ex-search", "Escape")
-    assert pg.inner_text("#alto-exam .ex-tab >> nth=1").startswith("P v. D: Slight")
+    assert pg.inner_text("#alto-exam .ex-tab >> nth=1").startswith("P v. D \u00b7 Slight")
     pg.click("#alto-exam .ex-mv .ex-mvb >> nth=0")              # ← moves the open claim left
-    assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("P v. D: Slight")
+    assert pg.inner_text("#alto-exam .ex-tab >> nth=0").startswith("P v. D \u00b7 Slight")
     assert not [e for e in errs if "phone/" not in e], errs
     ctx.close()
 
@@ -723,7 +723,7 @@ def test_mock_exam_fixes(webkit, page_file):
         pg.keyboard.type(name)
         pg.keyboard.press("Enter")
         pg.keyboard.press("Escape")                                 # skip the Theory step
-    tabs = lambda: [t.split(":")[-1].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new)").all_inner_texts()]
+    tabs = lambda: [t.split("\u00b7")[-1].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new)").all_inner_texts()]
     assert tabs() == ["Poke", "Slight", "Poke", "Slight"]
     pg.click("#alto-exam .ex-tab >> nth=0")
     pg.locator("#alto-exam .ex-tab").nth(0).focus()
@@ -776,7 +776,7 @@ def test_theory_open_elements_and_the_notes_mode(webkit, page_file):
     pg.click("#alto-exam .ex-search")
     pg.keyboard.type("slight")
     pg.keyboard.press("Enter")
-    assert "Ann v. Bo: Slight" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
+    assert "Ann v. Bo \u00b7 Slight" in pg.inner_text("#alto-exam .ex-tab[aria-selected=true]")
     assert pg.locator("#alto-exam .ex-theory .ex-search").count() == 1                 # the Theory step: every element's options
     # Luke 2026-12-03: nothing listed until he types; clearing hides them again; ↓ in the empty box opens the full list
     O = "#alto-exam .ex-theory .ex-o"
@@ -1289,7 +1289,7 @@ def test_claim_check_bubble(webkit, page_file):
     pg.keyboard.type("not raised")
     pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")                                          # Defense not raised: decided too
-    assert st() == ["ex-cb ok", "Complete"]
+    assert st() == ["ex-cb ok vl", "Complete"]
     assert pg.evaluate("window._altoExam.outline()").startswith("1. P v. D: Slight ✓\n")
     pg.evaluate("window.print = function(){}")
     pg.click("#alto-exam .ex-pdf")
@@ -1644,7 +1644,7 @@ def test_for_box_on_the_claim(webkit, page_file):
     assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true]').textContent").find("for") < 0   # empty: nothing extra
     assert "for" not in pg.evaluate("window._altoExam.outline()").split("\n")[0].split(": ", 1)[-1]
     pg.fill("#alto-exam .ex-for", "the bike")
-    assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true]').textContent").endswith("\u2014 for the bike")
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-tab[aria-selected=true]').textContent").endswith("\u00b7 the bike")
     assert "\u2014 for the bike" in pg.evaluate("window._altoExam.outline()")
     pg.reload()
     pg.wait_for_timeout(900)
@@ -2123,14 +2123,14 @@ def test_tabs_group_by_plaintiff(webkit, page_file):
         pg.wait_for_timeout(200)
     assert pg.locator("#alto-exam .ex-gp").count() == 0
     claim("Lena", "Jax"); claim("Dana", "Jax"); claim("lena ", "Kai")
-    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
+    tabs = lambda: [t.split(" \u00b7 ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
     assert tabs() == ["Lena v. Jax", "Dana v. Jax", "lena v. Kai"]
-    assert pg.locator("#alto-exam .ex-tabs > *").nth(5).inner_text() == "By plaintiff"         # after + New claim: tab indexes unchanged
+    assert pg.locator("#alto-exam .ex-tgrp .ex-gp").all_inner_texts() == ["Event", "Plaintiff", "Type"]   # one Group control, pinned after the tabs
     pg.click("#alto-exam [data-gp=gp]")
-    assert tabs() == ["Lena v. Jax", "lena v. Kai", "Dana v. Jax"] and [t.lower() for t in pg.locator("#alto-exam .ex-tgp").all_inner_texts()] == ["lena", "dana"]
+    assert tabs() == ["v. Jax", "v. Kai", "v. Jax"] and [t.lower() for t in pg.locator("#alto-exam .ex-tgp").all_inner_texts()] == ["lena", "dana"]
     assert pg.get_attribute("#alto-exam [data-gp=gp]", "aria-pressed") == "true"
     pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()"); pg.wait_for_selector("#alto-exam .ex-gp")
-    assert tabs() == ["Lena v. Jax", "lena v. Kai", "Dana v. Jax"]                      # saved
+    assert tabs() == ["v. Jax", "v. Kai", "v. Jax"]                                      # saved
     pg.click("#alto-exam [data-gp=gp]")
     assert tabs() == ["Lena v. Jax", "Dana v. Jax", "lena v. Kai"] and pg.locator("#alto-exam .ex-tgp").count() == 0
     assert not errs, errs
@@ -2146,14 +2146,14 @@ def test_grouped_tabs_still_reorder(webkit, page_file):
         pg.click("#alto-exam .ex-new"); pg.keyboard.type("poke"); pg.keyboard.press("Enter"); pg.keyboard.press("Escape")
         pg.evaluate("([p, d]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input')); }", [p, d])
         pg.wait_for_timeout(200)
-    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
+    tabs = lambda: [t.split(" \u00b7 ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
     pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")    # both at once: plaintiff, then type inside it
-    assert tabs() == ["Lena v. Jax", "Lena v. Kai", "Dana v. Jax"] and pg.locator("#alto-exam .ex-tgt").count() == 2
-    pg.locator("#alto-exam .ex-tab", has_text="Lena v. Kai").click()
+    assert tabs() == ["v. Jax", "v. Kai", "v. Jax"] and pg.locator("#alto-exam .ex-tgt").count() == 2
+    pg.locator("#alto-exam .ex-tab", has_text="v. Kai").click()
     pg.locator("#alto-exam .ex-tab[aria-selected=true]").focus()
     pg.keyboard.press("Alt+Shift+ArrowLeft")                    # one step left in the grouped view: ahead of Lena v. Jax
     pg.wait_for_timeout(200)
-    assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
+    assert tabs() == ["v. Kai", "v. Jax", "v. Jax"]
     pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")    # and the plain order kept the move
     assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
     assert not errs, errs
@@ -2171,7 +2171,7 @@ def test_tabs_group_by_event(webkit, page_file):
                     " const e = document.querySelector('#alto-exam .ex-ev'); e.value = ev; e.dispatchEvent(new Event('input')); }", [p, d, ev])
         pg.wait_for_timeout(200)
     assert pg.locator("#alto-exam datalist option").count() >= 2             # his earlier events are offered
-    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new)").all_inner_texts()]
+    tabs = lambda: [t.split(" \u00b7 ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new)").all_inner_texts()]
     pg.click("#alto-exam [data-gp=ge]")
     assert tabs() == ["Lena v. Jax", "Theo v. Jax", "Mei v. Kai", "Ann v. Bo"]
     assert [t.lower() for t in pg.locator("#alto-exam .ex-tge").all_inner_texts()] == ["the piercing", "the capsizing", "no event"]
