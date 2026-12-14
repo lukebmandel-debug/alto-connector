@@ -327,3 +327,52 @@ def test_gate_rival_line(webkit, tmp_path_factory):
     pg.screenshot(path=str(SHOTS / "recs-p12-gate.png"))
     assert not errs, errs
     ctx.close()
+
+
+# ── P1: Add another harm ────────────────────────────────────────────────────────────────────────────────────────
+
+def test_another_harm_has_its_own_causation_and_shares_the_rest(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    new_claim(pg)
+    assert pg.locator("#alto-exam .ex-hms").count() == 0
+    pg.get_by_role("button", name="+ Add another harm").click()
+    pg.fill("#alto-exam .ex-hmi", "Wrist")
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(250)
+    sec = pg.locator("#alto-exam .ex-hms .ex-stage")
+    assert sec.count() == 1 and "wrist — causation" in sec.first.locator(".ex-sh").inner_text().lower()   # duty and breach are not repeated
+    sec.first.locator(".ex-ln").nth(1).click()                                # Met, for the wrist only
+    sec.first.locator("textarea.ex-note").first.fill("Wrist: the fall caused it.")
+    pg.wait_for_timeout(200)
+    s = state(pg)["claims"][0]
+    assert s["hm"][0]["l"] == "Wrist" and s["hm"][0]["mo"] == {"1": "l"} and "1" not in (s.get("mo") or {})
+    assert pg.locator("#alto-exam .ex-tab .ex-cb.ok").count() == 0           # the harm's elements count toward the bubble
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Harm: Wrist" in out and out.index("Harm: Wrist") < out.index("Wrist: the fall caused it.")
+    pg.locator("#alto-exam .ex-hms").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p1.png"))
+    # a duplicate carries the harm; saved work reloads; Remove asks twice
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()")
+    assert pg.locator("#alto-exam .ex-hms .ex-stage").count() == 1
+    pg.get_by_role("button", name="Remove this harm").click()
+    pg.get_by_role("button", name="Remove it and its work?").click()
+    pg.wait_for_timeout(200)
+    assert "hm" not in state(pg)["claims"][0] and pg.locator("#alto-exam .ex-hms").count() == 0
+    assert not errs, errs
+    ctx.close()
+
+
+def test_another_harm_on_a_phone(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+    open_exam(pg)
+    new_claim(pg)
+    pg.get_by_role("button", name="+ Add another harm").click()
+    pg.fill("#alto-exam .ex-hmi", "Wrist")
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(250)
+    pg.locator("#alto-exam .ex-hms").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p1-phone.png"))
+    assert pg.evaluate("document.querySelector('#alto-exam .ex-hms').scrollWidth <= document.querySelector('#alto-exam').clientWidth + 2")
+    assert not errs, errs
+    ctx.close()

@@ -487,6 +487,10 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-del svg{width:14px;height:14px;flex:none;}
 .ex-del:hover,.ex-del:focus-visible{background:color-mix(in srgb,#c0392b 10%,transparent);border-color:#c0392b;}
 .ex-del.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+.ex-hmadd{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px;} .ex-hmi{flex:1 1 160px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
+.ex-hms{margin-top:14px;border-top:2px solid var(--border);padding-top:8px;} .ex-hmh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:10px 0 4px;font-size:14px;} .ex-hmn{font-size:12px;color:var(--muted);flex:1 1 180px;}
+.ex-acbtn.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+@media print{.ex-hmadd{display:none !important;}}
 .ex-nb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0;} .ex-nbl{font-size:12px;font-weight:600;color:var(--muted);flex:none;} .ex-nbi{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
 .ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
 .ex-acr{margin:6px 0 8px;padding:6px 0 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.4;} .ex-acw{color:var(--muted);} .ex-acy{color:var(--text);}
@@ -1983,7 +1987,7 @@ JS = r"""<script id="alto-exam-js">
           add.onclick = function(){ addCons(c, i); }; sec.appendChild(add); }
         cols.appendChild(sec);
       });
-      body.appendChild(cols); defBox(cols);
+      body.appendChild(cols); hmBlock(c); defBox(cols);
       // the row snaps only while he scrolls it himself (WebKit re-snaps a programmatic place back to the first column otherwise)
       ['wheel', 'touchstart', 'pointerdown'].forEach(function(t){ cols.addEventListener(t, function(){ if(!cols.classList.contains('snap')) cols.classList.add('snap'); }, {passive:true}); });
       var cc = el('div', 'ex-concl'), cv = el('div', 'ex-cv'); cv.appendChild(el('b', '', 'Conclusion ')); cv.appendChild(document.createTextNode(verdict(c)));
@@ -2194,6 +2198,42 @@ JS = r"""<script id="alto-exam-js">
   }
   // every text box grows downward with its text (no inner scrollbar); also run when the panel opens, redraws, or changes width
   function growAll(){ if(!box) return; [].forEach.call(box.querySelectorAll('textarea.ex-note'), function(t){ if(!t.offsetHeight && !t.offsetWidth) return; t.style.height = 'auto'; if(t.scrollHeight) t.style.height = (t.scrollHeight + 2) + 'px'; }); }
+  // Another harm (recs P1; Luke 2026-12-14, the model's "Foot: ... Wrist: ..."): one plaintiff hurt in several ways by one D's conduct runs Duty and Breach once and the elements
+  // that turn on the injury (cause in fact, proximate cause, damages) once per injury. Each extra harm is c.hm[k] = {k, l: label, ...a claim's own per-element work (mo, et, ed, ef, ck, dk,
+  // en, nd, sb)}: drawn by the same txStages as the claim, kept to those elements, in a block under the claim's own stages. Old saves have no c.hm.
+  var HMRX = /caus|foresee|proxim|damage/i;
+  function hmIs(s){ return s.k === 'e' && HMRX.test((s.s.e || '') + ' ' + (s.s.t || '')); }
+  function hmIdx(c){ var o = []; stages(c).forEach(function(s, i){ if(hmIs(s)) o.push(i); }); return o; }
+  function hmFix(c){ (c.hm || []).forEach(function(h){ h.c = c.c; h.u = c.u + '~h' + h.k; if(!Array.isArray(h.br)) h.br = []; if(h.n == null) h.n = 0; if(!Array.isArray(h.th)) h.th = []; h.tm = 1; }); }
+  function hmAdd(c, lab){ c.hm = c.hm || []; var k = Date.now().toString(36) + c.hm.length; c.hm.push({k:k, l:(lab || '').trim() || 'Harm ' + (c.hm.length + 2)}); hmFix(c); save(); keepDraw(); }
+  function hmBtn(c){
+    var w = el('div', 'ex-hmadd'), b = el('button', 'ex-acbtn', '+ Add another harm'); b.type = 'button'; b.title = 'Another injury from the same conduct: its own cause in fact, proximate cause and damages; duty and breach stay shared';
+    b.onclick = function(){ w.textContent = ''; var i = el('input', 'ex-note ex-hmi'); i.type = 'text'; i.maxLength = 60; i.placeholder = 'Which injury? e.g. Wrist'; i.setAttribute('aria-label', 'Name of the other harm');
+      var ok = el('button', 'ex-acbtn', 'Add'); ok.type = 'button'; ok.onclick = function(){ hmAdd(c, i.value); };
+      var no = el('button', 'ex-acbtn', 'Cancel'); no.type = 'button'; no.onclick = function(){ w.textContent = ''; w.appendChild(b); try{ b.focus({preventScroll:true}); }catch(e){} };
+      i.onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); hmAdd(c, i.value); } else if(e.key === 'Escape'){ e.preventDefault(); no.onclick(); } };
+      w.appendChild(i); w.appendChild(ok); w.appendChild(no); try{ i.focus({preventScroll:true}); }catch(e){} };
+    w.appendChild(b); return w; }
+  function hmBlock(c){
+    if(!TXT) return; var ix = hmIdx(c); if(!ix.length) return; hmFix(c);
+    var first = body.querySelector('[data-pk="s|' + c.u + '|' + ix[0] + '"]'); if(first && !first.querySelector('.ex-hmadd')) first.appendChild(hmBtn(c));   // right under Cause in fact
+    if(!(c.hm || []).length) return;
+    var w = el('div', 'ex-hms');
+    c.hm.forEach(function(h){
+      var hd = el('div', 'ex-hmh'); hd.appendChild(el('b', '', 'Harm: ' + h.l)); hd.appendChild(el('span', 'ex-hmn', 'cause in fact, proximate cause and damages for this injury; duty and breach are shared'));
+      var rm = el('button', 'ex-acbtn', 'Remove this harm'); rm.type = 'button';
+      rm.onclick = function(){ if(!rm.classList.contains('sure')){ rm.classList.add('sure'); rm.textContent = 'Remove it and its work?'; return; } c.hm = c.hm.filter(function(x){ return x !== h; }); if(!c.hm.length) delete c.hm; save(); keepDraw(); };
+      hd.appendChild(rm); w.appendChild(hd);
+      var cs = el('div', 'ex-cols ex-hmc'); txStages(h, cs);
+      [].slice.call(cs.children).forEach(function(k){ var m = /\|(\d+)$/.exec(k.getAttribute('data-pk') || ''), i = m ? +m[1] : -1;
+        if(ix.indexOf(i) < 0){ k.remove(); return; }
+        var t = k.querySelector('.ex-sh > span:not(.ex-k):not(.ex-open)'); if(t) t.textContent = h.l + ' \u2014 ' + t.textContent; var kk = k.querySelector('.ex-sh > .ex-k'); if(kk) kk.remove(); });
+      w.appendChild(cs); });
+    body.appendChild(w); }
+  function hmOut(c, one, L, H, esc){
+    var ix = hmIdx(c); if(!ix.length || !(c.hm || []).length) return; hmFix(c);
+    c.hm.forEach(function(h){ L.push('   Harm: ' + h.l); H.push('<div class="xdefh">Harm: ' + esc(h.l) + '</div>');
+      var st = stages(h); ix.forEach(function(i){ one(h, st[i], i); }); }); }
   function txStages(c, cols){
     var st = stages(c), d = CL[c.c];
     st.forEach(function(s, i){
@@ -2386,7 +2426,8 @@ JS = r"""<script id="alto-exam-js">
           + (rep ? ' <i>↑ see above</i>' : pg ? ' <i>p. ' + esc(pg) + '</i>' : '') + '</span>'; });
       return out ? '<div class="xcs">' + out + '</div>' : ''; }
     function noteH(t){ return t && t.trim() ? '<div class="xnote">' + esc(t.trim()).replace(/\n/g, '<br>') + '</div>' : ''; }
-    function txOut(c, s, i){   // text mode: his text box and only the chips he ticked, in the order he ticked them
+    function txOut(c, s, i){ txOut0(c, s, i); if(!c.c || !c.hm) return; var ix = hmIdx(c); if(ix.length && i === ix[ix.length - 1]) hmOut(c, txOut0, L, H, esc); }
+    function txOut0(c, s, i){   // text mode: his text box and only the chips he ticked, in the order he ticked them
       var L0 = String.fromCharCode(65 + i), ch = s.k === 'e' ? reg('char')[s.s.e] : null, oc = outcome(c, i), concl = ocTxt(s, oc), sd = oc.k === 'l' || oc.k === 'n' ? oc.k : '';
       var tx = ((c.et || {})[i] || '').trim(), en = ((c.en || {})[i] || '').trim(), ndi = oc.k === 'nd', qs = [];
       if(!ndi) ((c.ck || {})[i] || []).forEach(function(k){ var j = k.indexOf(':'), q = [k.slice(0, j), k.slice(j + 1)], v = reg(q[0])[q[1]]; if(v) qs.push([q, v]); });
@@ -2643,6 +2684,9 @@ JS = r"""<script id="alto-exam-js">
   // a duplicated claim's flagged elements (c.rc) do not count as decided until touched (recs P10); wrapped here so the patches that rewrite prog() keep their anchor
   prog = (function(p0){ return function(c){ var g = p0(c); if(!(c && c.rc)) return g; var back = 0;
     stages(c).forEach(function(s, i){ if(c.rc[i] && decided(outcome(c, i))) back++; }); if(!back) return g; return {n:g.n - back, t:g.t, ok:false}; }; })(prog);
+  // another harm's elements count toward the claim's bubble (recs P1)
+  prog = (function(p0){ return function(c){ var g = p0(c); if(!(c && c.hm && c.hm.length) || !TXT) return g; var ix = hmIdx(c), n = g.n, t = g.t; hmFix(c);
+    c.hm.forEach(function(h){ ix.forEach(function(i){ t++; if(decided(outcome(h, i))) n++; }); }); return {n:n, t:t, ok:t > 0 && n === t && g.ok !== false}; }; })(prog);
   window._altoExam = {enter:function(){ enterExam(); }, exit:function(){ exitExam(); }, open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ if(!S) load(); return outline().text; }};
   // Exam lives in the Notes panel (Luke 2026-12-03): a third mode after Notes and Freewrite. Chosen, it sticks for this file (the right
   // rail's Notes toggle reads "Exam" and opens Exam) until he exits Exam Mode; exiting gives back the Notes toggle and his last mode.
