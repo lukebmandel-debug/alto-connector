@@ -544,3 +544,56 @@ def test_all_claims_board(webkit, page_a):
     pg.screenshot(path=str(SHOTS / "allclaims-full.png"))
     assert not errs, errs
     ctx.close()
+
+
+# ── Duplicate as another claim type (consider copy: true) ─────────────────────────────────────────────────────────
+
+def _dup(d):
+    cl = d["brief"]["exam"]["claims"]
+    cl[0]["elements"] = ["gamma", "alpha"]
+    cl[1]["elements"] = ["gamma", "delta"]
+    cl[0]["consider"] = [{"id": "sl", "if": "Slight?", "name": "Slight", "why": "no.", "open": "slight", "copy": True},
+                         {"id": "pl", "if": "Plain?", "name": "Plain", "why": "no.", "open": "slight"}]
+
+
+@pytest.fixture(scope="module")
+def page_dup(tmp_path_factory):
+    return build_page(tmp_path_factory, "dup", _dup)
+
+
+def test_copy_flag_shape():
+    from alto.build import exam_mode
+    bad = {"id": "x", "if": "i", "name": "n", "why": "w", "copy": True}
+    with pytest.raises(Exception):
+        exam_mode.check({"claims": [{"card": "a", "consider": [bad]}, {"card": "b"}]})
+    exam_mode.check({"claims": [{"card": "a", "consider": [{**bad, "open": "b"}]}, {"card": "b"}]})
+
+
+def test_duplicate_as_another_type_carries_only_identical_stages(webkit, page_dup):
+    ctx, pg, errs = _open(webkit, page_dup)
+    open_exam(pg)
+    new_claim(pg)
+    st = state(pg)["claims"][0]
+    assert st["c"] == "poke"
+    # answer both stages by writing the saved state through the page's own buttons
+    pg.evaluate("""() => { const b = [...document.querySelectorAll('#alto-exam button')].filter(x => x.textContent.trim() === 'Met'); b.forEach(x => x.click()); }""")
+    pg.wait_for_timeout(200)
+    a = state(pg)["claims"][0]
+    assert sorted(a["mo"]) == ["0", "1"], a
+    pg.click("#alto-exam .ex-acb")
+    labels = [t.strip() for t in pg.locator("#alto-exam .ex-acr .ex-acbtn").all_inner_texts()]
+    assert "Duplicate as Slight" in labels and "Open as a claim" in labels
+    pg.locator("#alto-exam .ex-acr").nth(0).get_by_role("button", name="Duplicate as Slight").click()
+    pg.wait_for_timeout(300)
+    s = state(pg)
+    a, b = s["claims"]
+    assert s["cur"] == b["u"] and b["c"] == "slight"
+    assert (b["p"], b["d"], b["fo"], b["ev"]) == ("Lena", "Jax", "the foot", "the fall")
+    assert b["mo"] == {"0": "l"}, b                      # gamma (shared) came, alpha did not; delta is untouched
+    assert b["rc"] == {"0": 1}                          # Causation turns on the specific defect: recheck
+    assert "cn" not in b and "ac" not in b
+    assert a["ac"]["sl"] == {"k": "o", "u": b["u"]}
+    pg.locator("#alto-exam .ex-tab").first.click()
+    assert "Opened as its own claim" in pg.locator("#alto-exam .ex-acl").inner_text()
+    assert not errs, errs
+    ctx.close()

@@ -1075,6 +1075,44 @@ JS = r"""<script id="alto-exam-js">
     S.claims.splice(S.claims.indexOf(c) + 1, 0, nc); acPut(c, x.i, {k:'o', u:nc.u}); S.cur = nc.u; save(); sel = -1; draw(true);
     var ins = body.querySelectorAll('.ex-claim input'); var f = x.b ? ins[1] : null; if(f) try{ f.focus({preventScroll:true}); }catch(e){}
     toast('Opened ' + (CL[x.o] || {t:x.n}).t + (x.b ? ': add the defendant' : '')); }
+  // Duplicate as another claim type (consider `copy: true`; Luke 2026-12-14: "most of the things carry over"): a new claim of type x.o with everything done in each stage whose
+  // definition is IDENTICAL in both types (JSON of k + s), nothing in the others. Stage-indexed fields are remapped to the new index (et ck mo ml en nd ed ef dk dq, dp/dd keys
+  // "stage.list.item", br[].s / .lk, th[].s, at, and the same fields inside each extra harm c.hm[]); element-keyed sb follows its element; steps (fs), balances (bx, and the old
+  // bl fields bf bn bp bd bo bc bj bv) and the underlying tort (em, ep) carry only when their definition is equal in both types. Claim-wide fields stay (p d fo ev tt thd n cur);
+  // c.cn, c.ac and c.rc are cleared. The copy sits right after its source; the line shows "Opened as its own claim".
+  var DUPMAP = ['et', 'ck', 'mo', 'ml', 'en', 'nd', 'ed', 'ef', 'dk', 'dq'];
+  function dupMap(o, rm, nk){ var r = {}; Object.keys(o || {}).forEach(function(k){ var j = nk ? nk(k) : rm(+k); if(j != null && j !== '') r[j] = o[k]; }); return Object.keys(r).length ? r : null; }
+  function dupState(a, rm){
+    DUPMAP.forEach(function(f){ if(a[f]){ var m = dupMap(a[f], rm); if(m) a[f] = m; else delete a[f]; } });
+    ['dp', 'dd'].forEach(function(f){ if(a[f]){ var m = dupMap(a[f], rm, function(k){ var d = k.indexOf('.'), j = rm(+k.slice(0, d)); return j == null ? null : j + k.slice(d); }); if(m) a[f] = m; else delete a[f]; } });
+    if(Array.isArray(a.br)){ var keep = {}; a.br = a.br.filter(function(b){ if(b.of != null && !keep[b.of]) return false; if(rm(b.s) == null) return false; keep[b.id] = 1; return true; });
+      a.br.forEach(function(b){ b.s = rm(b.s); if(b.lk && b.lk.indexOf('|') >= 0) b.lk = b.s + b.lk.slice(b.lk.indexOf('|')); });
+      if(a.cur != null && !a.br.some(function(b){ return b.id === a.cur; })) a.cur = null; }
+    if(Array.isArray(a.th)) a.th = a.th.filter(function(t){ return rm(t.s) != null && (!t.b || a.br.some(function(b){ return b.id === t.b; })); }).map(function(t){ t.s = rm(t.s); return t; });
+    if(a.at != null) a.at = rm(a.at); }
+  function dupClaimAs(c, x){
+    var d0 = CL[c.c], d1 = CL[x.o]; if(!d0 || !d1) return;
+    var sa = stages(c), sb = stages({c:x.o}), sig = function(s){ return JSON.stringify([s.k, s.s]); }, used = {}, map = {};
+    sa.forEach(function(s, i){ var g = sig(s); for(var j = 0; j < sb.length; j++) if(!used[j] && sig(sb[j]) === g){ used[j] = 1; map[i] = j; break; } });
+    function rm(i){ return i != null && map[i] != null ? map[i] : null; }
+    var nc = JSON.parse(JSON.stringify(c)), u0 = 'c' + Date.now().toString(36), u = u0, k = 0;
+    while(S.claims.some(function(y){ return y.u === u; })) u = u0 + (++k);
+    nc.u = u; nc.c = x.o; delete nc.cn; delete nc.ac; delete nc.rc; delete nc.sk; if(x.b) nc.d = '';
+    var n = 0; sa.forEach(function(s, i){ if(map[i] == null) return; var has = DUPMAP.some(function(f){ return c[f] && c[f][i] != null; }) || (c.br || []).some(function(b){ return b.s === i; }); if(has) n++; });
+    var el0 = {}; sa.forEach(function(s, i){ if(s.k === 'e' && map[i] != null) el0[s.s.e] = 1; });
+    if(nc.sb){ var q = {}; Object.keys(nc.sb).forEach(function(e){ if(el0[e]) q[e] = nc.sb[e]; }); if(Object.keys(q).length) nc.sb = q; else delete nc.sb; }
+    function same(f, id, key){ var a = (d0[f] || []).filter(function(v){ return v[key] === id; })[0], b = (d1[f] || []).filter(function(v){ return v[key] === id; })[0]; return !!a && !!b && JSON.stringify(a) === JSON.stringify(b); }
+    ['fs:fs', 'bx:bs'].forEach(function(p){ var f = p.split(':'); if(!nc[f[0]]) return; Object.keys(nc[f[0]]).forEach(function(id){ if(!same(f[1], id, 'i')) delete nc[f[0]][id]; }); if(!Object.keys(nc[f[0]]).length) delete nc[f[0]]; });
+    if(JSON.stringify(d0.bl || null) !== JSON.stringify(d1.bl || null) || !d0.bl) ['bf', 'bn', 'bp', 'bd', 'bo', 'bc', 'bj', 'bv'].forEach(function(f){ delete nc[f]; });
+    if(!d0.un || JSON.stringify(d0.un) !== JSON.stringify(d1.un)){ delete nc.em; delete nc.ep; }
+    dupState(nc, rm);
+    (nc.hm || []).forEach(function(h){ dupState(h, rm); if(h.sb){ var q2 = {}; Object.keys(h.sb).forEach(function(e){ if(el0[e]) q2[e] = h.sb[e]; }); if(Object.keys(q2).length) h.sb = q2; else delete h.sb; } });
+    if(typeof hmFix === 'function') hmFix(nc);
+    var rc = {}; sa.forEach(function(s, i){ if(map[i] != null && /caus/i.test((s.s.e || '') + ' ' + (s.s.t || ''))) rc[map[i]] = 1; });   // cause in fact turns on the specific defect: recheck it
+    if(Object.keys(rc).length) nc.rc = rc;
+    if(typeof skeys === 'function') nc.sk = skeys(d1);
+    S.claims.splice(S.claims.indexOf(c) + 1, 0, nc); acPut(c, x.i, {k:'o', u:nc.u}); S.cur = nc.u; save(); sel = -1; draw(true);
+    toast('Duplicated as ' + d1.t + ': ' + n + ' part' + (n === 1 ? '' : 's') + ' carried over' + (nc.rc ? ', ' + Object.keys(nc.rc).length + ' to recheck' : '')); }
   function acEl(c){
     var L = acList(c); if(!L.length) return null;
     var w = el('div', 'ex-ac'), hb = el('button', 'ex-acb'); hb.type = 'button';
@@ -1097,7 +1135,9 @@ JS = r"""<script id="alto-exam-js">
           var a = el('button', 'ex-acbtn', 'Set aside'); a.type = 'button'; a.title = 'Add this sentence under your conclusion (you can edit it)';
           a.onclick = function(){ acPut(c, x.i, {k:'s', t:x.n + ': ' + x.y}); paint(); var tx = ls.querySelectorAll('textarea'); };
           bs.appendChild(a);
-          if(x.o && CL[x.o]){ var o = el('button', 'ex-acbtn', 'Open as a claim'); o.type = 'button'; o.title = 'A new ' + CL[x.o].t + ' claim with the same plaintiff' + (x.b ? ' (add the defendant)' : ', defendant') + ', "for" and event';
+          if(x.o && CL[x.o] && x.cp){ var dp = el('button', 'ex-acbtn', 'Duplicate as ' + CL[x.o].t); dp.type = 'button'; dp.title = 'A new ' + CL[x.o].t + ' claim with everything you did in the stages that are the same in both';
+            dp.onclick = function(){ dupClaimAs(c, x); }; bs.appendChild(dp); }
+          else if(x.o && CL[x.o]){ var o = el('button', 'ex-acbtn', 'Open as a claim'); o.type = 'button'; o.title = 'A new ' + CL[x.o].t + ' claim with the same plaintiff' + (x.b ? ' (add the defendant)' : ', defendant') + ', "for" and event';
             o.onclick = function(){ acOpen(c, x); }; bs.appendChild(o); } }
         r.appendChild(bs); ls.appendChild(r); }); }
     hb.onclick = function(){ ACO[c.u] = !ACO[c.u]; paint(); };
