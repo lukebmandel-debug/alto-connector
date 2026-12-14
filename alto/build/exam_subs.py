@@ -451,6 +451,11 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     b.onclick = function(){ if(back){ sbRow(c, e, sb.i).v = 'a'; save(); } if(shut || back) delete sbCl[k]; else sbCl[k] = 1; keepDraw();
       var t = body.querySelector('[data-sb="' + e + '"] [data-sub="' + sb.i + '"] [data-sbcl]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
     return b; }
+  function sbWhy(c, e, sb, th){ var w = el('div', 'ex-why'), inp = el('input'); inp.type = 'text'; inp.maxLength = 160; inp.autocomplete = 'off'; inp.className = 'ex-note ex-why-i';
+    inp.placeholder = th ? 'Why not at issue (one line)\u2026' : 'Why not relevant (one line)\u2026'; inp.value = sbRow(c, e, sb.i).nr || ''; inp.setAttribute('aria-label', 'Why ' + sb.t + (th ? ' is not at issue' : ' is not relevant')); inp.setAttribute('data-why', sb.i);
+    inp.oninput = function(){ var rr = sbRow(c, e, sb.i); if(inp.value.trim()) rr.nr = inp.value; else delete rr.nr; save(); };
+    inp.onkeydown = function(ev){ if(ev.key === 'Enter' || ev.key === 'Escape'){ ev.preventDefault(); inp.blur(); } };
+    w.appendChild(inp); return w; }
   function sbRow(c, e, id){ var s = sbPut(c, e); s.r = s.r || {}; return s.r[id] || (s.r[id] = {}); }
   function sbShown(s, g){ var subs = s.sub || []; if(!s.sg) return subs;
     var o = s.sg.o.filter(function(x){ return x.i === g; })[0]; if(!o) return [];
@@ -495,6 +500,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
       if(shut){ var q0 = r.mo || sbAuto(c, e, sb, r), tg = el('span', 'ex-sbtg', 'Analyzed \u00b7 ' + (q0 === 'l' ? 'Met' : q0 === 'n' ? 'Not met' : 'Open')); tg.setAttribute('data-sbtag', '1'); hd.appendChild(tg); hd.appendChild(sbShut(c, e, sb, true)); }
       else if(v === 'a') hd.appendChild(sbShut(c, e, sb, false));
       row.appendChild(hd);
+      if(v === 'n') row.appendChild(sbWhy(c, e, sb, s.th));   // the one-line reason a part is not relevant (recs P13; theories: "not at issue"), saved on the part's row as nr
       if(v === 'a' && !shut){
         row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));
         if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
@@ -509,7 +515,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
   function sbOut(c, s, L, H, esc, noteH){
     var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;
     sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
-      var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
+      var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' + ((r.nr || '').trim() ? ': ' + r.nr.trim() : '') : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
       (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' \u2014 ' + sa : '')); });
       var ap = v === 'a' ? argPlan(c, tx, r.ck, r.dt, r.df, r.dk, '          ', esc) : null;
       L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (!ap && tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (!ap && qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
@@ -527,6 +533,9 @@ PATCHES = [
 ]
 
 CSS = """
+.ex-why{margin:5px 0 1px;} .ex-why-i{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
+.ex-why-i:focus{outline:2px solid var(--text);outline-offset:1px;}
+html.alto-retro .ex-why-i{border-radius:0 !important;}
 .ex-sbs{margin:12px 0 4px;}
 .ex-sbg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 6px;}
 .ex-sbq{font-size:13px;font-weight:600;}

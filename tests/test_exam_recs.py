@@ -215,3 +215,48 @@ def test_consider_screenshot(webkit, page_also):
     pg.locator("#alto-exam .ex-concl").scroll_into_view_if_needed()
     pg.screenshot(path=str(SHOTS / "recs-p9.png"))
     ctx.close()
+
+
+# ── P13: a one-line reason under every part marked Not relevant ──────────────────────────────────────────────────
+
+def _subs_page(tmp_path_factory):
+    import test_exam_subsections as ST
+    f = tmp_path_factory.mktemp("p13") / "wrongs.html"
+    b, nodes, conns = load_brief(ST.payload())
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    return f
+
+
+@pytest.fixture(scope="module")
+def page_subs(tmp_path_factory):
+    return _subs_page(tmp_path_factory)
+
+
+def _start_neg(webkit, page, **kw):
+    ctx, pg, errs = _open(webkit, page, **kw)
+    pg.evaluate("localStorage.clear(); sessionStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    pg.keyboard.type("negligence")
+    pg.keyboard.press("Enter")
+    pg.wait_for_selector("#alto-exam .ex-sbs")
+    return ctx, pg, errs
+
+
+def test_not_relevant_part_asks_why(webkit, page_subs):
+    ctx, pg, errs = _start_neg(webkit, page_subs)
+    br = pg.locator("#alto-exam .ex-sbs[data-sb='breach']")
+    assert br.locator(".ex-why-i").count() == 0
+    br.locator(".ex-sb[data-sub='per-se'] button", has_text="Not relevant").click()
+    why = br.locator(".ex-sb[data-sub='per-se'] .ex-why-i")
+    assert why.get_attribute("placeholder") == "Why not relevant (one line)…"
+    why.fill("No statute is mentioned.")
+    pg.wait_for_timeout(150)
+    s = state(pg)
+    assert s["claims"][0]["sb"]["breach"]["r"]["per-se"]["nr"] == "No statute is mentioned."
+    assert "not relevant: No statute is mentioned." in pg.evaluate("window._altoExam.outline()")
+    pg.locator("#alto-exam .ex-sbs[data-sb='breach']").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p13.png"))
+    br.locator(".ex-sb[data-sub='per-se'] button", has_text="Analyze").click()
+    assert br.locator(".ex-why-i").count() == 0                              # gone with Analyze; the reason stays saved
+    assert not errs, errs
+    ctx.close()
