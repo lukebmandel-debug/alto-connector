@@ -698,7 +698,7 @@ HAND_PATCHES = [
       x[1].forEach(function(t){ L.push(ind + t); H.push('<div class="xnote">' + esc(t) + '</div>'); }); }); }
   function sbEl(c, i, s, sec){"""),
     ("all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));", "all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i, hf: sb.hd ? function(sd){ return sbHf(c, e, sb, sd); } : null}));"),
-    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.hd && sb.hd.m) row.insertBefore(sbHm(c, e, sb), row.querySelector(':scope > .ex-bal'));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
+    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.hd && sb.hd.h){ var hdh = el('div', 'ex-hint ex-hdh', sb.hd.h), ag = row.querySelector('.ex-args'); if(ag) ag.parentNode.insertBefore(hdh, ag); else row.appendChild(hdh); }   // the Hand hint, once above both sides (Luke 2026-12-14)\n        if(sb.hd && sb.hd.m) row.insertBefore(sbHm(c, e, sb), row.querySelector(':scope > .ex-bal'));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
     ("      cols.appendChild(pc);\n      if(!folded()){", "      if(cfg.hf) pc.appendChild(cfg.hf('p'));\n      cols.appendChild(pc);\n      if(!folded()){"),
     ("dc.appendChild(nc); look(); cols.appendChild(dc);", "if(cfg.hf) dc.appendChild(cfg.hf('d'));\n        dc.appendChild(nc); look(); cols.appendChild(dc);"),
 ]
