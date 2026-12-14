@@ -123,3 +123,52 @@ def test_screenshots_desktop_and_phone(webkit, page):
     assert pg.evaluate("document.documentElement.scrollWidth <= 376")
     assert not errs, errs
     ctx.close()
+
+
+def test_sides_pill_on_every_item(webkit, page):
+    """Change A: every checklist item has a closed-by-default P argues / D argues pill; text saves per item and prints under it."""
+    ctx, pg, errs = _start(webkit, page, viewport={"width": 1300, "height": 900})
+    stg = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    assert stg.locator(".ex-dck li").count() == 5 and stg.locator(".ex-dcst").count() == 5 and stg.locator(".ex-dcp").count() == 0
+    stg.locator(".ex-dcst").nth(1).click()
+    pg.wait_for_timeout(250)
+    assert stg.locator(".ex-dcp").count() == 1 and stg.locator(".ex-dck li").nth(1).locator(".ex-dcp").count() == 1
+    K = stg.locator(".ex-dcst").nth(1).get_attribute("data-ds")
+    assert K.endswith(".0.1"), K
+    stg.locator("textarea[data-dt='p" + K + "']").fill("P: the ticket was a mere receipt")
+    stg.locator("textarea[data-dt='d" + K + "']").fill("D: P read the ticket")
+    pg.wait_for_timeout(250)
+    assert stg.locator(".ex-dcst.has").count() == 1
+    out = pg.evaluate("window._altoExam.outline()")      # filled but unticked: still printed under the item
+    assert "P argues: P: the ticket was a mere receipt" in out and "D argues: D: P read the ticket" in out, out
+    assert out.index("The terms were brought home") < out.index("P argues: P: the ticket")
+    pg.reload()
+    pg.wait_for_timeout(900)
+    pg.evaluate("window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-dck")
+    st = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    assert st.locator(".ex-dcst.has").count() == 1 and st.locator(".ex-dcp").count() == 0     # saved; closed again
+    st.locator(".ex-dcst.has").click()
+    assert st.locator("textarea[data-dt='d" + K + "']").input_value() == "D: P read the ticket"
+    for t in ("p" + K, "d" + K):
+        st.locator("textarea[data-dt='%s']" % t).fill("")
+    pg.wait_for_timeout(250)
+    assert "P argues" not in pg.evaluate("window._altoExam.outline()") and st.locator(".ex-dcst.has").count() == 0
+    assert not errs, errs
+    ctx.close()
+
+
+def test_sides_pill_screenshots(webkit, page):
+    for nm, vp in (("desktop", {"width": 1300, "height": 900}), ("phone-375", {"width": 375, "height": 800})):
+        ctx, pg, errs = _start(webkit, page, viewport=vp)
+        pg.evaluate("document.documentElement.classList.add('ex-full')")
+        pg.locator("#alto-exam .ex-dck .ex-dcst").nth(1).click()
+        pg.wait_for_timeout(300)
+        pg.locator("#alto-exam .ex-dck textarea.ex-dcx").first.fill("P will say the ticket looked like a receipt.")
+        pg.evaluate("document.querySelector('#alto-exam .ex-dck').scrollIntoView({block: 'start'})")
+        pg.wait_for_timeout(300)
+        pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/def-pd-" + nm + ".png")
+        if nm.startswith("phone"):
+            assert pg.evaluate("document.documentElement.scrollWidth <= 376")
+        assert not errs, errs
+        ctx.close()
