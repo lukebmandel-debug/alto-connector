@@ -155,8 +155,8 @@ def test_set_aside_prints_and_open_carries_only_the_parties(webkit, page_also):
     open_exam(pg)
     new_claim(pg)
     assert pg.locator("#alto-exam .ex-acb").inner_text().endswith("Also consider (3)")
-    assert pg.locator("#alto-exam .ex-acl").is_hidden()                      # folded until opened
-    pg.click("#alto-exam .ex-acb")
+    assert pg.locator("#alto-exam .ex-acl").is_visible()                     # open by default (Luke 2026-12-14)
+    pg.click("#alto-exam .ex-acb"); assert pg.locator("#alto-exam .ex-acl").is_hidden(); pg.click("#alto-exam .ex-acb")   # folds and reopens
     assert pg.locator("#alto-exam .ex-acr").count() == 3
     pg.locator("#alto-exam .ex-acr").nth(2).get_by_role("button", name="Set aside").click()
     ta = pg.locator("#alto-exam .ex-act2")
@@ -193,7 +193,7 @@ def test_consider_on_a_phone_and_without_config(webkit, page_also, page_a):
     ctx, pg, errs = _open(webkit, page_also, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
     open_exam(pg)
     new_claim(pg)
-    pg.click("#alto-exam .ex-acb")
+    pass  # open by default
     pg.screenshot(path=str(SHOTS / "recs-p9-phone.png"))
     box = pg.locator("#alto-exam .ex-acl").bounding_box()
     assert box["x"] >= 0 and box["x"] + box["width"] <= 376
@@ -210,7 +210,7 @@ def test_consider_screenshot(webkit, page_also):
     ctx, pg, errs = _open(webkit, page_also)
     open_exam(pg)
     new_claim(pg)
-    pg.click("#alto-exam .ex-acb")
+    pass  # open by default
     pg.locator("#alto-exam .ex-acr").nth(2).get_by_role("button", name="Set aside").click()
     pg.locator("#alto-exam .ex-concl").scroll_into_view_if_needed()
     pg.screenshot(path=str(SHOTS / "recs-p9.png"))
@@ -580,7 +580,7 @@ def test_duplicate_as_another_type_carries_only_identical_stages(webkit, page_du
     pg.wait_for_timeout(200)
     a = state(pg)["claims"][0]
     assert sorted(a["mo"]) == ["0", "1"], a
-    pg.click("#alto-exam .ex-acb")
+    pass  # open by default
     labels = [t.strip() for t in pg.locator("#alto-exam .ex-acr .ex-acbtn").all_inner_texts()]
     assert "Duplicate as Slight" in labels and "Open as a claim" in labels
     pg.locator("#alto-exam .ex-acr").nth(0).get_by_role("button", name="Duplicate as Slight").click()
@@ -595,5 +595,26 @@ def test_duplicate_as_another_type_carries_only_identical_stages(webkit, page_du
     assert a["ac"]["sl"] == {"k": "o", "u": b["u"]}
     pg.locator("#alto-exam .ex-tab").first.click()
     assert "Opened as its own claim" in pg.locator("#alto-exam .ex-acl").inner_text()
+    assert not errs, errs
+    ctx.close()
+
+
+def test_sweep_bar_autofill_and_also_open(webkit, page_a):
+    """Luke 2026-12-14: a Sweep bar on every claim and on the board; names / for / events offered as you type; Also consider open by default."""
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    new_claim(pg, "Lena", "Jax", fo="the foot", ev="the fall")
+    new_claim(pg, "Dana", "Rex", fo="the arm", ev="the fall")
+    bar = pg.locator("#alto-exam .ex-body .ex-swbar")
+    assert bar.count() == 1 and pg.locator("#alto-exam .ex-swl").is_hidden()
+    bar.click()
+    assert pg.locator("#alto-exam .ex-swl").is_visible()
+    opts = pg.evaluate("""(() => { const r = {}; document.querySelectorAll('#alto-exam .ex-claim input[list]').forEach(i => {
+        const d = document.getElementById(i.getAttribute('list')); r[i.getAttribute('aria-label')] = d ? [...d.options].map(o => o.value) : []; }); return r; })()""")
+    assert "Lena" in opts.get("Plaintiff", []) and "Jax" in opts.get("Defendant", []) and "the foot" in opts.get("What this claim is for", []) and "the fall" in opts.get("Event", []), opts
+    pg.click("#alto-exam .ex-tabs .ex-allbtn")
+    assert pg.locator("#alto-exam-board .ex-swbar").count() == 1
+    pg.locator("#alto-exam-board .ex-swbar").click()
+    assert not pg.locator("#alto-exam-board").is_visible() and pg.locator("#alto-exam .ex-swl").is_visible()
     assert not errs, errs
     ctx.close()
