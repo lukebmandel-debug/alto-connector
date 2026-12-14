@@ -1097,7 +1097,7 @@ JS = r"""<script id="alto-exam-js">
     function rm(i){ return i != null && map[i] != null ? map[i] : null; }
     var nc = JSON.parse(JSON.stringify(c)), u0 = 'c' + Date.now().toString(36), u = u0, k = 0;
     while(S.claims.some(function(y){ return y.u === u; })) u = u0 + (++k);
-    nc.u = u; nc.c = x.o; delete nc.cn; delete nc.ac; delete nc.rc; delete nc.sk; if(x.b) nc.d = '';
+    nc.u = u; nc.c = x.o; delete nc.cn; delete nc.tt; delete nc.ac; delete nc.rc; delete nc.sk; if(x.b) nc.d = '';
     var n = 0; sa.forEach(function(s, i){ if(map[i] == null) return; var has = DUPMAP.some(function(f){ return c[f] && c[f][i] != null; }) || (c.br || []).some(function(b){ return b.s === i; }); if(has) n++; });
     var el0 = {}; sa.forEach(function(s, i){ if(s.k === 'e' && map[i] != null) el0[s.s.e] = 1; });
     if(nc.sb){ var q = {}; Object.keys(nc.sb).forEach(function(e){ if(el0[e]) q[e] = nc.sb[e]; }); if(Object.keys(q).length) nc.sb = q; else delete nc.sb; }
