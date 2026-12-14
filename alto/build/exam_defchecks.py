@@ -130,7 +130,9 @@ PATCHES = [
       w.setAttribute('data-dck', i + '.' + n); sh.appendChild(tg);
       if(!op){ var sm = rd0 ? rd0.replace(/ · tap an answer to overrule it$/, '') : (nt ? nt + ' of ' + k.i.length + ' ticked' : ''); if(sm) sh.appendChild(el('span', 'ex-dcsm' + (dcHit(c, i, k) ? ' hit' : ''), sm));
         w.classList.add('shut'); w.appendChild(sh); wr.appendChild(w); return; }
-      sh.appendChild(el('span', 'ex-k', k.s ? (k.s[0] === 'all' ? '· tick each one that is met' : '· tick any that apply') : '· tick any that apply')); w.appendChild(sh);
+      // say what ticking does (Luke 2026-12-13: "am I supposed to check off all of the boxes or only some of them?")
+      var dw = k.s ? (k.s[1] === 'bars' ? 'the defense bars the claim' : 'the defense doesn\u2019t bar') : '';
+      sh.appendChild(el('span', 'ex-k', k.s ? (k.s[0] === 'all' ? '\u00b7 tick each one the facts satisfy \u00b7 all ticked: ' + dw : '\u00b7 tick any the facts show \u00b7 one is enough: ' + dw) : '\u00b7 tick any the facts show')); w.appendChild(sh);
       if(k.h) w.appendChild(el('div', 'ex-hint ex-dch', k.h));
       var kc = dcQ(k.c); if(kc.length) w.appendChild(chipsEl(kc));
       var ul = el('ul', 'ex-pcl');
