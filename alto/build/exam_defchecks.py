@@ -122,7 +122,15 @@ PATCHES = [
     var wr = el('div', 'ex-dcs');
     xs.forEach(function(k, n){
       var w = el('div', 'ex-pck ex-dck'), sh = el('div', 'ex-sh'), on0 = (c.dq || {})[i] || [];
-      w.setAttribute('data-dck', i + '.' + n); sh.appendChild(el('span', '', k.t)); sh.appendChild(el('span', 'ex-k', k.s ? (k.s[0] === 'all' ? '· tick each one that is met' : '· tick any that apply') : '· tick any that apply')); w.appendChild(sh);
+      // each list is folded until he opens it (Luke 2026-12-13: "these questions should be collapsed until the user opens them … not every question is necessarily applicable"); open state saved as c.dco["stage.list"]
+      var ky = i + '.' + dcFor(c, i).indexOf(k), op = !!(c.dco || {})[ky], tg = el('button', 'ex-dct'), nt = dcTicked(c, i, k), rd0 = dcRead(c, i, k);
+      tg.type = 'button'; tg.setAttribute('data-dct', ky); tg.setAttribute('aria-expanded', op ? 'true' : 'false');
+      tg.appendChild(el('span', 'ex-dca', op ? '\u25BE' : '\u25B8')); tg.appendChild(el('span', '', k.t));
+      tg.onclick = function(){ c.dco = c.dco || {}; if(c.dco[ky]) delete c.dco[ky]; else c.dco[ky] = 1; if(!Object.keys(c.dco).length) delete c.dco; save(); keepDraw(); var t = body.querySelector('[data-dct="' + ky + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
+      w.setAttribute('data-dck', i + '.' + n); sh.appendChild(tg);
+      if(!op){ var sm = rd0 ? rd0.replace(/ · tap an answer to overrule it$/, '') : (nt ? nt + ' of ' + k.i.length + ' ticked' : ''); if(sm) sh.appendChild(el('span', 'ex-dcsm' + (dcHit(c, i, k) ? ' hit' : ''), sm));
+        w.classList.add('shut'); w.appendChild(sh); wr.appendChild(w); return; }
+      sh.appendChild(el('span', 'ex-k', k.s ? (k.s[0] === 'all' ? '· tick each one that is met' : '· tick any that apply') : '· tick any that apply')); w.appendChild(sh);
       if(k.h) w.appendChild(el('div', 'ex-hint ex-dch', k.h));
       var kc = dcQ(k.c); if(kc.length) w.appendChild(chipsEl(kc));
       var ul = el('ul', 'ex-pcl');
@@ -166,6 +174,9 @@ CSS = """
 .ex-pcl li{border:1px solid var(--border);border-radius:10px;padding:8px 10px;}
 .ex-pcl label{display:flex;gap:8px;align-items:flex-start;font-size:13px;cursor:pointer;} .ex-pcl input{margin-top:3px;flex:none;}
 #alto-exam .ex-dcs{margin:8px 0 2px;} #alto-exam .ex-dck{margin:6px 0 0;}
+#alto-exam .ex-dct{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:baseline;font:inherit;font-weight:600;color:inherit;border-radius:6px;} #alto-exam .ex-dct:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+#alto-exam .ex-dca{display:inline-block;width:10px;color:var(--muted);} #alto-exam .ex-dck.shut{border:1px solid var(--border);border-radius:10px;padding:7px 10px;}
+#alto-exam .ex-dcsm{font-size:12px;font-weight:500;color:var(--muted);text-transform:none;letter-spacing:normal;flex-basis:100%;padding-left:16px;} #alto-exam .ex-dcsm.hit{color:var(--text);font-weight:600;}
 #alto-exam .ex-dci{margin:4px 0 0 24px;font-size:12px;line-height:1.35;color:var(--muted);}
 #alto-exam .ex-dck .ex-pcl li.on{border-color:var(--text);background:color-mix(in srgb,var(--text) 8%,transparent);}
 html.alto-retro #alto-exam .ex-dck .ex-pcl li{border-radius:0 !important;}
