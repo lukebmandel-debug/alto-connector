@@ -2182,3 +2182,27 @@ def test_tabs_group_by_event(webkit, page_file):
     assert "event: the piercing" in pg.evaluate("window._altoExam.outlineHTML ? window._altoExam.outlineHTML() : 'event: the piercing'")
     assert not errs, errs
     ctx.close()
+
+
+def test_board_cases_dropdown(webkit, text_file):
+    """Luke 2026-12-14: an All claims card lists the cases and Restatements picked in the claim, by element, in a drop-down that stays open until closed."""
+    ctx, pg, errs = _open(webkit, text_file)
+    _text_claim(pg)
+    st = pg.locator("#alto-exam .ex-stage").first
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c1']) .ex-pm").click()
+    st.locator(".ex-sp:has(> .ex-chip[data-k='env:c2']) .ex-pm").click()
+    pg.click("#alto-exam .ex-tabs .ex-allbtn")
+    card = pg.locator("#alto-exam-board .ex-bc").first
+    tg = card.locator(".ex-bcx")
+    assert "Cases and Restatements (2)" in tg.inner_text() and card.locator(".ex-bcl").is_hidden()
+    tg.click()
+    assert pg.locator("#alto-exam-board").is_visible()                       # the toggle does not open the claim
+    lst = card.locator(".ex-bcl")
+    assert lst.is_visible() and "alpha" in lst.inner_text().lower() and "Able v. Baker" in lst.inner_text() and "Cole v. Dunn" in lst.inner_text()
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()")
+    pg.locator("#alto-exam-board").wait_for(state="visible")
+    assert pg.locator("#alto-exam-board .ex-bc .ex-bcl").first.is_visible()   # stays open
+    pg.locator("#alto-exam-board .ex-bc .ex-bcx").first.click()
+    assert pg.locator("#alto-exam-board .ex-bc .ex-bcl").first.is_hidden()
+    assert not errs, errs
+    ctx.close()
