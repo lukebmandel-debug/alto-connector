@@ -486,12 +486,21 @@ def test_sweep_list(webkit, page_a):
     pg.locator("#alto-exam .ex-swr").nth(2).get_by_role("button", name="No").click()
     assert "(9)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text() and pg.locator("#alto-exam .ex-swr.n").count() == 1
     new_claim(pg)
-    pg.locator("#alto-exam .ex-swr").nth(0).get_by_role("button", name="Yes: add a claim").click()   # offers the claim: the New claim screen
-    assert pg.locator("#alto-exam .ex-search").is_visible() and state(pg)["cur"] is None
-    assert state(pg)["sw"] == {"2": "n", "0": "y"}
+    row0 = pg.locator("#alto-exam .ex-swr").nth(0)
+    row0.get_by_role("button", name="Yes: add a claim").click()                                          # drops a box + Open a new claim
+    assert row0.locator("textarea").count() == 1 and row0.get_by_role("button", name="Open a new claim").count() == 1
+    row0.locator("textarea").fill("Lena v. Jax for the foot")
+    assert state(pg)["sw"] == {"2": "n", "0": "y"} and state(pg)["swt"] == {"0": "Lena v. Jax for the foot"}
+    for i in (7, 9):                                                                                     # statutes, instructions: a box, no yes / no
+        r = pg.locator("#alto-exam .ex-swr").nth(i)
+        assert r.get_by_role("button").count() == 0 and r.locator("textarea").count() == 1
+    pg.locator("#alto-exam .ex-swr").nth(7).locator("textarea").fill("Vehicle Code 21950")
+    assert "(7)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()
     pg.screenshot(path=str(SHOTS / "recs-p3.png"))
+    pg.locator("#alto-exam .ex-swr").nth(0).get_by_role("button", name="Open a new claim").click()       # the New claim screen
+    assert pg.locator("#alto-exam .ex-search").is_visible() and state(pg)["cur"] is None
     pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()")
-    assert "(8)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()                            # saved
+    assert "(7)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()                            # saved
     assert not errs, errs
     ctx.close()
 

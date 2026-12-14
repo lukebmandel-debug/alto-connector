@@ -524,7 +524,7 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 @media print{.ex-hmadd{display:none !important;}}
 .ex-swb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-swb:hover,.ex-swb:focus-visible{color:var(--text);}
 .ex-sweep{padding:2px 16px 0;flex:none;} .ex-swl{padding:2px 0 8px;} .ex-swr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.35;} .ex-swr.n .ex-swt{color:var(--muted);text-decoration:line-through;}
-.ex-swt{flex:1 1 220px;min-width:0;} .ex-acbtn.on{background:var(--surface);border-color:var(--text);}
+.ex-swt{flex:1 1 220px;min-width:0;} .ex-swd{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:4px 0 2px 12px;} .ex-swn{flex:1 1 220px;min-width:0;} .ex-acbtn.on{background:var(--surface);border-color:var(--text);}
 @media print{.ex-sweep{display:none !important;}}
 .ex-nb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0;} .ex-nbl{font-size:12px;font-weight:600;color:var(--muted);flex:none;} .ex-nbi{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
 .ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
@@ -1621,20 +1621,33 @@ JS = r"""<script id="alto-exam-js">
     'Anyone hurt on another\u2019s land (the entrant\u2019s status)?',
     'Anyone who saw it and did nothing (duty to aid)?',
     'Anything that crossed a boundary (trespass; usually fails on intent, then negligence)?',
-    'A statute mentioned (negligence per se)?',
+    'Statutes mentioned (negligence per se):',
     'A sign, warning or release mentioned (assumption of risk; express or implied)?',
-    'What do the instructions exclude?'];
+    'What the instructions include or exclude:'];
+  // Luke 2026-12-14: lines that only record facts (statutes, instructions) are a box with no yes / no; "Yes: add a claim" drops a box to write the claim and
+  // an "Open a new claim" button instead of jumping straight to the New claim screen. Text saved as S.swt = {line no.: text}.
+  var SWS = {7:1, 9:1};
   var SWO = false;
   function sweepEl(){
     var w = el('div', 'ex-sweep'), hb = el('button', 'ex-swb'); hb.type = 'button'; var ls = el('div', 'ex-swl');
+    function txt(i){ return ((S && S.swt) || {})[i] || ''; }
+    function putTxt(i, v){ if(!S) load(); S.swt = S.swt || {}; if(v.trim()) S.swt[i] = v; else delete S.swt[i]; if(!Object.keys(S.swt).length) delete S.swt; save(); }
+    function box(i, ph, lab){ var t = el('textarea', 'ex-note ex-swn'); t.rows = 1; t.value = txt(i); t.placeholder = ph; t.setAttribute('aria-label', lab);
+      t.oninput = function(){ putTxt(i, t.value); grow(t); hb.textContent = head(); }; setTimeout(function(){ grow(t); }, 0); return t; }
+    function head(){ var sw = (S && S.sw) || {}, n = SWEEP.filter(function(x, i){ return SWS[i] ? !txt(i).trim() : !sw[i]; }).length;
+      return (SWO ? '\u25be ' : '\u25b8 ') + 'Sweep: any claim hiding? (' + n + ')'; }
     function paint(){
-      var sw = (S && S.sw) || {}, n = SWEEP.filter(function(x, i){ return !sw[i]; }).length;
-      hb.textContent = (SWO ? '\u25be ' : '\u25b8 ') + 'Sweep: any claim hiding? (' + n + ')'; hb.setAttribute('aria-expanded', SWO ? 'true' : 'false'); ls.hidden = !SWO; ls.textContent = '';
-      SWEEP.forEach(function(t, i){ var r = el('div', 'ex-swr' + (sw[i] ? ' ' + sw[i] : '')); r.appendChild(el('span', 'ex-swt', t));
+      var sw = (S && S.sw) || {};
+      hb.textContent = head(); hb.setAttribute('aria-expanded', SWO ? 'true' : 'false'); ls.hidden = !SWO; ls.textContent = '';
+      SWEEP.forEach(function(t, i){ var r = el('div', 'ex-swr' + (sw[i] && !SWS[i] ? ' ' + sw[i] : '')); r.appendChild(el('span', 'ex-swt', t));
+        if(SWS[i]){ r.appendChild(box(i, 'Write it here\u2026', t)); ls.appendChild(r); return; }
         [['y', 'Yes: add a claim'], ['n', 'No']].forEach(function(q){ var b = el('button', 'ex-acbtn' + (sw[i] === q[0] ? ' on' : ''), q[1]); b.type = 'button'; b.setAttribute('aria-pressed', sw[i] === q[0] ? 'true' : 'false');
-          b.onclick = function(){ if(!S) load(); S.sw = S.sw || {}; if(S.sw[i] === q[0]) delete S.sw[i]; else S.sw[i] = q[0]; if(!Object.keys(S.sw).length) delete S.sw; save();
-            if(q[0] === 'y' && S.sw && S.sw[i] === 'y'){ S.cur = null; save(); draw(true); paint(); } else paint(); };
+          b.onclick = function(){ if(!S) load(); S.sw = S.sw || {}; if(S.sw[i] === q[0]) delete S.sw[i]; else S.sw[i] = q[0]; if(!Object.keys(S.sw).length) delete S.sw; save(); paint();
+            if(q[0] === 'y' && S.sw && S.sw[i] === 'y'){ var f = ls.querySelectorAll('.ex-swr')[i].querySelector('textarea'); if(f) try{ f.focus({preventScroll:true}); }catch(e){} } };
           r.appendChild(b); });
+        if(sw[i] === 'y'){ var dd = el('div', 'ex-swd'); dd.appendChild(box(i, 'Which claim? Who v. whom, for what\u2026', 'The claim for: ' + t));
+          var o = el('button', 'ex-acbtn', 'Open a new claim'); o.type = 'button'; o.title = 'The New claim screen';
+          o.onclick = function(){ S.cur = null; save(); draw(true); paint(); }; dd.appendChild(o); r.appendChild(dd); }
         ls.appendChild(r); }); }
     hb.onclick = function(){ SWO = !SWO; paint(); }; w.appendChild(hb); w.appendChild(ls); w._paint = paint; return w; }
   // All claims board (Luke 2026-12-14: "a collapsible thing that would take over the whole page ... the elemental outcomes ... and just show the groupings a little bit better"):
