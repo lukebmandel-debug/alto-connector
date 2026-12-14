@@ -504,6 +504,10 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-hms{margin-top:14px;border-top:2px solid var(--border);padding-top:8px;} .ex-hmh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:10px 0 4px;font-size:14px;} .ex-hmn{font-size:12px;color:var(--muted);flex:1 1 180px;}
 .ex-acbtn.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
 @media print{.ex-hmadd{display:none !important;}}
+.ex-swb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-swb:hover,.ex-swb:focus-visible{color:var(--text);}
+.ex-sweep{padding:2px 16px 0;flex:none;} .ex-swl{padding:2px 0 8px;} .ex-swr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.35;} .ex-swr.n .ex-swt{color:var(--muted);text-decoration:line-through;}
+.ex-swt{flex:1 1 220px;min-width:0;} .ex-acbtn.on{background:var(--surface);border-color:var(--text);}
+@media print{.ex-sweep{display:none !important;}}
 .ex-nb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0;} .ex-nbl{font-size:12px;font-weight:600;color:var(--muted);flex:none;} .ex-nbi{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
 .ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
 .ex-acr{margin:6px 0 8px;padding:6px 0 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.4;} .ex-acw{color:var(--muted);} .ex-acy{color:var(--text);}
@@ -1590,6 +1594,31 @@ JS = r"""<script id="alto-exam-js">
   function shortT(d){ if(!d) return ''; if(d.sh) return d.sh; var t = (d.t || '').trim(); return t.length <= 11 ? t : t.split(/[\s\/]+/)[0]; }
   function tabLab(c){ var d = CL[c.c], f = (c.fo || '').trim(), dd = (c.d || '').trim() || 'D', p = (c.p || '').trim() || 'P', o = [S.gp ? 'v. ' + dd : p + ' v. ' + dd];
     if(!S.gt && d) o.push(shortT(d)); if(f) o.push(f); return o.join(' \u00b7 '); }
+  // The Sweep (recs P3): a fixed, collapsible issue-spotting list above the tabs. Each line is a yes / no: Yes opens the New claim screen to add it; No greys the line.
+  // Saved as S.sw = {line no.: 'y' | 'n'}; folded by default. Structure only: a checklist built from how the 2025 model answer was headed, no doctrine.
+  var SWEEP = ['Each injury, to the body and to property: is each actor who contributed to it a defendant?',
+    'Each later injury: are the earlier wrongdoers liable too (intervening cause, rescue, aid)?',
+    'Anyone working for someone else (respondeat superior, independent contractor)?',
+    'Any product that failed: every injured person, including the buyer?',
+    'Anyone hurt on another\u2019s land (the entrant\u2019s status)?',
+    'Anyone who saw it and did nothing (duty to aid)?',
+    'Anything that crossed a boundary (trespass; usually fails on intent, then negligence)?',
+    'A statute mentioned (negligence per se)?',
+    'A sign, warning or release mentioned (assumption of risk; express or implied)?',
+    'What do the instructions exclude?'];
+  var SWO = false;
+  function sweepEl(){
+    var w = el('div', 'ex-sweep'), hb = el('button', 'ex-swb'); hb.type = 'button'; var ls = el('div', 'ex-swl');
+    function paint(){
+      var sw = (S && S.sw) || {}, n = SWEEP.filter(function(x, i){ return !sw[i]; }).length;
+      hb.textContent = (SWO ? '\u25be ' : '\u25b8 ') + 'Sweep: any claim hiding? (' + n + ')'; hb.setAttribute('aria-expanded', SWO ? 'true' : 'false'); ls.hidden = !SWO; ls.textContent = '';
+      SWEEP.forEach(function(t, i){ var r = el('div', 'ex-swr' + (sw[i] ? ' ' + sw[i] : '')); r.appendChild(el('span', 'ex-swt', t));
+        [['y', 'Yes: add a claim'], ['n', 'No']].forEach(function(q){ var b = el('button', 'ex-acbtn' + (sw[i] === q[0] ? ' on' : ''), q[1]); b.type = 'button'; b.setAttribute('aria-pressed', sw[i] === q[0] ? 'true' : 'false');
+          b.onclick = function(){ if(!S) load(); S.sw = S.sw || {}; if(S.sw[i] === q[0]) delete S.sw[i]; else S.sw[i] = q[0]; if(!Object.keys(S.sw).length) delete S.sw; save();
+            if(q[0] === 'y' && S.sw && S.sw[i] === 'y'){ S.cur = null; save(); draw(true); paint(); } else paint(); };
+          r.appendChild(b); });
+        ls.appendChild(r); }); }
+    hb.onclick = function(){ SWO = !SWO; paint(); }; w.appendChild(hb); w.appendChild(ls); w._paint = paint; return w; }
   function drawTabs(){
     tabsEl.textContent = ''; var dragU = null;
     // group the tabs by plaintiff and/or by type of claim (its unit heading) (Luke 2026-12-13: "all the claims for 1 plaintiff together", "group by type of claim and also by plaintiff",
@@ -1866,7 +1895,7 @@ JS = r"""<script id="alto-exam-js">
   function draw(focus){
     if(!box) return;
     if(BR.page){ var now = cur(); if(!now || now.c !== BR.page.cc) brLeave(true); }
-    drawTabs(); body.textContent = '';
+    drawTabs(); if(swpEl) swpEl._paint(); body.textContent = '';
     var c = cur(), inp = null;
     if(!c){
       var h = el('div', 'ex-empty', S.claims.length ? 'Add another claim you spot in the hypo.' : 'Spot a claim in the hypo, then pick it here. Each claim gets its own tree; you can add as many as you find, and none is lost.');
@@ -2612,7 +2641,7 @@ JS = r"""<script id="alto-exam-js">
     hx.onclick = function(){ hint.hidden = true; try{ localStorage.setItem(KEY + ':hint', '1'); }catch(e){} };
     tabsEl = el('div', 'ex-tabs'); tabsEl.setAttribute('role', 'tablist');
     body = el('div', 'ex-body');
-    box.appendChild(hd); box.appendChild(wBar); box.appendChild(ask); box.appendChild(hint); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast')); warn();
+    box.appendChild(hd); box.appendChild(wBar); box.appendChild(ask); box.appendChild(hint); swpEl = sweepEl(); box.appendChild(swpEl); box.appendChild(tabsEl); box.appendChild(body); box.appendChild(el('div', 'ex-toast')); warn();
     // desktop: drag the left edge to resize (360 px to 60% of the window, kept for this file); the tab on it tucks the panel away
     var rz = el('div', 'ex-rz'); rz.setAttribute('role', 'separator'); rz.setAttribute('aria-orientation', 'vertical'); rz.title = 'Drag to resize';
     var tuck = el('button', 'ex-tuck', '\u203a'); tuck.type = 'button'; tuck.title = 'Tuck Exam away (your trees stay)'; tuck.setAttribute('aria-label', 'Tuck Exam away');
@@ -2635,7 +2664,7 @@ JS = r"""<script id="alto-exam-js">
   }
   // Reopening (the rail tab, the pill, coming back from a chip's page) shows the panel exactly as it was: same claim, scroll, focus,
   // notes, width; only the first opening of the page draws it.
-  var drawn = false, keepY = 0, keepF = null, fsb = null;
+  var swpEl = null, drawn = false, keepY = 0, keepF = null, fsb = null;
   function tuckForPage(){ brLeave(false); keepY = body.scrollTop; keepF = document.activeElement; de.classList.add('alto-exam-min'); de.classList.remove('alto-exam-open'); }
   // a click in the branch outline (Luke 2026-12-10: "only take up the outline box and have an easy button to get back"): once its page is up
   // (a chip may open it a moment later), the page's own detail view is moved into the box, over the outline, with a Back bar. Links and chips

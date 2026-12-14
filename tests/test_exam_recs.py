@@ -473,3 +473,24 @@ def test_tabs_on_a_phone(webkit, page_a):
     assert pg.locator("#alto-exam .ex-new").is_visible()                                 # the sideways row still reaches them
     assert pg.locator("#alto-exam .ex-new").bounding_box()["height"] >= 24
     ctx.close()
+
+
+# ── P3: the Sweep ───────────────────────────────────────────────────────────────────────────────────────────────
+
+def test_sweep_list(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    assert pg.locator("#alto-exam .ex-swl").is_hidden() and "(10)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()
+    pg.click("#alto-exam .ex-sweep .ex-swb")
+    assert pg.locator("#alto-exam .ex-swr").count() == 10
+    pg.locator("#alto-exam .ex-swr").nth(2).get_by_role("button", name="No").click()
+    assert "(9)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text() and pg.locator("#alto-exam .ex-swr.n").count() == 1
+    new_claim(pg)
+    pg.locator("#alto-exam .ex-swr").nth(0).get_by_role("button", name="Yes: add a claim").click()   # offers the claim: the New claim screen
+    assert pg.locator("#alto-exam .ex-search").is_visible() and state(pg)["cur"] is None
+    assert state(pg)["sw"] == {"2": "n", "0": "y"}
+    pg.screenshot(path=str(SHOTS / "recs-p3.png"))
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()")
+    assert "(8)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()                            # saved
+    assert not errs, errs
+    ctx.close()
