@@ -654,9 +654,10 @@ HAND_PATCHES = [
     return {pl: P * L, lt: B < P * L, d: /\$/.test((v.b || '') + (v.l || ''))}; }
   function hmRes(v){ var B = hfNum(v.b), L = hfNum(v.l); if(B == null || L == null) return null; return {lt: B < L}; }
   function hfInput(c, e, sb, g, sd, k, lab, sym, after){
-    var w = el('label', 'ex-hff'), inp = el('input'), top = el('span', 'ex-hft1'); inp.type = 'text'; inp.maxLength = 24; inp.autocomplete = 'off'; inp.spellcheck = false;
+    var w = el('label', 'ex-hff'), inp = el('textarea'), top = el('span', 'ex-hft1'); inp.rows = 1; inp.maxLength = 400; inp.autocomplete = 'off';   // grows downward as he types (Luke 2026-12-14)
     inp.value = hfGet(c, e, sb.i, g, sd)[k] || ''; inp.title = lab; inp.setAttribute('aria-label', sd.toUpperCase() + ' side: ' + lab); inp.setAttribute('data-hf-f', g + sd + k);
-    inp.oninput = function(){ hfSet(c, e, sb.i, g, sd, k, inp.value.trim() ? inp.value : ''); after(); };
+    function gr(){ inp.style.height = 'auto'; inp.style.height = (inp.scrollHeight + 2) + 'px'; }
+    inp.oninput = function(){ hfSet(c, e, sb.i, g, sd, k, inp.value.trim() ? inp.value : ''); after(); gr(); }; setTimeout(gr, 0);
     top.appendChild(el('span', 'ex-hfl', sym)); top.appendChild(inp); w.appendChild(top); w.appendChild(el('span', 'ex-hfc', lab)); w.title = lab; return w; }
   // the formula row inside one side's argument column (cfg.hf in argBox)
   function sbHf(c, e, sb, sd){
@@ -712,10 +713,10 @@ HAND_CSS = """
 .ex-hfr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 6px;}
 .ex-hfg{display:inline-flex;align-items:flex-start;gap:5px;}
 .ex-hff{display:flex;flex-direction:column;gap:1px;min-width:0;cursor:text;}
-.ex-hft1{display:flex;align-items:center;gap:4px;}
+.ex-hft1{display:flex;align-items:flex-start;gap:4px;} .ex-hft1 .ex-hfl{padding-top:4px;}
 .ex-hfl{font-size:12px;font-weight:700;}
-.ex-hff input{width:5.8em;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;}
-.ex-hff input:focus{outline:2px solid var(--text);outline-offset:1px;}
+.ex-hff textarea{width:9em;min-width:0;font:inherit;font-size:13px;line-height:1.35;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;resize:none;overflow:hidden;display:block;box-sizing:border-box;}
+.ex-hff textarea:focus{outline:2px solid var(--text);outline-offset:1px;}
 .ex-hfc{font-size:10px;color:var(--muted);line-height:1.2;max-width:9em;}
 .ex-hfo{font-size:14px;font-weight:700;padding-top:3px;}
 .ex-hfx{font-size:12px;font-weight:600;margin:4px 0 0;} .ex-hfx[hidden]{display:none;}
@@ -724,7 +725,7 @@ HAND_CSS = """
 .ex-hms{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;}
 .ex-hms .ex-who{margin:0 0 4px;}
 .ex-hmj{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;} .ex-hmj .ex-cw{margin-left:0;}
-html.alto-retro .ex-hff input,html.alto-retro .ex-hms{border-radius:0 !important;}
+html.alto-retro .ex-hff textarea,html.alto-retro .ex-hms{border-radius:0 !important;}
 """
 
 
