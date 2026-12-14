@@ -2107,3 +2107,54 @@ def test_a_claim_can_name_a_shared_element_its_own_way():
         d["brief"]["exam"] = {"claims": [{"card": "poke", "labels": bad}]}
         with pytest.raises(BriefError):
             validate_brief(load_brief(d)[0])
+
+
+def test_tabs_group_by_plaintiff(webkit, page_file):
+    """Luke 2026-12-13: "all the claims for 1 plaintiff together, then all the claims for another plaintiff" — a view; his own order is kept."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    def claim(p, d):
+        pg.click("#alto-exam .ex-new")
+        pg.keyboard.type("poke")
+        pg.keyboard.press("Enter")
+        pg.keyboard.press("Escape")
+        pg.evaluate("([p, d]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input')); }", [p, d])
+        pg.wait_for_timeout(200)
+    assert pg.locator("#alto-exam .ex-gp").count() == 0
+    claim("Lena", "Jax"); claim("Dana", "Jax"); claim("lena ", "Kai")
+    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
+    assert tabs() == ["Lena v. Jax", "Dana v. Jax", "lena v. Kai"]
+    assert pg.locator("#alto-exam .ex-tabs > *").nth(4).inner_text() == "By plaintiff"         # after + New claim: tab indexes unchanged
+    pg.click("#alto-exam [data-gp=gp]")
+    assert tabs() == ["Lena v. Jax", "lena v. Kai", "Dana v. Jax"] and [t.lower() for t in pg.locator("#alto-exam .ex-tgp").all_inner_texts()] == ["lena", "dana"]
+    assert pg.get_attribute("#alto-exam [data-gp=gp]", "aria-pressed") == "true"
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()"); pg.wait_for_selector("#alto-exam .ex-gp")
+    assert tabs() == ["Lena v. Jax", "lena v. Kai", "Dana v. Jax"]                      # saved
+    pg.click("#alto-exam [data-gp=gp]")
+    assert tabs() == ["Lena v. Jax", "Dana v. Jax", "lena v. Kai"] and pg.locator("#alto-exam .ex-tgp").count() == 0
+    assert not errs, errs
+    ctx.close()
+
+
+def test_grouped_tabs_still_reorder(webkit, page_file):
+    """Luke 2026-12-13: "You should be able to use both at the same time." — reorder inside a plaintiff's group."""
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    for p, d in (("Lena", "Jax"), ("Dana", "Jax"), ("Lena", "Kai")):
+        pg.click("#alto-exam .ex-new"); pg.keyboard.type("poke"); pg.keyboard.press("Enter"); pg.keyboard.press("Escape")
+        pg.evaluate("([p, d]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input')); }", [p, d])
+        pg.wait_for_timeout(200)
+    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
+    pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")    # both at once: plaintiff, then type inside it
+    assert tabs() == ["Lena v. Jax", "Lena v. Kai", "Dana v. Jax"] and pg.locator("#alto-exam .ex-tgt").count() == 2
+    pg.locator("#alto-exam .ex-tab", has_text="Lena v. Kai").click()
+    pg.locator("#alto-exam .ex-tab[aria-selected=true]").focus()
+    pg.keyboard.press("Alt+Shift+ArrowLeft")                    # one step left in the grouped view: ahead of Lena v. Jax
+    pg.wait_for_timeout(200)
+    assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
+    pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")    # and the plain order kept the move
+    assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
+    assert not errs, errs
+    ctx.close()
