@@ -904,7 +904,7 @@ JS = r"""<script id="alto-exam-js">
   // every save goes to localStorage AND a second copy in IndexedDB; a write that throws or reads back wrong raises a red banner that stays
   // until work is saved to a file (or a later write works); Save to file / Load from file move the whole state through a .json file;
   // pagehide / visibilitychange write the state once more. No network anywhere.
-  var lsOK = true, wBar = null, idbQ = null, idbBusy = false;
+  var TWO = 0, lsOK = true, wBar = null, idbQ = null, idbBusy = false;
   function idbOpen(cb){ try{ var r = indexedDB.open('alto-exam', 1); r.onupgradeneeded = function(){ try{ r.result.createObjectStore('w'); }catch(e){} }; r.onsuccess = function(){ cb(r.result); }; r.onerror = r.onblocked = function(){ cb(null); }; }catch(e){ cb(null); } }
   function idbPut(js, t){ idbQ = {js:js, t:t}; if(idbBusy) return; idbBusy = true;
     idbOpen(function(db){ var q = idbQ; idbQ = null; if(!db){ idbBusy = false; return; }
@@ -2915,6 +2915,10 @@ JS = r"""<script id="alto-exam-js">
     restoreCopy();
     // every change already saves; on leaving, write again only if the last write failed (never over what another tab may have saved)
     window.addEventListener('pagehide', function(){ if(!lsOK) persist(false); });
+    // two tabs on one outline: each adopts the other's saves at once, so neither writes back an old copy over the other (Luke 2026-12-14: "I don't want … all my claims are gone")
+    window.addEventListener('storage', function(e){ if(e.key !== KEY || e.newValue == null) return; var St = null; try{ St = JSON.parse(e.newValue); }catch(x){ return; }
+      if(!St || !Array.isArray(St.claims) || (St.t || 0) < ((S && S.t) || 0)) return; norm(St); if(drawn) draw(false);
+      if(box && !box.hidden && !TWO){ TWO = 1; toast('This outline is open in another tab too: your work is kept in both, but use just one'); } });
     document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'hidden' && !lsOK) persist(false); });
     // while Exam is his mode, the Notes toggle is the Exam toggle
     document.addEventListener('click', function(e){ var t = e.target.closest && e.target.closest('#notes-toggle');

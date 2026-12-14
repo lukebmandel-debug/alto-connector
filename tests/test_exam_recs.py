@@ -618,3 +618,20 @@ def test_sweep_bar_autofill_and_also_open(webkit, page_a):
     assert not pg.locator("#alto-exam-board").is_visible() and pg.locator("#alto-exam .ex-swl").is_visible()
     assert not errs, errs
     ctx.close()
+
+
+def test_two_tabs_never_overwrite_each_other(webkit, page_a):
+    """Luke 2026-12-14 ("I don't want … all of a sudden all my claims are gone"): the outline open in two tabs — each adopts the other's saves, so neither writes an old copy back."""
+    ctx, pg, errs = _open(webkit, page_a)
+    pg2 = ctx.new_page(); pg2.goto(page_a.as_uri()); pg2.wait_for_timeout(900)
+    open_exam(pg); open_exam(pg2)
+    new_claim(pg, "Ada", "Bo")
+    pg2.wait_for_timeout(400)
+    new_claim(pg2, "Cy", "Di")
+    pg.wait_for_timeout(400)
+    raw = pg.evaluate("Object.keys(localStorage).filter(k => /^alto-exam:[^:]*$/.test(k)).map(k => localStorage.getItem(k))[0]")
+    assert raw.count('"p":"Ada"') == 1 and raw.count('"p":"Cy"') == 1, raw[:300]
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()"); pg.wait_for_selector("#alto-exam .ex-body")
+    assert pg.locator("#alto-exam .ex-tab:not(.ex-new)").count() >= 2
+    assert not errs, errs
+    ctx.close()
