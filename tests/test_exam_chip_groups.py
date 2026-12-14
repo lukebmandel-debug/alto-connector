@@ -131,3 +131,11 @@ def test_chip_on_own_and_child_and_outside_card(webkit, tmp_path):
     assert g[-2:] == ["H:Far Card", "R:Far v. Away"], g                  # only on a card outside the subtree: that card's header, after the in-subtree groups
     assert "Able v. Baker" not in g[0] and not errs, (g, errs)
     ctx.close()
+
+
+def test_selected_block_is_boxed():
+    """Luke 2026-12-13: "put a box around all the selected cases and restatements"."""
+    from alto.build import exam_mode
+    css = exam_mode.CSS
+    rule = css[css.index(".ex-sel{"):css.index("}", css.index(".ex-sel{"))]
+    assert "border:" in rule and "border-radius" in rule and "padding" in rule
