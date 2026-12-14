@@ -119,3 +119,99 @@ def test_duplicate_on_a_phone(webkit, page_a):
     assert len(state(pg)["claims"]) == 2
     assert not errs, errs
     ctx.close()
+
+
+# ── P9 "Also consider" and P11 Open as a claim ────────────────────────────────────────────────────────────────────
+
+def _also(d):
+    cl = d["brief"]["exam"]["claims"]
+    cl[0]["consider"] = [
+        {"id": "slt", "if": "Something slight touched?", "name": "Slight", "why": "fails without a touch; an accident is not slight.", "open": "slight"},
+        {"id": "emp", "if": "Someone worked for another?", "name": "Boss", "why": "the boss answers only for a worker.", "open": "slight", "blank_d": True},
+        {"id": "nop", "if": "A sign?", "name": "Waiver", "why": "a warning, not a waiver."}]
+
+
+@pytest.fixture(scope="module")
+def page_also(tmp_path_factory):
+    return build_page(tmp_path_factory, "also", _also)
+
+
+def test_consider_shapes_are_checked():
+    from alto.build import exam_mode
+    from alto.build.brief import BriefError
+    ok = {"claims": [{"card": "a", "consider": [{"id": "x", "if": "i", "name": "n", "why": "w", "open": "b"}]}, {"card": "b"}]}
+    exam_mode.check(ok)
+    for bad in ({"id": "x", "if": "i", "name": "n"}, {"id": "x", "if": "i", "name": "n", "why": "w", "extra": 1},
+                {"id": "x", "if": "i", "name": "n", "why": "w", "open": "zzz"}, {"id": "x", "if": "i", "name": "n", "why": "w", "open": "a"},
+                {"id": "x", "if": "", "name": "n", "why": "w"}, {"id": "x", "if": "i", "name": "n", "why": "w", "blank_d": False}):
+        with pytest.raises(BriefError):
+            exam_mode.check({"claims": [{"card": "a", "consider": [bad]}, {"card": "b"}]})
+    with pytest.raises(BriefError):
+        exam_mode.check({"claims": [{"card": "a", "consider": [{"id": "x", "if": "i", "name": "n", "why": "w"}] * 2}]})
+
+
+def test_set_aside_prints_and_open_carries_only_the_parties(webkit, page_also):
+    ctx, pg, errs = _open(webkit, page_also)
+    open_exam(pg)
+    new_claim(pg)
+    assert pg.locator("#alto-exam .ex-acb").inner_text().endswith("Also consider (3)")
+    assert pg.locator("#alto-exam .ex-acl").is_hidden()                      # folded until opened
+    pg.click("#alto-exam .ex-acb")
+    assert pg.locator("#alto-exam .ex-acr").count() == 3
+    pg.locator("#alto-exam .ex-acr").nth(2).get_by_role("button", name="Set aside").click()
+    ta = pg.locator("#alto-exam .ex-act2")
+    assert ta.input_value() == "Waiver: a warning, not a waiver."
+    ta.fill("Waiver: a warning, not a waiver. Edited.")
+    pg.wait_for_timeout(150)
+    assert state(pg)["claims"][0]["ac"]["nop"] == {"k": "s", "t": "Waiver: a warning, not a waiver. Edited."}
+    assert pg.locator("#alto-exam .ex-acb").inner_text().endswith("(2)")
+    assert "Set aside: Waiver: a warning, not a waiver. Edited." in pg.evaluate("window._altoExam.outline()")
+    # Open as a claim: parties, for, event cross; nothing else does
+    pg.locator("#alto-exam .ex-acr").nth(0).get_by_role("button", name="Open as a claim").click()
+    pg.wait_for_timeout(300)
+    s = state(pg)
+    a, b = s["claims"]
+    assert s["cur"] == b["u"] and b["c"] == "slight"
+    assert (b["p"], b["d"], b["fo"], b["ev"]) == ("Lena", "Jax", "the foot", "the fall") and not b["br"] and "cn" not in b and "mo" not in b
+    assert a["ac"]["slt"] == {"k": "o", "u": b["u"]}
+    # the employer line leaves the defendant blank
+    pg.locator("#alto-exam .ex-tab").first.click()
+    assert pg.locator("#alto-exam .ex-acl").is_visible()                     # stays open across a switch
+    pg.locator("#alto-exam .ex-acr").nth(1).get_by_role("button", name="Open as a claim").click()
+    pg.wait_for_timeout(300)
+    c3 = state(pg)["claims"][1]
+    assert (c3["p"], c3["d"]) == ("Lena", "")
+    # and the first claim now reads Opened / Set aside, and nothing is left untouched
+    pg.locator("#alto-exam .ex-tab").first.click()
+    txt = pg.locator("#alto-exam .ex-acl").inner_text()
+    assert txt.count("Opened as its own claim") == 2 and "Set aside" in txt
+    assert not errs, errs
+    ctx.close()
+
+
+def test_consider_on_a_phone_and_without_config(webkit, page_also, page_a):
+    ctx, pg, errs = _open(webkit, page_also, viewport={"width": 375, "height": 812}, is_mobile=True, has_touch=True)
+    open_exam(pg)
+    new_claim(pg)
+    pg.click("#alto-exam .ex-acb")
+    pg.screenshot(path=str(SHOTS / "recs-p9-phone.png"))
+    box = pg.locator("#alto-exam .ex-acl").bounding_box()
+    assert box["x"] >= 0 and box["x"] + box["width"] <= 376
+    ctx.close()
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    new_claim(pg)
+    assert pg.locator("#alto-exam .ex-ac").count() == 0                      # no config, no row
+    assert not errs, errs
+    ctx.close()
+
+
+def test_consider_screenshot(webkit, page_also):
+    ctx, pg, errs = _open(webkit, page_also)
+    open_exam(pg)
+    new_claim(pg)
+    pg.click("#alto-exam .ex-acb")
+    pg.locator("#alto-exam .ex-acr").nth(2).get_by_role("button", name="Set aside").click()
+    pg.locator("#alto-exam .ex-concl").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p9.png"))
+    ctx.close()

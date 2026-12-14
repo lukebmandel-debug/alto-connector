@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import re
 
-from . import exam_balance, exam_defbox, exam_defchecks, exam_defscale, exam_gates, exam_subs, exam_under
+from . import exam_balance, exam_consider, exam_defbox, exam_defchecks, exam_defscale, exam_gates, exam_subs, exam_under
 from .sanitize import js_json
 
 _STOP = {"with", "from", "that", "this", "into", "their", "what", "when", "does", "your", "only", "more", "than", "them", "have"}
@@ -67,7 +67,9 @@ def check(exam) -> None:
         exam_defbox.check(c)
         exam_defchecks.check(c)
         exam_defscale.check(c)
+        exam_consider.check(c)
     exam_under.check_exam(exam)
+    exam_consider.check_exam(exam)
 
 
 def table(brief, nodes) -> dict | None:
@@ -232,6 +234,8 @@ def table(brief, nodes) -> dict | None:
             extra.update(exam_defbox.data(spec, dfs, stages[len(scr):]))
         if spec.get("defense_checks"):    # a checklist inside a defense's box (exam_defchecks.py)
             extra.update(exam_defchecks.data(spec, dfs))
+        if spec.get("consider"):       # "Also consider" lines in the Conclusion box (exam_consider.py)
+            extra["co"] = exam_consider.data(spec)
         if spec.get("defense_scales"):    # a rule scale inside a defense's box (exam_defscale.py)
             extra.update(exam_defscale.data(spec, dfs))
         claims.append({"id": card.id, "t": title, "u": act.short if act else "", "c": act.color if act else "",
@@ -483,6 +487,12 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-del svg{width:14px;height:14px;flex:none;}
 .ex-del:hover,.ex-del:focus-visible{background:color-mix(in srgb,#c0392b 10%,transparent);border-color:#c0392b;}
 .ex-del.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+.ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
+.ex-acr{margin:6px 0 8px;padding:6px 0 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.4;} .ex-acw{color:var(--muted);} .ex-acy{color:var(--text);}
+.ex-acs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px;} .ex-acs .ex-note{flex:1 1 220px;min-width:0;}
+.ex-acbtn{font-size:12px !important;font-weight:600;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;} .ex-acbtn:hover,.ex-acbtn:focus-visible{border-color:var(--muted);background:var(--surface);}
+.ex-acd{font-size:12px;font-weight:600;color:var(--muted);} html.mobile .ex-acbtn{padding:9px 12px;font-size:13px !important;}
+@media print{.ex-ac{display:none !important;}}
 .ex-dupw{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;} .ex-dupw + .ex-del{margin-left:6px;}
 .ex-dup{font-size:12px !important;font-weight:600;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;} .ex-dup:hover,.ex-dup:focus-visible{border-color:var(--muted);background:var(--surface);}
 .ex-dupq{font-size:12px;color:var(--muted);}
@@ -703,7 +713,7 @@ html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
 html.alto-retro .ex-brd{border-radius:0 !important;}
-html.alto-retro :is(.ex-next,.ex-open,.ex-dup,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-gp,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x,.ex-wb){border-radius:0 !important;}
+html.alto-retro :is(.ex-next,.ex-open,.ex-dup,.ex-acbtn,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-gp,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x,.ex-wb){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* Download PDF: the completed trees as a colour document (Luke 2026-12-02) */
@@ -1005,10 +1015,54 @@ JS = r"""<script id="alto-exam-js">
     rows.forEach(function(r){ var b = el('button', 'ex-cr k-' + r.k); b.type = 'button'; b.title = 'Go to ' + r.t; b.setAttribute('aria-label', r.t + ': ' + r.x + '. Go to it');
       b.appendChild(el('span', 'ex-crn', r.t)); b.appendChild(el('span', 'ex-crs', r.x)); b.onclick = function(){ r.go(); }; w.appendChild(b); });
     return w; }
+  // "Also consider" (recs P9, P11; exam_consider.py): neighbouring claims the facts may point at, in a folded row of the claim's Conclusion box. Set aside keeps an editable
+  // sentence that prints under the conclusion; Open as a claim starts a claim of that type with the same plaintiff, defendant, "for" and event, and nothing else.
+  var ACO = {};   // the row open or folded, per claim: display only, never saved
+  function acList(c){ var d = CL[c.c]; return (d && d.co) || []; }
+  function acSt(c, id){ return (c.ac || {})[id] || null; }
+  function acPut(c, id, v){ c.ac = c.ac || {}; if(v) c.ac[id] = v; else delete c.ac[id]; if(!Object.keys(c.ac).length) delete c.ac; save(); }
+  function acOpen(c, x){
+    var nc = {u:'c' + Date.now().toString(36), c:x.o, p:c.p || '', d:x.b ? '' : (c.d || ''), n:0, cur:null, br:[], th:[], thd:false};
+    while(S.claims.some(function(y){ return y.u === nc.u; })) nc.u += 'x';
+    if((c.fo || '').trim()) nc.fo = c.fo; if((c.ev || '').trim()) nc.ev = c.ev;
+    S.claims.splice(S.claims.indexOf(c) + 1, 0, nc); acPut(c, x.i, {k:'o', u:nc.u}); S.cur = nc.u; save(); sel = -1; draw(true);
+    var ins = body.querySelectorAll('.ex-claim input'); var f = x.b ? ins[1] : null; if(f) try{ f.focus({preventScroll:true}); }catch(e){}
+    toast('Opened ' + (CL[x.o] || {t:x.n}).t + (x.b ? ': add the defendant' : '')); }
+  function acEl(c){
+    var L = acList(c); if(!L.length) return null;
+    var w = el('div', 'ex-ac'), hb = el('button', 'ex-acb'); hb.type = 'button';
+    var ls = el('div', 'ex-acl'); ls.hidden = !ACO[c.u];
+    function paint(){
+      var n = L.filter(function(x){ return !acSt(c, x.i); }).length; hb.textContent = (ACO[c.u] ? '\u25be ' : '\u25b8 ') + 'Also consider (' + n + ')'; hb.setAttribute('aria-expanded', ACO[c.u] ? 'true' : 'false');
+      ls.hidden = !ACO[c.u]; ls.textContent = '';
+      L.forEach(function(x){ var r = el('div', 'ex-acr'), st = acSt(c, x.i);
+        r.appendChild(el('span', 'ex-acw', x.w)); r.appendChild(document.createTextNode(' ')); r.appendChild(el('b', 'ex-acn', x.n)); r.appendChild(el('span', 'ex-acy', ': ' + x.y));
+        var bs = el('div', 'ex-acs');
+        if(st && st.k === 's'){
+          var t = el('textarea', 'ex-note ex-act2'); t.rows = 1; t.value = st.t || ''; t.setAttribute('aria-label', 'Set aside: ' + x.n);
+          t.oninput = function(){ st.t = t.value; save(); grow(t); }; setTimeout(function(){ grow(t); }, 0);
+          bs.appendChild(el('span', 'ex-acd', 'Set aside')); bs.appendChild(t);
+          var u = el('button', 'ex-acbtn', 'Undo'); u.type = 'button'; u.onclick = function(){ acPut(c, x.i, null); paint(); }; bs.appendChild(u); }
+        else if(st && st.k === 'o'){
+          bs.appendChild(el('span', 'ex-acd', 'Opened as its own claim'));
+          if(S.claims.some(function(y){ return y.u === st.u; })){ var g = el('button', 'ex-acbtn', 'Go to it'); g.type = 'button'; g.onclick = function(){ S.cur = st.u; save(); draw(true); }; bs.appendChild(g); } }
+        else {
+          var a = el('button', 'ex-acbtn', 'Set aside'); a.type = 'button'; a.title = 'Add this sentence under your conclusion (you can edit it)';
+          a.onclick = function(){ acPut(c, x.i, {k:'s', t:x.n + ': ' + x.y}); paint(); var tx = ls.querySelectorAll('textarea'); };
+          bs.appendChild(a);
+          if(x.o && CL[x.o]){ var o = el('button', 'ex-acbtn', 'Open as a claim'); o.type = 'button'; o.title = 'A new ' + CL[x.o].t + ' claim with the same plaintiff' + (x.b ? ' (add the defendant)' : ', defendant') + ', "for" and event';
+            o.onclick = function(){ acOpen(c, x); }; bs.appendChild(o); } }
+        r.appendChild(bs); ls.appendChild(r); }); }
+    hb.onclick = function(){ ACO[c.u] = !ACO[c.u]; paint(); };
+    w.appendChild(hb); w.appendChild(ls); paint(); return w; }
+  function acOut(c, L, H, esc){
+    acList(c).forEach(function(x){ var st = acSt(c, x.i); if(!st || st.k !== 's' || !(st.t || '').trim()) return;
+      L.push('   Set aside: ' + st.t.trim().replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote"><b>Set aside</b> ' + esc(st.t.trim()) + '</div>'); }); }
   function topOut(c, L, H, esc, noteH){
     var v = verdict(c), rows = topRows(c); L.push('   Conclusion: ' + v);
     rows.forEach(function(r){ L.push('      ' + r.t + ': ' + r.x); });
     if(c.cn && c.cn.trim()) L.push('   ' + c.cn.trim().replace(/\s*\n\s*/g, '\n   '));
+    acOut(c, L, H, esc);
     H.push('<div class="xverd"><b>Conclusion</b> ' + esc(v) + noteH(c.cn)
       + (rows.length ? '<ul class="xvl">' + rows.map(function(r){ return '<li class="k-' + esc(r.k) + '"><span>' + esc(r.t) + '</span><b>' + esc(r.x) + '</b></li>'; }).join('') + '</ul>' : '') + '</div>'); }
   function verdict(c){
@@ -1929,7 +1983,7 @@ JS = r"""<script id="alto-exam-js">
       function cgrow(){ cn.style.height = 'auto'; cn.style.height = Math.max(cn.scrollHeight + 2, 34) + 'px'; }
       cn.oninput = function(){ c.cn = cn.value; save(); cgrow(); };
       cn.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); home(); } };
-      cc.setAttribute('role', 'region'); cc.setAttribute('aria-label', 'Conclusion'); cc.appendChild(cv); var cel = topEl(c); if(cel) cc.appendChild(cel); cc.appendChild(cn); setTimeout(cgrow, 0); top.appendChild(cc);
+      cc.setAttribute('role', 'region'); cc.setAttribute('aria-label', 'Conclusion'); cc.appendChild(cv); var cel = topEl(c); if(cel) cc.appendChild(cel); cc.appendChild(cn); var aco = acEl(c); if(aco) cc.appendChild(aco); setTimeout(cgrow, 0); top.appendChild(cc);
       if(!a && !TXT){ var dn = el('div', 'ex-done', 'Every stage is done. Copy outline puts all your trees in your answer’s order; Esc undoes the last step, ⌥A argues the last element another way.'); body.appendChild(dn);
         dn.tabIndex = -1; dn.onkeydown = function(e){ if(keys(e, c)){ e.preventDefault(); return; } if((e.metaKey || e.ctrlKey) && ((e.shiftKey && e.code === 'KeyZ') || e.code === 'KeyY')){ e.preventDefault(); redo(c); return; } if(e.key === 'Escape'){ e.preventDefault(); undo(c); } }; inp = dn; }
       brDraw(c);

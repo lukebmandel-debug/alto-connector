@@ -1525,6 +1525,12 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     Example: {card: "<claim node>", elements: ["intent", "harm"], screens:
     ["x-or-y"]}.
 
+    ALSO CONSIDER lines, ONLY from the user's own notes: consider: [{id, if, name,
+    why, open?: another claim's card id, blank_d?: true}] — a folded row in the
+    claim's Conclusion box naming a neighbouring claim, the fact that triggers
+    it ("if") and one sentence on why it fails ("why"); the reader sets it aside
+    (the sentence prints with the conclusion) or opens it as its own claim.
+
     A BALANCING TEST, ONLY when the user asks for two outcomes to be weighed
     on one spectrum: one claim with balance: {title?, left: {label, card?,
     says?}, right: {label, card?, says?}, factors: [text or {text, left,
@@ -1660,7 +1666,7 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
                         bad.append(sets["step"])
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections", "underlying", "undisputed", "negates", "defense_checks", "defense_scales", "labels") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections", "underlying", "undisputed", "negates", "defense_checks", "defense_scales", "labels", "consider") if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}
