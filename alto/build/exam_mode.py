@@ -483,6 +483,12 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-del svg{width:14px;height:14px;flex:none;}
 .ex-del:hover,.ex-del:focus-visible{background:color-mix(in srgb,#c0392b 10%,transparent);border-color:#c0392b;}
 .ex-del.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+.ex-dupw{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;} .ex-dupw + .ex-del{margin-left:6px;}
+.ex-dup{font-size:12px !important;font-weight:600;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;} .ex-dup:hover,.ex-dup:focus-visible{border-color:var(--muted);background:var(--surface);}
+.ex-dupq{font-size:12px;color:var(--muted);}
+.ex-rc{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:#b45309;margin-left:8px;} .ex-rc::before{content:"";width:8px;height:8px;border-radius:50%;background:#d97706;display:inline-block;}
+html.mobile .ex-dup{padding:9px 12px;font-size:13px !important;}
+@media print{.ex-dupw,.ex-rc{display:none !important;}}
 .ex-del-no{align-self:center;font-size:12px !important;line-height:1;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:transparent;}
 html.dark .ex-del:not(.sure){color:#ff8a7a;border-color:color-mix(in srgb,#ff8a7a 45%,transparent);}
 html.mobile .ex-del,html.mobile .ex-del-no{padding:9px 12px;font-size:13px !important;}
@@ -697,7 +703,7 @@ html.mobile.alto-exam-min #alto-exam-pill{display:block;}
 /* Retro: square, ink lines; Holo: the glass rim */
 html.alto-retro #alto-exam{border-radius:0;box-shadow:none;}
 html.alto-retro .ex-brd{border-radius:0 !important;}
-html.alto-retro :is(.ex-next,.ex-open,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-gp,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x,.ex-wb){border-radius:0 !important;}
+html.alto-retro :is(.ex-next,.ex-open,.ex-dup,.ex-del,.ex-del-no,.ex-claim input,.ex-node,.ex-pick,.ex-tab,.ex-gp,.ex-search,.ex-note,.ex-btn,.ex-o,.ex-chip,.ex-x,.ex-wb){border-radius:0 !important;}
 html.alto-holo #alto-exam{border-left-color:var(--ho-ac,var(--border));box-shadow:-1px 0 0 var(--ho-ac,transparent),-14px 0 36px rgba(0,0,0,.25);}
 html.alto-holo :is(.ex-pick){border-color:var(--ho-ac,var(--muted));}
 /* Download PDF: the completed trees as a colour document (Luke 2026-12-02) */
@@ -1475,6 +1481,26 @@ JS = r"""<script id="alto-exam-js">
     // grouped: step past the next claim as shown (same group), so grouped and plain views reorder the same way
     if(S.ge || S.gp || S.gt){ var k = gpKey(c), same = S.claims.filter(function(x){ return gpKey(x) === k; }), n = same.indexOf(c) + d; if(n < 0 || n >= same.length) return; j = S.claims.indexOf(same[n]); }
     S.claims.splice(i, 1); S.claims.splice(j, 0, c); save(); draw(false); var t = tabsEl.querySelector('[aria-selected=true]'); if(t) t.focus(); }
+  // Duplicate claim (recs P10; Luke 2026-12-14): the same claim against a new defendant or for a new plaintiff. Everything he decided comes across (answers, marks, notes,
+  // ticks, balances, the event and the "for" field, the party that is not changing); the changing party's name and the written conclusion (c.cn) are cleared; the elements
+  // that turn on the new party are flagged (c.rc[stage]) for a recheck: a flagged element does not count as decided until he touches it. The copy sits right after its source.
+  var RCK = {p:/duty|caus|damage|proximate|foresee/i, d:/duty|breach/i};
+  function dupClaim(c, who){
+    var nc = JSON.parse(JSON.stringify(c)), u0 = 'c' + Date.now().toString(36), u = u0, k = 0;
+    while(S.claims.some(function(x){ return x.u === u; })) u = u0 + (++k);
+    nc.u = u; delete nc.cn; delete nc.rc; if(who === 'd') nc.d = ''; else nc.p = '';
+    var rc = {}; stages(nc).forEach(function(s, i){ var t = (s.s.e || '') + ' ' + (s.s.t || '');
+      if(s.k === 'd'){ if(who === 'p') rc[i] = 1; } else if((who === 'p' ? RCK.p : RCK.d).test(t)) rc[i] = 1; });
+    if(Object.keys(rc).length) nc.rc = rc;
+    S.claims.splice(S.claims.indexOf(c) + 1, 0, nc); S.cur = nc.u; save(); draw(true);
+    var ins = body.querySelectorAll('.ex-claim input'); var f = ins[who === 'd' ? 1 : 0]; if(f) try{ f.focus({preventScroll:true}); }catch(e){ f.focus(); }
+    toast('Duplicated for a new ' + (who === 'd' ? 'defendant' : 'plaintiff') + (nc.rc ? ': ' + Object.keys(nc.rc).length + ' to recheck' : '')); }
+  // the recheck dot on an element's conclusion; the first touch anywhere in the element clears it (written only when it was set)
+  function rcDot(c, i, sec, ecv){
+    if(!(c.rc && c.rc[i])) return;
+    var dot = el('span', 'ex-rc', 'recheck'); dot.title = 'Copied from another claim: this turns on the new party. Touch it to confirm or change it.'; ecv.appendChild(dot);
+    var go = function(){ if(!(c.rc && c.rc[i])) return; delete c.rc[i]; if(!Object.keys(c.rc).length) delete c.rc; save(); if(dot.parentNode) dot.remove(); drawTabs(); };
+    ['input', 'click', 'change'].forEach(function(t){ sec.addEventListener(t, go, true); }); }
   // a claim's progress (Luke 2026-12-03: "a check bubble to each claim so user knows when they have completed it"): every element and
   // defense with a result or marked not at issue is complete
   function prog(c){ var st = stages(c), n = 0; st.forEach(function(s, i){ if(decided(outcome(c, i))) n++; }); return {n:n, t:st.length, ok:st.length > 0 && n === st.length}; }
@@ -1791,6 +1817,12 @@ JS = r"""<script id="alto-exam-js">
       if(S.claims.length > 1){ var mv = el('span', 'ex-mv');   // a phone: no keys to reorder with, so buttons
         [['\u2190', -1, 'Move this claim left'], ['\u2192', 1, 'Move this claim right']].forEach(function(x){ var bt = el('button', 'ex-mvb', x[0]); bt.type = 'button'; bt.setAttribute('aria-label', x[2]); bt.onclick = function(){ moveClaim(c, x[1]); }; mv.appendChild(bt); });
         hd.appendChild(mv); }
+      var dw = el('span', 'ex-dupw'), dup = el('button', 'ex-dup', 'Duplicate'); dup.type = 'button'; dup.title = 'Copy this claim for a new defendant or a new plaintiff';
+      dup.onclick = function(){ dw.textContent = ''; dw.classList.add('ask'); dw.appendChild(el('span', 'ex-dupq', 'Duplicate for a'));
+        [['d', 'New defendant'], ['p', 'New plaintiff']].forEach(function(x){ var b = el('button', 'ex-dup', x[1]); b.type = 'button'; b.onclick = function(){ dupClaim(c, x[0]); }; dw.appendChild(b); });
+        var cx = el('button', 'ex-del-no', 'Cancel'); cx.type = 'button'; cx.onclick = function(){ dw.classList.remove('ask'); dw.textContent = ''; dw.appendChild(dup); try{ dup.focus({preventScroll:true}); }catch(e){} }; dw.appendChild(cx);
+        var f1 = dw.querySelector('.ex-dup'); if(f1) try{ f1.focus({preventScroll:true}); }catch(e){} };
+      dw.appendChild(dup); hd.appendChild(dw);
       hd.appendChild(del); body.appendChild(hd);
       var thd = c.thd !== false;
       var topw = el('div', 'ex-topw'), top = el('div', 'ex-top'); topw.appendChild(top); body.appendChild(topw);   // Theory left, Conclusion right (stacked on a narrow panel)
@@ -1879,7 +1911,7 @@ JS = r"""<script id="alto-exam-js">
           if(s.k === 'e'){ var ndl = el('label', 'ex-nd'), ndc = el('input'); ndc.type = 'checkbox'; ndc.checked = ndi; ndc.setAttribute('aria-label', s.s.t + ' not in dispute');
             (function(i){ ndc.onchange = function(){ setNd(c, i, ndc.checked); }; })(i);
             ndl.appendChild(ndc); ndl.appendChild(el('span', '', 'Not in dispute')); ndl.title = 'Met without working through its questions; say so in the note'; ecv.appendChild(ndl); }
-          ecv.appendChild(el('span', 'ex-ecs', ocTxt(s, oc))); var dc = decider(oc); if(dc) ecv.appendChild(el('div', 'ex-ecd', (oc.o ? 'Deciding answer: ' : 'Open: ') + dc));
+          ecv.appendChild(el('span', 'ex-ecs', ocTxt(s, oc))); rcDot(c, i, sec, ecv); var dc = decider(oc); if(dc) ecv.appendChild(el('div', 'ex-ecd', (oc.o ? 'Deciding answer: ' : 'Open: ') + dc));
           var ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = !list.length && !en && !ndi ? '\u270e note' : 'Note on this conclusion'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
           (function(ef, i){ function g(){ ef.style.height = 'auto'; ef.style.height = Math.max(ef.scrollHeight + 2, 34) + 'px'; }
             ef.oninput = function(){ c.en = c.en || {}; if(ef.value) c.en[i] = ef.value; else delete c.en[i]; save(); g(); };
@@ -2119,6 +2151,7 @@ JS = r"""<script id="alto-exam-js">
           var b = el('button', 'ex-ln' + (on ? ' on' : ''), x[1]); b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
           b.onclick = function(){ c.mo = c.mo || {}; if(x[0]) c.mo[i] = x[0]; else delete c.mo[i]; save(); keepDraw(); }; cw.appendChild(b); });
         ecv.appendChild(cw); }
+      rcDot(c, i, sec, ecv);
       var en = (c.en || {})[i] || '', ef = el('textarea', 'ex-note ex-en'); ef.rows = 1; ef.placeholder = '✎ note'; ef.value = en; ef.setAttribute('aria-label', 'Note on the conclusion for ' + s.s.t);
       ef.oninput = function(){ c.en = c.en || {}; if(ef.value) c.en[i] = ef.value; else delete c.en[i]; save(); grow(ef); };
       ef.onkeydown = function(e){ if(e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey))){ e.preventDefault(); e.stopPropagation(); ef.blur(); } }; setTimeout(function(){ grow(ef); }, 0);
@@ -2545,6 +2578,9 @@ JS = r"""<script id="alto-exam-js">
     return out; }
   window._altoExamHas = function(c){ return tipLines(c).length > 0; };
   window._altoExamTip = function(c, b){ tipLines(c).forEach(function(t, i){ var d = document.createElement('div'); d.className = 'alto-sum-t ex-tipl'; d.textContent = t; b.appendChild(d); }); };   // right after the name and summary (chip_card's fill adds the key and the pointer after)
+  // a duplicated claim's flagged elements (c.rc) do not count as decided until touched (recs P10); wrapped here so the patches that rewrite prog() keep their anchor
+  prog = (function(p0){ return function(c){ var g = p0(c); if(!(c && c.rc)) return g; var back = 0;
+    stages(c).forEach(function(s, i){ if(c.rc[i] && decided(outcome(c, i))) back++; }); if(!back) return g; return {n:g.n - back, t:g.t, ok:false}; }; })(prog);
   window._altoExam = {enter:function(){ enterExam(); }, exit:function(){ exitExam(); }, open:function(){ setOpen(true); }, close:function(){ setOpen(false); }, outline:function(){ if(!S) load(); return outline().text; }};
   // Exam lives in the Notes panel (Luke 2026-12-03): a third mode after Notes and Freewrite. Chosen, it sticks for this file (the right
   // rail's Notes toggle reads "Exam" and opens Exam) until he exits Exam Mode; exiting gives back the Notes toggle and his last mode.
