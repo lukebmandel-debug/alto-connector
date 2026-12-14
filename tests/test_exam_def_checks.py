@@ -172,3 +172,83 @@ def test_sides_pill_screenshots(webkit, page):
             assert pg.evaluate("document.documentElement.scrollWidth <= 376")
         assert not errs, errs
         ctx.close()
+
+
+# ── Change B: `sets` ──
+EX = {"label": "P was a firefighter or other rescuer", "hint": "the exception"}
+SETS = [{**DC[0], "sets": {"when": "all", "result": "bars"}},
+        {"defense": "prim", "title": "Exception: does it still apply?", "sets": {"when": "any", "result": "open"},
+         "items": [{"label": "D recklessly or intentionally harmed P"}, {"label": "The risk was created by D's own violation of a statute"}]}]
+
+
+def sets_page(tmp_path_factory, dc=SETS):
+    f = tmp_path_factory.mktemp("dcs") / "w.html"
+    f.write_text(build(dc), encoding="utf-8")
+    return f
+
+
+@pytest.fixture(scope="module")
+def spage(tmp_path_factory):
+    return sets_page(tmp_path_factory)
+
+
+def test_sets_shapes_and_table():
+    one = lambda **kw: [{**DC[0], **kw}]
+    for bad in ({"when": "all"}, {"when": "some", "result": "bars"}, {"when": "all", "result": "met"}, {"when": "all", "result": "bars", "x": 1}, "all"):
+        with pytest.raises(BriefError):
+            exam_mode.check({"claims": [claim(one(sets=bad))]})
+    exam_mode.check({"claims": [claim(SETS)]})
+    b, nodes, _ = load_brief(DB.payload(claim(SETS)))[:3]
+    c = exam_mode.table(b, nodes)["claims"][0]
+    assert c["dc"][0]["s"] == ["all", "bars"] and c["dc"][1]["s"] == ["any", "open"]
+    assert "s" not in exam_mode.table(*load_brief(DB.payload(claim()))[:2])["claims"][0]["dc"][0]
+
+
+def concl(pg):
+    return pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM).locator(".ex-ln.on").inner_text()
+
+
+def pick(pg, text):
+    pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM).locator(".ex-ln", has_text=text).click()
+    pg.wait_for_timeout(250)
+
+
+def test_sets_suggests_and_a_tap_wins(webkit, spage):
+    ctx, pg, errs = _start(webkit, spage, viewport={"width": 1300, "height": 900})
+    stg = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    assert concl(pg) == "Open" and stg.locator("[data-dcrd='0.0'], .ex-dcrd").first.inner_text() == "0 of 5 met"
+    for t in ("clearly states", "brought home", "Not invalid", "Not gross"):
+        tick(pg, t)
+    assert "4 of 5 met" in stg.locator(".ex-dcrd").first.inner_text() and concl(pg) == "Open"
+    tick(pg, "D is not a common carrier")
+    assert stg.locator(".ex-dcrd").first.inner_text().startswith("All met: bars the claim") and concl(pg) == "Bars the claim"
+    out = pg.evaluate("window._altoExam.outline()")
+    assert "Bars the claim (the checklist is met" in out and "bars the claim" in out.lower(), out
+    # the other list's exception overrides the bar
+    tick(pg, "D recklessly")
+    assert concl(pg) == "Does not bar" and stg.locator(".ex-dcrd").nth(1).inner_text().startswith("Exception applies: doesn’t bar")
+    assert "overridden by an exception" in stg.locator(".ex-dcrd").first.inner_text()
+    tick(pg, "D recklessly")
+    assert concl(pg) == "Bars the claim"
+    # a tapped answer always wins, even over a checklist that says otherwise
+    pick(pg, "Does not bar")
+    assert concl(pg) == "Does not bar" and "your answer stands" in stg.locator(".ex-dcrd").first.inner_text()
+    tick(pg, "clearly states")
+    assert concl(pg) == "Does not bar"
+    pick(pg, "Open")                                         # back to following the checklist (now 4 of 5)
+    assert concl(pg) == "Open"
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()"); pg.wait_for_selector("#alto-exam .ex-dck")
+    assert concl(pg) == "Open" and not errs, errs
+    ctx.close()
+
+
+def test_sets_screenshot(webkit, spage):
+    ctx, pg, errs = _start(webkit, spage, viewport={"width": 1300, "height": 900})
+    for t in ("clearly states", "brought home", "Not invalid", "Not gross", "D is not a common carrier"):
+        tick(pg, t)
+    pg.evaluate("document.documentElement.classList.add('ex-full')")
+    pg.wait_for_timeout(400)
+    pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-defbox .ex-ec')].pop().scrollIntoView({block: 'end'})")
+    pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/def-sets-desktop.png")
+    assert not errs, errs
+    ctx.close()
