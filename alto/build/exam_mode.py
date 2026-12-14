@@ -526,7 +526,7 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 @media print{.ex-hmadd{display:none !important;}}
 .ex-swb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-swb:hover,.ex-swb:focus-visible{color:var(--text);}
 .ex-sweep{padding:2px 16px 0;flex:none;} .ex-swl{padding:2px 0 8px;} .ex-swr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.35;} .ex-swr.n .ex-swt{color:var(--muted);text-decoration:line-through;}
-.ex-swt{flex:1 1 220px;min-width:0;} .ex-swd{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:4px 0 2px 12px;} .ex-swn{flex:1 1 220px;min-width:0;} .ex-acbtn.on{background:var(--surface);border-color:var(--text);}
+.ex-swt{flex:1 1 220px;min-width:0;} .ex-swd{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;padding:4px 0 2px 12px;} .ex-swr .ex-swn{flex:1 1 220px;min-width:0;} .ex-acbtn.on{background:var(--surface);border-color:var(--text);}
 @media print{.ex-sweep{display:none !important;}}
 .ex-nb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0;} .ex-nbl{font-size:12px;font-weight:600;color:var(--muted);flex:none;} .ex-nbi{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
 .ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
@@ -574,11 +574,11 @@ html.dark .ex-node.l .ex-t,html.dark #alto-exam .ex-tally .l{color:#5fd391;} htm
 .ex-chip svg{width:11px;height:11px;flex:none;}
 .ex-row{display:flex;align-items:stretch;gap:8px;margin:0 0 6px;}
 .ex-row>.ex-node{flex:1 1 auto;min-width:0;margin:0;}
-.ex-note{flex:0 0 172px;box-sizing:border-box;min-height:calc(1.4em + 24px);resize:none;overflow:hidden;field-sizing:content;font:inherit;font-size:12.5px;line-height:1.4;color:inherit;padding:11px;border-radius:10px;
+.ex-note,.ex-swn{flex:0 0 172px;box-sizing:border-box;min-height:calc(1.4em + 24px);resize:none;overflow:hidden;field-sizing:content;font:inherit;font-size:12.5px;line-height:1.4;color:inherit;padding:11px;border-radius:10px;
   border:1px dashed var(--border);background:color-mix(in srgb,#ffd84d 9%,transparent);}
-html.dark .ex-note{background:color-mix(in srgb,#ffd84d 6%,transparent);}
+html.dark .ex-note,html.dark .ex-swn{background:color-mix(in srgb,#ffd84d 6%,transparent);}
 html.mobile .ex-row{flex-direction:column;gap:4px;}
-html.mobile .ex-note{flex:none;width:100%;font-size:16px;}
+html.mobile .ex-note,html.mobile .ex-swn{flex:none;width:100%;font-size:16px;}
 .ex-note:focus,.ex-search:focus,.ex-claim input:focus{outline:none;border-color:var(--accent,var(--muted));border-style:solid;}
 .ex-cons{position:relative;margin:0 0 8px;}
 .ex-grip{display:inline-block;width:14px;margin:0 3px 0 -2px;cursor:grab;color:var(--muted);font-size:13px;line-height:1;text-align:center;border-radius:4px;}
@@ -1674,7 +1674,7 @@ JS = r"""<script id="alto-exam-js">
     var w = el('div', 'ex-sweep'), hb = el('button', 'ex-swb'); hb.type = 'button'; var ls = el('div', 'ex-swl');
     function txt(i){ return ((S && S.swt) || {})[i] || ''; }
     function putTxt(i, v){ if(!S) load(); S.swt = S.swt || {}; if(v.trim()) S.swt[i] = v; else delete S.swt[i]; if(!Object.keys(S.swt).length) delete S.swt; save(); }
-    function box(i, ph, lab){ var t = el('textarea', 'ex-note ex-swn'); t.rows = 1; t.value = txt(i); t.placeholder = ph; t.setAttribute('aria-label', lab);
+    function box(i, ph, lab){ var t = el('textarea', 'ex-swn'); t.rows = 1; t.value = txt(i); t.placeholder = ph; t.setAttribute('aria-label', lab);
       t.oninput = function(){ putTxt(i, t.value); grow(t); hb.textContent = head(); }; setTimeout(function(){ grow(t); }, 0); return t; }
     function head(){ var sw = (S && S.sw) || {}, n = SWEEP.filter(function(x, i){ return SWS[i] ? !txt(i).trim() : !sw[i]; }).length;
       return (SWO ? '\u25be ' : '\u25b8 ') + 'Sweep: any claim hiding? (' + n + ')'; }
