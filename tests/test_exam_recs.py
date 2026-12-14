@@ -494,3 +494,44 @@ def test_sweep_list(webkit, page_a):
     assert "(8)" in pg.locator("#alto-exam .ex-sweep .ex-swb").inner_text()                            # saved
     assert not errs, errs
     ctx.close()
+
+
+# ── All claims board (Luke 2026-12-14): a read-only overview over the whole page, grouped like the tabs ────────────
+
+def test_all_claims_board(webkit, page_a):
+    ctx, pg, errs = _open(webkit, page_a)
+    open_exam(pg)
+    new_claim(pg, "Lena", "Jax", fo="the foot", ev="the fall")
+    new_claim(pg, "Dana", "Rex", fo="the arm", ev="the fall")
+    btn = pg.locator("#alto-exam .ex-tabs .ex-allbtn")
+    assert btn.count() == 1 and "ex-tab" not in (btn.get_attribute("class") or "").split()
+    assert pg.locator("#alto-exam .ex-tab:not(.ex-new)").count() == 2                       # the toggle is not a tab
+    pg.click("#alto-exam [data-gp=gp]")
+    btn.click()
+    board = pg.locator("#alto-exam-board")
+    board.wait_for(state="visible")
+    bb = board.bounding_box(); vp = pg.viewport_size
+    assert bb["x"] <= 0 and bb["y"] <= 0 and bb["width"] >= vp["width"] - 1 and bb["height"] >= vp["height"] - 1   # covers the whole page
+    assert state(pg).get("bd") == 1
+    assert board.locator(".ex-bgh").count() == 2 and "1 claim" in board.locator(".ex-bgh").nth(0).inner_text()
+    cards = board.locator(".ex-bc")
+    assert cards.count() == 2
+    t = cards.nth(0).inner_text() + cards.nth(1).inner_text()
+    for w in ("Lena v. Jax", "Dana v. Rex", "for the foot", "for the arm", "event: the fall", "Open"):
+        assert w in t, (w, t)
+    assert cards.nth(0).locator(".el").count() >= 3 and cards.nth(0).locator(".vd").count() == 1   # element outcomes + the claim's conclusion
+    pg.screenshot(path=str(SHOTS / "allclaims-panel.png"))
+    pg.keyboard.press("Escape")
+    assert not board.is_visible() and not state(pg).get("bd")
+    btn.click(); board.wait_for(state="visible")
+    cards.nth(1).click()
+    assert not board.is_visible()
+    assert "Rex" in pg.locator("#alto-exam .ex-tab[aria-selected=true]").inner_text()
+    # full screen
+    btn.click(); board.wait_for(state="visible")
+    pg.keyboard.press("Escape")
+    pg.click("#alto-exam .ex-fs"); pg.wait_for_function("document.documentElement.classList.contains('ex-full')")
+    btn.click(); board.wait_for(state="visible")
+    pg.screenshot(path=str(SHOTS / "allclaims-full.png"))
+    assert not errs, errs
+    ctx.close()

@@ -394,6 +394,24 @@ html.mobile .ex-x{width:38px;height:38px;}
   border:1px solid var(--border);background:transparent;border-left:3px solid var(--exc,var(--border));}
 .ex-tab[aria-selected=true]{background:var(--surface);font-weight:600;border-color:var(--muted);border-left-color:var(--exc,var(--muted));}
 .ex-tab:not([aria-selected=true]):not(.ex-new){border-top-color:transparent;border-right-color:transparent;border-bottom-color:transparent;color:var(--muted);}
+#alto-exam-board{position:fixed;inset:0;z-index:9600;display:none;flex-direction:column;background:var(--surface,#fff);color:var(--text);font:14px/1.4 -apple-system,system-ui,sans-serif;}
+html.alto-exam-open #alto-exam-board.on{display:flex;}
+.ex-bdh{flex:none;display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--border);} .ex-bdh b{font-size:16px;flex:1;} .ex-bdh span{color:var(--muted);font-size:12.5px;}
+.ex-bdx{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:10px;padding:6px 14px;font-size:13px;cursor:pointer;}
+.ex-bdb{flex:1;overflow-y:auto;padding:6px 18px 40px;-webkit-overflow-scrolling:touch;}
+.ex-bgh{margin:18px 0 8px;font-weight:700;color:var(--text);display:flex;gap:8px;align-items:baseline;} .ex-bgh i{font-style:normal;font-weight:600;font-size:12px;color:var(--muted);}
+.ex-bgh.l1{font-size:17px;border-bottom:2px solid var(--border);padding-bottom:4px;} .ex-bgh.l2{font-size:15px;} .ex-bgh.l3{font-size:13.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;}
+.ex-bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;}
+.ex-bc{text-align:left;display:block;font:inherit;color:var(--text);cursor:pointer;border:1px solid var(--border);border-left:4px solid var(--exc,var(--border));border-radius:12px;background:var(--surface,#fff);padding:11px 13px;}
+.ex-bc:hover,.ex-bc:focus-visible{border-color:var(--muted);box-shadow:0 1px 8px rgba(0,0,0,.12);}
+.ex-bc .pd{font-weight:700;font-size:14.5px;} .ex-bc .fo,.ex-bc .ev,.ex-bc .ty{font-size:12.5px;color:var(--muted);}
+.ex-bc .els{margin:8px 0 6px;display:flex;flex-direction:column;gap:2px;} .ex-bc .el{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;} .ex-bc .el em{font-style:normal;font-weight:600;white-space:nowrap;}
+.ex-bc .dl{font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-top:5px;}
+.ex-bc .k-l em{color:#1e8e4e;} .ex-bc .k-nd em{color:#1e8e4e;} .ex-bc .k-n em{color:#c0392b;} .ex-bc .k-j em{color:#8a5a00;} .ex-bc .k-gap em{color:#c0392b;} .ex-bc .k-open em,.ex-bc .k-s em{color:var(--muted);font-weight:400;}
+html.dark .ex-bc .k-l em,html.dark .ex-bc .k-nd em{color:#5fd391;} html.dark .ex-bc .k-n em,html.dark .ex-bc .k-gap em{color:#ff8a7a;} html.dark .ex-bc .k-j em{color:#f0b54a;}
+.ex-bc .vd{border-top:1px solid var(--border);padding-top:6px;font-size:12.5px;font-weight:700;} .ex-bc .vd.vl{color:#1e8e4e;} .ex-bc .vd.vn{color:#c0392b;} .ex-bc .vd.vj{color:#8a5a00;}
+html.dark .ex-bc .vd.vl{color:#5fd391;} html.dark .ex-bc .vd.vn{color:#ff8a7a;} html.dark .ex-bc .vd.vj{color:#f0b54a;}
+.ex-bc .cn{font-size:12px;color:var(--muted);margin-top:3px;white-space:pre-wrap;}
 .ex-tpin{position:sticky;right:0;flex:none;display:flex;align-items:center;gap:6px;margin-left:auto;padding-left:8px;background:var(--surface,#fff);}
 html.mobile .ex-tpin{position:static;margin-left:0;} /* a phone's strip is too narrow to pin anything: the controls scroll with the row, as before */
 .ex-tgrp{display:inline-flex;align-items:center;gap:2px;font-size:12px;} .ex-grl{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin-right:4px;}
@@ -1619,6 +1637,47 @@ JS = r"""<script id="alto-exam-js">
           r.appendChild(b); });
         ls.appendChild(r); }); }
     hb.onclick = function(){ SWO = !SWO; paint(); }; w.appendChild(hb); w.appendChild(ls); w._paint = paint; return w; }
+  // All claims board (Luke 2026-12-14: "a collapsible thing that would take over the whole page ... the elemental outcomes ... and just show the groupings a little bit better"):
+  // a read-only overview over the whole page, one card per claim, grouped as the tabs are (event, plaintiff, type); a card opens its claim; saved as S.bd
+  var boardEl = null;
+  function tabRow(){
+    var row = S.claims;
+    if(S.ge || S.gp || S.gt){ var es = [], ps = [], ts = []; S.claims.forEach(function(c){ if(es.indexOf(gpE(c)) < 0) es.push(gpE(c)); if(ps.indexOf(gpP(c)) < 0) ps.push(gpP(c)); if(ts.indexOf(gpT(c)) < 0) ts.push(gpT(c)); });
+      var rk = function(c){ return [S.ge ? (gpE(c) ? es.indexOf(gpE(c)) : es.length) : 0, S.gp ? ps.indexOf(gpP(c)) : 0, S.gt ? ts.indexOf(gpT(c)) : 0, S.claims.indexOf(c)]; };
+      row = S.claims.slice().sort(function(a, b){ var x = rk(a), y = rk(b); return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || x[3] - y[3]; }); }
+    return row;
+  }
+  function boardCard(c){
+    migrate(c); var d = CL[c.c], b = el('button', 'ex-bc'); b.type = 'button'; b.setAttribute('aria-label', 'Open ' + label(c)); if(d && d.c) b.style.setProperty('--exc', d.c);
+    b.appendChild(el('div', 'pd', ((c.p || '').trim() || 'P') + ' v. ' + ((c.d || '').trim() || 'D')));
+    if((c.fo || '').trim()) b.appendChild(el('div', 'fo', 'for ' + c.fo.trim())); if((c.ev || '').trim()) b.appendChild(el('div', 'ev', 'event: ' + c.ev.trim())); b.appendChild(el('div', 'ty', d ? d.t : ''));
+    var st = stages(c), els = el('div', 'els'), dls = el('div', 'els');
+    st.forEach(function(s, i){ var oc = outcome(c, i); if(s.k === 'd' && (oc.k === 'open' || oc.k === 's')) return;
+      var r = el('div', 'el k-' + oc.k); r.appendChild(el('span', '', s.s.t)); r.appendChild(el('em', '', ocTxt(s, oc).replace(/^Gap:.*/, 'Gap').replace(/^Jury question.*/, 'Jury question'))); (s.k === 'd' ? dls : els).appendChild(r); });
+    b.appendChild(els); if(dls.firstChild){ b.appendChild(el('div', 'dl', 'Defenses')); b.appendChild(dls); }
+    var vd = verdict(c), cls = vd.indexOf(PRO + ':') === 0 ? 'vl' : vd.indexOf(CON + ':') === 0 ? 'vn' : /^Jury/.test(vd) ? 'vj' : '';
+    b.appendChild(el('div', 'vd' + (cls ? ' ' + cls : ''), vd)); if((c.cn || '').trim()) b.appendChild(el('div', 'cn', c.cn.trim()));
+    b.onclick = function(){ delete S.bd; S.cur = c.u; save(); paintBoard(); draw(true); };
+    return b;
+  }
+  function paintBoard(focus){
+    if(!boardEl){ boardEl = el('div'); boardEl.id = 'alto-exam-board'; boardEl.setAttribute('role', 'dialog'); boardEl.setAttribute('aria-label', 'All claims'); document.body.appendChild(boardEl);
+      window.addEventListener('keydown', function(e){ if(e.key === 'Escape' && S.bd && boardEl.classList.contains('on')){ e.preventDefault(); e.stopPropagation(); delete S.bd; save(); paintBoard(); try{ var t = tabsEl.querySelector('.ex-allbtn'); if(t) t.focus({preventScroll:true}); }catch(x){} } }, true); }
+    var on = !!S.bd && S.claims.length > 0; boardEl.classList.toggle('on', on); if(!on){ boardEl.textContent = ''; return; }
+    boardEl.textContent = '';
+    var hd = el('div', 'ex-bdh'); hd.appendChild(el('b', '', 'All claims')); hd.appendChild(el('span', '', S.claims.length + (S.claims.length === 1 ? ' claim' : ' claims') + ' \u00b7 click one to open it'));
+    var cx = el('button', 'ex-bdx', 'Collapse \u2715'); cx.type = 'button'; cx.setAttribute('aria-label', 'Close All claims'); cx.onclick = function(){ delete S.bd; save(); paintBoard(); }; hd.appendChild(cx); boardEl.appendChild(hd);
+    var bd = el('div', 'ex-bdb'), row = tabRow(), grid = null, lastE = null, lastP = null, lastT = null, started = false;
+    var same = function(c, lv){ return S.claims.filter(function(x){ return (!lv[0] || gpE(x) === gpE(c)) && (!lv[1] || gpP(x) === gpP(c)) && (!lv[2] || gpT(x) === gpT(c)); }).length; };
+    var hdr = function(cls, txt, n){ var h = el('div', 'ex-bgh ' + cls); h.appendChild(el('span', '', txt)); h.appendChild(el('i', '', n + (n === 1 ? ' claim' : ' claims'))); h.setAttribute('data-bg', cls); bd.appendChild(h); grid = null; };
+    if(!(S.ge || S.gp || S.gt)){ grid = el('div', 'ex-bgrid'); bd.appendChild(grid); }
+    row.forEach(function(c){ var d = CL[c.c];
+      if(S.ge && (!started || gpE(c) !== lastE)){ lastE = gpE(c); lastP = lastT = null; hdr('l1', (c.ev || '').trim() || 'No event', same(c, [1, 0, 0])); }
+      if(S.gp && (!started || gpP(c) !== lastP || lastP === null)){ lastP = gpP(c); lastT = null; hdr(S.ge ? 'l2' : 'l1', (c.p || '').trim() || 'P', same(c, [S.ge, 1, 0])); }
+      if(S.gt && (!started || gpT(c) !== lastT || lastT === null)){ lastT = gpT(c); hdr(S.ge || S.gp ? (S.ge && S.gp ? 'l3' : 'l2') : 'l1', (d && d.u) || 'Other', same(c, [S.ge, S.gp, 1])); }
+      started = true; if(!grid){ grid = el('div', 'ex-bgrid'); bd.appendChild(grid); } grid.appendChild(boardCard(c)); });
+    boardEl.appendChild(bd); if(focus){ try{ cx.focus({preventScroll:true}); }catch(x){} }
+  }
   function drawTabs(){
     tabsEl.textContent = ''; var dragU = null;
     // group the tabs by plaintiff and/or by type of claim (its unit heading) (Luke 2026-12-13: "all the claims for 1 plaintiff together", "group by type of claim and also by plaintiff",
@@ -1655,6 +1714,8 @@ JS = r"""<script id="alto-exam-js">
     // pinned at the right so they never scroll away (recs 2b step A): + New claim, and one small Group control (Event \u00b7 Plaintiff \u00b7 Type)
     var pin = el('div', 'ex-tpin'), n = el('button', 'ex-tab ex-new', '+'); n.type = 'button'; n.setAttribute('aria-selected', S.cur ? 'false' : 'true'); n.title = 'New claim'; n.setAttribute('aria-label', 'New claim');
     n.onclick = function(){ S.cur = null; save(); draw(true); }; pin.appendChild(n);
+    if(S.claims.length){ var ab = el('button', 'ex-gp ex-allbtn', 'All claims'); ab.type = 'button'; ab.title = 'See every claim at once: who, what for, and each element\u2019s outcome, grouped'; ab.setAttribute('aria-haspopup', 'dialog');
+      ab.onclick = function(){ S.bd = 1; save(); paintBoard(true); }; pin.appendChild(ab); }
     if(tg.length){ var gw = el('span', 'ex-tgrp'); gw.setAttribute('role', 'group'); gw.setAttribute('aria-label', 'Group the claims'); gw.appendChild(el('span', 'ex-grl', 'Group')); tg.forEach(function(b){ gw.appendChild(b); }); pin.appendChild(gw); }
     tabsEl.appendChild(pin);
     var a = tabsEl.querySelector('[aria-selected=true]'); if(a && a.scrollIntoView) try{ tabsEl.scrollLeft = a.offsetLeft - 16; }catch(e){}
@@ -1895,7 +1956,7 @@ JS = r"""<script id="alto-exam-js">
   function draw(focus){
     if(!box) return;
     if(BR.page){ var now = cur(); if(!now || now.c !== BR.page.cc) brLeave(true); }
-    drawTabs(); if(swpEl) swpEl._paint(); body.textContent = '';
+    drawTabs(); if(swpEl) swpEl._paint(); paintBoard(); body.textContent = '';
     var c = cur(), inp = null;
     if(!c){
       var h = el('div', 'ex-empty', S.claims.length ? 'Add another claim you spot in the hypo.' : 'Spot a claim in the hypo, then pick it here. Each claim gets its own tree; you can add as many as you find, and none is lost.');
