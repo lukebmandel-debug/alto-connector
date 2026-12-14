@@ -318,7 +318,7 @@ def check(claim: dict) -> None:
             bad(f"a gate has 2-{MAX_OPTS} options")
         ids = []
         for o in opts:
-            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards", "chips"}:
+            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards", "chips", "rival"}:
                 bad("a gate option is {id, label, met?, cards?, chips?}")
             if "chips" in o and not (isinstance(o["chips"], list) and len(o["chips"]) <= 30 and all(isinstance(x, str) and x for x in o["chips"])):
                 bad("a gate option's chips is a list of at most 30 chip ids")
@@ -326,6 +326,8 @@ def check(claim: dict) -> None:
                 bad("a gate option's id is 1-60 letters, digits, . _ or -")
             if not (isinstance(o.get("label"), str) and 0 < len(o["label"]) <= 120):
                 bad("a gate option's label is text of at most 120 characters")
+            if "rival" in o and (not isinstance(o["rival"], str) or not o["rival"].strip() or len(o["rival"]) > 80):
+                bad("a gate option rival is text of at most 80 characters (the option it is picked over)")
             if "met" in o and not isinstance(o["met"], bool):
                 bad("a gate option's met is true or false")
             if "cards" in o:
@@ -434,7 +436,7 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
-                            **({"ch": list(o["chips"])} if o.get("chips") else {}), **({"v": ov[o["id"]]} if ov.get(o["id"]) else {}),
+                            **({"ch": list(o["chips"])} if o.get("chips") else {}), **({"rv": o["rival"].strip()} if o.get("rival") else {}), **({"v": ov[o["id"]]} if ov.get(o["id"]) else {}),
                             "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
@@ -451,6 +453,11 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     b.onclick = function(){ if(back){ sbRow(c, e, sb.i).v = 'a'; save(); } if(shut || back) delete sbCl[k]; else sbCl[k] = 1; keepDraw();
       var t = body.querySelector('[data-sb="' + e + '"] [data-sub="' + sb.i + '"] [data-sbcl]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
     return b; }
+  function sbWhy(c, e, sb, th){ var w = el('div', 'ex-why'), inp = el('input'); inp.type = 'text'; inp.maxLength = 160; inp.autocomplete = 'off'; inp.className = 'ex-note ex-why-i';
+    inp.placeholder = th ? 'Why not at issue (one line)\u2026' : 'Why not relevant (one line)\u2026'; inp.value = sbRow(c, e, sb.i).nr || ''; inp.setAttribute('aria-label', 'Why ' + sb.t + (th ? ' is not at issue' : ' is not relevant')); inp.setAttribute('data-why', sb.i);
+    inp.oninput = function(){ var rr = sbRow(c, e, sb.i); if(inp.value.trim()) rr.nr = inp.value; else delete rr.nr; save(); };
+    inp.onkeydown = function(ev){ if(ev.key === 'Enter' || ev.key === 'Escape'){ ev.preventDefault(); inp.blur(); } };
+    w.appendChild(inp); return w; }
   function sbRow(c, e, id){ var s = sbPut(c, e); s.r = s.r || {}; return s.r[id] || (s.r[id] = {}); }
   function sbShown(s, g){ var subs = s.sub || []; if(!s.sg) return subs;
     var o = s.sg.o.filter(function(x){ return x.i === g; })[0]; if(!o) return [];
@@ -483,6 +490,8 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     if(s.sg){ var gw = el('div', 'ex-sbg'); if(s.sg.t) gw.appendChild(el('span', 'ex-sbq', s.sg.t));
       gw.appendChild(sbBtns(s.sg.t || 'Which applies', s.sg.o.map(function(o){ return [o.i, o.l]; }), st.g || null, function(id){ sbGate(c, i, s, s.sg.o.filter(function(o){ return o.i === id; })[0]); }));
       wrap.appendChild(gw);
+      var gr = s.sg.o.filter(function(o){ return o.i === st.g; })[0];
+      if(gr && gr.rv) wrap.appendChild(nbEl(gr.rv, ((st.rn || {})[gr.i] || ''), function(t){ var xx = sbPut(c, e); xx.rn = xx.rn || {}; if(t.trim()) xx.rn[gr.i] = t; else delete xx.rn[gr.i]; if(!Object.keys(xx.rn).length) delete xx.rn; save(); }, 'Not ' + gr.rv + ', because'));
       var go = s.sg.o.filter(function(o){ return o.i === st.g; })[0]; if(go && go.m) wrap.appendChild(el('div', 'ex-x2', go.l + ': ' + s.t + ' is met, so there is nothing more to work through here.')); }
     var grp = null;
     sbShown(s, st.g).forEach(function(sb){
@@ -495,6 +504,7 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
       if(shut){ var q0 = r.mo || sbAuto(c, e, sb, r), tg = el('span', 'ex-sbtg', 'Analyzed \u00b7 ' + (q0 === 'l' ? 'Met' : q0 === 'n' ? 'Not met' : 'Open')); tg.setAttribute('data-sbtag', '1'); hd.appendChild(tg); hd.appendChild(sbShut(c, e, sb, true)); }
       else if(v === 'a') hd.appendChild(sbShut(c, e, sb, false));
       row.appendChild(hd);
+      if(v === 'n') row.appendChild(sbWhy(c, e, sb, s.th));   // the one-line reason a part is not relevant (recs P13; theories: "not at issue"), saved on the part's row as nr
       if(v === 'a' && !shut){
         row.appendChild(argBox({F: sbFlds(c, e, sb.i), ph: 'Your analysis of ' + sb.t + '…', lab: 'Your analysis of ' + sb.t, t: sb.t, all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));
         if(sb.bl) row.appendChild(balEl(sbView(c, e, sb)));
@@ -508,8 +518,10 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     sec.appendChild(wrap); }
   function sbOut(c, s, L, H, esc, noteH){
     var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;
+    var gq = d.sg && d.sg.o.filter(function(o){ return o.i === st.g; })[0], gt = gq && gq.rv ? ((st.rn || {})[gq.i] || '').trim() : '';
+    if(gt){ L.push('      Not ' + gq.rv + ', because ' + gt.replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote"><b>Not ' + esc(gq.rv) + ', because</b> ' + esc(gt) + '</div>'); }
     sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
-      var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
+      var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' + ((r.nr || '').trim() ? ': ' + r.nr.trim() : '') : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
       (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' \u2014 ' + sa : '')); });
       var ap = v === 'a' ? argPlan(c, tx, r.ck, r.dt, r.df, r.dk, '          ', esc) : null;
       L.push('      - ' + sb.t + ' — ' + cl); H.push('<div class="xnote"><b>' + esc(sb.t) + '</b> — ' + esc(cl) + (!ap && tx && v === 'a' ? '<br>' + esc(tx).replace(/\n/g, '<br>') : '') + (!ap && qs.length && v === 'a' ? '<br><i>' + esc(qs.join('; ')) + '</i>' : '') + '</div>');
@@ -527,6 +539,9 @@ PATCHES = [
 ]
 
 CSS = """
+.ex-why{margin:5px 0 1px;} .ex-why-i{width:100%;box-sizing:border-box;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
+.ex-why-i:focus{outline:2px solid var(--text);outline-offset:1px;}
+html.alto-retro .ex-why-i{border-radius:0 !important;}
 .ex-sbs{margin:12px 0 4px;}
 .ex-sbg{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:4px 0 6px;}
 .ex-sbq{font-size:13px;font-weight:600;}
@@ -639,9 +654,10 @@ HAND_PATCHES = [
     return {pl: P * L, lt: B < P * L, d: /\$/.test((v.b || '') + (v.l || ''))}; }
   function hmRes(v){ var B = hfNum(v.b), L = hfNum(v.l); if(B == null || L == null) return null; return {lt: B < L}; }
   function hfInput(c, e, sb, g, sd, k, lab, sym, after){
-    var w = el('label', 'ex-hff'), inp = el('input'), top = el('span', 'ex-hft1'); inp.type = 'text'; inp.maxLength = 24; inp.autocomplete = 'off'; inp.spellcheck = false;
+    var w = el('label', 'ex-hff'), inp = el('textarea'), top = el('span', 'ex-hft1'); inp.rows = 1; inp.maxLength = 400; inp.autocomplete = 'off';   // grows downward as he types (Luke 2026-12-14)
     inp.value = hfGet(c, e, sb.i, g, sd)[k] || ''; inp.title = lab; inp.setAttribute('aria-label', sd.toUpperCase() + ' side: ' + lab); inp.setAttribute('data-hf-f', g + sd + k);
-    inp.oninput = function(){ hfSet(c, e, sb.i, g, sd, k, inp.value.trim() ? inp.value : ''); after(); };
+    function gr(){ inp.style.height = 'auto'; inp.style.height = (inp.scrollHeight + 2) + 'px'; }
+    inp.oninput = function(){ hfSet(c, e, sb.i, g, sd, k, inp.value.trim() ? inp.value : ''); after(); gr(); }; setTimeout(gr, 0);
     top.appendChild(el('span', 'ex-hfl', sym)); top.appendChild(inp); w.appendChild(top); w.appendChild(el('span', 'ex-hfc', lab)); w.title = lab; return w; }
   // the formula row inside one side's argument column (cfg.hf in argBox)
   function sbHf(c, e, sb, sd){
@@ -682,7 +698,7 @@ HAND_PATCHES = [
       x[1].forEach(function(t){ L.push(ind + t); H.push('<div class="xnote">' + esc(t) + '</div>'); }); }); }
   function sbEl(c, i, s, sec){"""),
     ("all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i}));", "all: sbChips(sb.i), own: c, hdr: hd, anchor: sb.i, hf: sb.hd ? function(sd){ return sbHf(c, e, sb, sd); } : null}));"),
-    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.hd && sb.hd.m) row.insertBefore(sbHm(c, e, sb), row.querySelector(':scope > .ex-bal'));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
+    ("        var au = sbAuto(c, e, sb, r), cur = r.mo || au,", "        if(sb.hd && sb.hd.h){ var hdh = el('div', 'ex-hint ex-hdh', sb.hd.h), ag = row.querySelector('.ex-args'); if(ag) ag.parentNode.insertBefore(hdh, ag); else row.appendChild(hdh); }   // the Hand hint, once above both sides (Luke 2026-12-14)\n        if(sb.hd && sb.hd.m) row.insertBefore(sbHm(c, e, sb), row.querySelector(':scope > .ex-bal'));\n        var au = sbAuto(c, e, sb, r), cur = r.mo || au,"),
     ("      cols.appendChild(pc);\n      if(!folded()){", "      if(cfg.hf) pc.appendChild(cfg.hf('p'));\n      cols.appendChild(pc);\n      if(!folded()){"),
     ("dc.appendChild(nc); look(); cols.appendChild(dc);", "if(cfg.hf) dc.appendChild(cfg.hf('d'));\n        dc.appendChild(nc); look(); cols.appendChild(dc);"),
 ]
@@ -697,10 +713,10 @@ HAND_CSS = """
 .ex-hfr{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 6px;}
 .ex-hfg{display:inline-flex;align-items:flex-start;gap:5px;}
 .ex-hff{display:flex;flex-direction:column;gap:1px;min-width:0;cursor:text;}
-.ex-hft1{display:flex;align-items:center;gap:4px;}
+.ex-hft1{display:flex;align-items:flex-start;gap:4px;} .ex-hft1 .ex-hfl{padding-top:4px;}
 .ex-hfl{font-size:12px;font-weight:700;}
-.ex-hff input{width:5.8em;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;}
-.ex-hff input:focus{outline:2px solid var(--text);outline-offset:1px;}
+.ex-hff textarea{width:9em;min-width:0;font:inherit;font-size:13px;line-height:1.35;color:inherit;background:transparent;border:1px solid var(--border);border-radius:6px;padding:3px 6px;resize:none;overflow:hidden;display:block;box-sizing:border-box;}
+.ex-hff textarea:focus{outline:2px solid var(--text);outline-offset:1px;}
 .ex-hfc{font-size:10px;color:var(--muted);line-height:1.2;max-width:9em;}
 .ex-hfo{font-size:14px;font-weight:700;padding-top:3px;}
 .ex-hfx{font-size:12px;font-weight:600;margin:4px 0 0;} .ex-hfx[hidden]{display:none;}
@@ -709,7 +725,7 @@ HAND_CSS = """
 .ex-hms{border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;}
 .ex-hms .ex-who{margin:0 0 4px;}
 .ex-hmj{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:6px 0 0;} .ex-hmj .ex-cw{margin-left:0;}
-html.alto-retro .ex-hff input,html.alto-retro .ex-hms{border-radius:0 !important;}
+html.alto-retro .ex-hff textarea,html.alto-retro .ex-hms{border-radius:0 !important;}
 """
 
 
@@ -751,7 +767,7 @@ DECL_PATCHES = [
     row.appendChild(b); row.appendChild(tk); w.appendChild(row); w.appendChild(body); sync(tx, tk); w._sync = function(){ sync(tx, tk); }; return w; }
   function sbPlace(c, e, s, sec, wrap, ab){
     var st = sbGet(c, e), kids = [].slice.call(wrap.children), top = el('div', 'ex-sbtop'), ops = []; top.setAttribute('data-sb', e);
-    kids.forEach(function(k){ if(k.classList.contains('ex-sbg') || k.classList.contains('ex-x2') || k.classList.contains('ex-cc')) top.appendChild(k); });
+    kids.forEach(function(k){ if(k.classList.contains('ex-sbg') || k.classList.contains('ex-x2') || k.classList.contains('ex-cc') || k.classList.contains('ex-nb')) top.appendChild(k); });
     (s.lb || []).forEach(function(B, k){ var bl = kids.filter(function(x){ return x.classList.contains('ex-bal'); })[k]; if(!bl) return;
       var rb = ((st.r || {})[B.i.slice(B.i.indexOf('/') + 1)] || {}).bl || {}, auto = Object.keys(rb.bf || {}).length > 0;
       ops.push(sbOp(c, e, 'l' + k, auto, el('div'), function(tx){ tx.textContent = 'Unsure? Weigh: ' + B.t; })); ops[ops.length - 1].querySelector('.ex-sbox').appendChild(bl); });
