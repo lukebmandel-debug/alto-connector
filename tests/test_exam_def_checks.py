@@ -296,3 +296,13 @@ def test_lists_start_folded_and_say_their_result(webkit, spage):
     pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/def-folded.png")
     assert not errs, errs
     ctx.close()
+
+
+def test_each_list_says_what_ticking_does(webkit, spage):
+    """Luke 2026-12-13: "am I supposed to check off all of the boxes or only some of them?" """
+    ctx, pg, errs = _start(webkit, spage, viewport={"width": 1300, "height": 900})
+    ks = [t.lower() for t in pg.locator("#alto-exam .ex-defbox .ex-dck .ex-sh .ex-k").all_inner_texts()]
+    assert any("tick each one the facts satisfy" in t and "all ticked: the defense bars the claim" in t for t in ks), ks
+    assert any("tick any the facts show" in t and "one is enough: the defense doesn" in t for t in ks), ks
+    assert not errs, errs
+    ctx.close()
