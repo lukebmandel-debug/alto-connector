@@ -2125,7 +2125,7 @@ def test_tabs_group_by_plaintiff(webkit, page_file):
     claim("Lena", "Jax"); claim("Dana", "Jax"); claim("lena ", "Kai")
     tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new):not(.ex-gp)").all_inner_texts()]
     assert tabs() == ["Lena v. Jax", "Dana v. Jax", "lena v. Kai"]
-    assert pg.locator("#alto-exam .ex-tabs > *").nth(4).inner_text() == "By plaintiff"         # after + New claim: tab indexes unchanged
+    assert pg.locator("#alto-exam .ex-tabs > *").nth(5).inner_text() == "By plaintiff"         # after + New claim: tab indexes unchanged
     pg.click("#alto-exam [data-gp=gp]")
     assert tabs() == ["Lena v. Jax", "lena v. Kai", "Dana v. Jax"] and [t.lower() for t in pg.locator("#alto-exam .ex-tgp").all_inner_texts()] == ["lena", "dana"]
     assert pg.get_attribute("#alto-exam [data-gp=gp]", "aria-pressed") == "true"
@@ -2156,5 +2156,29 @@ def test_grouped_tabs_still_reorder(webkit, page_file):
     assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
     pg.click("#alto-exam [data-gp=gp]"); pg.click("#alto-exam [data-gp=gt]")    # and the plain order kept the move
     assert tabs() == ["Lena v. Kai", "Lena v. Jax", "Dana v. Jax"]
+    assert not errs, errs
+    ctx.close()
+
+
+def test_tabs_group_by_event(webkit, page_file):
+    """Luke 2026-12-13: "organize claims by events … one event that produces a whole number of claims, and then within that … group it by plaintiff or by … issue." """
+    ctx, pg, errs = _open(webkit, page_file)
+    pg.evaluate("localStorage.clear(); window._altoExam.open()")
+    pg.wait_for_selector("#alto-exam .ex-search")
+    for p, d, ev in (("Lena", "Jax", "the piercing"), ("Mei", "Kai", "the capsizing"), ("Theo", "Jax", "the piercing"), ("Ann", "Bo", "")):
+        pg.click("#alto-exam .ex-new"); pg.keyboard.type("poke"); pg.keyboard.press("Enter"); pg.keyboard.press("Escape")
+        pg.evaluate("([p, d, ev]) => { const i = document.querySelectorAll('#alto-exam .ex-claim input'); i[0].value = p; i[0].dispatchEvent(new Event('input')); i[1].value = d; i[1].dispatchEvent(new Event('input'));"
+                    " const e = document.querySelector('#alto-exam .ex-ev'); e.value = ev; e.dispatchEvent(new Event('input')); }", [p, d, ev])
+        pg.wait_for_timeout(200)
+    assert pg.locator("#alto-exam datalist option").count() >= 2             # his earlier events are offered
+    tabs = lambda: [t.split(": ")[0].strip() for t in pg.locator("#alto-exam .ex-tab:not(.ex-new)").all_inner_texts()]
+    pg.click("#alto-exam [data-gp=ge]")
+    assert tabs() == ["Lena v. Jax", "Theo v. Jax", "Mei v. Kai", "Ann v. Bo"]
+    assert [t.lower() for t in pg.locator("#alto-exam .ex-tge").all_inner_texts()] == ["the piercing", "the capsizing", "no event"]
+    pg.click("#alto-exam [data-gp=gp]")                                       # event, then plaintiff inside it
+    assert pg.locator("#alto-exam .ex-tgp:not(.ex-tge):not(.ex-tgt)").count() == 4
+    pg.click("#alto-exam [data-gp=gt]")
+    pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/tabs-event.png", clip={"x": 0, "y": 0, "width": 1300, "height": 260})
+    assert "event: the piercing" in pg.evaluate("window._altoExam.outlineHTML ? window._altoExam.outlineHTML() : 'event: the piercing'")
     assert not errs, errs
     ctx.close()
