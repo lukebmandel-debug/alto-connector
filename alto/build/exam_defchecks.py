@@ -82,6 +82,21 @@ PATCHES = [
   function dcFor(c, i){ var d = CL[c.c], j = i - d.st.length; return j < 0 ? [] : (d.dc || []).filter(function(x){ return x.j === j; }); }
   function dcShow(c, i, x){ if(!x.o || TXT) return true; var oc = outcome(c, i), p = oc.o; return !!p && (p.id === x.o || p.n === x.o || p.key === x.o || resTitle(p) === x.o); }
   function dcQ(ids){ var o = []; (ids || []).forEach(function(id){ var t = ['theme', 'env', 'char'].filter(function(t){ return reg(t)[id]; })[0]; if(t) o.push([t, id]); }); return o; }
+  // each item's own P argues / D argues pill (as the balancing-test factors have), closed by default; texts saved as c.dp / c.dd["stage.list.item"]
+  var dcOpen = {};
+  function dcTx(c, f, k){ return (((c[f] || {})[k]) || '').trim(); }
+  function dcSides(c, k, lab){
+    var w = el('div', 'ex-dcsd'), hp = dcTx(c, 'dp', k), hd = dcTx(c, 'dd', k), tg = el('button', 'ex-dcst' + (hp || hd ? ' has' : '') + (dcOpen[k] ? ' open' : '')), mp = el('b', 'ex-dcm p' + (hp ? ' on' : ''), 'P'), md = el('b', 'ex-dcm d' + (hd ? ' on' : ''), 'D');
+    tg.type = 'button'; tg.setAttribute('data-ds', k); tg.setAttribute('aria-expanded', dcOpen[k] ? 'true' : 'false'); tg.setAttribute('aria-label', 'What each side argues on ' + lab + (hp || hd ? ' (' + (hp ? 'P argues' : '') + (hp && hd ? ', ' : '') + (hd ? 'D argues' : '') + ')' : ''));
+    tg.appendChild(el('span', 'ex-dcl', 'Sides')); tg.appendChild(mp); tg.appendChild(md);
+    tg.onclick = function(){ if(dcOpen[k]) delete dcOpen[k]; else dcOpen[k] = 1; keepDraw(); var t = body.querySelector('[data-ds="' + k + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
+    w.appendChild(tg);
+    if(dcOpen[k]){ var pn = el('div', 'ex-dcp');
+      [['p', 'dp', 'P argues', mp], ['d', 'dd', 'D argues', md]].forEach(function(q){ var col = el('div', 'ex-dcc ' + q[0]); col.appendChild(el('div', 'ex-dcw ' + q[0], q[2]));
+        var tb = txBox('ex-dcx', q[2] + '\u2026', (c[q[1]] || {})[k], q[2] + ' on ' + lab, function(v){ c[q[1]] = c[q[1]] || {}; if(v.trim()) c[q[1]][k] = v; else { delete c[q[1]][k]; if(!Object.keys(c[q[1]]).length) delete c[q[1]]; }
+          q[3].classList.toggle('on', !!v.trim()); tg.classList.toggle('has', !!dcTx(c, 'dp', k) || !!dcTx(c, 'dd', k)); }); tb.setAttribute('data-dt', q[0] + k); col.appendChild(tb); pn.appendChild(col); });
+      w.appendChild(pn); }
+    return w; }
   function dcEl(c, i){
     var xs = dcFor(c, i).filter(function(x){ return dcShow(c, i, x); }); if(!xs.length) return null;
     var wr = el('div', 'ex-dcs');
@@ -96,13 +111,17 @@ PATCHES = [
           var t = body.querySelector('[data-pk="d' + i + '.' + n + '.' + j + '"]'); if(t) try{ t.focus({preventScroll:true}); }catch(x){} };
         lb.appendChild(ck); lb.appendChild(el('span', '', it.l)); li.appendChild(lb);
         if(it.h) li.appendChild(el('div', 'ex-dci', it.h));
-        var ir = it.c ? chipsEl(dcQ(it.c)) : null; if(ir) li.appendChild(ir); ul.appendChild(li); });
+        var ir = it.c ? chipsEl(dcQ(it.c)) : null; if(ir) li.appendChild(ir);
+        li.appendChild(dcSides(c, i + '.' + dcFor(c, i).indexOf(k) + '.' + j, it.l)); ul.appendChild(li); });
       w.appendChild(ul); wr.appendChild(w); });
     return wr; }
   function dcOut(c, i, L, H, esc, pad){
-    dcFor(c, i).forEach(function(x){ if(!dcShow(c, i, x)) return; var on = ((c.dq || {})[i] || []).filter(function(t){ return x.i.some(function(it){ return it.l === t; }); }); if(!on.length) return;
-      L.push(pad + x.t + ':'); H.push('<div class="xnote"><b>' + esc(x.t) + '</b></div>');
-      x.i.forEach(function(it){ if(on.indexOf(it.l) < 0) return; L.push(pad + '[x] ' + it.l); H.push('<div class="xnote">☑ ' + esc(it.l) + '</div>'); }); }); }
+    dcFor(c, i).forEach(function(x, n){ if(!dcShow(c, i, x)) return; var on0 = (c.dq || {})[i] || [], sh = [];
+      x.i.forEach(function(it, j){ var k = i + '.' + n + '.' + j, on = on0.indexOf(it.l) >= 0, pa = dcTx(c, 'dp', k), da = dcTx(c, 'dd', k); if(on || pa || da) sh.push([it, on, pa, da]); });
+      if(!sh.length) return; L.push(pad + x.t + ':'); H.push('<div class="xnote"><b>' + esc(x.t) + '</b></div>');
+      sh.forEach(function(q){ L.push(pad + (q[1] ? '[x] ' : '- ') + q[0].l); H.push('<div class="xnote">' + (q[1] ? '\u2611 ' : '') + esc(q[0].l) + '</div>');
+        if(q[2]){ L.push(pad + '    P argues: ' + q[2].replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote xsd"><b>P argues:</b> ' + esc(q[2]).replace(/\n/g, '<br>') + '</div>'); }
+        if(q[3]){ L.push(pad + '    D argues: ' + q[3].replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote xsd"><b>D argues:</b> ' + esc(q[3]).replace(/\n/g, '<br>') + '</div>'); } }); }); }
   function decided(oc){"""),
     # the search-flow stage: above its conclusion
     ("        if(list.length || en || s.k === 'e'){   // the element's own conclusion",
@@ -126,6 +145,17 @@ CSS = """
 #alto-exam .ex-dci{margin:4px 0 0 24px;font-size:12px;line-height:1.35;color:var(--muted);}
 #alto-exam .ex-dck .ex-pcl li.on{border-color:var(--text);background:color-mix(in srgb,var(--text) 8%,transparent);}
 html.alto-retro #alto-exam .ex-dck .ex-pcl li{border-radius:0 !important;}
+#alto-exam .ex-dcsd{margin:6px 0 0 24px;display:flex;flex-direction:column;gap:6px;}
+#alto-exam .ex-dcst{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:2px 9px;border:1px solid var(--border);border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;cursor:pointer;}
+#alto-exam .ex-dcst:hover,#alto-exam .ex-dcst.open{color:var(--text);background:color-mix(in srgb,var(--text) 6%,transparent);} #alto-exam .ex-dcst.has{color:var(--text);}
+.ex-dcm{font-size:10.5px;line-height:1;padding:2px 4px;border-radius:5px;border:1px solid currentColor;opacity:.45;}
+.ex-dcm.p.on{background:#B84A33;border-color:#B84A33;color:#fff;opacity:1;} .ex-dcm.d.on{background:#2F5A8C;border-color:#2F5A8C;color:#fff;opacity:1;}
+.ex-dcp{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.ex-dcc{min-width:0;display:flex;flex-direction:column;gap:3px;} .ex-dcc.p{border-top:3px solid #B84A33;padding-top:5px;} .ex-dcc.d{border-top:3px solid #2F5A8C;padding-top:5px;}
+.ex-dcw{font-size:12px;font-weight:600;} .ex-dcw.p{color:#B84A33;} .ex-dcw.d{color:#2F5A8C;} html.dark .ex-dcw.d{color:#8fb3de;}
+#alto-exam .ex-dcx{width:100%;flex:none;min-height:34px;box-sizing:border-box;}
+html.mobile .ex-dcp{grid-template-columns:1fr;} @media (max-width:600px){ .ex-dcp{grid-template-columns:1fr;} } @container (max-width:520px){ .ex-dcp{grid-template-columns:1fr;} }
+html.alto-retro #alto-exam .ex-dcst{border-radius:0 !important;}
 """
 
 
