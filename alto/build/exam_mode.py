@@ -299,6 +299,9 @@ def block(brief, nodes) -> str:
         js, css = exam_defchecks.apply(js, css)
     if exam_defscale.used(t):     # a rule scale inside a defense's box (exam_defscale.py)
         js, css = exam_defscale.apply(js, css)
+    from . import exam_jury      # a Jury question on a balance shows both sides (exam_jury.py)
+    if exam_jury.used(t):
+        js, css = exam_jury.apply(js, css)
     js = _lean(js)
     js = js[js.index(">") + 1:js.rindex("</script>")]
     return (owner_open() + "window._ALTO_EXAM=" + js_json(t, separators=(",", ":")) + ";\n"

@@ -44,7 +44,7 @@ def check(claim: dict) -> None:
     if b is None:
         return
     shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?}], override?: {label, side: 'left'|'right'}}"
-    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide", "skip", "rival"}:
+    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide", "skip", "rival", "jury"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
     for k in SIDES:
@@ -74,6 +74,8 @@ def check(claim: dict) -> None:
         raise BriefError(f"{where}: balance.factors repeats a factor")
     if "rival" in b and not isinstance(b["rival"], bool):
         raise BriefError(f"{where}: balance.rival is true or left out (the winning side asks \"Not <other side>, because\")")
+    if "jury" in b and not isinstance(b["jury"], bool):
+        raise BriefError(f"{where}: balance.jury is true or left out (adds a \"Jury question\" call that shows both sides)")
     if "skip" in b and not isinstance(b["skip"], bool):
         raise BriefError(f"{where}: balance.skip is true or false (false: every factor must be weighed, no 'Not at issue')")
     g = b.get("guide")
@@ -130,7 +132,7 @@ def data(b: dict, by: dict) -> dict:
     own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict) and x.get("left")}
     chips = {_factor(x): list(x["chips"]) for x in b["factors"] if isinstance(x, dict) and x.get("chips")}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"ns": 1} if b.get("skip") is False else {}), **({"rv": 1} if b.get("rival") else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"ns": 1} if b.get("skip") is False else {}), **({"rv": 1} if b.get("rival") else {}), **({"j": 1} if b.get("jury") else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
             **({"gu": {"s": g["side"][0], "m": g["min"], **{k[0]: g[k].strip() for k in ("below", "decide") if (g.get(k) or "").strip()}}} if g else {})}
 
 

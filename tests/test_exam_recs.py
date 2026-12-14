@@ -376,3 +376,48 @@ def test_another_harm_on_a_phone(webkit, page_a):
     assert pg.evaluate("document.querySelector('#alto-exam .ex-hms').scrollWidth <= document.querySelector('#alto-exam').clientWidth + 2")
     assert not errs, errs
     ctx.close()
+
+
+# ── P2: a Jury question on a balance shows both sides' follow-on ────────────────────────────────────────────────
+
+@pytest.fixture(scope="module")
+def page_jury(tmp_path_factory):
+    from test_exam_side_checks import SIDED, claim, payload
+    d = claim(SIDED, bal=True)
+    d["subsections"][1]["gate"]["options"][1]["cards"][2]["balance"]["jury"] = True
+    b, nodes, conns = load_brief(payload(d))
+    f = tmp_path_factory.mktemp("p2") / "w.html"
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    return f
+
+
+def test_jury_shape():
+    from alto.build import exam_balance
+    from alto.build.brief import BriefError
+    import test_exam_balance as B
+    exam_balance.check({**B.CLAIM, "balance": {**B.BAL, "jury": True}})
+    with pytest.raises(BriefError):
+        exam_balance.check({**B.CLAIM, "balance": {**B.BAL, "jury": "yes"}})
+
+
+def test_jury_question_shows_both_sides(webkit, page_jury):
+    ctx, pg, errs = _start_neg(webkit, page_jury)
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    part = lambda: pg.locator("#alto-exam .ex-sbs[data-sb='duty'] .ex-sb[data-sub='special']")
+    part().locator("button", has_text="Analyze").click()
+    assert part().locator(".ex-pcs").count() == 4 and part().locator(".ex-ifh").count() == 0        # undecided: tagged items, as before
+    part().locator(".ex-jury").click()
+    assert part().locator(".ex-ifh").count() == 2 and part().locator(".ex-pcs").count() == 0
+    heads = [h.title() for h in part().locator(".ex-ifh").all_inner_texts()]
+    assert heads[0].startswith("If Invitee") and heads[1].startswith("If Licensee")
+    assert part().locator(".ex-pck li").count() == 7                                                  # always item, 2 headings, 4 sided items
+    assert "Depends on" in part().locator(".ex-dep").inner_text()
+    assert "Jury question: depends on" in pg.evaluate("window._altoExam.outline()")
+    part().scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p2.png"))
+    assert state(pg)["claims"][0]["sb"]["duty"]["r"]["special"]["bl"]["bj"] == 1
+    part().locator(".ex-fac").nth(0).locator(".ex-segb.s-l").click()
+    part().locator(".ex-side-l .ex-sideb").click()                                                    # tapping a side leaves the jury call
+    assert part().locator(".ex-ifh").count() == 0 and part().locator(".ex-jury.on").count() == 0
+    assert not errs, errs
+    ctx.close()
