@@ -2092,3 +2092,18 @@ def test_the_offline_copy_keeps_and_restores_work(webkit, tmp_path):
     fr.wait_for_selector("#alto-exam .ex-stage .ex-tx")
     assert fr.evaluate(FIRST) == "Offline words."                          # from the IndexedDB copy
     ctx.close()
+
+
+def test_a_claim_can_name_a_shared_element_its_own_way():
+    """Luke 2026-12-13: trespass says "Intentional" and "Invasion" where battery says "Intent" and "Contact / Invasion"."""
+    d = payload()
+    d["brief"]["exam"] = {"claims": [{"card": "poke", "elements": ["alpha", "beta"], "labels": {"alpha": "Intentional"}}, {"card": "slight", "elements": ["delta", "beta"]}]}
+    b, nodes = load_brief(d)[:2]
+    poke, slight = exam_mode.table(b, nodes)["claims"]
+    assert [s["t"] for s in poke["st"]][0] == "Intentional"
+    assert {s["e"]: s["t"] for s in poke["st"]}["beta"] == {s["e"]: s["t"] for s in slight["st"]}["beta"]   # unlabelled: the chip's own name
+    for bad in ({"alpha": ""}, {"alpha": 3}, ["alpha"]):
+        d = payload()
+        d["brief"]["exam"] = {"claims": [{"card": "poke", "labels": bad}]}
+        with pytest.raises(BriefError):
+            validate_brief(load_brief(d)[0])
