@@ -57,6 +57,9 @@ def check(exam) -> None:
         for k in ("elements", "screens", "defenses", "undisputed"):
             if k in c and not (isinstance(c[k], list) and all(isinstance(x, str) for x in c[k]) and len(c[k]) <= 30):
                 raise BriefError(f"exam.claims {c['card']}: {k} is a list of ids")
+        lb = c.get("labels")
+        if lb is not None and not (isinstance(lb, dict) and len(lb) <= 30 and all(isinstance(k, str) and isinstance(v, str) and v.strip() and len(v) <= 80 for k, v in lb.items())):
+            raise BriefError(f"exam.claims {c['card']}: labels is {{element chip id: label shown for that element in this claim}}")
         exam_balance.check(c)
         exam_gates.check(c)
         exam_subs.check(c)
@@ -193,7 +196,8 @@ def table(brief, nodes) -> dict | None:
             # the claim's own rule line: the "met or not" section of the tree it uses, else the one that names the claim; never another tort's
             rl = [r for r, sc, _ in rules.get(el, []) if pick and sc == pick[0][1]] or [k for k, _ in best(rules.get(el, []))]
             cards = [[n.id, ctx(n)] for n in inside if side(n) and el in (n.entity_ids or [])]
-            st = {"e": el, "t": ents[el].name, "r": rl[0] if rl else "", "tr": pick, "cd": cards}
+            # labels: this claim's own name for a shared element (Luke 2026-12-13: "Intentional", not "Intent", for trespass)
+            st = {"e": el, "t": ((spec.get("labels") or {}).get(el) or "").strip() or ents[el].name, "r": rl[0] if rl else "", "tr": pick, "cd": cards}
             # element search (B-1203-ELEMSEARCH) also reads the claim's "met or not" lists: the ones beside its trees, else the best named
             scs = {x[1] for x in pick}
             mc = [[k, sc] for k, sc, _ in mcs.get(el, []) if sc in scs] or best(mcs.get(el, []))
