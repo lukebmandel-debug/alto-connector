@@ -6,7 +6,24 @@ import pytest
 
 import test_exam_def_box as DB
 import test_exam_subsections as S
-from test_exam_subsections import _start, webkit  # noqa: F401  (fixture)
+from test_exam_subsections import webkit  # noqa: F401  (fixture)
+
+
+def unfold(pg):
+    """Lists start folded (1.9.612); open every one, as a student would, before ticking."""
+    for _ in range(8):
+        b = pg.locator("#alto-exam .ex-dct[aria-expanded='false']")
+        if not b.count():
+            return
+        b.first.click()
+        pg.wait_for_timeout(150)
+
+
+def _start(webkit, page, **kw):
+    ctx, pg, errs = S._start(webkit, page, **kw)
+    pg.wait_for_selector("#alto-exam .ex-dck")
+    unfold(pg)
+    return ctx, pg, errs
 from alto.build import exam_mode
 from alto.build.brief import BriefError
 from alto.build.builder import build_timeline, load_brief
@@ -250,5 +267,32 @@ def test_sets_screenshot(webkit, spage):
     pg.wait_for_timeout(400)
     pg.evaluate("[...document.querySelectorAll('#alto-exam .ex-defbox .ex-ec')].pop().scrollIntoView({block: 'end'})")
     pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/def-sets-desktop.png")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_lists_start_folded_and_say_their_result(webkit, spage):
+    """Luke 2026-12-13: "these questions should be collapsed until the user opens them"; folded, the row still says what the ticks decided."""
+    ctx, pg, errs = S._start(webkit, spage, viewport={"width": 1300, "height": 900})
+    pg.wait_for_selector("#alto-exam .ex-dck")
+    stg = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    n = stg.locator(".ex-dck").count()
+    assert n >= 2 and stg.locator(".ex-dck.shut").count() == n and stg.locator(".ex-dck li").count() == 0
+    assert stg.locator(".ex-dct[aria-expanded='false']").count() == n
+    stg.locator(".ex-dct").first.click(); pg.wait_for_timeout(200)
+    assert stg.locator(".ex-dck").first.locator("li").count() == 5 and stg.locator(".ex-dct").first.get_attribute("aria-expanded") == "true"
+    for t in ("clearly states", "brought home", "Not invalid", "Not gross", "D is not a common carrier"):
+        tick(pg, t)
+    assert concl(pg) == "Bars the claim"
+    stg.locator(".ex-dct").first.click(); pg.wait_for_timeout(200)          # fold it again: the row keeps the result
+    assert stg.locator(".ex-dck").first.locator("li").count() == 0
+    assert stg.locator(".ex-dcsm.hit").first.inner_text().lower().startswith("all met: bars the claim") and concl(pg) == "Bars the claim"
+    stg.locator(".ex-dct").nth(1).click(); pg.wait_for_timeout(200)
+    pg.reload(); pg.wait_for_timeout(900); pg.evaluate("window._altoExam.open()"); pg.wait_for_selector("#alto-exam .ex-dck")
+    stg = pg.locator("#alto-exam .ex-defbox .ex-stage", has_text=PRIM)
+    assert stg.locator(".ex-dct").nth(1).get_attribute("aria-expanded") == "true" and stg.locator(".ex-dct").first.get_attribute("aria-expanded") == "false"   # saved
+    pg.evaluate("document.documentElement.classList.add('ex-full')"); pg.wait_for_timeout(300)
+    stg.locator(".ex-dck").first.scroll_into_view_if_needed()
+    pg.screenshot(path="/Users/lukemandel/.alto-work/relkit/shots/def-folded.png")
     assert not errs, errs
     ctx.close()
