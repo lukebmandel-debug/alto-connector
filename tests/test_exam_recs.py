@@ -260,3 +260,70 @@ def test_not_relevant_part_asks_why(webkit, page_subs):
     assert br.locator(".ex-why-i").count() == 0                              # gone with Analyze; the reason stays saved
     assert not errs, errs
     ctx.close()
+
+
+# ── P12: "Not [rival], because ___" under a picked category ─────────────────────────────────────────────────────
+
+def test_rival_shapes_are_checked():
+    from alto.build import exam_balance, exam_subs
+    from alto.build.brief import BriefError
+    import test_exam_balance as B
+    ok = {**B.CLAIM, "balance": {**B.BAL, "rival": True}}
+    exam_balance.check(ok)
+    with pytest.raises(BriefError):
+        exam_balance.check({**B.CLAIM, "balance": {**B.BAL, "rival": "yes"}})
+    import test_exam_subsections as ST
+    c = copy.deepcopy(ST.CLAIM)
+    c["subsections"][1]["gate"]["options"][1]["rival"] = "Misfeasance"
+    exam_subs.check(c)
+    c["subsections"][1]["gate"]["options"][1]["rival"] = ""
+    with pytest.raises(BriefError):
+        exam_subs.check(c)
+
+
+def test_balance_rival_line(webkit, tmp_path):
+    import test_exam_balance as B
+    claim = {**B.CLAIM, "balance": {**B.BAL, "rival": True}}
+    f = tmp_path / "rv.html"
+    f.write_text(B._html(B._payload(claim=claim)), encoding="utf-8")
+    ctx, pg, errs = _open(webkit, f)
+    B._claim(pg)
+    assert pg.locator("#alto-exam .ex-nb").count() == 0                       # nothing until a side wins
+    B._lean(pg, 0, "r"); B._lean(pg, 1, "r")
+    assert pg.locator("#alto-exam .ex-nbl").inner_text() == "Not Small, because"
+    pg.locator("#alto-exam .ex-nbi").fill("It was kept for good.")
+    pg.wait_for_timeout(150)
+    assert state(pg)["claims"][0]["bv"] == {"r": "It was kept for good."}
+    assert "Not Small, because It was kept for good." in pg.evaluate("window._altoExam.outline()")
+    pg.locator("#alto-exam .ex-bal").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p12.png"))
+    pg.locator("#alto-exam .ex-side-l .ex-sideb").click()                    # the other side wins: its own (blank) line
+    assert pg.locator("#alto-exam .ex-nbl").inner_text() == "Not Big, because" and pg.locator("#alto-exam .ex-nbi").input_value() == ""
+    pg.locator("#alto-exam .ex-nbi").fill("")
+    assert not errs, errs
+    ctx.close()
+
+
+def test_gate_rival_line(webkit, tmp_path_factory):
+    import test_exam_subsections as ST
+    def mut(d):
+        pass
+    claim = copy.deepcopy(ST.CLAIM)
+    claim["subsections"][1]["gate"]["options"][1]["rival"] = "Misfeasance"
+    d = ST.payload(claim)
+    b, nodes, conns = load_brief(d)
+    f = tmp_path_factory.mktemp("p12g") / "g.html"
+    f.write_text(build_timeline(b, nodes, conns)[0], encoding="utf-8")
+    ctx, pg, errs = _start_neg(webkit, f)
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Misfeasance").click()
+    assert pg.locator("#alto-exam .ex-nb").count() == 0                       # that option names no rival
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty'] .ex-sbg button", has_text="Nonfeasance").click()
+    assert pg.locator("#alto-exam .ex-nbl").inner_text() == "Not Misfeasance, because"
+    pg.locator("#alto-exam .ex-nbi").fill("She did nothing at all.")
+    pg.wait_for_timeout(150)
+    assert state(pg)["claims"][0]["sb"]["duty"]["rn"] == {"non": "She did nothing at all."}
+    assert "Not Misfeasance, because She did nothing at all." in pg.evaluate("window._altoExam.outline()")
+    pg.locator("#alto-exam .ex-sbtop[data-sb='duty']").scroll_into_view_if_needed()
+    pg.screenshot(path=str(SHOTS / "recs-p12-gate.png"))
+    assert not errs, errs
+    ctx.close()

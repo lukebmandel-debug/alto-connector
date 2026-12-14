@@ -44,7 +44,7 @@ def check(claim: dict) -> None:
     if b is None:
         return
     shape = "{title?, left: {label, card?, says?}, right: {label, card?, says?}, factors: [text | {text, left?, right?, mid?, chips?}], override?: {label, side: 'left'|'right'}}"
-    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide", "skip"}:
+    if not isinstance(b, dict) or set(b) - {"title", "left", "right", "factors", "override", "guide", "skip", "rival"}:
         raise BriefError(f"{where}: balance is {shape}")
     text(b.get("title"), "balance.title", 120, False)
     for k in SIDES:
@@ -72,6 +72,8 @@ def check(claim: dict) -> None:
             text(x, "each balance factor", 400)
     if len({_factor(x) for x in f}) != len(f):
         raise BriefError(f"{where}: balance.factors repeats a factor")
+    if "rival" in b and not isinstance(b["rival"], bool):
+        raise BriefError(f"{where}: balance.rival is true or left out (the winning side asks \"Not <other side>, because\")")
     if "skip" in b and not isinstance(b["skip"], bool):
         raise BriefError(f"{where}: balance.skip is true or false (false: every factor must be weighed, no 'Not at issue')")
     g = b.get("guide")
@@ -128,7 +130,7 @@ def data(b: dict, by: dict) -> dict:
     own = {_factor(x): [x["left"].strip(), x["right"].strip(), (x.get("mid") or "").strip() or "Mixed"] for x in b["factors"] if isinstance(x, dict) and x.get("left")}
     chips = {_factor(x): list(x["chips"]) for x in b["factors"] if isinstance(x, dict) and x.get("chips")}
     return {"t": (b.get("title") or "").strip() or "Balancing test", "l": side(b["left"]), "r": side(b["right"]),
-            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"ns": 1} if b.get("skip") is False else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
+            "f": [_factor(x) for x in b["factors"]], **({"a": own} if own else {}), **({"q": chips} if chips else {}), **({"ns": 1} if b.get("skip") is False else {}), **({"rv": 1} if b.get("rival") else {}), **({"o": {"t": o["label"].strip(), "s": o["side"][0]}} if o else {}),
             **({"gu": {"s": g["side"][0], "m": g["min"], **{k[0]: g[k].strip() for k in ("below", "decide") if (g.get(k) or "").strip()}}} if g else {})}
 
 
@@ -180,6 +182,7 @@ _JS = r"""var balOpen = {};
       two.appendChild(p);
     });
     sec.appendChild(two);
+    if(B.rv && x.win){ var rvk = x.win === 'l' ? 'r' : 'l'; sec.appendChild(nbEl(balName(B, rvk), ((c.bv || {})[x.win] || ''), function(t){ c.bv = c.bv || {}; if(t.trim()) c.bv[x.win] = t; else delete c.bv[x.win]; if(!Object.keys(c.bv).length) delete c.bv; save(); }, 'Not ' + balName(B, rvk) + ', because')); }
     // the beam: one block per factor, filling in from the side it leans to
     var beam = el('div', 'ex-beam'); beam.setAttribute('role', 'img'); beam.setAttribute('aria-label', B.l.n + ' ' + x.l + ', neutral ' + x.m + ', ' + B.r.n + ' ' + x.r);
     [['l', x.l], ['m', x.m], ['o', x.left], ['r', x.r]].forEach(function(q){ for(var j = 0; j < q[1]; j++) beam.appendChild(el('i', q[0])); });
@@ -236,6 +239,7 @@ _JS = r"""var balOpen = {};
       L.push('      - ' + f + ': ' + side + (n ? ' — ' + fl(n) : ''));
       rows += '<li><span class="xbf">' + esc(f) + '</span><span class="xbv">' + esc(side) + '</span>' + (n ? '<div class="xnote">' + esc(n).replace(/\n/g, '<br>') + '</div>' : '') + '</li>'; });
     L.push('      ' + balLine(c));
+    if(B.rv && x.win){ var rt = (((c.bv || {})[x.win]) || '').trim(), rn = balName(B, x.win === 'l' ? 'r' : 'l'); if(rt){ L.push('      Not ' + rn + ', because ' + rt.replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote"><b>Not ' + esc(rn) + ', because</b> ' + esc(rt) + '</div>'); } }
     L.push('      Result: ' + (x.no ? 'No liability' : x.win ? balName(B, x.win) + (B[x.win].s ? ' — ' + B[x.win].s : '') : 'open'));
     H.push('<section class="xel xbal"><h3>' + esc(B.t) + '<span class="xres">' + esc(x.no ? 'No liability' : x.win ? balName(B, x.win) : 'Open') + '</span></h3><div class="xbs">'
       + ['l', 'r'].map(function(k){ return '<div class="xbsd' + (x.win === k ? ' win' : x.win || x.no ? ' lose' : '') + '"><b>' + esc(B[k].n) + '</b>' + (B[k].s ? '<span>' + esc(B[k].s) + '</span>' : '') + '</div>'; }).join('')

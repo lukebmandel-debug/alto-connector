@@ -487,6 +487,7 @@ html.ex-full:not(.mobile) .ex-br{display:block;margin:22px 0 28px;}
 .ex-del svg{width:14px;height:14px;flex:none;}
 .ex-del:hover,.ex-del:focus-visible{background:color-mix(in srgb,#c0392b 10%,transparent);border-color:#c0392b;}
 .ex-del.sure{background:#c0392b;border-color:#c0392b;color:#fff;}
+.ex-nb{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin:6px 0;} .ex-nbl{font-size:12px;font-weight:600;color:var(--muted);flex:none;} .ex-nbi{flex:1 1 200px;min-width:0;font:inherit;font-size:13px;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:5px 8px;}
 .ex-ac{margin-top:8px;} .ex-acb{font-size:12px !important;font-weight:600;padding:4px 0;border:0;background:transparent;color:var(--muted);cursor:pointer;} .ex-acb:hover,.ex-acb:focus-visible{color:var(--text);}
 .ex-acr{margin:6px 0 8px;padding:6px 0 0;border-top:1px solid var(--border);font-size:12.5px;line-height:1.4;} .ex-acw{color:var(--muted);} .ex-acy{color:var(--text);}
 .ex-acs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:5px;} .ex-acs .ex-note{flex:1 1 220px;min-width:0;}
@@ -1015,6 +1016,13 @@ JS = r"""<script id="alto-exam-js">
     rows.forEach(function(r){ var b = el('button', 'ex-cr k-' + r.k); b.type = 'button'; b.title = 'Go to ' + r.t; b.setAttribute('aria-label', r.t + ': ' + r.x + '. Go to it');
       b.appendChild(el('span', 'ex-crn', r.t)); b.appendChild(el('span', 'ex-crs', r.x)); b.onclick = function(){ r.go(); }; w.appendChild(b); });
     return w; }
+  // "Not [rival], because ___" (recs P12): the one-line reason a category was picked over its nearest rival, shown under the pick in the same look as P9's Set aside.
+  // get = the saved text, set(text) saves it; printed by the caller (balance, gate) beside its result; blank prints nothing.
+  function nbEl(rival, val, set, label){
+    var w = el('div', 'ex-nb'), lb = el('span', 'ex-nbl', 'Not ' + rival + ', because'), inp = el('input', 'ex-note ex-nbi'); inp.type = 'text'; inp.maxLength = 200; inp.autocomplete = 'off';
+    inp.value = val || ''; inp.placeholder = '\u2026'; inp.setAttribute('aria-label', label); inp.oninput = function(){ set(inp.value); };
+    inp.onkeydown = function(ev){ if(ev.key === 'Enter' || ev.key === 'Escape'){ ev.preventDefault(); inp.blur(); } };
+    w.appendChild(lb); w.appendChild(inp); return w; }
   // "Also consider" (recs P9, P11; exam_consider.py): neighbouring claims the facts may point at, in a folded row of the claim's Conclusion box. Set aside keeps an editable
   // sentence that prints under the conclusion; Open as a claim starts a claim of that type with the same plaintiff, defendant, "for" and event, and nothing else.
   var ACO = {};   // the row open or folded, per claim: display only, never saved

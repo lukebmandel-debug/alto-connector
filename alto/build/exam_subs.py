@@ -318,7 +318,7 @@ def check(claim: dict) -> None:
             bad(f"a gate has 2-{MAX_OPTS} options")
         ids = []
         for o in opts:
-            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards", "chips"}:
+            if not isinstance(o, dict) or set(o) - {"id", "label", "met", "cards", "chips", "rival"}:
                 bad("a gate option is {id, label, met?, cards?, chips?}")
             if "chips" in o and not (isinstance(o["chips"], list) and len(o["chips"]) <= 30 and all(isinstance(x, str) and x for x in o["chips"])):
                 bad("a gate option's chips is a list of at most 30 chip ids")
@@ -326,6 +326,8 @@ def check(claim: dict) -> None:
                 bad("a gate option's id is 1-60 letters, digits, . _ or -")
             if not (isinstance(o.get("label"), str) and 0 < len(o["label"]) <= 120):
                 bad("a gate option's label is text of at most 120 characters")
+            if "rival" in o and (not isinstance(o["rival"], str) or not o["rival"].strip() or len(o["rival"]) > 80):
+                bad("a gate option rival is text of at most 80 characters (the option it is picked over)")
             if "met" in o and not isinstance(o["met"], bool):
                 bad("a gate option's met is true or false")
             if "cards" in o:
@@ -434,7 +436,7 @@ def stage_data(spec_sub: dict, element: str, inside: list, kids: dict, by: dict,
     if gate:
         out["sg"] = {"t": (gate.get("title") or "").strip(),
                      "o": [{"i": o["id"], "l": o["label"].strip(), **({"m": 1} if o.get("met") else {}), **({"n": 1} if o.get("met") is False else {}),
-                            **({"ch": list(o["chips"])} if o.get("chips") else {}), **({"v": ov[o["id"]]} if ov.get(o["id"]) else {}),
+                            **({"ch": list(o["chips"])} if o.get("chips") else {}), **({"rv": o["rival"].strip()} if o.get("rival") else {}), **({"v": ov[o["id"]]} if ov.get(o["id"]) else {}),
                             "c": [_cid(x) for x in o.get("cards") or [] if _cid(x) in ids]}
                            for o in gate["options"]]}
     return out
@@ -488,6 +490,8 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     if(s.sg){ var gw = el('div', 'ex-sbg'); if(s.sg.t) gw.appendChild(el('span', 'ex-sbq', s.sg.t));
       gw.appendChild(sbBtns(s.sg.t || 'Which applies', s.sg.o.map(function(o){ return [o.i, o.l]; }), st.g || null, function(id){ sbGate(c, i, s, s.sg.o.filter(function(o){ return o.i === id; })[0]); }));
       wrap.appendChild(gw);
+      var gr = s.sg.o.filter(function(o){ return o.i === st.g; })[0];
+      if(gr && gr.rv) wrap.appendChild(nbEl(gr.rv, ((st.rn || {})[gr.i] || ''), function(t){ var xx = sbPut(c, e); xx.rn = xx.rn || {}; if(t.trim()) xx.rn[gr.i] = t; else delete xx.rn[gr.i]; if(!Object.keys(xx.rn).length) delete xx.rn; save(); }, 'Not ' + gr.rv + ', because'));
       var go = s.sg.o.filter(function(o){ return o.i === st.g; })[0]; if(go && go.m) wrap.appendChild(el('div', 'ex-x2', go.l + ': ' + s.t + ' is met, so there is nothing more to work through here.')); }
     var grp = null;
     sbShown(s, st.g).forEach(function(sb){
@@ -514,6 +518,8 @@ _JS = r"""function sbGet(c, e){ return (c.sb || {})[e] || {}; }
     sec.appendChild(wrap); }
   function sbOut(c, s, L, H, esc, noteH){
     var d = s.s; if(s.k !== 'e' || !d.sub) return; var st = sbGet(c, d.e), any = false;
+    var gq = d.sg && d.sg.o.filter(function(o){ return o.i === st.g; })[0], gt = gq && gq.rv ? ((st.rn || {})[gq.i] || '').trim() : '';
+    if(gt){ L.push('      Not ' + gq.rv + ', because ' + gt.replace(/\s*\n\s*/g, ' ')); H.push('<div class="xnote"><b>Not ' + esc(gq.rv) + ', because</b> ' + esc(gt) + '</div>'); }
     sbShown(d, st.g).forEach(function(sb){ var r = (st.r || {})[sb.i] || {}, v = r.v; if(!v) return;
       var mo = r.mo || sbAuto(c, d.e, sb, r), cl = v === 'n' ? 'not relevant' + ((r.nr || '').trim() ? ': ' + r.nr.trim() : '') : mo === 'l' ? 'Met' : mo === 'n' ? 'Not met' : 'Open', tx = (r.t || '').trim(), qs = [];
       (r.ck || []).forEach(function(k){ var j = k.indexOf(':'), nm = chipName([k.slice(0, j), k.slice(j + 1)]), sa = seeAbove(c, k); if(nm) qs.push(nm + (sa ? ' \u2014 ' + sa : '')); });
@@ -760,7 +766,7 @@ DECL_PATCHES = [
     row.appendChild(b); row.appendChild(tk); w.appendChild(row); w.appendChild(body); sync(tx, tk); w._sync = function(){ sync(tx, tk); }; return w; }
   function sbPlace(c, e, s, sec, wrap, ab){
     var st = sbGet(c, e), kids = [].slice.call(wrap.children), top = el('div', 'ex-sbtop'), ops = []; top.setAttribute('data-sb', e);
-    kids.forEach(function(k){ if(k.classList.contains('ex-sbg') || k.classList.contains('ex-x2') || k.classList.contains('ex-cc')) top.appendChild(k); });
+    kids.forEach(function(k){ if(k.classList.contains('ex-sbg') || k.classList.contains('ex-x2') || k.classList.contains('ex-cc') || k.classList.contains('ex-nb')) top.appendChild(k); });
     (s.lb || []).forEach(function(B, k){ var bl = kids.filter(function(x){ return x.classList.contains('ex-bal'); })[k]; if(!bl) return;
       var rb = ((st.r || {})[B.i.slice(B.i.indexOf('/') + 1)] || {}).bl || {}, auto = Object.keys(rb.bf || {}).length > 0;
       ops.push(sbOp(c, e, 'l' + k, auto, el('div'), function(tx){ tx.textContent = 'Unsure? Weigh: ' + B.t; })); ops[ops.length - 1].querySelector('.ex-sbox').appendChild(bl); });
