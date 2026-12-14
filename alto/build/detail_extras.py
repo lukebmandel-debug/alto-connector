@@ -1432,7 +1432,8 @@ LOCAL_OPEN = r"""<style id="alto-local-css">
   }
   window._altoOpenLocal=function(id){
     if(!disk || !F[id]) return false;
-    var u=fileUrl(pathOf(id));
+    // Safari can't show a Word or PowerPoint file in a window: open the readable .html copy saved beside it (Luke 2026-12-14)
+    var u=fileUrl(pathOf(id).replace(/\.(docx|pptx)$/i,'.html'));
     // window.open: WebKit ignores a scripted link click to file:// from inside
     // the offline copy's srcdoc frame, and honours this.
     var w=null; try{ w=window.open(u,'_blank'); }catch(e){}

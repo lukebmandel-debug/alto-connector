@@ -245,28 +245,28 @@ def test_web_pages_leave_links_alone():
 def test_on_disk_and_online_the_local_file_still_opens():
     r = _run("file:///Users/me/Law/Torts/outline.html", online=True)
     assert r["prevented"] and r["opened"] == [
-        "file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
+        "file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.html"]
 
 
 def test_on_disk_without_internet_the_local_file_opens():
     r = _run("file:///Users/me/Law/Torts/outline.html", online=False)
     assert r["prevented"] and r["opened"] == [
-        "file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
+        "file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.html"]
 
 
 def test_the_icon_always_opens_the_local_file():
     r = _run("file:///Users/me/Desktop/outline.html", online=True, click="icon")
-    assert r["opened"] == ["file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
+    assert r["opened"] == ["file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.html"]
 
 
 def test_moved_with_its_folder_the_copy_finds_the_files_beside_it():
     r = _run("file:///Volumes/USB/School/Torts/outline.html", online=False)
-    assert r["opened"] == ["file:///Volumes/USB/School/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
+    assert r["opened"] == ["file:///Volumes/USB/School/Torts/Notes%209_3rd%20&%208th%20%232.html"]
 
 
 def test_a_copy_elsewhere_uses_the_recorded_path():
     r = _run("file:///Users/me/Downloads/outline.html", online=False)
-    assert r["opened"] == ["file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.docx"]
+    assert r["opened"] == ["file:///Users/me/Law/Torts/Notes%209_3rd%20&%208th%20%232.html"]
 
 
 def test_a_share_on_disk_opens_nothing_locally():
@@ -277,7 +277,7 @@ def test_a_share_on_disk_opens_nothing_locally():
 def test_windows_paths_become_file_urls():
     r = _run("file:///C:/Users/me/Desktop/outline.html", online=False,
              root="C:\\Users\\me\\Torts", file="C:\\Users\\me\\Torts\\a b.docx")
-    assert r["opened"] == ["file:///C:/Users/me/Torts/a%20b.docx"]
+    assert r["opened"] == ["file:///C:/Users/me/Torts/a%20b.html"]
 
 
 # ── publishing ──────────────────────────────────────────────────────────────
