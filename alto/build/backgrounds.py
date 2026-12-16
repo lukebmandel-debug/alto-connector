@@ -452,8 +452,9 @@ html.mobile #bg-panel.open{ pointer-events:auto; transform:none; }
 /* v1.9.243: the phone's Scene sheet covers the page, so it is opaque: the glass tint is laid over the page's own background colour and nothing of the page reads through it */
 /* the picker is opaque in every style (Luke 2026-11-18: the card text behind it ghosted through): the style's glass over the page's own ground */
 #bg-panel:not(#_):not(#__){ background-color:var(--bg,#0b0b12) !important; background-image:linear-gradient(var(--panel-glass-bg, var(--surface)),var(--panel-glass-bg, var(--surface))) !important; }
-/* its side tab steps aside while it is open, as the handoff sheets' do (the panel's own close button shuts it) */
-html:not(.mobile):has(#bg-panel.open) body > #bg-toggle, html:not(.mobile):has(#bg-panel.open) #tab-rail > #bg-toggle{ opacity:0 !important; pointer-events:none !important; }
+/* its tab stays in its place while it is open, lit like a hovered tab, and a second click shuts it (Luke 2026-12-16: "why does the scene toggle disappear when it is open?";
+   it used to step aside here). The panel stands beside the rail and the homepage's button, never over them. */
+html:not(.mobile) #bg-toggle[aria-expanded="true"]{ color:var(--text); border-color:var(--muted); }
 html.mobile.rw #bg-panel .bg-head{ position:relative; }
 #bg-panel .bg-head{ display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:10px;
   letter-spacing:.16em; text-transform:uppercase; color:var(--muted); margin:0 2px 8px; min-height:20px; }

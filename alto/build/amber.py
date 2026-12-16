@@ -285,6 +285,11 @@ CARD_CSS = r"""
   X.am-c-c #alto-exam :is(.ex-btn,.ex-tab):not(#_):not(#__):not(#___){background:transparent !important;border:1px solid rgba(var(--am-wire),.55) !important;}
   /* a chip's hover name sits inside its card, so the cards' own text rules (dark ink on the chosen card, Poster's ink everywhere, cream on the chosen Poster) reached it: it was dark on espresso
      or cream on kraft and unreadable. It is its own cream plate with its own ink in every shape and theme; the id chain out-ranks every `.node-card *` rule above. */
+  /* a System's suns, planets and moons stay round in every shape (Luke 2026-12-16, Torts in Amber: "why are nodes square in system?"): the shapes above
+     out-rank solar_draw.py's disc rule, so the disc is said again here, above them all (as holo.py does); Poster's heavy top rule becomes an even ink ring on a disc */
+  X.alto-solar:not(.mobile) #world .node[data-solar] .node-card:not(#_):not(#__):not(#___):not(#____),X.alto-solar:not(.mobile) #world .node[data-solar] .node-card:not(#_):not(#__):not(#___):not(#____)::before{border-radius:50% !important;}
+  X.am-c-b.alto-solar:not(.mobile) #world .node[data-solar] .node-card:not(#_):not(#__):not(#___):not(#____){border:2px solid #2a1b12 !important;}
+  X.am-c-b.dark.alto-solar:not(.mobile) #world .node[data-solar] .node-card:not(#_):not(#__):not(#___):not(#____){border-color:#e8d2ab !important;}
   X #world .node .node-card .chip-tip:not(#_):not(#__):not(#___):not(#____):not(#_____){background:var(--am-sf) !important;color:var(--am-tx) !important;-webkit-text-fill-color:var(--am-tx) !important;border:1px solid rgba(var(--am-wire),.5) !important;}
 """
 

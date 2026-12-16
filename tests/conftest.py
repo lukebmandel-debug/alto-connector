@@ -39,7 +39,7 @@ _MUTE_JS = """(function(){ try{
 
 # Style C (solar.STYLE_C) is ON by default (Luke, 2026-11-05). The older solar suites drive the five-style bar through window._altoSolarStyles, which is the
 # rollback path (localStorage alto-style-c=0) and stays covered that way; the suites below are the ones that test Style C itself and run on the default.
-_STYLE_C_DEFAULT_MODULES = {"test_star_chart_c", "test_scene_panel", "test_holo", "test_retro", "test_palace_chrome"}
+_STYLE_C_DEFAULT_MODULES = {"test_star_chart_c", "test_scene_panel", "test_holo", "test_retro", "test_palace_chrome", "test_amber_system_scene"}
 _STYLE_C_JS = "try{ if(localStorage.getItem('alto-style-c')===null) localStorage.setItem('alto-style-c','0'); }catch(e){}"
 _state = {"legacy": True}
 
