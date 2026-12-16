@@ -118,6 +118,8 @@ def test_a_page_without_exam_is_byte_identical():
     _, _, on = built()
     assert "window._ALTO_EXAM=" in on and "id='alto-exam-css'" in on
     # the only differences: the Exam block, and the chip popup serving the Exam's chips (chip_card.block(exam=True))
+    exed = re.compile(r'<script id="alto-local-src">window\._ALTO_EXED=[\s\S]*?</script>\n')       # the owner's Exam editor (exam_edit.py) holds the setup itself
+    plain, on = exed.sub("", plain, count=1), exed.sub("", on, count=1)
     rest = EXAM_BLOCK.sub("", on, count=1)
     from alto.build import chip_card
     if chip_card.block() not in plain:                         # a page with no chip labels or summaries: the popup comes with Exam

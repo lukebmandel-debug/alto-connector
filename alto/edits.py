@@ -447,6 +447,9 @@ def _target(key, brief, by_id, conns):
         return (by_id[p[1]], None, "delnode") if p[1] in by_id else None
     if key == "fl|list":
         return brief, "flags", "flags"
+    # Exam Mode's whole setup (exam_edit.py): {claims, input?}, or None for off
+    if key == "ex|exam":
+        return brief, "exam", "exam"
     if key == "cl|legend":
         return brief, "chip_legend", "legend"
     if key == "fx|off":
@@ -693,6 +696,7 @@ def fold(store, uid, tid) -> "dict | None":
     created, removed, units_made, moved, chips_made, reordered = [], [], [], [], [], []
     units_gone, to_unit, chips_gone, axes_made, axes_gone, sized = [], [], [], [], [], []
     too_deep, solar_ignored = [], []
+    exam_done, exam_refused = [], []
     # System (an outline laid out 'solar', either look)
     solar = brief.get("mode") == "outline" and brief.get("layout") == "solar"
 
@@ -1259,6 +1263,31 @@ def fold(store, uid, tid) -> "dict | None":
                 conflicts.append(k)
                 continue
             holder[f] = _legend_list(v)
+        elif kind == "exam":
+            from .build import exam_edit
+            try:
+                want = exam_edit.normalize(v)
+            except BriefError as e:
+                exam_refused.append(str(e)[:300])
+                conflicts.append(k)
+                continue
+            if exam_edit.canon(holder.get(f)) == exam_edit.canon(want):
+                already.append(k)
+                continue
+            if exam_edit.sig(holder.get(f)) != b:
+                conflicts.append(k)
+                continue
+            try:
+                want = exam_edit.checked(want, doc, nodes)
+            except (BriefError, TypeError, ValueError, KeyError) as e:
+                exam_refused.append(str(e)[:300])
+                conflicts.append(k)
+                continue
+            if want is None:
+                holder.pop(f, None)
+            else:
+                holder[f] = want
+            exam_done.append("off" if want is None else "set")
         elif kind in ("flags", "list"):
             norm = _flag_list if kind == "flags" else (lambda x: [str(y) for y in (x or [])])
             cur = norm(holder.get(f))
@@ -1954,6 +1983,13 @@ def fold(store, uid, tid) -> "dict | None":
         rep["units_added"] = units_made
         rep["note"] += (" The owner added units on the page (units_added), each with "
                         "its first card.")
+    if exam_done:
+        rep["exam"] = "Exam Mode was turned off on the page" if exam_done[-1] == "off" else "Exam Mode set up on the page (by hand)"
+        rep["note"] += " The owner changed Exam Mode on the page: rebuild and publish so the Exam panel shows it."
+    if exam_refused:
+        rep["exam_refused"] = exam_refused[-1]
+        rep["note"] += (" The owner's Exam Mode edit from the page was NOT folded (exam_refused): set_exam_mode would refuse it. Tell the user "
+                        "in plain words what to fix in Exam (✎ Edit, then Exam), or fix it with them through set_exam_mode.")
     if moved:
         for m in moved:
             m["title"], m["under_title"] = titles.get(m["id"]), titles.get(m["under"])
@@ -2128,6 +2164,12 @@ def published(store, uid, tid) -> int:
             carried = _legend_list(t[0].get(t[1])) == _legend_list(o.get("v"))
         elif t is not None and t[2] == "flags":
             carried = _flag_list(t[0].get(t[1])) == _flag_list(o.get("v"))
+        elif t is not None and t[2] == "exam":
+            from .build import exam_edit
+            try:
+                carried = exam_edit.canon(t[0].get(t[1])) == exam_edit.canon(exam_edit.normalize(o.get("v")))
+            except Exception:       # noqa: BLE001 — a value that never folds is never marked done
+                carried = False
         elif t is not None and t[2] == "list":
             carried = [str(x) for x in (t[0].get(t[1]) or [])] == [str(x) for x in (o.get("v") or [])]
         if carried is False:
