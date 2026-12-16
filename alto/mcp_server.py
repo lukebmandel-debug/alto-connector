@@ -276,7 +276,7 @@ CONSENT_ERROR = {
 RO = ToolAnnotations(readOnlyHint=True)
 RW = ToolAnnotations(readOnlyHint=False, destructiveHint=False)
 
-__version__ = "1.9.618"
+__version__ = "1.9.619"
 WEBSITE_URL = "https://alto-get.web.app"
 
 
@@ -1620,7 +1620,8 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
     into the element's cases list.
     Example: {card: "<claim>", subsections: [{element: "duty", gate: {title: "Misfeasance or nonfeasance?", options: [{id: "mis", label: "Misfeasance", met: true}, {id: "non", label: "Nonfeasance", cards: ["<exc 1>", {card: "<land>", group: "Land"}]}]}}]}.
 
-    off=true removes Exam Mode. Rebuild and publish afterwards."""
+    off=true removes Exam Mode. Rebuild and publish afterwards. The page's owner can also set all of this up by hand
+    (✎ Edit, then Exam); get_timeline / build_timeline fold those edits in first, checked like this tool."""
     doc, err = _timeline_or_error(timeline_id)
     if err:
         return err
@@ -1635,38 +1636,11 @@ def set_exam_mode(timeline_id: str, claims: list[dict] | None = None, off: bool 
         known = {n["id"] for n in get_store().list_nodes(uid(), timeline_id)}
         chips = {e.get("id") for e in brief.get("entities") or []}
         values = {v.get("id") for a in brief.get("axes") or [] for v in a.get("values") or []}
-        bad = [c.get("card") for c in claims if not isinstance(c, dict) or c.get("card") not in known]
-        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("defenses") or []) if x not in known]
-        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("elements") or []) if x not in chips]
-        bad += [x for c in claims if isinstance(c, dict) for x in (c.get("screens") or []) if x not in chips]
-        for c in claims:
-            if isinstance(c, dict):
-                dicts = lambda v: [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
-                named = [x for x in (c.get("also") if isinstance(c.get("also"), list) else [])]
-                for sides in dicts([c.get("balance")]) + dicts(c.get("balances")):
-                    named += [sides[k]["card"] for k in ("left", "right") if isinstance(sides.get(k), dict) and sides[k].get("card")]
-                bad += [x for x in named if not isinstance(x, str) or x not in known]
-                from .build.exam_subs import card_ids as _sub_cards
-                bad += [x for x in _sub_cards(c) if x not in known]
-                bad += [s.get("element") for s in dicts(c.get("subsections")) if s.get("element") not in chips]
-                # a step's chips, a gate a test sets and an `after:` place name chips or the claim's own steps and balances
-                steps, bals = dicts(c.get("steps")), dicts(c.get("balances"))
-                own = {x.get("id") or f"b{n}" for n, x in enumerate(bals, 1)} | {x.get("id") for x in steps}
-                own |= {"bal"} if c.get("balance") else set()
-                from .build.exam_balance import factor_chip_ids as _fchips
-                bad += [x for x in _fchips(c) if x not in chips and x not in values]
-                for s in steps:
-                    for holder in [s] + dicts(s.get("items")):
-                        bad += [x for x in (holder.get("chips") or []) if x not in chips and x not in values]
-                for x in steps + bals:
-                    at, sets = x.get("at"), x.get("sets")
-                    if isinstance(at, str) and at.startswith("after:") and at[6:] not in own | chips:
-                        bad.append(at[6:])
-                    if isinstance(sets, dict) and isinstance(sets.get("step"), str) and sets["step"] not in own | chips:
-                        bad.append(sets["step"])
+        from .build.exam_edit import CLAIM_KEYS, unknown_ids     # the same check folds a page's Exam Mode edit (exam_edit.checked)
+        bad = unknown_ids(claims, known, chips, values)
         if bad:
             return {"error": "invalid_exam", "message": f"unknown card or chip ids {bad[:10]} — nothing written"}
-        brief["exam"] = {"claims": [{k: c[k] for k in ("card", "title", "also", "elements", "screens", "defenses", "balance", "balances", "steps", "subsections", "underlying", "undisputed", "negates", "defense_checks", "defense_scales", "labels", "consider", "short") if k in c} for c in claims]}
+        brief["exam"] = {"claims": [{k: c[k] for k in CLAIM_KEYS if k in c} for c in claims]}
         mode = input_mode or (doc["brief"].get("exam") or {}).get("input") or ""
         if mode not in ("", "text", "search"):
             return {"error": "invalid_exam", "message": "input_mode: 'text' (a text box per element, the default) or 'search' (the older search and preloaded questions)"}

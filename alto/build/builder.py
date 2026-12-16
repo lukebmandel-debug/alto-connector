@@ -9,6 +9,7 @@ from .brief import Brief, Node, Act, Axis, AxisValue, Entity, FilterSpec, \
     FilterValue, Relation, Section, validate_brief, validate_nodes, solar_style, migrate_brief, building_view, world_view
 from .blocks import timeline_blocks, connections_block, ID_PATTERNS
 from . import exam_mode
+from . import exam_edit
 from . import backgrounds, chip_bar, chip_card, chip_ink, chip_labels, chip_summaries, clear_top, unit_keys, unit_numbers, focus_branch, focus_holes, format_symbols, hover_lines, select_guard, title_tab
 JUMP_WITHOUT_REASON = 3   # places a line may skip before it needs a stated reason
 from .emit import emit
@@ -388,7 +389,7 @@ def _add_tail(html: str, brief: Brief, nodes: list, warnings=None,
             + columns_block(columns or {})
             + study_plan_block(brief, nodes)
             + chip_card.with_card(chip_labels.block(brief) + chip_summaries.tip_block(brief), exam=bool(exam_mode.table(brief, nodes)), brief=brief)
-            + manual_edit(brief, nodes) + print_views(brief) + study_sheet(brief) + exam_mode.block(brief, nodes)
+            + exam_edit.block(brief, nodes) + manual_edit(brief, nodes) + print_views(brief) + study_sheet(brief) + exam_mode.block(brief, nodes)
             + backgrounds.ui_block("This " + _bg_noun(brief), rail=True) + unit_numbers.panel_block() + hover_lines.block() + unit_keys.block()
             + (focus_holes.block() if brief.mode != "palace" else "")   # Focus mode: no line through a faded card (Luke 2026-12-03)
             + (focus_branch.block() if brief.mode == "outline" and not solar_style(brief) else "")   # focus on a branch: the normal outline only (Luke L-1114-focus: not the timeline, the horizontal timeline or any other format)

@@ -39,7 +39,7 @@ STAR_D = _star_d()
 def test_the_bar_button_is_the_pills_own_first_half_and_the_pill_stays_hidden_while_editing():
     from alto.build.manual_edit import MANUAL_CSS, MANUAL_JS
     assert "pillHTML().split('<span')[0].replace('aep-half', 'ee-h ee-claude')" in MANUAL_JS      # reused, not a second copy of the star
-    assert "ee-claude')) claude();" in MANUAL_JS
+    assert "else if(t.classList.contains('ee-claude')){ if(!(window._altoClaudeMenu && window._altoClaudeMenu(t, claude))) claude(); }" in MANUAL_JS   # the star's menu (exam_edit.py) or straight to Claude
     assert "html.mobile #alto-edit-pill,html.alto-editing #alto-edit-pill,html.printing #alto-edit-pill{display:none !important;}" in MANUAL_CSS
 
 
@@ -83,6 +83,14 @@ def server(tmp_path_factory):
     srv.shutdown()
 
 
+def _star(pg, wait=300):
+    """The bar's star: on a page Exam Mode can run on it offers Edit with Claude / Exam Mode with Claude (exam_edit.py); the first is the old flow."""
+    pg.click("#alto-edit-exit .ee-claude", timeout=5000); pg.wait_for_timeout(150)
+    if pg.evaluate("!!document.querySelector('#aed-exmenu.show')"):
+        pg.click("#aed-exmenu button[data-m='all']")
+    pg.wait_for_timeout(wait)
+
+
 def _open(b, server, w, h, style, theme):
     phone = w < 700 or h < 500
     ctx = b.new_context(viewport={"width": w, "height": h}, is_mobile=phone, has_touch=phone, user_agent=UA if phone else None, device_scale_factor=2 if phone else 1)
@@ -111,7 +119,7 @@ def runs(server):
                 m["has_btn"] = pg.evaluate("!!document.querySelector('#alto-edit-exit .ee-claude')")
                 m["clicks"] = pg.evaluate("() => { window.__n = 0; window._altoEditTimeline = function(){ window.__n++; }; return 0; }")
                 if not m["phone"]:
-                    pg.click("#alto-edit-exit .ee-claude", timeout=5000); pg.wait_for_timeout(300)
+                    _star(pg)
                 m["opened"] = pg.evaluate("window.__n")
                 pg.evaluate("document.querySelector('#alto-edit-exit .ee-done').click();0"); pg.wait_for_timeout(700)
                 m["after"] = pg.evaluate(MEASURE)
@@ -166,7 +174,7 @@ def test_an_unsaved_edit_is_stored_in_the_account_before_claude_opens(server):
           return window._altoManual.change('n|definiteness|title', 'An edit made a moment ago'); }""")
         assert pg.evaluate("window._altoManual.ops()['n|definiteness|title'].v") == "An edit made a moment ago"
         assert pg.evaluate("window.__log.length") == 0                       # still inside the 600 ms debounce: nothing sent yet
-        pg.click("#alto-edit-exit .ee-claude"); pg.wait_for_timeout(500)
+        _star(pg, 500)
         log = pg.evaluate("window.__log")
         kinds = [x[0] for x in log]
         assert kinds.index("put") < kinds.index("claude"), log                  # stored first, then Claude
@@ -187,7 +195,7 @@ def test_a_field_still_being_typed_is_saved_by_the_button_before_claude_opens(se
         pg.evaluate("""() => { const e = document.querySelector('.aed-on'); e.textContent = 'Typed and never left'; e.dispatchEvent(new Event('input', {bubbles: true}));
           window._altoEditTimeline = function(){ window.__log.push(['claude', Object.keys(JSON.parse(localStorage.getItem(Object.keys(localStorage).filter(k => k.indexOf('alto-ed-') === 0)[0] || '{}') || '{}').ops || {})]); }; }""")
         assert pg.evaluate("window.__log.length") == 0
-        pg.click("#alto-edit-exit .ee-claude"); pg.wait_for_timeout(600)
+        _star(pg, 600)
         log = pg.evaluate("window.__log"); kinds = [x[0] for x in log]
         assert "put" in kinds and kinds.index("put") < kinds.index("claude"), log
         assert "n|definiteness|title" in log[kinds.index("put")][1] and "n|definiteness|title" in log[kinds.index("claude")][1], log
