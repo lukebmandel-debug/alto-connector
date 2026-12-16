@@ -1376,6 +1376,7 @@ MANUAL_JS = r"""<script id="alto-manual">
   function field(k){
     var p = k.split('|'), kind = p[0], id = p[1];
     if(window._altoWorldField && kind === 'w') return window._altoWorldField(k);           // a Memory Atlas card's country (palace_world.py)
+    if(kind === 'ex') return window._altoExedField ? window._altoExedField(k) : null;     // exam_edit.py's setup, one op
     if(window._altoPalaceField && (kind === 'pf' || kind === 'pu' || (kind === 'p' && /^(lot|fno|out|shape)$/.test(p[2] || '')))) return window._altoPalaceField(k);
     if(LN && (kind === 'ln' || kind === 'fb' || kind === 'tf' || kind === 'bx' || (kind === 'n' && p.length === 3 && /^(when|line|present|flash|nest)$/.test(p[2])))) return laneField(kind, id, p[2]);
     if(kind === 'n' && p.length === 3 && /^(title|tag|desc)$/.test(p[2])){
@@ -1705,7 +1706,7 @@ MANUAL_JS = r"""<script id="alto-manual">
     }, now ? 0 : 600);
   }
   // Claude from the edit bar: what is typed or pending is saved first (a text in hand, then the account at once, capped), so Claude opens on the doc as it is.
-  function claude(){ endField(true); var go = function(){ go = 0; window._altoEditTimeline(); };
+  function claude(text){ endField(true); var go = function(){ go = 0; if(text && window._altoAskClaude) window._altoAskClaude(text); else window._altoEditTimeline(); };
     setTimeout(function(){ if(go) go(); }, 2500); if(status === 'saved') go(); else push(1, function(){ if(go) go(); }); }
   function listen(){
     var c = cloud(); if(!c || !c.user || unwatch || !c.watchEdits) return;
@@ -1764,6 +1765,7 @@ MANUAL_JS = r"""<script id="alto-manual">
   function refresh(k){
     var p = k.split('|'), kind = p[0], P = page(), dc = document.getElementById('detail-content');
     if(kind === 'bt'){ headingSoon(); return; }
+    if(kind === 'ex'){ if(window._altoExed) window._altoExed.sync(); return; }        // exam_edit.py: its editor, if open
     if((kind === 'n' || kind === 'nn' || kind === 'nd') && window._altoSearch && window._altoSearch.reset) window._altoSearch.reset();     // the search index: the cards as they are now
     if(kind === 'pf' || kind === 'pu' || (kind === 'p' && /^(lot|fno|out|shape)$/.test(p[2] || ''))){ if(window._altoPalaceRefresh) window._altoPalaceRefresh(); return; }
     if(kind === 'nl' || kind === 'ln' || kind === 'fb' || (kind === 'n' && /^(when|line|present|flash|nest)$/.test(p[2] || ''))){ relayoutSoon(); return; }
@@ -1902,10 +1904,11 @@ MANUAL_JS = r"""<script id="alto-manual">
       + (window._ALTO_LANES ? '<button type="button" class="ee-h ee-box" aria-label="Add a box tag" title="Add a box tag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 3" aria-hidden="true"><rect x="3.5" y="6.5" width="17" height="11" rx="2"/></svg></button>' : '')
       + (window._ALTO_LANES ? '<button type="button" class="ee-h ee-flag" aria-label="Add a time flag" title="Add a time flag"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h11l-2.5 4L16 12H5"/></svg></button>' : '')
       + (window.AltoWorld && window.AltoWorld.pickCountry ? '<button type="button" class="ee-h ee-country" aria-label="Add a country" title="Add a country: a new card that stands on it">+ Country</button>' : '')
+      + (window._altoExed ? window._altoExed.btn : '')
       + (window._altoEditTimeline && !PHONE ? pillHTML().split('<span')[0].replace('aep-half', 'ee-h ee-claude') : '')
       + '<button type="button" class="ee-done">Done</button>';
     b.addEventListener('click', function(e){ var t = e.target.closest('button'); if(!t) return; e.stopPropagation();
-      if(t.hasAttribute('data-mv')) setMove(t.getAttribute('data-mv')); else if(t.classList.contains('ee-ext')) setExtend(!EXT); else if(t.classList.contains('ee-country')) window.AltoWorld.pickCountry(t); else if(t.classList.contains('ee-flag')) addFlag(t); else if(t.classList.contains('ee-box')) addBox(t); else if(t.classList.contains('ee-claude')) claude(); else if(t.classList.contains('ee-done')) exit(); else if(t.classList.contains('ee-undo')) undo(); else if(t.classList.contains('ee-redo')) redo(); });
+      if(t.hasAttribute('data-mv')) setMove(t.getAttribute('data-mv')); else if(t.classList.contains('ee-ext')) setExtend(!EXT); else if(t.classList.contains('ee-country')) window.AltoWorld.pickCountry(t); else if(t.classList.contains('ee-flag')) addFlag(t); else if(t.classList.contains('ee-box')) addBox(t); else if(t.classList.contains('ee-exam')) window._altoExed.open(); else if(t.classList.contains('ee-claude')){ if(!(window._altoClaudeMenu && window._altoClaudeMenu(t, claude))) claude(); } else if(t.classList.contains('ee-done')) exit(); else if(t.classList.contains('ee-undo')) undo(); else if(t.classList.contains('ee-redo')) redo(); });
     if(!document.getElementById('alto-edit-rail')){ var rl = document.createElement('div'); rl.id = 'alto-edit-rail'; rl.setAttribute('aria-hidden', 'true'); document.body.appendChild(rl); }
     document.body.appendChild(b); placePill(); setMove(MOVE); extSync(); return b;
   }
@@ -1926,7 +1929,7 @@ MANUAL_JS = r"""<script id="alto-manual">
     el.addEventListener('click', function(e){
       var t = e.target.closest('button'); if(!t) return;
       e.stopPropagation();
-      if(t.classList.contains('aep-claude')){ if(window._altoEditTimeline) window._altoEditTimeline(); }/*__BASS_WIRE__*/
+      if(t.classList.contains('aep-claude')){ if(window._altoClaudeMenu && window._altoClaudeMenu(t, function(x){ if(x && window._altoAskClaude) window._altoAskClaude(x); else if(window._altoEditTimeline) window._altoEditTimeline(); })) return; if(window._altoEditTimeline) window._altoEditTimeline(); }/*__BASS_WIRE__*/
       else if(t.classList.contains('aep-manual')){ if(t.classList.contains('off')){ toast(whyNot()); return; } if(editing()) exit(); else enter(); }
     });
   }
@@ -4032,7 +4035,7 @@ MANUAL_JS = r"""<script id="alto-manual">
   });
 
   /* ── clicks and drags while editing ───────────────────────────────────── */
-  function inUi(t){ return t.closest('#aed-bar,#aed-link,#alto-edit-exit,.alto-edit-pill,#aed-toast,#aed-pick,#aed-pickres,#aed-linkbar,#aed-chip,#aed-chpop,#aed-glyph,#aed-name,#aed-form,#aed-kinds,#aed-ask,#aed-study,#ef-panel,#filter-toggle'); }
+  function inUi(t){ return t.closest('#aed-bar,#aed-link,#alto-edit-exit,.alto-edit-pill,#aed-toast,#aed-pick,#aed-pickres,#aed-linkbar,#aed-chip,#aed-chpop,#aed-glyph,#aed-name,#aed-form,#aed-kinds,#aed-ask,#aed-study,#ef-panel,#filter-toggle,#exd,#aed-exmenu,#aed-exhint'); }
   // Move, add and remove: a page's sections, a tree's steps, an Overview's blocks.
   function structure(b){
     var x = b.getAttribute('data-x') || (b.classList.contains('aed-uc') ? 'addcu' : ''), w = b.closest('.aed-sc,.aed-tc,.aed-cc');
